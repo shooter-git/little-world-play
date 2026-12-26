@@ -202,6 +202,11 @@ export function updatePartySkin(actor,distance,profile,cameraDistance=0){
  const suit=actor.partySuit;if(!suit)return;
  const {low,near}=suit;
  const threshold=profile==='performance'?7:profile==='balanced'?11:profile==='ultra'?24:16;
+ // The 5.8 m sail may pass right across the camera while its pilot is
+ // outside the clothing detail band. Protect that silhouette separately.
+ // Use one reference, never the union of two disjoint proximity bands.
+ const wingRange=profile==='performance'?14:profile==='balanced'?17:profile==='ultra'?29:22;
+ suit.wingFar=cameraDistance>0?cameraDistance>wingRange*(suit.wingFar?.86:1):undefined;
  const simplify=profile==='performance'&&cameraDistance>(suit.simplified?2.6:3);
  // Request the shared index stream before the first companion enters
  // the near band. Keep the current distant pose until its replacement

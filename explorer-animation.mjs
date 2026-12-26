@@ -272,7 +272,10 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
  // drops to shoulder height. An isotropic shrink swept through the hat.
  if(actor.wingDetails){
   const d=actor.deployment;
-  actor.glider.scale.set(Math.max(.028,d*ease(.15,.83,d)),.09+.91*ease(.16,.65,d),Math.max(.044,d*ease(.50,.94,d)));
+  // Nest the gathered sail against the bedroll while the bar is aft.
+  // Clear the hat vertically before the chord opens over the pilot.
+  const lift=ease(.34,.68,d);
+  actor.glider.scale.set(Math.max(.028,d*ease(.15,.83,d)),.068+.932*lift,Math.max(.044,d*ease(.54,.94,d)));
   actor.glider.position.z=-.30-.17*(1-ease(.72,1,d));
   actor.glider.visible=gear===0&&d>.15;
  }

@@ -36,7 +36,24 @@ export function installFlightVisual(actor){
     }
     links.push(link);
    }
-   actor.bridles.push({frame,a,links,pose:frame.quaternion.clone(),scale:-1,stretch:1});
+   const ribbons=[];
+   for(const sign of [-1,1]){
+    const start=regions['silk'+sign],end=regions['endSilk'+sign];
+    if(start===undefined)continue;
+    // A folded strip has two sides with the same row order. Retain
+    // the fork and the taper when computing the transported frame.
+    const columns=frame.name.endsWith('-far')?3:7,count=(end-start)/2;
+    const rows=[],centre=start+(columns>>1);
+    for(let i=0;i<count;i+=columns){
+     const k=centre+i;
+     rows.push({index:start+i,restZ:a.getZ(k),length:i?Math.hypot(a.getZ(k)-a.getZ(k-columns),a.getY(k)-a.getY(k-columns)):0,
+      width:Math.hypot(a.getX(k+1)-a.getX(k),a.getY(k+1)-a.getY(k))/(columns===3?1:.77)});
+    }
+    const normal=g.attributes.normal.setUsage(DynamicDrawUsage);
+    ribbons.push({sign,rows,count,columns,normal,rootX:a.getX(centre),rootY:a.getY(centre),
+     range:{start:start*3,count:6*count}});
+   }
+   actor.bridles.push({frame,a,links,ribbons,pose:frame.quaternion.clone(),scale:-1,stretch:1});
   }
  }
  if(actor.paraglider?.getObjectByName('Canopywing-silk')){
@@ -120,9 +137,28 @@ export function attachTrailwing(actor){
  for(const band of actor.bridles){
   const {frame,a,links,pose}=band;
   if(!frame.visible)continue;
-  if(band.stretch===chest.scale.y&&Math.abs(band.scale-actor.deployment)<1e-6&&1-Math.abs(pose.dot(chest.quaternion))<1e-11)continue;
+  const stream=band.ribbons.length&&band.motionTime!==actor.silkTime;
+  if(actor.deployment>=.54&&!stream&&band.stretch===chest.scale.y&&Math.abs(band.scale-actor.deployment)<1e-6&&1-Math.abs(pose.dot(chest.quaternion))<1e-11)continue;
   pose.copy(chest.quaternion);band.scale=actor.deployment;band.stretch=chest.scale.y;
+  // The spar closes against the moving bedroll after the chord collapses.
+  // Derive the socket from the same chest transform as the two leather ties.
+  const pocket=clamp((.54-actor.deployment)/.18,0,1);
+  if(pocket>0){
+   const seat=links[0].anchor.set(0,.29*chest.scale.y,-.371).applyQuaternion(chest.quaternion).add(chest.position);
+   wing.position.z+=(seat.z-.006-wing.position.z)*pocket*pocket*(3-2*pocket);
+  }
   a.clearUpdateRanges();
+  if(band.ribbons.length){
+   const normal=band.ribbons[0].normal;
+   normal.clearUpdateRanges();
+   for(const ribbon of band.ribbons){
+    if(stream)streamSilk(ribbon,a,actor);
+    a.updateRanges.push(ribbon.range);
+    normal.updateRanges.push(ribbon.range);
+   }
+   band.motionTime=actor.silkTime;
+   if(stream)normal.needsUpdate=true;
+  }
   for(const {sign,vertices,anchor,ranges} of links){
    anchor.set(sign*.13,.29*chest.scale.y,-.371).applyQuaternion(chest.quaternion).add(chest.position).sub(wing.position).divide(wing.scale);
    anchor.x-=sign*.127;anchor.y+=.08;anchor.z+=.006;
@@ -134,6 +170,36 @@ export function attachTrailwing(actor){
   a.needsUpdate=true;
  }
 }
+// A fixed length centreline keeps the woven bands from stretching.
+// Turn lag biases the wake. Phase travels from each pinned tip to its fork.
+function streamSilk(r,a,actor){
+ const {sign,columns,count,rows,normal}=r,flight=actor.flightMotion;
+ const air=actor.silkAir||0,t=actor.silkTime||0;
+ let x=r.rootX,y=r.rootY,z=rows[0].restZ;
+ for(let j=0;j<rows.length;j++){
+  const row=rows[j],u=(rows[0].restZ-row.restZ)/.95;
+  const phase=t*11.8-10*u+sign*.89;
+  const pull=actor.silkQuiet?0:air;
+  const yaw=-sign*.13+pull*u*(.26*flight.turnRate+.08*Math.sin(phase*.67));
+  const pitch=-1.23+air*1.03+pull*(.12+.23*u)*Math.sin(phase);
+  const twist=sign*.51+pull*(.44*Math.sin(phase-.68)+flight.bank*.42);
+  const sy=Math.sin(yaw),cy=Math.cos(yaw),sp=Math.sin(pitch),cp=Math.cos(pitch);
+  const st=Math.sin(twist),ct=Math.cos(twist);
+  const dx=sy*cp,dy=sp,dz=-cy*cp;
+  x+=row.length*dx;y+=row.length*dy;z+=row.length*dz;
+  const bx=cy*ct-sy*sp*st,by=cp*st,bz=sy*ct+cy*sp*st;
+  const nx=by*dz-bz*dy,ny=bz*dx-bx*dz,nz=bx*dy-by*dx;
+  for(let i=0;i<columns;i++){
+   const w=columns===3?i-1:weave[i],d=row.width*w;
+   const fork=j===rows.length-1?.15*Math.abs(w)*Math.hypot(1,.14):0;
+   const k=row.index+i;
+   const px=x+bx*d+dx*fork,py=y+by*d+dy*fork,pz=z+bz*d+dz*fork;
+   a.setXYZ(k,px,py,pz);a.setXYZ(k+count,px,py,pz);
+   normal.setXYZ(k,nx,ny,nz);normal.setXYZ(k+count,-nx,-ny,-nz);
+  }
+ }
+}
+const weave=[-1,-.84,-.77,0,.77,.84,1];
 function fold(surface){
  if(!surface.changed)return;
  const {position,normal}=surface.mesh.geometry.attributes;
@@ -175,7 +241,8 @@ export function updateFlightVisual(actor,input,dt){
 
  if(actor.propBlur){actor.propBlur.visible=s.active&&input.gear===2&&s.propSpeed>20&&!input.reducedMotion;actor.propBlur.material.opacity=clamp((s.propSpeed-20)/70,0,1)*.18;}
  if(actor.wingDetails||actor.canopyRig){
-  const far=!!actor.partySuit?.low.visible;
+  const far=input.gear===0&&actor.partySuit?.wingFar!==undefined?
+   actor.partySuit.wingFar:!!actor.partySuit?.low.visible;
   if(far!==actor.distantWing){
    if(actor.canopyRig)for(const part of actor.canopyRig.parts)part.visible=part.name.endsWith('-far')===far;
    if(actor.wingDetails)for(const part of actor.wingDetails)part.visible=part.name.endsWith('-far')===far;
@@ -185,13 +252,19 @@ export function updateFlightVisual(actor,input,dt){
  // No vertex work for walking players. Flutter uses a small, actor-owned geometry set.
  actor.flightTick+=Math.max(0,Math.min(.08,dt||0));
  if(!s.active){
+  if(actor.silkAir>0){actor.silkAir=Math.max(0,actor.silkAir-6*dt);actor.silkTime=s.time;}
   if(actor.flightDeformed)for(const surface of actor.flightSurfaces)fold(surface);
   actor.flightDeformed=false;return s;
  }
- const interval=actor.partySuit?.low.visible?1/15:1/30;
+ const interval=actor.distantWing?1/15:1/30;
  if(actor.flightTick<interval&&!input.teleported&&actor.lastWing===s.gear)return s;
  actor.lastWing=s.gear;actor.flightTick%=interval;
  const air=clamp((input.speed||0)/18,0,1.4),flutter=input.reducedMotion?0:(.005+.012*clamp(input.wind||0,0,1))*air;
+ if(s.gear===0){
+  actor.silkQuiet=!!input.reducedMotion;
+  actor.silkAir=Math.min(1,air*(.88+.12*clamp(input.wind||0,0,1)));
+  actor.silkTime=s.time;
+ }
  for(const surface of actor.flightSurfaces){
   const {mesh,kind,rest,fromWing,point,wave,originalNormals}=surface;
   const {position,normal}=mesh.geometry.attributes;
