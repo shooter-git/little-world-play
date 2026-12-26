@@ -13,13 +13,55 @@ const setText=(node,value)=>{if(node&&node.textContent!==value)node.textContent=
 const group=(...items)=>'<div class="panel-actions">'+items.join('')+'</div>';
 const setting=(d,key,title,labels=['Closed','Low','Balanced','Open','High'],hint=null)=>`<fieldset class="departure-setting"><legend>${esc(title)}</legend>${hint?`<p class="departure-setting-hint" data-lift-check="${key}" data-ready="${hint.ok}">${esc(hint.text)}</p>`:''}${group(...labels.map((l,i)=>button('set:'+key+'='+i,l,d.bench[key]===i)))}</fieldset>`;
 export function departureJournal(sim,id){const d=sim.departure;if(!d.begun&&!d.flags.length)return `<section class="chapter journal-current"><span class="eyebrow">Chapter 2 complete</span><h3>Another dawn</h3><p>Water, wind and stone have led you to a light on Aster. Your next journey begins with a way to reach it.</p><div class="chapter-actions">${button('begin','Begin Chapter Three')}<button data-milestone="rowans-trail">Remember the journey</button></div></section>`;const lead=departureLead(sim),o=departureObjective(d,id);return `<section class="chapter journal-current"><span class="eyebrow">${lead.complete?'Part One complete':'Your current trail · Chapter 3'}</span><h3>${esc(o.title)}</h3><p>${esc(o.text)}</p><div class="chapter-actions">${button('journal','Read the flight journal')}${o.target?`<button data-secret="${o.target}">Set waypoint ↗</button>`:''}</div>${!d?.begun?button('begin','Begin the next journey'):''}</section>`;}
-const recordArt=['journey-yard','wayfarer-cabin','condenser-load','ridge-station','trailjet','breathing-mantle','aster-shore'];
+// Only earned records receive an image URL. Each large print is independent
+// of the thumbnails so opening the log does not preload a chapter of art.
+const flightArt=[
+ ['journey-yard','The hoist rails and workbench beneath the yard’s red flags'],
+ ['wayfarer-cabin','Wayfarer with a blue sight glass, paired red boosters and brass landing legs'],
+ ['condenser-load','Two pale floats strapped to a green condenser on brass runners'],
+ ['ridge-station','The ridge counterweight and two collectors beneath green flags'],
+ ['trailjet','Copper thrust units hinged to either side of the leather Trailjet'],
+ ['breathing-mantle','The breathing mantle’s reserve bottle, pressure dial and mask'],
+ ['aster-shore','An empty brass socket beside the turquoise seam of the stone arch']
+];
+const shoreArt={
+ 'shore-rim':'Blue crystals on a sandstone ridge under a thin band of sky',
+ 'tidal-cleft':'Two high water marks on the walls of the narrow cleft',
+ 'quiet-receiver':'Two brass arms beneath the receiver’s stone hood',
+ 'clear-horizon':'A blue and green Aven above the water'
+};
+function leaf(key,title,art,alt,text,question){
+ const src='./assets/'+art;
+ return `<details class="log-leaf" data-leaf="${key}">
+  <summary><img src="${src}-leaf.webp" width="48" height="48" loading="lazy" alt=""><span>${esc(title)}</span></summary>
+  <div class="log-sheet"><img src="${src}-record.webp" width="576" height="576" alt="${esc(alt)}" loading="lazy" decoding="async">
+   <div><p>${esc(text)}</p><p>${esc(question)}</p></div>
+  </div>
+ </details>`;
+}
+function flightLog(d,id,f,objective,message){
+ const work=d.records.map(i=>{
+  const {title,investigation}=DEPARTURE_STORY[i];
+  return leaf(i,title,...flightArt[i],investigation.earned,investigation.unknown);
+ });
+ const field=(d.observations.asterField||[]).map(key=>{
+  const item=ASTER_FIELDWORK.find(q=>q.id===key);
+  return leaf(item.id,item.name,item.id,shoreArt[item.id],item.text,item.conclusion);
+ });
+ const group=(name,items)=>items.length?`<section class="log-section"><h4>${name}</h4>${items.join('')}</section>`:'';
+ const links=(objective.target?`<button data-secret="${esc(objective.target)}">Find the next work site ↗</button>`:'')+
+  (f?.world==='little-world'?`<button data-secret="craft:${esc(id)}">Find Wayfarer ↗</button>`:'');
+ return `<section class="log-heading"><h3>${esc(objective.title)}</h3><p role="status">${esc(message||objective.text)}</p>
+  ${links?`<div class="chapter-actions">${links}</div>`:''}</section>`+
+  group('Flight notes',work)+group('On Aster',field)+
+  '<button class="primary" data-do="resume">Back to exploring</button>';
+}
 const trace=(title,beats)=>`<figure class="departure-trace"><figcaption>${esc(title)}</figcaption><div class="departure-beats" aria-label="Marks at ${beats.join(', ')}">${Array.from({length:11},(_,i)=>`<span class="${beats.includes(i)?'beat':''}" aria-hidden="true">${beats.includes(i)?'│':'·'}</span>`).join('')}</div></figure>`;
 export function departurePanel(sim,id,site='departure-yard',message=''){return '<div class="departure-panel">'+departureContent(sim,id,site,message)+'</div>';}
 function departureContent(sim,id,site,message){
  const d=sim.departure,c=departureCrew(sim,id),f=departureCraft(sim,id),has=k=>d.flags.includes(k),act=departureAct(d),a=DEPARTURE_STORY[act];
  const objective=departureObjective(d,id);if(site==='departure-yard'&&!has('yard')){if(!message)message='Start the lift test once, then adjust the settings while it runs.';if(c?.working==='lift'&&message==='Adjustment set. Run the load and watch what changes.')message='Adjustment set. The test is still running; watch its response.';}if(site==='departure-yard'&&has('yard')&&c?.working==='lift'&&!d.observations.crownMounted)message='The lift held steady. The yard is ready; the recorder has power again.';let content=`<p class="instrument-feedback" role="status">${esc(message||objective.text)}</p>`;
- if(site==='journal')return content+(f?.world==='little-world'?`<div class="chapter-actions"><button data-secret="craft:${esc(id)}">Find Wayfarer ↗</button></div>`:'')+`<h3>${esc(objective.title)}</h3>${objective.target?`<div class="chapter-actions"><button data-secret="${objective.target}">Find the next work site ↗</button></div>`:''}`+(d.observations.asterField||[]).map(key=>{const item=ASTER_FIELDWORK.find(q=>q.id===key);return `<details class="journal-folder"><summary>${esc(item.name)}</summary><div class="journal-folder-body"><p>${esc(item.text)}</p><p>${esc(item.conclusion)}</p></div></details>`;}).join('')+d.records.map(i=>`<details class="journal-folder"><summary>${esc(DEPARTURE_STORY[i].title)}</summary><div class="journal-folder-body"><img class="departure-record-art" src="./assets/${recordArt[i]}-record.png" alt="" loading="lazy"><p>${esc(DEPARTURE_STORY[i].investigation.earned)}</p><p>${esc(DEPARTURE_STORY[i].investigation.unknown)}</p></div></details>`).join('')+'<button class="primary" data-do="resume">Back to exploring</button>';
+ if(site==='journal')return flightLog(d,id,f,objective,message);
  if(c?.active&&f){const e=environment(f.position),status=excursionStatus(f);return content+`<canvas class="departure-course-chart" width="640" height="330" role="img" aria-label="Course and velocity chart"></canvas><div class="route-key"><span>Bearing</span><span>Motion over 4 seconds</span></div><p class="departure-chart-reading"></p><p>On the dial, gold points toward the bearing and blue shows drift. A ring means there’s no turn to make.</p><div class="departure-test-status">${flightTestStatus(d,id).map(([text,done])=>`<p>${done?'✓':'○'} ${esc(text)}</p>`).join('')}</div>`+`<p class="departure-flight-readings">${esc(e.body.name)} · ${esc(f.mode)} · Height above ground ${Math.max(0,e.clearance).toFixed(0)} m · Speed ${length(f.velocity).toFixed(1)}</p><p class="flight-reserves">${flightReserves(f)}</p>${group(...(f.mode==='landed'?[button('flight:launch','Launch')]:[]),...(f.mode==='flight'?[button('flight:abort','Recover in the sealed cabin'),...(f.stage==='attached'?[button('flight:separate','Release recoverable drive stage')]:[])]:[]))}${!has('course')&&[3,4].includes(c.flightTest)?group(button('bearing:test','Face the next receiving area'))+'<p>Direct aim can point below the horizon. Match the pitch on the dial before applying thrust.</p>':''}${has('course')&&f.mode!=='excursion'?group(button('bearing:aster','Face Aster approach'),button('bearing:little-world','Face the way home')):''}${f.mode!=='excursion'?group(button('assist',c.assist?'Stabilisation on':'Enable stabilisation',c.assist),...((c.flightTest>=5||has('course'))?[button('listen:reference','Send reference, then listen'),button('listen:changed','Change interval, then listen')]:[])):''}${c.reference?trace('Reference · received return',[0,2,5,8]):''}${c.changed?trace('Changed interval · received return',[0,3,5,9]):''}${f.mode==='pod'?button('flight:return-to-berth','Finish recovery at the safe berth'):''}${f.mode==='landed'&&(f.world==='aster'||has('pack-rig'))?group(button('flight:leave-cabin',f.world==='aster'?'Begin sealed excursion':'Test Trailjet outside the cabin')):''}${f.mode==='landed'&&f.world==='little-world'?button('leave','Step onto Aven'):''}${f.mode==='excursion'?group(button('flight:jump','Jump'),button('flight:fold-pack',f.packFolded?'Unfold Trailjet':'Fold Trailjet'),button('marker','Place return marker'),button('inspect-shore','Examine the worked shore'),button('flight:board',status.canBoard?'Board the cabin':'Return beside the cabin to board')):''}${f.mode==='excursion'&&f.world==='aster'?group(...ASTER_FIELDWORK.filter(q=>Math.hypot(...asterFieldTarget(q).map((x,i)=>(x-e.up[i])*140))<6).map(q=>button('field:'+q.id,q.name))):''}${f.mode==='excursion'&&f.world==='little-world'?'<p>At the yard, pass through the narrow wooden frame with Trailjet folded. Walk and jump, unfold for a short powered lift, brake, then fold and settle back onto the ground.</p>':''}<p>${f.mode==='excursion'?'Walk with the stick. Unfold Trailjet for thrust; brake to settle your motion. Your air and pack power are separate. Return beside the cabin to board and recharge.':'The drive control provides thrust. Steer with the stick. Brake to reduce motion. A quiet coast makes the recorder useful. High recovery keeps the cabin sealed.'}</p><button class="primary" data-do="resume">Return to the controls</button>`;}
  if(site==='departure-ship')content+=`<h3>Wayfarer</h3><p>The craft keeps your last landing position. Board when you are ready.</p>${button('board','Climb into Wayfarer')}`;
  if(site==='departure-yard'){

@@ -484,7 +484,7 @@ dialog.explorer-dialog.compact header img{height:42px;width:42px}
 #panel[data-panel=journal] #panel-content .trail-entry summary::after{grid-row:1/3;grid-column:2}
 #panel[data-panel=journal] #panel-content .trail-entry button{max-width:100%}
 
-#panel :is(.survey-plate,.departure-record-art){
+#panel .survey-plate{
  width:min(100%,340px);height:auto;aspect-ratio:1;display:block;object-fit:contain;
  margin:18px auto;border:4px solid #f5e2bd;outline:1px solid #aa7b3d;box-shadow:0 6px 20px #02182169;border-radius:3px
 }
@@ -521,3 +521,50 @@ dialog.explorer-dialog.compact header img{height:42px;width:42px}
 
 /* The recovery dialog already announces the loss of connection. */
 #hud:has(#waiting:not([hidden])) :is(.journey-status,.touch-controls,.desktop-controls){display:none}
+
+/* Bind each entry to its sketch. Lift the page away from the dark cover
+   only while it is open, and keep its width stable as the image arrives. */
+#panel .log-heading{padding:2px 0 0 15px;border-left:3px solid var(--brass);display:grid;gap:9px}
+#panel .log-heading :is(p,h3,.chapter-actions){margin:0}
+#panel .log-heading h3{color:var(--honey);font:400 1.45rem/1.15 var(--display)}
+#panel .log-heading .chapter-actions{margin-top:5px}
+#panel .log-section{min-width:0;container-type:inline-size}
+#panel .log-section h4{display:flex;align-items:center;gap:14px;color:#ffdfa0;font:400 1.38rem/1.2 var(--display);margin:4px 0 13px}
+#panel .log-section h4:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,#e8bd6d85,transparent)}
+#panel .log-leaf{overflow:hidden;min-width:0;border:1px solid #e3c88645;border-radius:12px;background:#041b244d}
+#panel .log-leaf+.log-leaf{margin-top:9px}
+#panel .log-leaf summary{display:flex;min-height:60px;align-items:center;list-style:none;gap:13px;padding:9px 16px 9px 10px;
+ cursor:pointer;touch-action:manipulation;line-height:1.32;color:#fff3d7;font-weight:600}
+#panel .log-leaf summary::-webkit-details-marker{display:none}
+#panel .log-leaf summary:focus-visible{outline-offset:-4px;border-radius:11px}
+#panel .log-leaf summary:after{content:"";width:8px;height:8px;margin-left:auto;flex:none;border:solid #f2c879;border-width:0 2px 2px 0;transform:rotate(-45deg)}
+#panel .log-leaf summary img{border-radius:7px;border:1px solid #daae64;flex:none}
+#panel .log-leaf[open]{border-color:#e3b56b}
+#panel .log-leaf[open] summary{background:#215350;padding-block:12px}
+#panel .log-leaf[open] summary:after{transform:rotate(45deg)}
+#panel .log-sheet{display:grid;align-items:center;gap:14px;background:#ffe9c7;color:#292420;padding:15px}
+#panel .log-sheet img{width:min(100%,270px);height:auto;aspect-ratio:1;justify-self:center;border-radius:3px;
+ mask-image:linear-gradient(to right,transparent,#000 4%,#000 96%,transparent),linear-gradient(transparent,#000 5%,#000 95%,transparent);mask-composite:intersect}
+#panel .log-sheet p{margin:0;color:#382918;line-height:1.5}
+#panel .log-sheet p+p{margin-top:14px;padding-top:12px;border-top:1px solid #a16a3280;font:italic 1.15rem/1.33 var(--display);color:#14504b}
+@container (min-width:490px){
+ #panel .log-sheet{grid-template-columns:44% 1fr;gap:19px;padding:20px 22px 20px 8px}
+}
+@container (max-width:300px){
+ #panel .log-leaf summary{gap:10px;padding-right:12px}
+ #panel .log-leaf summary img{width:40px;height:40px}
+ #panel .log-sheet img{max-width:170px}
+}
+
+@media(max-height:460px) and (orientation:landscape){
+ #panel .log-sheet{grid-template-columns:29% 1fr;padding:8px 15px;gap:14px}
+ #panel .log-sheet img{width:min(100%,39dvh)}
+ #panel .log-sheet p+p{margin-top:8px;padding-top:7px}
+ #panel .log-leaf summary img{width:36px;height:36px}
+ #panel .log-leaf[open] summary{padding-block:7px;min-height:50px}
+}
+@media(max-height:620px) and (orientation:portrait){
+ #panel .log-sheet img{max-width:128px}
+ #panel .log-sheet{padding:10px 13px;gap:9px}
+ #panel .log-leaf[open] summary{padding-block:7px}
+}

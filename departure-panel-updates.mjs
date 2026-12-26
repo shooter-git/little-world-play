@@ -6,7 +6,7 @@ export function departurePanelKey(sim,id){
 
 // Keep controls alive across receipts/snapshots; never move them under a held tap.
 const identity=node=>node.nodeType===1
-  ? [node.tagName,...['data-departure','data-do','data-secret','data-milestone'].map(a=>node.getAttribute(a)||'')].join(':')
+  ? [node.tagName,...['data-departure','data-do','data-secret','data-milestone','data-leaf'].map(a=>node.getAttribute(a)||'')].join(':')
   : String(node.nodeType);
 function reconcile(parent,next){
   let cursor=parent.firstChild;
@@ -18,7 +18,12 @@ function reconcile(parent,next){
       else{node=incoming.cloneNode(true);parent.insertBefore(node,cursor);cursor=node.nextSibling;continue;}
     }
     if(node.nodeType===1){
-      for(const attr of [...node.attributes])if(!incoming.hasAttribute(attr.name))node.removeAttribute(attr.name);
+      for(const attr of [...node.attributes])if(!incoming.hasAttribute(attr.name)){
+        // Open state belongs to the reader. An arriving co-op observation
+        // must not collapse or reassign a leaf already being read.
+        if(attr.name==='open'&&node.hasAttribute('data-leaf'))continue;
+        node.removeAttribute(attr.name);
+      }
       for(const attr of [...incoming.attributes])if(node.getAttribute(attr.name)!==attr.value)node.setAttribute(attr.name,attr.value);
       reconcile(node,incoming);
     }else if(node.nodeValue!==incoming.nodeValue)node.nodeValue=incoming.nodeValue;
@@ -32,13 +37,26 @@ export function createDeparturePanelUpdates(root,isCurrent){
     if(held.size||!pending)return;
     const update=pending;pending=null;if(!isCurrent())return;
     const template=root.ownerDocument.createElement('template');template.innerHTML=update.html;
+    const reader=root.querySelector('details[data-leaf][open]:focus-within')||
+      [...root.querySelectorAll('details[data-leaf][open]')].find(n=>n.getBoundingClientRect().bottom>root.getBoundingClientRect().top);
+    const top=reader?.getBoundingClientRect().top;
     reconcile(root,template.content);update.applied?.();
+    if(reader?.isConnected)root.scrollTop+=reader.getBoundingClientRect().top-top;
   }
   function down(e){if(isCurrent()){clearTimeout(timer);held.add(e.pointerId);}}
   // Allow pointerup to dispatch its click before reconciling queued markup.
   function end(e){held.delete(e.pointerId);clearTimeout(timer);timer=setTimeout(flush,0);}
   function cancel(){held.clear();clearTimeout(timer);timer=setTimeout(flush,0);}
+  // Opening a page at the foot of the scroll area should reveal its
+  // contents. Keep the title visible when the page is taller than the panel.
+  function reveal(event){
+    const leaf=event.target;
+    if(!isCurrent()||!leaf.open||!leaf.hasAttribute('data-leaf'))return;
+    const page=leaf.getBoundingClientRect(),port=root.getBoundingClientRect();
+    if(page.bottom>port.bottom-10||page.top<port.top)root.scrollTop+=page.top-port.top-10;
+  }
+  root.addEventListener('toggle',reveal,true);
   root.addEventListener('pointerdown',down,true);
   view.addEventListener('pointerup',end,true);view.addEventListener('pointercancel',end,true);view.addEventListener('blur',cancel);
-  return {update(html,applied){pending={html,applied};flush();},reset(){pending=null;held.clear();clearTimeout(timer);},dispose(){pending=null;held.clear();clearTimeout(timer);root.removeEventListener('pointerdown',down,true);view.removeEventListener('pointerup',end,true);view.removeEventListener('pointercancel',end,true);view.removeEventListener('blur',cancel);}};
+  return {update(html,applied){pending={html,applied};flush();},reset(){pending=null;held.clear();clearTimeout(timer);},dispose(){pending=null;held.clear();clearTimeout(timer);root.removeEventListener('toggle',reveal,true);root.removeEventListener('pointerdown',down,true);view.removeEventListener('pointerup',end,true);view.removeEventListener('pointercancel',end,true);view.removeEventListener('blur',cancel);}};
 }
