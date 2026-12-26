@@ -1,5 +1,5 @@
 const catalog={
-  "version": "005a3b99896da2a8",
+  "version": "575d129ecda68d8d",
   "paths": [
     "achievement-audio.mjs",
     "actor-art.mjs",
@@ -390,6 +390,7 @@ const catalog={
     "brine-art.mjs",
     "brine.mjs",
     "burl.mjs",
+    "cabin-framing.mjs",
     "camera-controls.mjs",
     "camp-menu.mjs",
     "campsite-ui.mjs",

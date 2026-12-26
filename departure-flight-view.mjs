@@ -1,3 +1,4 @@
+import {cabinFraming} from './cabin-framing.mjs';
 import {plateShell} from './shipwright.mjs';
 import {lightDrive,burn} from './departure-fleet.mjs';
 import {dressCast} from './expedition-cast.mjs';
@@ -152,6 +153,7 @@ export async function createFlightView(canvas,world,options={}){
   for(const [id,c]of Object.entries(sim.departure.crew)){if(!c.marker)continue;let marker=markers.get(id);if(!marker){marker=assets.get('route-marker').clone(true);scene.add(marker);markers.set(id,marker);}marker.visible=local.world==='aster';marker.position.fromArray(c.marker);marker.quaternion.setFromUnitVectors(Y,V(environment(c.marker).up));}
   avenScene?.update(sim,{position:local.position,flightScene:true},sim.time);
   const walking=local.mode==='excursion';
+  frameCabin.update(!walking);
   localViewer.walking.value=walking?1:0;
   // Radial ascent and descent must never put the look vector parallel to camera up.
   // Hold the last course until there is a meaningful horizontal bearing again.
@@ -165,10 +167,11 @@ export async function createFlightView(canvas,world,options={}){
    }
   }
   lastCourse=fwd.toArray();
-  if(!opts.follow)fwd.applyAxisAngle(up,Number.isFinite(opts.yaw)?opts.yaw:0);const distance=Math.max(walking?7:15,Math.min(32,Number.isFinite(opts.distance)?opts.distance:walking?7:16)),pitch=Math.max(.08,Math.min(1.25,Number.isFinite(opts.pitch)?opts.pitch:.32)),desired=centre.clone().addScaledVector(fwd,-distance*Math.cos(pitch)).addScaledVector(up,distance*Math.sin(pitch));target.copy(centre).addScaledVector(up,walking?.5:0);const camEnv=environment(desired.toArray());if(camEnv.clearance<2)desired.addScaledVector(V(camEnv.up),2-camEnv.clearance);
+  if(!opts.follow)fwd.applyAxisAngle(up,Number.isFinite(opts.yaw)?opts.yaw:0);const distance=Math.max(walking?7:17,Math.min(32,Number.isFinite(opts.distance)?opts.distance:walking?7:16)),pitch=Math.max(.08,Math.min(1.25,Number.isFinite(opts.pitch)?opts.pitch:.32)),desired=centre.clone().addScaledVector(fwd,-distance*Math.cos(pitch)).addScaledVector(up,distance*Math.sin(pitch));target.copy(centre).addScaledVector(up,walking?.5:0);const camEnv=environment(desired.toArray());if(camEnv.clearance<2)desired.addScaledVector(V(camEnv.up),2-camEnv.clearance);
   if(first||camera.position.distanceTo(desired)>65){camera.position.copy(desired);first=false;}else camera.position.lerp(desired,1-Math.exp(-dt*7));camera.up.copy(up);camera.lookAt(target);lastForward=fwd.toArray();sky.update(camera,e);surface?.update(camera);sea?.update(camera);renderer.render(scene,camera);
  }
- function resize(){const r=canvas.getBoundingClientRect();const ratio=graphicsPixelRatio(quality.profile,devicePixelRatio,r.width,r.height);if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);renderer.setSize(Math.max(1,r.width),Math.max(1,r.height),false);camera.aspect=Math.max(1,r.width)/Math.max(1,r.height);camera.updateProjectionMatrix();}
+ const frameCabin=cabinFraming(camera);
+ function resize(){const r=canvas.getBoundingClientRect();const ratio=graphicsPixelRatio(quality.profile,devicePixelRatio,r.width,r.height);if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);renderer.setSize(Math.max(1,r.width),Math.max(1,r.height),false);frameCabin.resize(r.width,r.height);camera.aspect=Math.max(1,r.width)/Math.max(1,r.height);camera.updateProjectionMatrix();}
  function dispose(){if(disposed)return;disposed=true;porters.dispose();stopTracking();actorMap?.dispose();sky.dome.material.uniforms.skyMap.value.dispose();avenScene?.dispose();disposeTree(scene);for(const a of assets.values())disposeTree(a);terrainMap.dispose();renderer.dispose();}
  resize();return {update,resize,dispose,getForward:()=>lastForward,getCameraState:()=>({position:camera.position.toArray(),target:target.toArray(),forward:lastForward}),stats:()=>({memory:{...renderer.info.memory},drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,world:terrainBody,vehicles:vehicles.size,quality:quality.status(),programs:renderer.info.programs.length}),sampleQuality:quality.sample,resetQuality:quality.reset,getQuality:quality.status,setQuality:quality.setMode,getOrbitYaw:()=>0};
 }

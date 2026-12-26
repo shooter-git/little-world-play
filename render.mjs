@@ -1,3 +1,4 @@
+import {cabinFraming} from './cabin-framing.mjs';
 import {fitInstrument,readInstrument} from './azimuth.mjs';
 import {fitSun,readSun} from './dawnwell.mjs';
 import {fitOrrery} from './solstice.mjs';
@@ -402,7 +403,8 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
    foam=wet;scene.add(...wet.list);
   }catch(e){console.warn('Water spray unavailable',e)}
  }
- function resize(){const r=canvas.getBoundingClientRect(),w=Math.max(1,r.width),h=Math.max(1,r.height);applyGraphicsProfile({renderer,scene,sun,groundCover},quality.profile,{dpr:window.devicePixelRatio||1,width:w,height:h});const size=renderer.getSize?.(new THREE.Vector2());if(!size||size.x!==w||size.y!==h)renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}resize();
+ const frameCabin=cabinFraming(camera);
+ function resize(){const r=canvas.getBoundingClientRect(),w=Math.max(1,r.width),h=Math.max(1,r.height);applyGraphicsProfile({renderer,scene,sun,groundCover},quality.profile,{dpr:window.devicePixelRatio||1,width:w,height:h});const size=renderer.getSize?.(new THREE.Vector2());if(!size||size.x!==w||size.y!==h)renderer.setSize(w,h,false);frameCabin.resize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}resize();
  // In this Three WebGL build the shadow pass and next colour pass
  // share a frame id. After the last shadow pass, advance once so both
  // instance buffers and skeletons upload before the unshadowed draw.
@@ -436,7 +438,8 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
    wingCameraOffset(camera.aspect,local.flight?.gear||0,distance):0;
   wingOffset+=(desiredOffset-wingOffset)*(1-Math.exp(-dt*(desiredOffset>wingOffset?6:3.5)));
   if(wingOffset<.0001)wingOffset=0;
-  const orbitRange=distance+(diving||work?0:wingOffset);
+  frameCabin.update(local.departureCabin&&!options.map,true);
+  const orbitRange=local.departureCabin?Math.max(17,distance):distance+(diving||work?0:wingOffset);
   const target=pos.clone().addScaledVector(up,diving?.58:1.03);if(['form','roll'].includes(work)){const site=departureSites(world)[0],b=tangentBasis(site.normal),w=sim.departure.workshop;target.copy(V(site.position)).addScaledVector(V(b.right),work==='form'?-5:w.cradle.x).addScaledVector(V(b.forward),work==='form'?0:-w.cradle.z).addScaledVector(V(site.normal),work==='form'?1.6:1.3);}if(diving&&target.length()>waterCeiling-.2)target.setLength(waterCeiling-.2);const orbitPitch=diving?diveOrbitPitch(pitch,target.length(),waterCeiling):pitch,wanted=target.clone().addScaledVector(forward,-orbitRange*Math.cos(orbitPitch)).addScaledVector(up,orbitRange*Math.sin(orbitPitch));
   const onFoot=local.mode==='walk'||local.mode==='run'||local.mode==='idle';
   const normalView=!work&&!options.map&&!diving&&!options.reducedMotion&&mapBlend<.01&&(onFoot||local.mode==='jump');
