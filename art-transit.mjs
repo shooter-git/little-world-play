@@ -25,7 +25,7 @@ export const ART_TRANSIT={
  "natural-kit.task": "27ac1af7374d5a70",
  "observatory-v1.task": "dc6c45167c9d2fc0",
  "ridge-station.task": "bd0ca0db6c84b6a0",
- "secrets-kit.task": "b1718f17fbbd7b66",
+ "secrets-kit.task": "fcb505dcac5e914e",
  "tidal-works.task": "ad1b945522b31539",
  "trailjet.task": "acc5e548b769be7c",
  "treasures.task": "50e7b53eefa9c093",

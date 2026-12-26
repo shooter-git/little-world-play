@@ -1,5 +1,5 @@
 const catalog={
-  "version": "79b31fb2d199bccc",
+  "version": "e701bcbc3792a8bd",
   "paths": [
     "achievement-audio.mjs",
     "actor-art.mjs",
@@ -226,7 +226,6 @@ const catalog={
     "assets/stream/17b25a3f88783238.task",
     "assets/stream/231acf5c140ee4c7.task",
     "assets/stream/23fc818a6f48ed8c.task",
-    "assets/stream/24d4b1fd07aa7884.task",
     "assets/stream/27ac1af7374d5a70.task",
     "assets/stream/29cb156e122d16ba.task",
     "assets/stream/2a0c5790b166df73.webp",
@@ -256,6 +255,7 @@ const catalog={
     "assets/stream/55d871c5894c8773.task",
     "assets/stream/5830787f97512eeb.task",
     "assets/stream/591dcb5c820f40fa.task",
+    "assets/stream/5995fc3349268a4c.task",
     "assets/stream/5c7e63d0802ea963.webp",
     "assets/stream/5db1dbcf11091235.task",
     "assets/stream/5fba06abb3ce26ce.task",
@@ -285,7 +285,6 @@ const catalog={
     "assets/stream/ac3e1b4d2a5d6ce1.task",
     "assets/stream/acc5e548b769be7c.task",
     "assets/stream/ad1b945522b31539.task",
-    "assets/stream/b1718f17fbbd7b66.task",
     "assets/stream/b1869363ef091138.webp",
     "assets/stream/b1bcb10ff2c5eba8.task",
     "assets/stream/b29de7f6ed365811.webp",
@@ -318,6 +317,7 @@ const catalog={
     "assets/stream/f69df4fc5140591a.webp",
     "assets/stream/f7947b6d076bca41.task",
     "assets/stream/fc49bfdd62ba70aa.task",
+    "assets/stream/fcb505dcac5e914e.task",
     "assets/suspended-nose.task",
     "assets/terrain-atlas.png",
     "assets/tidal-cleft-leaf.webp",

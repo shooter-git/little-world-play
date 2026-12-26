@@ -1,4 +1,4 @@
-import {lampAssembly,lampDetail,placeLamp} from './tide-lantern.mjs';
+import {lampAssembly,lampDetail,placeLamp,clipLamp} from './tide-lantern.mjs';
 import {celestialPosition,CHART_STARS} from './celestial-model.mjs';
 import {setShadowQuality} from './graphics-quality.mjs';
 import {createMarineMotion,stepMarineMotion} from './marine-behavior.mjs';
@@ -64,6 +64,7 @@ export function createSecretsScene(scene,kit,world,atlas,glowMap=null,paint=null
   for(const plant of group)if(plant.visible)mesh.setMatrixAt(n++,scratch.multiplyMatrices(plant.matrix,local));
   mesh.count=n;mesh.visible=n>0;if(n)mesh.instanceMatrix.needsUpdate=true;
  }
+ workshop?.update(time,quiet);
  const submerged=camera.position.length()<WORLD_RADIUS-.1&&mapBlend<.2;aster.position.fromArray(celestialPosition('aster',time));aster.visible=!submerged;for(const star of stars)star.visible=!submerged&&(day<.5||mapBlend>.5);
  for(const [id,player]of Object.entries(sim.players)){
   let item=lights.get(id);
@@ -80,10 +81,17 @@ export function createSecretsScene(scene,kit,world,atlas,glowMap=null,paint=null
   const normal=V(player.normal),basis=tangentBasis(player.normal,player.heading),hand=V(player.position).addScaledVector(V(basis.right),.48).addScaledVector(normal,-.1).addScaledVector(V(player.heading),.36);
   const actor=actors?.get(id),rolling=(actor?.rollRemaining||0)>0,lanternEnabled=!!player.lanternOn&&mapBlend<.2;
   const socket=actor?.rig?.sides[1]?.hand;
-  const stowed=actor?.brakeSeated||actor?.retrievingLamp;
+  // Keep the cage in the pack while the folding crossbar sweeps over
+  // the harness. The lamp still illuminates the player during the swap.
+  const folding=player.mode==='glide'
+   ? player.flight?.gear===0&&actor?.deployment<.955
+   : actor?.deployment>0&&actor.glider?.visible;
+  const stowed=folding||actor?.brakeSeated||actor?.retrievingLamp;
   const held=!stowed&&item.parts&&socket&&actor.rig.sides[1].knuckle&&player.mode!=='glide'&&player.mode!=='sail';
+  const clipped=player.mode==='glide'&&actor?.rig?.chest;
   const docked=player.mode==='sail'&&actor?.sunskate;
-  if(docked){
+  if(clipped)clipLamp(item.obj,clipped,hand);
+  else if(docked){
    docked.updateWorldMatrix(true,false);
    item.obj.matrix.makeScale(.65,.65,.65).setPosition(-.20,.79-.706*.65,.963).premultiply(docked.matrixWorld);
    hand.setFromMatrixPosition(item.obj.matrix);
@@ -91,7 +99,7 @@ export function createSecretsScene(scene,kit,world,atlas,glowMap=null,paint=null
   else if(socket&&player.mode!=='glide'){socket.updateWorldMatrix(true,false);socket.getWorldPosition(hand);hand.addScaledVector(normal,-.48);}
   // The hanging housing must not enter sloping seabed during a swim stroke.
   if(!held&&(player.diving||player.mode==='dive')){const hn=hand.clone().normalize(),floor=WORLD_RADIUS+sampleSurface(hn.toArray())+.16;if(hand.length()<floor)hand.copy(hn).multiplyScalar(floor);}
-  if(!held&&!docked)item.obj.matrix.copy(pose(player.normal,hand.toArray(),0,.65));
+  if(!held&&!docked&&!clipped)item.obj.matrix.copy(pose(player.normal,hand.toArray(),0,.65));
   lampDetail(item.parts,camera.position.distanceTo(hand),id===localId);
   item.obj.visible=lanternEnabled&&!rolling&&!stowed;
   item.obj.updateMatrixWorld(true);
