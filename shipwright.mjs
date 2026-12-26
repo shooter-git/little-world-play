@@ -8,7 +8,15 @@ const shells=new Set(['wayfarer-frame','wayfarer-drive','wayfarer-cabin',
  'tidal-works','ridge-station','route-marker','aster-shore','shore-receiver',
  'forming-jig','loaded-cradle','launch-marks','suspended-nose','condenser-load']);
 export function plateShell(root,name){
+ if(name==='drive-plume'){
+  root.traverse(p=>{if(p.userData.detail)p.visible=p.userData.detail==='near';});
+  return root;
+ }
  if(!shells.has(name))return root;
+ if(name.startsWith('wayfarer-')&&root.getObjectByName('voyager-'+name.slice(9))){
+  root.traverse(p=>{if(p.isMesh){p.visible=p.userData.detail!=='far';p.receiveShadow=true;}});
+  return root;
+ }
  const parts=[];
  root.updateWorldMatrix(true,true);
  root.traverse(p=>{

@@ -29,7 +29,11 @@ export const ART_TRANSIT={
  "tidal-works.task": "74a66a4305ee0afb",
  "trailjet.task": "acc5e548b769be7c",
  "treasures.task": "50e7b53eefa9c093",
- "wayfarer-cabin.task": "44db41b7a3ace703",
- "wayfarer-frame.task": "deabde9b4235bcca",
- "whisperfall-fit-v1.task": "8a8e6b4eb3f5c472"
+ "wayfarer-cabin.task": "0aee2d070afa7bdf",
+ "wayfarer-frame.task": "4807c725cb2ce4bd",
+ "whisperfall-fit-v1.task": "8a8e6b4eb3f5c472",
+ "wayfarer-drive.task": "0dbe4b0cf3b86ce0",
+ "wayfarer-hatch.task": "55d871c5894c8773",
+ "wayfarer-cooler.task": "b84417d4d35688eb",
+ "drive-plume.task": "39b993530837b72f"
 };

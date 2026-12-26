@@ -1,3 +1,4 @@
+import {WAYFARER} from './wayfarer-art.mjs';
 import {SUNSKATE} from './sunskate-art.mjs';
 import {SUNLEAF} from './sunleaf-art.mjs';
 import {TIDELIGHT} from './tidelight-art.mjs';
@@ -79,6 +80,26 @@ async function loadSculpt(loader,base,id,sheetId,hearthId){
   result.scene.userData.hearth=surface;
  }
  if(texture){
+  if(sheetId===WAYFARER.wash){
+   const wash=unpackPigment(texture,128);
+   wash.name='Wayfarer · burnished enamel';
+   result.scene.traverse(o=>{
+    if(!o.isMesh)return;
+    const m=o.material;
+    m.roughnessMap=wash;m.roughness=.88;
+    m.onBeforeCompile=s=>{
+     s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',`
+      float stroke=texture2D(roughnessMap,vRoughnessMapUv*vec2(4.,2.)).r;
+      float roughnessFactor=clamp(.41+.35*(stroke-.5),.22,.65);
+      diffuseColor.rgb*=.82+.36*stroke;
+     `).replace('#include <emissivemap_fragment>',`
+      float glow=smoothstep(.53,.89,diffuseColor.g)*smoothstep(.39,.75,diffuseColor.b);
+      totalEmissiveRadiance=diffuseColor.rgb*(.145+glow*.52);
+     `);
+    };
+   });
+   return result;
+  }
   if(sheetId===SUNSKATE.wash){
    result.scene.userData.wash=unpackPigment(texture,256);
    return result;
@@ -102,6 +123,8 @@ export function artLoader(loader){
   if(key&&typeof document!=='undefined'&&typeof DecompressionStream==='function'&&!onProgress){
    try{
     const base=url.slice(0,url.lastIndexOf('/')+1);
+    const vessel=WAYFARER[url.slice(url.lastIndexOf('/')+1)];
+    if(vessel)return await loadSculpt(loader,base,vessel,WAYFARER.wash);
     const garden=/\/(landmarks|crowns)\.task$/.exec(url);
     if(url.endsWith('/actor-kit.task')||url.endsWith('/horizons.task')){
     const cast=url.endsWith('/actor-kit.task');
