@@ -1,0 +1,122 @@
+import {lampAssembly,lampDetail,placeLamp} from './tide-lantern.mjs';
+import {BODY_BY_ID,celestialPosition,CHART_STARS} from './celestial-model.mjs';
+import {setShadowQuality} from './graphics-quality.mjs';
+import {createMarineMotion,stepMarineMotion} from './marine-behavior.mjs';
+import * as THREE from './vendor/three.module.min.js';
+import {WORLD_RADIUS,positionAt,offsetNormal,sampleSurface,tangentBasis,BIOMES} from './world-data.mjs';
+import {lanternProfile,secretState} from './secrets.mjs';
+import {sampleSunlight} from './environment.mjs';
+import {CONSTELLATIONS,ASTER} from './astronomy.mjs';
+const V=a=>new THREE.Vector3().fromArray(a);
+function pose(normal,position,yaw=0,size=1){const up=V(normal),forward=V(tangentBasis(normal).forward).applyAxisAngle(up,yaw),right=new THREE.Vector3().crossVectors(up,forward).normalize();return new THREE.Matrix4().makeBasis(right,up,forward).scale(new THREE.Vector3().setScalar(size)).setPosition(V(position));}
+export function createSecretsScene(scene,kit,world,atlas,glowMap=null,paint=null){
+ const workshop=lampAssembly(kit,paint),lanterns=new WeakMap();
+ atlas.colorSpace=THREE.SRGBColorSpace;const sway=new THREE.Matrix4(),clones=[],lights=new Map(),camps=new Map(),plants=[],fauna=[];
+ const prototype=kit.getObjectByName('echo-stone');if(!prototype)throw Error('Missing secrets asset kit');
+ const materials=new Set();kit.traverse(o=>{if(!o.isMesh||!o.material.name.startsWith('secrets-'))return;const m=o.material;if(materials.has(m))return;materials.add(m);if(m.name.includes('glow')||m.name.includes('amber')){m.emissive.set('#59dcca');m.emissiveIntensity=.45;}if(m.name.includes('limestone')||m.name.includes('reef')){const tile=m.name.includes('reef')?[.5,.5]:[0,.5];m.onBeforeCompile=shader=>{shader.uniforms.secretAtlas={value:atlas};shader.vertexShader='varying vec3 secretP;varying vec3 secretN;\n'+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nsecretP=position;secretN=normal;');shader.fragmentShader='uniform sampler2D secretAtlas;varying vec3 secretP;varying vec3 secretN;\n'+shader.fragmentShader;shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>\nvec3 w=pow(abs(normalize(secretN)),vec3(4.));w/=max(w.x+w.y+w.z,.001);vec2 tile=vec2(${tile[0]},${tile[1]});vec3 tex=texture2D(secretAtlas,tile+(.02+fract(secretP.yz*.17)*.96)*.5).rgb*w.x+texture2D(secretAtlas,tile+(.02+fract(secretP.xz*.17)*.96)*.5).rgb*w.y+texture2D(secretAtlas,tile+(.02+fract(secretP.xy*.17)*.96)*.5).rgb*w.z;diffuseColor.rgb=mix(diffuseColor.rgb,tex,.85);`);};m.customProgramCacheKey=()=>`secret-${tile.join('-')}`;}});
+ function model(name,normal,position,size=1,yaw=0){const source=kit.getObjectByName(name);if(!source)throw Error('Missing '+name);const obj=source.clone(true);obj.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});obj.matrix.copy(pose(normal,position,yaw,size));obj.matrixAutoUpdate=false;scene.add(obj);const entry={obj,position:V(position)};if(name==='tide-lantern'){entry.lamp=workshop?.attach(obj);lanterns.set(obj,entry);}clones.push(entry);return obj;}
+ for(const poi of world.pois.filter(p=>p.kind==='secret'&&['tideglass','shell'].includes(p.region)))for(let i=0;i<24;i++){const n=offsetNormal(poi.normal,Math.sin(i*2.399)*(5+i%6),Math.cos(i*2.399)*(5+i%6));if(poi.region!=='tideglass'&&sampleSurface(n)<.3)continue;const name=poi.region==='tideglass'||i%4===0?'luminous-mushroom':'grotto-fern';const point=positionAt(n);
+  plants.push({name,normal:n,yaw:i,size:.7+(i%3)*.25,position:V(point),base:pose(n,point,i,.7+(i%3)*.25),matrix:new THREE.Matrix4()});
+ }
+ // Keep the individual sway and the original authored submesh transforms.
+ const beds=[],scratch=new THREE.Matrix4();
+ for(const name of new Set(plants.map(p=>p.name))){
+  const group=plants.filter(p=>p.name===name),source=kit.getObjectByName(name);
+  source.updateWorldMatrix(true,true);
+  const inverse=source.matrixWorld.clone().invert();
+  source.traverse(o=>{
+   if(!o.isMesh)return;
+   const mesh=new THREE.InstancedMesh(o.geometry,o.material,group.length);
+   mesh.name=name;mesh.visible=false;mesh.receiveShadow=true;mesh.frustumCulled=false;
+   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+   scene.add(mesh);
+   beds.push({mesh,group,local:new THREE.Matrix4().multiplyMatrices(inverse,o.matrixWorld)});
+  });
+ }
+ // Swap one instanced bed per species after the compressed models are ready.
+ function plantBeds(catalog,ground,seat){
+  const installed=new Set();
+  for(const plant of plants){
+   plant.base.copy(seat(ground,plant.normal,plant.yaw,plant.size,catalog[plant.name][0].name));
+  }
+  for(let i=beds.length-1;i>=0;i--){
+   const {mesh,local}=beds[i],name=mesh.name;
+   if(installed.has(name)){
+    scene.remove(mesh);mesh.dispose();beds.splice(i,1);
+   }else{
+    installed.add(name);
+    local.identity();
+    const sample=catalog[name][1];
+    mesh.geometry=sample.geometry;mesh.material=sample.material;
+    mesh.boundingSphere=null;mesh.boundingBox=null;
+   }
+  }
+ }
+ const reef=world.pois.find(p=>p.id==='tideglass-secret');const chamber=model('waterfall-grotto',reef.normal,positionAt(reef.normal),.6);chamber.traverse(o=>{if(o.isMesh){const original=o.material;o.material=original.clone();o.material.color.set('#748d83');o.material.onBeforeCompile=original.onBeforeCompile;o.material.customProgramCacheKey=original.customProgramCacheKey;}});for(let i=0;i<7;i++){const obj=model(i===0?'reef-ray':'moon-jelly',reef.normal,reef.position,i===0?1:.65);fauna.push({obj,index:i});}
+ const aster=new THREE.Mesh(new THREE.SphereGeometry(BODY_BY_ID.aster.radius,24,16),new THREE.MeshStandardMaterial({color:'#3c9bbd',roughness:.55,emissive:'#072636',emissiveIntensity:.2,fog:false}));aster.position.fromArray(celestialPosition('aster',0));scene.add(aster);const stars=[];for(const s of CHART_STARS){const star=new THREE.Mesh(new THREE.SphereGeometry(s.radius,8,6),new THREE.MeshBasicMaterial({color:s.color,fog:false,transparent:true,opacity:1,toneMapped:false}));star.position.fromArray(celestialPosition(s.id,0));scene.add(star);stars.push(star);}
+ function update(sim,localId,camera,mapBlend,time,actors=null,graphics={},quiet=false){const p=sim.players[localId];if(!p)return;const pos=V(p.position),day=sampleSunlight(time,p.normal).daylight;for(const item of clones){item.obj.visible=mapBlend<.4&&item.position.distanceTo(pos)<(item.range||100);if(item.lamp&&!item.carried)lampDetail(item.lamp,camera.position.distanceTo(item.position),true);}
+ for(let i=0;i<plants.length;i++){
+  const plant=plants[i];
+  plant.visible=mapBlend<.4&&plant.position.distanceToSquared(pos)<34*34;
+  if(plant.visible)plant.matrix.copy(plant.base).multiply(sway.makeRotationZ(quiet?0:Math.sin(time*.8+i)*.025));
+ }
+ for(const {mesh,group,local} of beds){
+  let n=0;
+  for(const plant of group)if(plant.visible)mesh.setMatrixAt(n++,scratch.multiplyMatrices(plant.matrix,local));
+  mesh.count=n;mesh.visible=n>0;if(n)mesh.instanceMatrix.needsUpdate=true;
+ }
+ const submerged=camera.position.length()<WORLD_RADIUS-.1&&mapBlend<.2;aster.position.fromArray(celestialPosition('aster',time));aster.visible=!submerged;for(const star of stars)star.visible=!submerged&&(day<.5||mapBlend>.5);
+ for(const [id,player]of Object.entries(sim.players)){
+  let item=lights.get(id);
+  if(!item){
+   const obj=model('tide-lantern',player.normal,player.position,.65),light=new THREE.PointLight('#ffe0a1',0,20,2);
+   light.name=`Tide lantern light ${id}`;light.castShadow=id===localId;light.shadow.mapSize.set(512,512);light.shadow.bias=-.0001;light.shadow.normalBias=.02;light.shadow.radius=2;
+   const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:glowMap,color:'#ffd68c',transparent:true,opacity:0,depthWrite:false,depthTest:true,blending:THREE.AdditiveBlending,toneMapped:false}));halo.name='Tide lantern glow';halo.scale.setScalar(.7);const bounce=new THREE.PointLight('#ffe0a1',0,3.5,2);bounce.name='Lantern ground bounce';scene.add(light,halo,bounce);
+   const scope=model('folding-telescope',player.normal,player.position);item={obj,light,scope,halo,bounce,parts:lanterns.get(obj).lamp};
+   // A diffused lantern does not project its centimetre-wide cage across the world.
+   obj.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;}if(o.name==='lantern-light'){if(!item.parts){o.material=o.material.clone();o.material.emissive.set('#ffd080');item.bulb=o.material;}item.emitter=o;}});
+   lanterns.get(obj).carried=true;
+   lights.set(id,item);
+  }
+  const normal=V(player.normal),basis=tangentBasis(player.normal,player.heading),hand=V(player.position).addScaledVector(V(basis.right),.48).addScaledVector(normal,-.1).addScaledVector(V(player.heading),.36);
+  const actor=actors?.get(id),rolling=(actor?.rollRemaining||0)>0,lanternEnabled=!!player.lanternOn&&mapBlend<.2;
+  const socket=actor?.rig?.sides[1]?.hand;
+  const stowed=actor?.brakeSeated||actor?.retrievingLamp;
+  const held=!stowed&&item.parts&&socket&&actor.rig.sides[1].knuckle&&player.mode!=='glide'&&player.mode!=='sail';
+  const docked=player.mode==='sail'&&actor?.sunskate;
+  if(docked){
+   docked.updateWorldMatrix(true,false);
+   item.obj.matrix.makeScale(.65,.65,.65).setPosition(-.20,.79-.706*.65,.963).premultiply(docked.matrixWorld);
+   hand.setFromMatrixPosition(item.obj.matrix);
+  }else if(held)placeLamp(item.obj,socket,normal,hand);
+  else if(socket&&player.mode!=='glide'){socket.updateWorldMatrix(true,false);socket.getWorldPosition(hand);hand.addScaledVector(normal,-.48);}
+  // The hanging housing must not enter sloping seabed during a swim stroke.
+  if(!held&&(player.diving||player.mode==='dive')){const hn=hand.clone().normalize(),floor=WORLD_RADIUS+sampleSurface(hn.toArray())+.16;if(hand.length()<floor)hand.copy(hn).multiplyScalar(floor);}
+  if(!held&&!docked)item.obj.matrix.copy(pose(player.normal,hand.toArray(),0,.65));
+  lampDetail(item.parts,camera.position.distanceTo(hand),id===localId);
+  item.obj.visible=lanternEnabled&&!rolling&&!stowed;
+  item.obj.updateMatrixWorld(true);
+  if(item.emitter)item.emitter.getWorldPosition(item.light.position);else item.light.position.copy(hand).addScaledVector(normal,.19);
+  // The magical pack protects the lantern during a roll; its warm light remains.
+  if(rolling||stowed)item.light.position.copy(V(player.position)).addScaledVector(normal,-.35);
+  const profile=lanternProfile(sampleSunlight(time,player.normal).daylight,WORLD_RADIUS-item.light.position.length());
+  item.light.visible=true;item.light.color.set(profile.color);item.light.intensity=lanternEnabled?profile.intensity*(docked ? .38 : 1):0;item.light.distance=profile.distance;item.light.decay=profile.decay;
+  // A small shadowless fill approximates warm light reflected off nearby ground.
+  item.bounce.visible=true;item.bounce.color.copy(item.light.color);item.bounce.intensity=lanternEnabled?profile.intensity*.018:0;item.bounce.position.copy(V(player.position)).addScaledVector(V(player.heading),-.7).addScaledVector(normal,-.15);
+  const shadowSize=graphics.id==='balanced'||graphics.id==='performance'?256:512;
+  if(item.light.shadow.mapSize.x!==shadowSize){item.light.shadow.map?.dispose();item.light.shadow.map=null;item.light.shadow.mapSize.set(shadowSize,shadowSize);}
+  if(id===localId){
+   setShadowQuality(item.light,graphics.shadows!==false&&lanternEnabled&&(!graphics.id||graphics.id==='ultra'));
+   if(item.light.shadow.intensity>0)item.light.shadow.intensity=.62;
+  }
+  const shadowCamera=item.light.shadow.camera;if(shadowCamera.near!==profile.shadowNear||shadowCamera.far!==profile.shadowFar){shadowCamera.near=profile.shadowNear;shadowCamera.far=profile.shadowFar;shadowCamera.updateProjectionMatrix();}
+  if(item.bulb)item.bulb.emissiveIntensity=profile.glow;
+  item.halo.visible=item.obj.visible&&!!glowMap;item.halo.position.copy(item.light.position);item.halo.material.opacity=profile.halo;item.halo.material.color.copy(item.light.color);
+  item.scope.visible=!!player.scoping&&mapBlend<.2;item.scope.matrix.copy(pose(player.normal,V(player.position).addScaledVector(normal,-1).addScaledVector(V(player.heading),1).toArray()));
+ let camp=camps.get(id);if(player.camp){if(!camp){const obj=model('traveller-camp',player.camp,positionAt(player.camp));const keeps=[];for(let i=0;i<7;i++){const n=offsetNormal(player.camp,2.5+Math.sin(i)*.4,-2+i*.6);keeps.push(model(['tide-lantern','wind-pennant','star-mobile','shell-chime','reef-terrarium','warmstone-brazier','echo-stone'][i],n,positionAt(n),.65));}camp={obj,keeps};camps.set(id,camp);}camp.obj.matrix.copy(pose(player.camp,positionAt(player.camp)));camp.obj.visible=mapBlend<.2&&V(positionAt(player.camp)).distanceTo(pos)<100;camp.keeps.forEach((obj,i)=>{const n=offsetNormal(player.camp,2.5+Math.sin(i)*.4,-2+i*.6);obj.matrix.copy(pose(n,positionAt(n),i,.65));obj.visible=camp.obj.visible&&secretState(sim).echoes.includes(BIOMES[i].id);});}else if(camp){camp.obj.visible=false;camp.keeps.forEach(o=>o.visible=false);}}
+ for(const [id,item]of lights)if(!sim.players[id]){scene.remove(item.obj,item.scope,item.light,item.halo,item.bounce);item.light.shadow.dispose();item.bulb?.dispose();item.halo.material.dispose();lights.delete(id);for(let i=clones.length-1;i>=0;i--)if([item.obj,item.scope].includes(clones[i].obj))clones.splice(i,1);}for(const [id,camp]of camps)if(!sim.players[id]){scene.remove(camp.obj,...camp.keeps);camps.delete(id);for(let i=clones.length-1;i>=0;i--)if([camp.obj,...camp.keeps].includes(clones[i].obj))clones.splice(i,1);}
+ for(const f of fauna){const a=time*.10+f.index,n=offsetNormal(reef.normal,Math.sin(a)*(3+f.index),Math.cos(a)*(3+f.index)),floor=sampleSurface(n);const h=Math.max(floor+1.1,Math.min(-1.2,floor+2.4+Math.sin(time*.4+f.index)*.3));f.obj.visible=mapBlend<.2&&floor< -2.3&&V(positionAt(n)).distanceTo(pos)<70;const next=V(offsetNormal(reef.normal,Math.sin(a+.01)*(3+f.index),Math.cos(a+.01)*(3+f.index))),up=V(n),forward=next.sub(up).projectOnPlane(up).normalize(),right=new THREE.Vector3().crossVectors(up,forward).normalize();if(f.index===0){const home={normal:n,position:up.clone().multiplyScalar(WORLD_RADIUS+h).toArray(),heading:forward.toArray()};f.motion||=createMarineMotion(home);const state=stepMarineMotion(f.motion,home,time,Object.values(sim.players),'ray'),nose=V(state.heading),side=new THREE.Vector3().crossVectors(V(state.normal),nose).normalize(),back=new THREE.Vector3().crossVectors(nose,side).normalize();f.obj.matrix.makeBasis(side,back,nose).setPosition(V(state.position));}else f.obj.matrix.makeBasis(right,up,forward).scale(new THREE.Vector3().setScalar(.65+Math.sin(time*2+f.index)*.025)).setPosition(up.multiplyScalar(WORLD_RADIUS+h));if(f.index===0)f.obj.traverse(o=>{if(o.name.startsWith('ray-wing'))o.rotation.z=(o.name.endsWith('R')||o.name.endsWith('.001')?-1:1)*Math.sin(time*1.8)*.12;});}
+ return {underwater:camera.position.length()<WORLD_RADIUS-.1,lanterns:[...lights.values()].map(item=>item.light)};
+ }
+ return {update,plantBeds,dispose:()=>workshop?.dispose(),celestial:{aster,stars},architecture:[chamber],stats:()=>({flora:plants.length,fauna:fauna.length,lights:lights.size})};
+}

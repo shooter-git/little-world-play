@@ -1,0 +1,54 @@
+import {createMarineMotion,stepMarineMotion} from './marine-behavior.mjs';
+import * as THREE from './vendor/three.module.min.js';
+import {mergeGeometries} from './vendor/BufferGeometryUtils.mjs';
+import {WORLD_RADIUS,offsetNormal,sampleSurface,tangentBasis} from './world-data.mjs';
+const V=a=>new THREE.Vector3().fromArray(a);
+function fishPoint(site,index,time){
+ const phase=time*(.19+.008*index)+index*1.452;
+ const x=2.6*Math.sin(phase)+.76*Math.sin(phase*.58+index);
+ const z=2.1*Math.cos(phase*1.08+index*.27)+.53*Math.sin(time*.23+1.6*index);
+ const n=offsetNormal(site.normal,x,z),floor=sampleSurface(n);
+ const normal=floor< -1.6?n:site.normal;
+ const depth=Math.min(-(normal===n?floor:sampleSurface(normal))-.54,1.12+.265*Math.sin(time*.47+index));
+ return {normal,position:normal.map(v=>v*(WORLD_RADIUS-depth))};
+}
+export function sampleReefFish(site,index,time){const state=fishPoint(site,index,time),next=fishPoint(site,index,time+.025),up=V(state.normal),forward=V(next.position).sub(V(state.position)).projectOnPlane(up);if(forward.lengthSq()<1e-8)forward.copy(V(tangentBasis(state.normal).forward));return {...state,heading:forward.normalize().toArray(),tail:Math.sin(time*7.5+index*1.1)*.34};}
+function surfaceMatrix(normal,height,yaw=0,size=1){const up=V(normal),forward=V(tangentBasis(normal).forward).applyAxisAngle(up,yaw),right=new THREE.Vector3().crossVectors(up,forward).normalize();return new THREE.Matrix4().makeBasis(right,up,forward).scale(new THREE.Vector3().setScalar(size)).setPosition(up.clone().multiplyScalar(WORLD_RADIUS+height));}
+function reefGeometry(grass){const parts=[];if(grass){for(let i=0;i<9;i++){const height=.75+(i%3)*.18,g=new THREE.PlaneGeometry(.075,height,1,4);g.translate(0,height/2,0);const p=g.attributes.position;for(let j=0;j<p.count;j++)p.setZ(j,Math.sin(p.getY(j)*1.8)*.18);g.rotateY(i*2.399);g.translate(Math.sin(i*2.399)*.22,0,Math.cos(i*2.399)*.22);parts.push(g);}}else{for(let i=0;i<7;i++){const h=.3+(i%3)*.13,g=new THREE.CylinderGeometry(.025,.055,h,6,2),a=i*2.399;g.translate(0,h/2,0);g.rotateZ(Math.sin(a)*.6);g.rotateY(a);g.translate(Math.sin(a)*.12,0,Math.cos(a)*.12);parts.push(g);}}const result=mergeGeometries(parts);parts.forEach(g=>g.dispose());result.computeVertexNormals();return result;}
+export function createMarine(scene,kit,world,ground){
+ const reefs=[],clock={value:0};
+ const frond=kit.getObjectByName('shelf-grass'),branch=kit.getObjectByName('shelf-coral');
+ const grassGeo=frond?.geometry||reefGeometry(true),coralGeo=branch?.geometry||reefGeometry(false);
+ const grassMat=new THREE.MeshStandardMaterial({color:frond?'#ffffff':'#3b7960',vertexColors:!!frond,roughness:1,side:THREE.DoubleSide});
+ const coralMat=new THREE.MeshStandardMaterial({color:branch?'#ffffff':'#b47765',vertexColors:!!branch,roughness:.84});
+ grassMat.onBeforeCompile=shader=>{shader.uniforms.reefTime=clock;shader.vertexShader='uniform float reefTime;\n'+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.x+=sin(reefTime*.85+instanceMatrix[3].x*.4)*pow(max(position.y,0.),2.)*.12;');};
+ for(const site of world.marine||[]){const group=new THREE.Group();group.name=site.id;scene.add(group);for(const grass of [false,true]){const mesh=new THREE.InstancedMesh(grass?grassGeo:coralGeo,grass?grassMat:coralMat,grass?20:7);mesh.receiveShadow=true;let count=0;for(let i=0;i<(grass?20:7);i++){const a=i*2.399,n=offsetNormal(site.normal,Math.sin(a)*(1+(i%4)),Math.cos(a)*(1+(i%4))),floor=sampleSurface(n);if(floor> -1.6)continue;const scale=(grass?.8:1)*(.86+.079*(i%5));
+   if(ground){
+    const hit=ground.sample(n);
+    if(V(hit.normal).dot(V(n))<.74)continue;
+    const m=surfaceMatrix(n,floor,a,scale);
+    m.setPosition(V(hit.position).addScaledVector(V(n),-.04));
+    mesh.setMatrixAt(count++,m);
+   }else mesh.setMatrixAt(count++,surfaceMatrix(n,floor-.04,a,scale));}mesh.count=count;mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();group.add(mesh);}reefs.push({site,group,position:V(site.normal).multiplyScalar(WORLD_RADIUS)});}
+ const fishRoot=kit.getObjectByName('reef-fish');if(!fishRoot)throw new Error('Missing reef fish model');fishRoot.updateMatrixWorld(true);const inverse=fishRoot.matrixWorld.clone().invert(),tail=fishRoot.getObjectByName('reef-fish-tail'),tailBase=new THREE.Matrix4().multiplyMatrices(inverse,tail.matrixWorld),parts=new Map();
+ fishRoot.traverse(o=>{if(!o.isMesh)return;const isTail=o.parent===tail,key=`${o.material.name}:${isTail}`,frame=isTail?tail.matrixWorld.clone().invert():inverse,geometry=o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(frame,o.matrixWorld));if(!parts.has(key))parts.set(key,{geometries:[],material:o.material,isTail});parts.get(key).geometries.push(geometry);});
+ const batches=[];for(const part of parts.values()){const geometry=mergeGeometries(part.geometries);part.geometries.forEach(g=>g.dispose());const mesh=new THREE.InstancedMesh(geometry,part.material,32);mesh.count=0;mesh.frustumCulled=false;mesh.name=part.isTail?'Swimming reef tails':'Swimming reef fish';scene.add(mesh);batches.push({mesh,isTail:part.isTail});}
+ const radial=new THREE.Vector3(),forward=new THREE.Vector3(),right=new THREE.Vector3();
+ const up=new THREE.Vector3(),size=new THREE.Vector3(),origin=new THREE.Vector3();
+ const matrix=new THREE.Matrix4(),tailPose=new THREE.Matrix4(),bend=new THREE.Matrix4();
+ const swimmers=new Map();let visibleFish=0;
+ function update(position,time,mapBlend,players=[]){clock.value=time;const active=mapBlend<.2;const nearby=reefs.filter(r=>r.position.distanceTo(position)<65);for(const reef of reefs)reef.group.visible=active&&nearby.includes(reef);for(const batch of batches)batch.mesh.count=0;visibleFish=0;if(!active){for(const state of swimmers.values())state.time=null;return;}
+  for(const reef of nearby)for(let index=0;index<4&&visibleFish<32;index++){const home=sampleReefFish(reef.site,index,time),key=reef.site.id+':'+index;let motion=swimmers.get(key);if(!motion){motion=createMarineMotion(home);swimmers.set(key,motion);}const state=stepMarineMotion(motion,home,time,players);
+   radial.fromArray(state.normal);forward.fromArray(state.heading);
+   right.crossVectors(radial,forward).normalize();up.crossVectors(forward,right).normalize();
+   matrix.makeBasis(right,up,forward).scale(size.setScalar(.65+(index%3)*.12)).setPosition(origin.fromArray(state.position));
+   const step=motion.flapAt===undefined?0:Math.max(0,Math.min(.1,time-motion.flapAt));
+   motion.flapAt=time;
+   motion.beat=((motion.beat??(2.17*index))+step*(6.4+.34*index+1.8*motion.speed))%(Math.PI*2);
+   const swing=Math.sin(motion.beat)*(.26+.07*motion.speed);
+   tailPose.copy(matrix).multiply(tailBase).multiply(bend.makeRotationY(swing));
+   for(const batch of batches){const transform=batch.isTail?tailPose:matrix;batch.mesh.setMatrixAt(visibleFish,transform);batch.mesh.count=visibleFish+1;}visibleFish++;}
+  for(const batch of batches)batch.mesh.instanceMatrix.needsUpdate=true;
+ }
+ return {update,stats:()=>({reefSites:reefs.length,visibleFish,fishDrawCalls:batches.filter(b=>b.mesh.count>0).length})};
+}

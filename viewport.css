@@ -1,0 +1,101 @@
+/* The scene fills the viewport; only interactive content avoids device chrome.
+   A percentage-height canvas inherits iOS standalone's shorter document box. */
+:root{
+ --safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px);
+ --safe-left:env(safe-area-inset-left,0px);--safe-right:env(safe-area-inset-right,0px);
+ --view-height:var(--standalone-height,100vh);--panel-top:calc(var(--safe-top) + 10px);
+ --panel-bottom:calc(var(--safe-bottom) + 10px);
+ --panel-height:calc(var(--view-height) - var(--panel-top) - var(--panel-bottom));
+}
+@supports(height:100dvh){:root{--view-height:var(--standalone-height,100dvh)}}
+html,body{height:var(--view-height);min-height:var(--view-height);padding:0;overscroll-behavior:none}
+#world,#hud,.launch,.closed{position:fixed;inset:0 0 auto;width:100%;height:var(--view-height)}
+/* Center panels inside the safe rectangle, not the asymmetric physical screen. */
+#panel,#confirm-dialog{top:calc(var(--panel-top) + var(--panel-height)/2);left:calc((100% + var(--safe-left) - var(--safe-right))/2);max-width:calc(100% - var(--safe-left) - var(--safe-right) - 24px)}
+.launch .launch-content{max-height:var(--panel-height)}
+.closed{padding:calc(var(--safe-top) + 24px) calc(var(--safe-right) + 24px) calc(var(--safe-bottom) + 24px) calc(var(--safe-left) + 24px)}
+/* Mobile waypoint stays beneath the minimap; chat opens beside its toggle. */
+.topbar nav{background:#10282994;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+@media(pointer:coarse),(max-width:700px){
+ #hud{--header-side:14px;--message-top:calc(var(--safe-top) + 124px)}
+ body:has(#flight-instrument:not([hidden]):not([data-activity=idle])) #hud{--message-top:calc(var(--safe-top) + 178px)}
+ .topbar{top:calc(var(--safe-top) + 8px);left:calc(var(--safe-left) + var(--header-side));right:calc(var(--safe-right) + var(--header-side));justify-content:flex-end}
+ .topbar .identity{display:none}
+ .expedition-instruments{display:contents}
+ .mini-map-button{position:absolute;top:calc(var(--safe-top) + 8px);left:calc(var(--safe-left) + var(--header-side));display:flex;align-items:center;gap:5px;padding:2px 8px 2px 2px;width:108px;min-width:108px;height:58px;border-radius:13px;background:#10282994}
+ #mini-map{width:52px;height:52px;flex:none}.mini-map-button #day-phase{font-size:10px;line-height:14px}
+ .compass,body:has(#flight-instrument:not([hidden]):not([data-activity=idle])) .compass{top:calc(var(--safe-top) + 74px);left:calc(var(--safe-left) + var(--header-side));right:auto;transform:none;max-width:calc(100% - var(--safe-left) - var(--safe-right) - 100px);width:max-content}
+ .expedition-instruments .flight-instrument{position:absolute;top:calc(var(--safe-top) + 122px);left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:calc(100% - var(--safe-left) - var(--safe-right) - 28px)}
+ .notes-open .mission{top:var(--message-top);left:calc(var(--safe-left) + var(--header-side));max-height:calc(var(--view-height) - var(--message-top) - var(--safe-bottom) - 170px)}
+ body:not(.notes-open) .toast,body:not(.notes-open):has(#flight-instrument:not([hidden])) .toast{top:var(--message-top);bottom:auto;max-width:calc(100% - var(--safe-left) - var(--safe-right) - 40px)}
+ .notes-open .toast{top:auto;bottom:calc(var(--safe-bottom) + 170px)}
+ .touch-controls{left:calc(var(--safe-left) + 24px);right:calc(var(--safe-right) + 24px);bottom:calc(var(--safe-bottom) + 18px)}
+ .context{bottom:calc(var(--safe-bottom) + 152px)}
+ .map-tools{bottom:calc(var(--safe-bottom) + 12px)}
+ .journey-status:has([data-alert=true]){bottom:calc(var(--safe-bottom) + 6px)}
+}
+@media(pointer:coarse) and (orientation:landscape),(max-width:700px) and (orientation:landscape){
+ #hud,body:has(#flight-instrument:not([hidden]):not([data-activity=idle])) #hud{--header-side:18px;--message-top:calc(var(--safe-top) + 124px)}
+ .expedition-instruments .flight-instrument{top:calc(var(--safe-top) + 8px);left:calc(var(--safe-left) + 136px);right:auto;transform:none;max-width:180px}
+ .touch-controls{left:calc(var(--safe-left) + 26px);right:calc(var(--safe-right) + 26px);bottom:calc(var(--safe-bottom) + 12px)}
+ .context{bottom:calc(var(--safe-bottom) + 22px)}
+}
+/* A quiet mobile disclosure; the full desktop navigation retains its layout. */
+#toolbar-toggle{display:none}
+@media(pointer:coarse),(max-width:700px){
+ .topbar #toolbar-toggle{display:inline-flex;align-items:center;justify-content:center;width:50px;height:50px;padding:13px;border:1px solid var(--line);background:#10282994;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);pointer-events:auto}
+ .topbar nav{position:absolute;top:0;right:49px;height:50px;border-radius:26px 0 0 26px;max-width:calc(100vw - var(--safe-left) - var(--safe-right) - 28px);opacity:0;visibility:hidden;pointer-events:none;transform:translateX(24px);clip-path:inset(0 0 0 100%);transform-origin:right center;transition:opacity 180ms ease,clip-path 280ms cubic-bezier(.22,1,.36,1),transform 280ms cubic-bezier(.22,1,.36,1),visibility 280ms}
+ .topbar nav #notes-btn{display:none}
+ .toolbar-open .topbar nav{opacity:1;visibility:visible;pointer-events:auto;transform:translateX(0);clip-path:inset(0)}
+ .topbar nav button{flex:none}
+ .toolbar-open .topbar #toolbar-toggle{border-radius:0 26px 26px 0;border-left-color:transparent}
+ .mini-map-button{transition:opacity 160ms ease,transform 220ms ease}
+ #hud.toolbar-crowded .mini-map-button{opacity:0;transform:translateX(-12px);pointer-events:none}
+}
+@media(prefers-reduced-motion:reduce){.topbar nav{transition:none}}
+#toolbar-toggle path{transform-origin:12px 12px;transition:transform 220ms ease,opacity 160ms ease}
+.toolbar-open #toolbar-toggle .toggle-top{transform:rotate(45deg) translateY(5px)}
+.toolbar-open #toolbar-toggle .toggle-middle{opacity:0}
+.toolbar-open #toolbar-toggle .toggle-bottom{transform:rotate(-45deg) translateY(-5px)}
+@media(prefers-reduced-motion:reduce){#toolbar-toggle path,.mini-map-button{transition:none}}
+
+/* Brass and deep-water instrument trim. Keep moving surfaces free of blur passes. */
+#hud .compass,#hud .mini-map-button,#hud #toolbar-toggle,#hud .context,#hud .flight-instrument{
+ background:linear-gradient(145deg,#183d3ce8,#09212bec);color:#fff6df;
+ border:1px solid #e8cf8f52;backdrop-filter:none;box-shadow:0 4px 15px #04191e28,inset 0 1px #fff3c50e
+}
+#hud .compass{cursor:pointer;pointer-events:auto;touch-action:manipulation;min-height:34px;font-weight:550}
+#hud .compass:focus-visible{outline:2px solid #ffdb8a;outline-offset:3px}
+#hud .compass #bearing{color:#ffdb91;line-height:1}
+#hud .compass::after{content:"›";color:#e9d49d;font:20px/1 Georgia,serif}
+#hud #mini-map{border-radius:50%;box-shadow:0 0 0 1px #ebd49863}
+#hud #day-phase{font-variant-numeric:tabular-nums;letter-spacing:.025em;color:#fff2d7}
+#hud .context{border-left:3px solid #e2c481}
+#hud #context-detail{color:#c7dad6;line-height:1.42}
+#hud #context-title{color:#fff1ce}
+#hud .touch-actions button,#hud #joystick{backdrop-filter:none;box-shadow:inset 0 1px 3px #fff9d421,0 2px 9px #011b2036}
+#hud .touch-actions button:not([aria-pressed=true]){background:linear-gradient(145deg,#173e40bf,#07242dba);border-color:#f6e2b84a}
+#hud .touch-actions button[aria-pressed=true],#hud .touch-actions button:active{background:#f8d897;color:#0f302d}
+#hud #joystick{background:radial-gradient(circle,#0a2a3136 47%,#f8e4aa50 48%,#102b3144 50%,#0b272b66 70%);border-color:#f0e3b560}
+#hud #joystick span{background:radial-gradient(circle at 35% 25%,#fff2cbe3,#c6d3bcad);border-color:#fff6d9aa}
+@media(pointer:coarse) and (orientation:portrait){#hud .compass{font-size:11px;min-height:36px}}
+
+/* A transient chapter-like location title uses no additional hit targets. */
+.region-arrival{
+ position:absolute;inset:calc(var(--safe-top) + 17%) 0 auto;pointer-events:none;
+ color:#fff7e1;text-align:center;opacity:0;letter-spacing:.075em;
+ font:normal clamp(27px,4vw,54px)/1.15 Georgia,serif;
+ text-shadow:0 2px 5px #061725bd,0 0 18px #102a31b0;
+ background:radial-gradient(closest-side,#08282e5c,transparent);padding:16px 0
+}
+.region-arrival::after{content:"";display:block;margin:10px auto;width:min(54%,320px);height:2px;
+ background:linear-gradient(to right,transparent,#edd197 39%,#fff2cd,#edd197 61%,transparent)}
+@media(max-height:520px),(prefers-reduced-motion:reduce){.region-arrival{display:none}}
+@media(max-width:600px){.region-arrival{top:calc(var(--safe-top) + 120px)}}
+#hud .mini-map-button{border-radius:60px;padding-left:5px;background:linear-gradient(115deg,#102728f5,#0a242ae0 73%,#203e3cc9)}
+#hud #mini-map{box-shadow:0 0 0 1px #ffe7aa,0 0 0 3px #122724,0 0 0 4px #af975b88}
+#hud .context{border:1px solid #eabf7a66;background:linear-gradient(112deg,#0e3737fa,#091d26ee);box-shadow:0 5px 21px #061e2640,inset 3px 0 #f2cd88}
+#hud #context-title{letter-spacing:.01em}
+#hud .touch-actions button{box-shadow:inset 0 1px 2px #ffeabc42,inset 0 0 0 3px #0d2c2e42,0 4px 9px #021a2026}
+#hud #joystick{background:radial-gradient(circle,#0b313847 40%,#e9ce8a42 41%,#09273069 43% 62%,#efcf8645 63%,#122f3280 65%);border-color:#edcb8e9e}
+#hud #joystick span{background:radial-gradient(circle at 34% 20%,#fff4cd,#d1b37abf 68%,#ad865b9e);box-shadow:inset 0 0 0 3px #3b341933,0 2px 6px #031a1f69}

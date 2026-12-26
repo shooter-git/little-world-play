@@ -1,0 +1,94 @@
+.expedition-chat{position:fixed;right:max(18px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 90px);z-index:35;pointer-events:auto;color:#f5eedb}.chat-toggle{width:44px;height:44px;padding:10px;border-radius:50%;background:#102d3470;border:1px solid #c0daca44;position:relative;backdrop-filter:blur(5px)}.chat-toggle svg{width:23px;height:23px}.chat-toggle[data-unread]:after{content:attr(data-unread);position:absolute;right:-4px;top:-4px;background:#ecd599;color:#152e2b;border-radius:12px;min-width:20px;padding:2px;font:700 12px system-ui}.chat-pane{position:absolute;right:0;top:50px;width:min(348px,calc(100vw - 28px));max-height:calc(min(100dvh,var(--chat-visible-height,100dvh)) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 160px);overflow:auto;overscroll-behavior:contain;border:1px solid #bfd6c733;border-radius:14px;padding:8px;background:#092a3294;backdrop-filter:blur(5px);box-shadow:0 5px 18px #0002;animation:chat-in .16s ease-out}.chat-pane header{display:flex;align-items:center;gap:4px}.chat-pane header label{flex:1;min-width:0}.chat-pane header button{width:36px;min-width:36px;height:36px;min-height:36px;padding:0;background:none;border:0;font-size:22px}.chat-pane select{width:100%;background:transparent;border:0;color:#e6e8d8;font:14px system-ui;padding:8px 4px;min-height:36px;text-overflow:ellipsis}.chat-pane select option{background:#153633}.chat-log{max-height:92px;min-height:0;overflow-y:auto;overflow-wrap:anywhere;margin:2px 2px 8px;scrollbar-width:thin}.chat-log:empty{display:none}.chat-message{font-size:13px;line-height:1.4;padding:3px 0}.chat-message strong{font-size:11px;font-weight:650}.chat-message p{margin:0;white-space:pre-wrap;text-shadow:0 1px 2px #0007}.chat-pane form{display:flex;align-items:flex-end;gap:4px;border-top:1px solid #c4d3c425;padding-top:6px}.chat-pane textarea{flex:1;min-width:0;width:100%;height:42px;min-height:42px;max-height:78px;resize:none;padding:11px 8px;background:#08252f66;border:0;border-radius:8px;color:#fff9e7;font:16px/20px system-ui;user-select:text!important;-webkit-user-select:text!important}.chat-pane textarea::placeholder{color:#c2cdc6}.social-actions{display:flex;gap:4px}.chat-pane .social-actions button{width:40px;min-width:40px;height:42px;min-height:42px;padding:9px;border:0;border-radius:8px;background:transparent}.chat-pane .social-actions svg{width:22px;height:22px}.chat-pane .social-actions .primary{color:#f0d798;background:#c6be7c22}.chat-pane .social-actions button[aria-pressed=true]{color:#20342e;background:#e4cb8b}.chat-status{font-size:11px;line-height:1.4;color:#d3dfce;margin:6px 2px 0}.chat-status:empty{display:none}.chat-options{padding:12px 4px 4px;border-top:1px solid #b7cbb733;margin-top:8px;font-size:13px}.chat-person{display:flex;align-items:center;gap:6px;margin:8px 0}.chat-person span{flex:1;overflow-wrap:anywhere}.chat-person button{font-size:12px;padding:6px;min-height:40px}.chat-quick{display:flex;flex-wrap:wrap;gap:5px}.chat-quick button{font-size:12px;padding:7px;min-height:40px}.chat-consent{display:flex;align-items:center;gap:8px;font-size:12px;line-height:1.4;margin-top:12px}.chat-consent input{flex:0 0 22px;height:22px}.chat-options .notice{font-size:12px;line-height:1.5;color:#c1d1c7}.chat-pane[hidden],.chat-pane [hidden]{display:none!important}.explorer-dialog{height:auto;min-height:0;position:fixed;inset:auto;left:50%;top:var(--explorer-top,50%);transform:translate(-50%,-50%);margin:0;width:min(332px,calc(100vw - 32px));max-height:calc(var(--explorer-height,100dvh) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);box-sizing:border-box;border:1px solid #daca9340;border-radius:18px;background:#15312ef5;color:#f5eedb;padding:18px 20px 20px;overflow:auto;box-shadow:0 16px 60px #001a2455}.explorer-dialog::backdrop{background:#041a2255;backdrop-filter:blur(4px)}.explorer-dialog header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:-6px -10px 12px 0}.explorer-dialog h2{font:25px/1.2 Georgia,serif;margin:0}.explorer-dialog .explorer-close{width:44px;height:44px;padding:0;min-width:44px;border:0;background:transparent;color:#c9d2be;font:25px system-ui}.explorer-dialog label{display:grid;gap:6px;margin:0 0 12px;font-size:13px;color:#c3cec0}.explorer-dialog input{display:block;box-sizing:border-box;width:100%;min-width:0;min-height:46px;background:#0b242744;border:1px solid #c7d6b744;color:#f5eedb;border-radius:9px;padding:11px 12px;font:16px system-ui;user-select:text;-webkit-user-select:text}.explorer-dialog input:focus-visible{outline:2px solid #dec88d;outline-offset:2px}.explorer-dialog .primary{width:100%;min-height:44px;margin-top:14px;border-radius:9px}.explorer-dialog label+.primary{margin-top:2px}.social-settings{margin-top:20px}.social-settings p{overflow-wrap:anywhere}
+@keyframes chat-in{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
+@media(pointer:coarse),(max-width:700px){.expedition-chat{top:calc(env(safe-area-inset-top) + 70px);right:max(14px,env(safe-area-inset-right))}.chat-pane{top:0;right:52px;width:min(348px,calc(100vw - var(--safe-left) - var(--safe-right) - 196px));max-height:calc(min(100dvh,var(--chat-visible-height,100dvh)) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 135px)}body.chat-composing .touch-controls{opacity:.4}body:has(.expedition-chat.is-open) .compass,body:has(.expedition-chat.is-open):has(#flight-instrument:not([hidden]):not([data-activity=idle])) .compass{max-width:96px;padding:6px 8px;gap:5px;white-space:normal;font-size:10px}body:has(.expedition-chat.is-open) #waypoint-text{overflow:visible;overflow-wrap:anywhere}}
+@media(pointer:coarse) and (orientation:landscape){.chat-pane{top:0;right:52px;width:min(340px,calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 100px));max-height:calc(min(100dvh,var(--chat-visible-height,100dvh)) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 85px)}.chat-log{max-height:70px}}
+@media(max-width:380px){.expedition-chat{top:calc(env(safe-area-inset-top) + 108px)}.chat-pane{width:calc(100vw - var(--safe-left) - var(--safe-right) - 80px);max-height:calc(min(100dvh,var(--chat-visible-height,100dvh)) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 160px)}}
+@media(prefers-reduced-motion:reduce){.chat-pane{animation:none}}
+
+@media(pointer:coarse),(max-width:700px){
+ body:has(.expedition-chat.is-open) #hud{--message-top:max(calc(var(--safe-top) + 124px),calc(var(--chat-bottom,0px) + 8px))}
+}
+@media(pointer:coarse) and (orientation:portrait),(max-width:700px) and (orientation:portrait){
+ body:has(.expedition-chat.is-open) .expedition-instruments .flight-instrument{top:max(calc(var(--safe-top) + 122px),calc(var(--chat-bottom,0px) + 8px))}
+ body:has(.expedition-chat.is-open):has(#flight-instrument:not([hidden]):not([data-activity=idle])) #hud{--message-top:max(calc(var(--safe-top) + 178px),calc(var(--chat-bottom,0px) + 66px))}
+}
+
+/* A quiet composer; player management is an explicit secondary view. */
+.chat-pane{padding:5px 6px;background:#092a3259;border-color:#bfd6c726;border-radius:12px;box-shadow:none;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+.chat-pane header{gap:2px}.chat-pane header button{font-size:20px}.chat-pane select{font-size:12px;padding:4px;min-height:32px}.chat-pane form{border:0;padding:0;gap:0}
+.chat-pane textarea{background:transparent;padding:11px 4px;border-radius:5px}.chat-pane textarea:focus-visible{outline:1px solid #d8dfca55;outline-offset:-1px}
+.chat-pane .social-actions{gap:0}.chat-pane .social-actions button{width:34px;min-width:34px;padding:7px;background:transparent}.chat-pane .social-actions .primary{background:transparent;color:#f0d798}
+.chat-pane .social-actions button[aria-pressed=true]{color:#f0d798;background:#d4c48b22}.chat-status{font-size:10px;margin:3px 4px 0}.chat-consent{padding:6px 4px;font-size:11px;margin:0}.chat-options{margin:0;border:0;padding:4px}.chat-options>strong{display:none}.chat-person{font-size:12px}.chat-quick button{border:0;background:#bccda111}.chat-pane.show-options form,.chat-pane.show-options .chat-log{display:none}.chat-pane.is-listening textarea{color:#fff0bb}
+
+/* A wide, shallow portrait composer sits just below the waypoint lane. */
+@media(pointer:coarse) and (orientation:portrait),(max-width:700px) and (orientation:portrait){
+ .expedition-chat{top:calc(env(safe-area-inset-top) + 66px)}
+ .chat-pane{top:48px;right:52px;width:min(420px,calc(100vw - var(--safe-left) - var(--safe-right) - 80px));max-height:calc(min(100dvh,var(--chat-visible-height,100dvh)) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 164px)}
+ .chat-pane header button{height:28px;min-height:28px}.chat-pane select{min-height:28px;padding:2px 4px}
+ body:has(.expedition-chat.is-open) .compass,body:has(.expedition-chat.is-open):has(#flight-instrument:not([hidden]):not([data-activity=idle])) .compass{max-width:calc(100% - var(--safe-left) - var(--safe-right) - 100px);white-space:nowrap}
+ body:has(.expedition-chat.is-open) #waypoint-text{overflow:hidden;overflow-wrap:normal}
+}
+.chat-toggle[data-unread]:after{background:#a9e5ff;color:#123143;border:1px solid #d9f5ff;right:-3px;top:-4px;min-width:20px;line-height:16px}
+
+.chat-message.chat-arrival{color:#c8d9d2;font-size:12px;line-height:1.45;padding:5px 0}.chat-arrival span{font-size:11px}
+
+/* Desktop has separate navigation and communication lanes. Touch layouts above
+   keep their compact, expanding toolbar and keyboard-aware chat placement. */
+@media (min-width:701px) and (not (pointer:coarse)){
+ #hud{--desktop-hud-side:24px;--desktop-hud-top:max(84px,calc(env(safe-area-inset-top) + 64px));--desktop-nav-height:96px}
+ .topbar{left:var(--desktop-hud-side);right:var(--desktop-hud-side)}
+ .expedition-instruments{top:var(--desktop-hud-top);left:var(--desktop-hud-side);right:auto;gap:12px}
+ .mini-map-button{display:flex;align-items:center;gap:8px;width:152px;min-width:152px;height:88px;padding:5px 10px 5px 5px;background:#10282994}
+ #mini-map{width:76px;height:76px;flex:none}
+ .mini-map-button #day-phase{font-size:12px;line-height:18px}
+ .expedition-instruments .flight-instrument{width:190px;max-width:190px;background:#10282994}
+ .compass{top:calc(var(--desktop-hud-top) + var(--desktop-nav-height) + 12px);left:var(--desktop-hud-side);transform:none;max-width:320px}
+ .expedition-chat{right:var(--desktop-hud-side);top:var(--desktop-hud-top)}
+ .chat-pane{top:56px;right:0;width:348px;max-height:calc(100dvh - var(--desktop-hud-top) - var(--desktop-controls-height,65px) - 98px)}
+ .mission,body.notes-open .mission{top:auto;max-height:calc(100dvh - var(--desktop-hud-top) - var(--desktop-nav-height) - var(--desktop-controls-height,65px) - 104px);overflow-y:auto}
+ .toast,body:not(.notes-open):has(#flight-instrument:not([hidden])) .toast{top:calc(var(--desktop-hud-top) + var(--desktop-nav-height) + 58px)}
+ body:has(.expedition-chat.is-open) .toast{top:max(calc(var(--desktop-hud-top) + var(--desktop-nav-height) + 58px),calc(var(--chat-bottom,0px) + 12px))}
+}
+@media (min-width:701px) and (max-width:900px) and (not (pointer:coarse)){
+ .mini-map-button{width:124px;min-width:124px;height:76px;gap:5px;padding:5px}
+ #mini-map{width:64px;height:64px}
+ .mini-map-button #day-phase{font-size:11px}
+ .expedition-instruments .flight-instrument{width:168px;max-width:168px;padding:8px 9px}
+ .compass{max-width:304px}
+}
+
+/* Portrait instruments share the minimap row, keeping the view below clear. */
+@media (pointer:coarse) and (orientation:portrait),(max-width:700px) and (orientation:portrait){
+ #hud,body:has(#flight-instrument:not([hidden]):not([data-activity=idle])) #hud{--message-top:calc(var(--safe-top) + 124px)}
+ .expedition-instruments .flight-instrument,
+ body:has(.expedition-chat.is-open) .expedition-instruments .flight-instrument{
+  top:calc(var(--safe-top) + 8px);left:calc(var(--safe-left) + var(--header-side) + 116px);right:auto;transform:none;
+  width:min(144px,calc(100vw - var(--safe-left) - var(--safe-right) - 202px));max-width:none;min-height:58px;
+  flex-direction:column;justify-content:center;padding:7px 8px;background:#10282994;
+ }
+ /* Inactive equipped gear must not leave an empty card beside the minimap. */
+ .expedition-instruments .flight-instrument:not([hidden]):not([data-activity=idle]){display:flex}
+ .flight-instrument [data-flight-reading]{gap:4px;white-space:nowrap}
+ .flight-instrument [data-altitude]{font-size:13px}
+ .flight-instrument [data-climb]{font-size:10px}
+ .flight-instrument [data-power]{gap:4px;margin-top:4px;white-space:nowrap}
+ .flight-instrument [data-charge]{min-width:0;flex:1;width:40px;max-width:45px}
+ body:has(.expedition-chat.is-open) #hud,
+ body:has(.expedition-chat.is-open):has(#flight-instrument:not([hidden]):not([data-activity=idle])) #hud{
+  --message-top:max(calc(var(--safe-top) + 124px),calc(var(--chat-bottom,0px) + 8px));
+ }
+}
+
+/* Present only during an explicitly started diagnostics capture. */
+#toolbar-toggle[data-diagnostics]::after,#menu-btn[data-diagnostics]::after{content:attr(data-diagnostics);position:absolute;right:-3px;bottom:-3px;min-width:20px;line-height:20px;border-radius:12px;background:#a9e5ff;color:#102829;font-size:10px;font-weight:700;text-align:center;pointer-events:none}
+#diagnostics-report{width:100%;min-height:150px;max-height:34dvh;box-sizing:border-box;font:11px/1.4 ui-monospace,monospace;resize:vertical}
+
+#menu-btn[data-diagnostics]{position:relative}
+
+/* Separate diagnostic actions retain comfortable targets on narrow settings panels. */
+.settings-diagnostics{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:12px;align-items:center}
+.settings-diagnostics .text-button{min-height:44px;max-width:100%;padding:8px 0;white-space:normal;text-align:left;line-height:1.35}
+@media(max-width:480px){.settings-diagnostics{flex-direction:column;align-items:stretch;gap:4px}}
+
+/* Solo expeditions reserve no HUD space for chat. */
+.expedition-chat[hidden]{display:none!important}

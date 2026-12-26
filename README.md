@@ -1,0 +1,31 @@
+# Little World · The Living Wilds
+
+**[Play Little World](https://shooter-git.github.io/little-world-play/)**
+
+![Aven from the overlook](assets/cover-landscape.webp)
+
+Start in Fernwood. Restore the seven landmarks of Aven, explore below the reef, take to the air and follow the clues Rowan left behind. This is the single-player browser edition of Part One.
+
+## Play
+
+Open the link in a browser with WebGL 2 enabled. On touchscreens, use the left stick to move and drag the view to look around. Tap the compass for your journal. On a keyboard, walk with WASD, look by dragging, press E to interact, Space to jump, B for the backpack, M for the map and Escape for the menu.
+
+## Install
+
+- **iPhone or iPad** — Open the game in Safari. Tap Share → Add to Home Screen. Enable Open as Web App if offered. Launch from the new icon before starting your expedition.
+- **Android** — Open in Chrome. Choose Install game when offered, or open the browser menu and choose Install app or Add to Home screen.
+- **Desktop** — Use the install icon in Chrome or Edge. Fullscreen is requested when launched as an app. System bars and window behavior depend on the device.
+
+For offline play, open the expedition menu, choose **Download for offline play** and wait for **Ready to play offline**. Allow about 100 MB for the game plus browser storage overhead. Repeat after an update. If the download is interrupted, retry to finish the remaining files.
+
+## Saves
+
+The game saves automatically in this browser on this device. The installed app and a regular browser tab may have separate saves. Clearing site data or using a private window can remove progress. Use one game window at a time. Starting a new expedition retains one previous expedition as a backup. Switch between them in the menu.
+
+This edition uses no account or multiplayer server. It cannot access shared expeditions or move an existing online save.
+
+## Run locally
+
+Serve this directory over HTTP on localhost. For example, run `python3 -m http.server 8000 --bind 127.0.0.1` and open `http://localhost:8000/`. The game needs no package install. Run `node catalog.mjs` with Node 22 after changing game files to update the service worker cache version and offline file list. GitHub Pages serves the root of `main`.
+
+See [asset credits](LICENSES.txt), [Three.js](vendor/THREE-LICENSE.txt) and [meshoptimizer](vendor/MESHOPT-LICENSE.txt) for third-party notices.

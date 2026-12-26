@@ -1,0 +1,160 @@
+import {WORK_RECIPES} from './world-data.mjs';
+import {DEEP_REEF,HIGH_MOUNTAIN,landscapeLocal} from './living-landscape.mjs';
+import {whisperLocal} from './investigation.mjs';
+import {chatChimeSamples} from './chat-audio.mjs';
+import {WATER_FILES,createSwimmingSoundState,swimmingSounds,strokeSample} from './swimming-audio.mjs';
+import {CLIMATES,sampleEnvironment} from './environment.mjs';
+const FILES={'two-horizons':'./audio/two-horizons.mp3',motor:'./audio/sunspindle-loop.mp3',music:'./audio/little-planet-theme.mp3',wind:'./audio/region-wind.mp3',step:'./audio/step-a.mp3',jump:'./audio/jump.mp3',discover:'./audio/discover.mp3',restore:'./audio/restoration-awakening.mp3',complete:'./audio/complete.mp3','lamp-inland':'./audio/lamp-inland.mp3'};
+// A remote receipt can arrive before or after the world snapshot. Match the
+// same recipe used to issue it, including the final site-count suffix.
+const plantingSounds=['dew-loam','dew-shell','dew-bells'];
+export function plantingCue(receipt){
+ if(!receipt?.ok||!receipt.changed||receipt.kind!=='resource'||!/^fernwood-resource(?:-[23])?$/.test(receipt.entityId))return;
+ const index=WORK_RECIPES.fernwood.messages.findIndex(m=>receipt.message?.startsWith(m));
+ return plantingSounds[index];
+}
+for(const id of plantingSounds)FILES[id]='./audio/'+id+'.mp3';
+Object.assign(FILES,WATER_FILES);for(const id of ['board-loop','board-launch','board-marker','whisper-paddle','whisper-open','coast-mechanism','coast-record','reef-vane','harbour-pulse','reef-response','reef-pulse-wide','reef-pulse-close','reef-chamber'])FILES[id]=`./audio/${id}.mp3`;
+for(let i=1;i<=3;i++)FILES[`landing-roll-${i}`]=`./audio/landing-roll-${i}.mp3`;
+for(const id of ['secrets-theme','grotto-water','underwater-bed','cliff-wind','lantern','star','star-miss','constellation','echo','camp','dive'])FILES[id]=`./audio/${id}.mp3`;
+for(const region of Object.keys(CLIMATES))for(const kind of ['habitat','call','step'])FILES[`${kind}-${region}`]=`./audio/${kind}-${region}.mp3`;
+export function movementCue(previous,current,speed,time,lastStep,jumped=false){if(jumped)return current==='sail'?'board-launch':'jump';if(speed>1&&time-lastStep>(current==='run'?.36:.57)&&!['jump','glide','sail'].includes(current))return ['swim','dive'].includes(current)?'swim':'step';return null;}
+export function soundscapeFor(region,time,normal){
+ const id=CLIMATES[region]?region:'fernwood',weather=sampleEnvironment(id,time,normal);
+ return {habitat:`habitat-${id}`,footstep:`step-${id}`,call:`call-${id}`,bedGain:.52+(weather.night?-.08:.04),windGain:weather.wind*(id==='northlight'?.22:.10),callGain:weather.night&&['fernwood','clover'].includes(id)?0:.25,callInterval:13+Object.keys(CLIMATES).indexOf(id)*1.7};
+}
+export function expansionMix(sim,player){const distance=id=>{const p=sim?.world.pois.find(p=>p.id===id);return p&&player?Math.hypot(...p.position.map((v,i)=>v-player.position[i])):Infinity;};const local=player?.normal&&sim?.world?whisperLocal(sim.world,player.normal):null;return {deepReef:!!player?.normal&&player.mode==='dive'&&landscapeLocal(player.normal,DEEP_REEF).distance<60,highCountry:!!player?.normal&&landscapeLocal(player.normal,HIGH_MOUNTAIN).distance<105&&Math.hypot(...player.position)>275,mountain:distance('mountain-phase')<17,ridgeSheltered:distance('ridge-survey')<15,reefChamber:distance('reef-well')<28&&player?.mode==='dive',shelteredCoast:distance('salt-channel')<28,grottoSheltered:!!local?.near&&Math.abs(local.x)<9&&local.z< -7&&local.z> -21,underwater:player?.mode==='dive',grotto:distance('fernwood-secret')<38,cliff:distance('clover-secret')<50,secrets:!!sim?.completed||(sim?.secrets?.echoes.length||0)>0};}
+const DEPARTURE_AUDIO=['departure-drive','departure-breath','departure-rig','departure-fit','departure-reference','departure-changed','departure-stage','departure-air'];
+const HEIGHTS_AUDIO=[...DEPARTURE_AUDIO,'deep-reef-bed','high-country-bed','mountain-echo-call','observatory-fit','observatory-record','another-dawn','heights-record','heights-mechanism','mountain-send-a','mountain-send-b','mountain-reply-a','mountain-reply-b','mountain-bed'];
+export function createAudio(){
+ let ctx,master,buffers={},sources=[],muted=false,loadPromise,lastStep=0,mode='walk',activeVoices=0,lastRegion='',nextCall=0,lastJumpAt=0,rollVariant=0,rollUntil=0,lastChat=-Infinity;
+ const waterState=createSwimmingSoundState();
+ const pending=new Map(),retry=new Map(),loops=new Map();
+ let disposed=false,stride=0,lastMix=-Infinity,previousMix;
+ async function ensureHeights(id){
+  if(disposed||!ctx||buffers[id]||!FILES[id]&&!HEIGHTS_AUDIO.includes(id))return;
+  if((retry.get(id)||0)>Date.now())return;
+  if(!pending.has(id))pending.set(id,(async()=>{
+   try{
+    const r=await fetch(FILES[id]||'./audio/'+id+'.mp3');
+    if(!r.ok)throw Error('unavailable');
+    const data=await ctx.decodeAudioData(await r.arrayBuffer());
+    if(!disposed)buffers[id]=data;
+   }catch{retry.set(id,Date.now()+30000);}
+   finally{pending.delete(id);}
+  })());
+  return pending.get(id);
+ }
+ const buses={},levels={music:.23,ambience:.57,effects:.6};
+ function unlock(){if(!ctx){const AC=globalThis.AudioContext||globalThis.webkitAudioContext;if(!AC)return Promise.resolve(false);ctx=new AC();master=ctx.createGain();master.gain.value=muted?0:.75;master.connect(ctx.destination);for(const key of Object.keys(levels)){buses[key]=ctx.createGain();buses[key].gain.value=levels[key];buses[key].connect(master);}}return ctx.resume().then(()=>true).catch(()=>false);}
+ function play(id,bus='effects',volume=1,loop=false,rate=1,pan=0){
+  if(disposed||!ctx||!buses[bus]||(!loop&&activeVoices>=10))return null;
+  if(!buffers[id]){
+   if(!loop&&FILES[id]&&!pending.has(id)&&(retry.get(id)||0)<Date.now()){
+    const start=ctx.currentTime;
+    void ensureHeights(id).then(()=>{if(buffers[id]&&ctx.currentTime-start<1.6)play(id,bus,volume,false,rate,pan);});
+   }
+   return null;
+  }
+  const source=ctx.createBufferSource(),gain=ctx.createGain(),stereo=pan?ctx.createStereoPanner?.():null;
+  source.buffer=buffers[id];source.loop=loop;
+  if(source.playbackRate)source.playbackRate.value=rate;
+  gain.gain.value=volume;source.connect(gain);
+  if(stereo){stereo.pan.value=pan;gain.connect(stereo);stereo.connect(buses[bus]);}else gain.connect(buses[bus]);
+  const obj={id,source,gain};
+  if(!loop)activeVoices++;
+  function release(){
+   if(!loop)activeVoices--;
+   source.disconnect();gain.disconnect();stereo?.disconnect();
+   const i=sources.indexOf(obj);if(i>=0)sources.splice(i,1);
+  }
+  if(!loop)source.onended=release;else obj.release=release;
+  sources.push(obj);source.start();return obj;
+ }
+ // A voice exists only while audible, during its fade or during a short
+ // grace period at a region boundary. Asynchronous decodes never restart
+ // an old bed after the listener has crossed the boundary or disconnected.
+ const core=new Set(['jump','lantern','restore','motor','wind',...Object.keys(WATER_FILES),...Object.keys(CLIMATES).map(r=>'step-'+r),'landing-roll-1','landing-roll-2','landing-roll-3']);
+ function bed(id,volume,fade=.65,prewarm=false){
+  let voice=loops.get(id);
+  if(!voice&&volume<.001&&!prewarm)return;
+  if(!voice){
+   if(!buffers[id]){
+    if(!pending.has(id))void ensureHeights(id);
+    return;
+   }
+   const bus=['music','secrets-theme','two-horizons'].includes(id)?'music':['motor','departure-drive','departure-breath'].includes(id)?'effects':'ambience';
+   voice=play(id,bus,0,true);
+   if(!voice)return;
+   loops.set(id,voice);
+  }
+  voice.touched=true;
+  if(!volume&&voice.target===0&&ctx.currentTime-voice.changed>Math.max(3,fade*6)){
+   voice.source.stop();voice.release();loops.delete(id);
+   if(!core.has(id))delete buffers[id];
+   return;
+  }
+  if(Math.abs(voice.target-volume)<.003&&(!volume===!voice.target))return;
+  voice.changed=ctx.currentTime;voice.target=volume;
+  voice.gain.gain.setTargetAtTime(volume,ctx.currentTime,fade);
+ }
+ function fadeUnused(fade){
+  for(const [id,voice] of loops){
+   if(!voice.touched)bed(id,0,fade);
+   voice.touched=false;
+  }
+ }
+ async function load(){
+  if(!ctx)return;
+  if(!loadPromise)loadPromise=Promise.all([...core].map(ensureHeights)).then(()=>{
+   if(disposed)return;
+   for(const id of ['wind','motor']){bed(id,0,.12,true);if(loops.has(id))loops.get(id).touched=false;}
+  });
+  return loadPromise;
+ }
+ return{unlock,load,departure(sim,id){
+  if(!ctx||disposed)return;
+  const c=sim.departure?.crew[id],p=sim.departure?.flight.players[id];
+  if(!c?.active)return;
+  bed('departure-drive',(p?.thrust||0)*.5,.12);
+  bed('departure-breath',p?.mode==='excursion'?.32:0,.12);
+  bed('two-horizons',p?.mode==='excursion'?.37:.47,1.2);
+  fadeUnused(.14);
+ },chatAlert(){if(!ctx||ctx.state!=='running'||muted||levels.effects<=0||ctx.currentTime-lastChat<2.5)return false;
+ if(!buffers['chat-alert']){const samples=chatChimeSamples(ctx.sampleRate);const buffer=ctx.createBuffer(1,samples.length,ctx.sampleRate);buffer.getChannelData(0).set(samples);buffers['chat-alert']=buffer;}
+ const voice=play('chat-alert','effects',.42);if(!voice)return false;lastChat=ctx.currentTime;return true;},landingRoll(strength=0){if(!ctx)return;const bounded=Math.max(0,Math.min(1,Number.isFinite(strength)?strength:0));rollVariant=rollVariant%3+1;play(`landing-roll-${rollVariant}`,'effects',.72+bounded*.18);rollUntil=ctx.currentTime+1.02;for(const voice of sources)if(voice.id.startsWith('step-'))voice.gain.gain.setTargetAtTime(0,ctx.currentTime,.015);},cue(id){if(HEIGHTS_AUDIO.includes(id)){void ensureHeights(id).then(()=>play(id,'effects',.58));return;}if(id==='dive')return;/* Water transitions supply the actual submerge sound once. */play(id,'effects',id==='restore'?.48:id==='step'?.25:.7);},stroke(p,t,speed){
+  if(!ctx||waterState.mode!==p.mode||t-waterState.lastTransition<.32||t-waterState.lastStroke<.35)return;
+  const e=strokeSample(waterState,p.mode,speed,t);
+  play(e.id,'effects',e.volume,false,e.rate);
+ },update(player,region,time,sim,tracked=false){
+  if(!ctx)return;if(player?.mode==='dive'&&mode!=='dive')for(const voice of sources)if(voice.id.startsWith('swim-stroke-')||voice.id==='water-entry')voice.gain.gain.setTargetAtTime(0,ctx.currentTime,.06);
+  // Weather and large area transitions change much slower than foot contacts.
+  if(!previousMix||lastRegion!==region||mode!==player?.mode||time<lastMix||time-lastMix>.14){
+   lastMix=time;
+   previousMix={mix:soundscapeFor(region,time,player?.normal),extra:expansionMix(sim,player)};
+  }
+  const {mix,extra}=previousMix;
+  const soft=extra.underwater?.25:.65;
+  const score=extra.highCountry||extra.deepReef||extra.reefChamber;
+  if(score)bed('two-horizons',extra.reefChamber?.12:.38,1.6);
+  else if(extra.secrets)bed('secrets-theme',extra.mountain?.08:.65,1.35);
+  else bed('music',extra.mountain?.015:.65,1.1);
+  if(extra.deepReef)bed('deep-reef-bed',.65);
+  if(extra.highCountry)bed('high-country-bed',.6);
+  if(extra.mountain)bed('mountain-bed',.7);
+  if(extra.reefChamber)bed('reef-chamber',.65);
+  if(extra.underwater)bed('underwater-bed',.9,.25);
+  if(extra.grotto&&!extra.underwater)bed('grotto-water',extra.grottoSheltered?.28:.75);
+  if(extra.cliff&&!extra.underwater)bed('cliff-wind',extra.ridgeSheltered?.18:.6);
+  if(!extra.underwater)bed(mix.habitat,mix.bedGain*(extra.shelteredCoast?.35:1));
+  if(player?.mode==='sail')bed('board-loop',Math.min(.75,(player.sail?.speed||0)/20),.18);
+  bed('motor',player?.mode==='glide'&&player.flight?.gear===2&&player.flight.energy>0?.24:0,.16);
+  bed('wind',extra.underwater?0:mix.windGain+(player?.mode==='glide'?.22:0),soft);
+  fadeUnused(soft);
+  if(region!==lastRegion||time<nextCall-40){nextCall=time+4;lastRegion=region;}
+  if(time>=nextCall){if(mix.callGain&&!extra.underwater)play(mix.call,'ambience',mix.callGain,false,.975+.045*Math.sin(time),.62*Math.cos(time*.87));nextCall=time+mix.callInterval;}
+  if(!player)return;const speed=Math.hypot(...player.velocity),cue=movementCue(mode,player.mode,speed,time,lastStep,(player.jumpAt||0)>lastJumpAt&&time-player.jumpAt<.3);lastJumpAt=player.jumpAt||0;
+  const water=swimmingSounds(waterState,player,time,tracked);for(const event of water)play(event.id,'effects',event.volume,false,event.rate);
+  if(cue&&cue!=='swim'&&!(cue==='step'&&ctx.currentTime<rollUntil)&&!(cue==='jump'&&['swim','dive'].includes(mode))){play(cue==='step'?mix.footstep:cue,'effects',cue==='step'?.32:.45,false,cue==='step'?1+.042*Math.sin(++stride*2.32):1,cue==='step'?(stride%2?.095:-.095):0);lastStep=time;}mode=player.mode;
+ },setLevel(key,v){levels[key]=Math.max(0,Math.min(1,v));if(buses[key])buses[key].gain.setTargetAtTime(levels[key],ctx.currentTime,.1);},getLevel:key=>levels[key],mute(v){muted=v;if(master)master.gain.setTargetAtTime(v?0:.75,ctx.currentTime,.1);},get muted(){return muted;},duck(v){if(master)master.gain.setTargetAtTime(muted?0:v?.2:.75,ctx.currentTime,.2);},stats:()=>({activeLoops:loops.size,activeVoices,decodes:pending.size,clips:Object.keys(buffers).length}),dispose(){disposed=true;loops.clear();buffers={};sources.forEach(x=>{try{x.source.stop();}catch{}});sources=[];ctx?.close();}};
+}

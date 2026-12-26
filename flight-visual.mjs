@@ -1,0 +1,246 @@
+import {Group,Matrix4,Vector3,RingGeometry,MeshBasicMaterial,Mesh,DoubleSide,DynamicDrawUsage} from './vendor/three.module.min.js';
+import {createFlightMotion,updateFlightMotion} from './flight-motion.mjs';
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+export function installFlightVisual(actor){
+ const pivot=new Group();pivot.name='explorer-flight-pivot';pivot.position.y=1.3;
+ const children=[...actor.root.children];actor.root.add(pivot);for(const child of children){pivot.add(child);child.position.y-=1.3;}
+ actor.flightPivot=pivot;actor.flightMotion=createFlightMotion();actor.flightSurfaces=[];actor.flightTick=0;actor.flightDeformed=false;
+ if(actor.glider?.getObjectByName('Trailwing-frame')){
+  actor.wingDetails=actor.glider.children;
+  actor.bridles=[];
+  for(const frame of actor.wingDetails){
+   const {regions,splitStart,parents}=frame.userData;
+   if(regions?.bridle1===undefined)continue;
+   // Only two short bands follow the chest. Leave the rest of the frame
+   // rigid and upload the changed ranges on each player's own buffer.
+   const g=frame.geometry=frame.geometry.clone();
+   const a=g.attributes.position.setUsage(DynamicDrawUsage);
+   g.computeBoundingSphere();g.boundingSphere.radius+=.65;
+   const links=[];
+   for(const sign of [-1,1]){
+    const start=regions['bridle'+sign],end=regions['endBridle'+sign];
+    const link={sign,vertices:[],anchor:new Vector3(),ranges:[{start:start*3,count:(end-start)*3}]};
+    for(let i=0;i<a.count;i++){
+     const original=i<splitStart?i:parents[i-splitStart];
+     if(original<start||original>=end)continue;
+     // Six vertices per end on the strap and eight on each collar.
+     const j=original-start;
+     const u=j<12?(j<6?0:1):[.20,.25,.92][Math.floor((j-12)/16)]+((j-12)%16>=8?.025:0);
+     if(i>=end){
+      const last=link.ranges.at(-1);
+      if(last.start+last.count===3*i)last.count+=3;
+      else link.ranges.push({start:3*i,count:3});
+     }
+     link.vertices.push({i,weight:1-u,x:a.getX(i),y:a.getY(i),z:a.getZ(i)});
+    }
+    links.push(link);
+   }
+   actor.bridles.push({frame,a,links,pose:frame.quaternion.clone(),scale:-1,stretch:1});
+  }
+ }
+ if(actor.paraglider?.getObjectByName('Canopywing-silk')){
+  const parts=[],brakes=[],folds=[];
+  for(const node of [actor.paraglider,actor.motor])node.traverse(m=>{
+   if(!m.isMesh)return;
+   parts.push(m);
+   if(!m.name.startsWith('Canopywing-risers'))return;
+   // End loops above the load rings and all trim on the fabric move
+   // with the cell skin. The leather harness stays on the body.
+   const p=m.geometry.attributes.position,upper=[];
+   for(let i=0;i<p.count;i++)if(p.getY(i)>2.35)upper.push(i);
+   const lower=[];
+   for(let i=0;i<p.count;i++)if(p.getY(i)<=2.35)lower.push(i);
+   folds.push({mesh:m,upper,lower,folded:false});
+   const {regions,splitStart,parents}=m.userData;
+   for(const sign of [-1,1]){
+    const start=regions['toggle'+sign],line=regions['brake'+sign],end=regions['end'+sign];
+    const indices=[];
+    for(let i=0;i<m.geometry.attributes.position.count;i++){
+     const j=i<splitStart?i:parents[i-splitStart];
+     if(j>=start&&j<end&&j<line+4)indices.push(i);
+    }
+    brakes.push({sign,mesh:m,indices,rest:m.geometry.attributes.position.array,offset:new Vector3()});
+   }
+  });
+  actor.canopyRig={parts,brakes,folds,motor:actor.motor.position.clone()};
+ }
+ actor.root.updateMatrixWorld(true);
+ for(const [wing,kind]of [[actor.glider,'sail'],[actor.paraglider,'canopy']])if(wing){
+  const inverse=new Matrix4().copy(wing.matrixWorld).invert();
+  wing.traverse(mesh=>{
+   if(!mesh.isMesh||kind==='sail'&&!mesh.name.startsWith('hang-glider_sail_panel'))return;
+   const geometry=mesh.geometry.clone(),attribute=geometry.attributes.position,toWing=new Matrix4().multiplyMatrices(inverse,mesh.matrixWorld),fromWing=toWing.clone().invert(),rest=new Float32Array(attribute.count*3),point=new Vector3();
+   // Fixed panel coordinates mean each vertex has one sine/cosine pair.
+   // Fold rest-space phase and cloth influence into the same two weights.
+   const wave=new Float32Array(attribute.count*3);
+   for(let i=0;i<attribute.count;i++){
+    point.fromBufferAttribute(attribute,i).applyMatrix4(toWing);point.toArray(rest,i*3);
+    const {x,y,z}=point;
+    let amplitude,phase;
+    if(kind==='sail'){
+     const u=clamp(Math.abs(x)/2.9,0,1),v=clamp((.95-2*u-z)/(2.25-1.65*u),0,1);
+     // Preserve matching edges at root, tips, spars and shared panel seams.
+     if(actor.wingDetails){
+      const uv=geometry.attributes.uv;
+      // The curved hem, leading tube and quarter-span battens are fixed.
+      amplitude=Math.sin(Math.PI*uv.getY(i))*Math.sin(8*Math.PI*uv.getX(i))**2;
+     }else amplitude=Math.sin(Math.PI*u)*Math.sin(2*Math.PI*v);
+     phase=x*1.4;
+    }else{
+     const weight=actor.canopyRig?clamp((y-2.14)/1.23,0,1):clamp((y-1.7)/2.3,0,1);
+     amplitude=.75*weight;
+     wave[i*3+2]=weight;phase=x*2;
+    }
+    wave[i*3]=amplitude*Math.sin(phase);
+    wave[i*3+1]=amplitude*Math.cos(phase);
+   }
+   geometry.attributes.position.setUsage(DynamicDrawUsage);geometry.computeBoundingSphere();geometry.boundingSphere.radius+=.8;mesh.geometry=geometry;
+   const normal=geometry.attributes.normal;
+   const flex=kind==='canopy'&&!!normal;
+   if(flex)normal.setUsage(DynamicDrawUsage);
+   const track=actor.canopyRig?.folds.find(f=>f.mesh===mesh);
+   if(track)track.bent=attribute.array.slice();
+   actor.flightSurfaces.push({mesh,kind,rest,wave,track,original:attribute.array.slice(),
+    originalNormals:flex?normal.array.slice():null,fromWing,point,changed:false});
+  });
+ }
+ actor.propeller=actor.motor?.getObjectByName('Sunspindle-propeller');
+ if(actor.propeller){
+  const blur=new Mesh(new RingGeometry(.10,.57,32),new MeshBasicMaterial({color:'#d6ba8b',transparent:true,opacity:0,depthWrite:false,side:DoubleSide}));
+  blur.name='Sunspindle-propeller-motion';blur.visible=false;actor.propeller.add(blur);actor.propBlur=blur;
+ }
+ return actor;
+}
+// Both the wing and the pack live below the roll pivot. Working in this
+// common space avoids world-matrix traversals and works over either pole.
+export function attachTrailwing(actor){
+ const wing=actor.glider,chest=actor.rig?.chest;
+ if(!actor.bridles||!wing.visible||!chest)return;
+ for(const band of actor.bridles){
+  const {frame,a,links,pose}=band;
+  if(!frame.visible)continue;
+  if(band.stretch===chest.scale.y&&Math.abs(band.scale-actor.deployment)<1e-6&&1-Math.abs(pose.dot(chest.quaternion))<1e-11)continue;
+  pose.copy(chest.quaternion);band.scale=actor.deployment;band.stretch=chest.scale.y;
+  a.clearUpdateRanges();
+  for(const {sign,vertices,anchor,ranges} of links){
+   anchor.set(sign*.13,.29*chest.scale.y,-.371).applyQuaternion(chest.quaternion).add(chest.position).sub(wing.position).divide(wing.scale);
+   anchor.x-=sign*.127;anchor.y+=.08;anchor.z+=.006;
+   for(const v of vertices){
+    a.setXYZ(v.i,v.x+v.weight*anchor.x,v.y+v.weight*anchor.y,v.z+v.weight*anchor.z);
+   }
+   for(const r of ranges)a.updateRanges.push(r);
+  }
+  a.needsUpdate=true;
+ }
+}
+function fold(surface){
+ if(!surface.changed)return;
+ const {position,normal}=surface.mesh.geometry.attributes;
+ position.array.set(surface.original);surface.track?.bent.set(surface.original);position.needsUpdate=true;
+ if(surface.originalNormals){normal.array.set(surface.originalNormals);normal.needsUpdate=true;}
+ surface.changed=false;
+}
+export function updateFlightVisual(actor,input,dt){
+ const s=updateFlightMotion(actor.flightMotion,input,dt);actor.flightPivot.rotation.set(s.pitch,0,s.bank);
+ if(actor.propBlur){actor.propBlur.visible=s.active&&input.gear===2&&s.propSpeed>20&&!input.reducedMotion;actor.propBlur.material.opacity=clamp((s.propSpeed-20)/70,0,1)*.18;}
+ if(actor.wingDetails||actor.canopyRig){
+  const far=!!actor.partySuit?.low.visible;
+  if(far!==actor.distantWing){
+   if(actor.canopyRig)for(const part of actor.canopyRig.parts)part.visible=part.name.endsWith('-far')===far;
+   if(actor.wingDetails)for(const part of actor.wingDetails)part.visible=part.name.endsWith('-far')===far;
+   actor.distantWing=far;actor.lastWing=null;
+  }
+ }
+ // No vertex work for walking players. Flutter uses a small, actor-owned geometry set.
+ actor.flightTick+=Math.max(0,Math.min(.08,dt||0));
+ if(!s.active){
+  if(actor.flightDeformed)for(const surface of actor.flightSurfaces)fold(surface);
+  actor.flightDeformed=false;return s;
+ }
+ const interval=actor.partySuit?.low.visible?1/15:1/30;
+ if(actor.flightTick<interval&&!input.teleported&&actor.lastWing===s.gear)return s;
+ actor.lastWing=s.gear;actor.flightTick%=interval;
+ const air=clamp((input.speed||0)/18,0,1.4),flutter=input.reducedMotion?0:(.005+.012*clamp(input.wind||0,0,1))*air;
+ for(const surface of actor.flightSurfaces){
+  const {mesh,kind,rest,fromWing,point,wave,originalNormals}=surface;
+  const {position,normal}=mesh.geometry.attributes;
+  const sail=kind==='sail';
+  if(!mesh.visible||sail!==(s.gear===0)||(!flutter&&(sail||!s.sway))){fold(surface);continue;}
+  const time=s.time*(sail?7.5:4.3);
+  const c=flutter*Math.cos(time),d=flutter*Math.sin(time);
+  for(let i=0;i<position.count;i++){
+   const j=3*i,x=rest[j],y=rest[j+1],z=rest[j+2];
+   point.set(x,y,z);
+   if(!sail){
+    // The canopy can sway by at most .11 radians. Rotate the authored
+    // normals by the same bend and leave stitched seams undisturbed.
+    const angle=s.sway*wave[j+2],a2=angle*angle;
+    const cosine=1-a2*(.5-a2/24),sine=angle*(1-a2/6);
+    point.x=x*cosine-(y-1.7)*sine;
+    point.y=1.7+x*sine+(y-1.7)*cosine;
+    if(originalNormals){
+     const nx=originalNormals[j],ny=originalNormals[j+1];
+     normal.setXY(i,nx*cosine-ny*sine,nx*sine+ny*cosine);
+    }
+   }
+   point.y+=c*wave[j]+d*wave[j+1];
+   point.applyMatrix4(fromWing);position.setXYZ(i,point.x,point.y,point.z);
+  }
+  surface.track?.bent.set(position.array);
+  position.needsUpdate=true;surface.changed=true;
+  if(originalNormals)normal.needsUpdate=true;
+ }
+ actor.flightDeformed=true;return s;
+}
+// Only the short brake loop and its line end follow the glove. Keep the
+// rest of the webbing fixed to the seat while the airborne fabric flexes.
+export function holdBrakes(actor){
+ const rig=actor.rig,chest=rig?.chest;
+ if(!chest||!actor.paraglider.visible)return;
+ const silk=actor.paraglider.children[0],d=actor.deployment;
+ // Rewind the straps and the brake loops along the sides of the pack.
+ const open=clamp((d-.018)/.53,0,1),s=open*open*(3-2*open);
+ const trail=clamp((d-.18)/.42,0,1),back=.19*trail*(1-trail)*4;
+ const slot=.31+back;
+ for(const track of actor.canopyRig.folds){
+  if(!track.mesh.visible)continue;
+  const folding=d<1;
+  if(folding||track.folded){
+   const base=track.bent,p=track.mesh.geometry.attributes.position;
+   for(const i of track.upper){
+    const j=i*3;
+    p.setXYZ(i,base[j]*silk.scale.x,base[j+1]*silk.scale.y+silk.position.y,base[j+2]*silk.scale.z+silk.position.z);
+   }
+   p.needsUpdate=true;
+   for(const i of track.lower){
+    const j=i*3;
+    p.setXYZ(i,base[j]*s,1.24+(base[j+1]-1.24)*s,base[j+2]*s-slot*(1-s));
+   }
+   track.folded=folding;
+  }
+ }
+ for(const b of actor.canopyRig.brakes){
+  const {sign,mesh,offset,indices,rest}=b;
+  if(!mesh.visible)continue;
+  const limb=rig.sides[sign<0?0:1];
+  offset.set(0,-.046,0).applyQuaternion(limb.hand.quaternion).add(limb.hand.position)
+   .applyQuaternion(limb.elbow.quaternion).add(limb.elbow.position)
+   .applyQuaternion(limb.arm.quaternion).add(limb.arm.position)
+   .multiply(chest.scale).applyQuaternion(chest.quaternion).add(chest.position)
+   .sub(actor.paraglider.position);
+  // Release the toggles into their side loops before the lines reel in.
+  // Keep contact through the first part of the fold. Once free,
+  // retract clear of the uncurled fingers before the arm swings back.
+  const q=clamp((.83-d)/(actor.releaseTime>0?.13:.25),0,1),tuck=q*q*(3-2*q);
+  offset.x+=(sign*.433-offset.x)*tuck;
+  offset.y+=(2.03-offset.y)*tuck;
+  offset.z+=(-.09-offset.z)*tuck;
+  offset.x-=sign*.273;offset.y-=1.625;offset.z-=.48;
+  const p=mesh.geometry.attributes.position;
+  for(const i of indices)p.setXYZ(i,
+   (rest[i*3]+offset.x)*s,1.24+(rest[i*3+1]+offset.y-1.24)*s,
+   (rest[i*3+2]+offset.z)*s-slot*(1-s));
+  p.needsUpdate=true;
+ }
+}
+export function disposeFlightVisual(actor){for(const {mesh} of actor.flightSurfaces||[])mesh.geometry.dispose();for(const {frame}of actor.bridles||[])frame.geometry.dispose();actor.propBlur?.geometry.dispose();actor.propBlur?.material.dispose();}

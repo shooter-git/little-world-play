@@ -1,0 +1,102 @@
+import * as THREE from './vendor/three.module.min.js';
+import {WORLD_RADIUS,sampleSurface} from './world-data.mjs';
+export const OCEAN_RADIUS=WORLD_RADIUS+.015;
+const WAVE_GLSL='float oceanSwell(vec3 p,float t){return sin(p.x*.075+p.z*.06+t*.8)*.075+sin(p.y*.14-p.z*.11-t*1.15)*.035;}';
+export function waveHeight(p,time){return Math.sin(p[0]*.075+p[2]*.06+time*.8)*.075+Math.sin(p[1]*.14-p[2]*.11-time*1.15)*.035;}
+export const WATER_VERTEX=`#include <fog_pars_vertex>
+attribute float seaDepth;uniform float time;varying float vSeaDepth;varying vec3 vWorld;
+${WAVE_GLSL}
+void main(){vSeaDepth=seaDepth;vec3 n=normalize(position);float swell=oceanSwell(position,time);vec3 p=position+n*swell*smoothstep(.15,2.,seaDepth);vWorld=(modelMatrix*vec4(p,1.)).xyz;vec4 mvPosition=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mvPosition;
+#include <fog_vertex>
+}`;
+export const WATER_FRAGMENT=`#include <fog_pars_fragment>
+#ifdef PAINTED_WATER
+uniform sampler2D wash;
+#endif
+uniform vec3 lanternPositions[4];uniform vec3 lanternColors[4];uniform float lanternPower[4];uniform float lanternRange[4];uniform float time;uniform vec3 sunDirection;uniform float daylight;varying float vSeaDepth;varying vec3 vWorld;
+${WAVE_GLSL}
+void main(){
+// Transparent water does not write depth. Its far, submerged face must not
+// paint through the near surface when the camera is above the ocean.
+// Keep the underside for an actually submerged camera, including wave height.
+if(!gl_FrontFacing&&length(cameraPosition)>${OCEAN_RADIUS}+oceanSwell(cameraPosition,time))discard;
+vec3 up=normalize(vWorld),view=normalize(cameraPosition-vWorld);float depth=max(vSeaDepth,0.);float lit=smoothstep(-.16,.12,dot(up,sunDirection));
+vec3 gradient=vec3(.075,0.,.06)*cos(vWorld.x*.075+vWorld.z*.06+time*.8)*.075+vec3(0.,.14,-.11)*cos(vWorld.y*.14-vWorld.z*.11-time*1.15)*.035;
+gradient+=vec3(.35,.12,.4)*cos(dot(vWorld,vec3(.35,.12,.4))+time*1.7)*.026;
+float nearField=1.-smoothstep(14.,83.,length(cameraPosition-vWorld));
+vec2 capillary=sin(vec2(dot(vWorld,vec3(1.77,.68,-1.2))+time*2.2,dot(vWorld,vec3(2.1,-1.43,1.17))-time*1.5));
+// Weight the three planes by the local radial normal. A projection
+// approaching edge-on fades out before it stretches into stripes.
+float trough=0.,crest=0.;
+#ifdef PAINTED_WATER
+vec3 weight=up*up;
+weight*=weight;weight/=dot(weight,vec3(1.));
+vec3 st=vWorld*.112+vec3(.015,-.009,.026)*time;
+vec3 paint=vec3(texture2D(wash,st.yz).r,
+                texture2D(wash,st.zx).r,
+                texture2D(wash,st.xy).r)-.56;
+float ink=dot(weight,paint);
+crest=smoothstep(.059,.159,ink)*nearField;
+trough=clamp(ink*2.1,-.28,.29)*nearField;
+gradient+=(paint*weight).yzx*(.47*nearField);
+capillary*=.53;
+#endif
+gradient+=vec3(capillary,capillary.x*capillary.y)*(.029*nearField);
+vec3 n=normalize(up-(gradient-up*dot(gradient,up))*2.3);float fresnel=.025+.975*pow(1.-max(dot(n,view),0.),5.);
+float ripple=sin(dot(vWorld,vec3(.44,.17,.29))+time)*sin(dot(vWorld,vec3(-.19,.36,.27))-time*.73);
+vec3 shallow=vec3(.032,.57,.445),deep=vec3(.004,.067,.163);vec3 water=mix(shallow,deep,smoothstep(.3,11.,depth));water*=.93+ripple*.075;water+=vec3(.008,.106,.095)*exp(-abs(depth-4.)*.45);
+float sunUp=max(dot(up,sunDirection),0.);vec3 reflection=mix(vec3(.025,.044,.09),vec3(.27,.48,.66),lit);reflection=mix(reflection,vec3(.57,.66,.69)*(.12+lit*.88),pow(1.-abs(dot(up,reflect(-view,n))),3.)*.42);
+water*=1.+trough;
+vec3 color=mix(water*(.13+lit*.78+sunUp*.2),reflection,fresnel*.75);
+color+=vec3(.23,.49,.45)*crest*(.056+.59*lit);
+float sparkle=pow(max(dot(reflect(-sunDirection,n),view),0.),160.);float glimmer=smoothstep(.84,1.,capillary.x*capillary.y)*nearField;
+color+=vec3(1.,.85,.62)*(sparkle*1.7+glimmer*pow(sparkle,.25))*sunUp;
+float moonGlint=max(dot(reflect(sunDirection,n),view),0.);
+color+=vec3(.23,.39,.56)*pow(moonGlint,95.)*(1.-lit);
+float shore=1.-smoothstep(.15,2.,depth);float breaker=sin(depth*8.-time*1.5+ripple*.8)*.5+.5;float foam=shore*smoothstep(.62,.95,breaker)*(.65+ripple*.2);foam+=shore*.4*smoothstep(.75,1.,sin(depth*15.+ripple*2.-time*2.+capillary.x))*nearField;color=mix(color,vec3(.77,.86,.82)*(.16+lit*.84),foam*.85);
+
+// Interrupted edge ribbons trace the beach and rejoin on the ebb.
+vec3 flow=vWorld+gradient*1.85;
+float surf=sin(depth*5.6+dot(flow,vec3(.54,.86,.25))+ripple*2.2-time*1.63);
+float tidePool=1.-smoothstep(.25,3.6,depth);
+float lace=smoothstep(.56,.94,surf+capillary.x*.22)*tidePool;
+float glint=smoothstep(.81,.98,ripple)*(.3+fresnel)*.26;
+color+=vec3(.28,.43,.42)*lit*nearField*(lace+glint);
+float alpha=mix(.44,.94,smoothstep(.4,6.,depth))+fresnel*.10+foam*.16;
+// The air-side Fresnel reflection is not valid when seen from beneath.
+// A submerged ray terminates at this surface instead of revealing sky meshes.
+if(!gl_FrontFacing){
+ vec3 transmission=mix(vec3(.012,.030,.043),vec3(.10,.29,.32),lit)*(.96+ripple*.04);
+ float absorption=1.-exp(-length(cameraPosition-vWorld)*.055);
+ color=mix(transmission,vec3(.007,.034,.045),absorption);
+ alpha=1.;
+}
+for(int i=0;i<4;i++){vec3 delta=lanternPositions[i]-vWorld;float d=max(length(delta),.5);vec3 L=delta/d;float attenuation=pow(clamp(1.-pow(d/max(lanternRange[i],.1),4.),0.,1.),2.)/(d*d);color+=lanternColors[i]*lanternPower[i]*attenuation*(.012*max(dot(gl_FrontFacing?n:-n,L),0.)+.03*pow(max(dot(reflect(-L,n),view),0.),48.));}
+gl_FragColor=vec4(color,gl_FrontFacing?clamp(alpha,.30,.96):1.);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+#include <fog_fragment>
+}`;
+export function createOcean(wash=null){const uniforms={...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),lanternPositions:{value:Array.from({length:4},()=>new THREE.Vector3())},lanternColors:{value:Array.from({length:4},()=>new THREE.Vector3())},lanternPower:{value:new Float32Array(4)},lanternRange:{value:new Float32Array(4)},time:{value:0},sunDirection:{value:new THREE.Vector3(1,1,1).normalize()},daylight:{value:1}};const material=new THREE.ShaderMaterial({uniforms,fog:true,side:THREE.DoubleSide,transparent:true,depthWrite:false,vertexShader:WATER_VERTEX,fragmentShader:WATER_FRAGMENT});if(wash){
+ wash.wrapS=wash.wrapT=THREE.MirroredRepeatWrapping;
+ wash.needsUpdate=true;uniforms.wash={value:wash};material.defines.PAINTED_WATER=1;
+}
+const geometry=new THREE.SphereGeometry(OCEAN_RADIUS,256,128),depth=[];const n=new THREE.Vector3();for(let i=0;i<geometry.attributes.position.count;i++){n.fromBufferAttribute(geometry.attributes.position,i).normalize();depth.push(-sampleSurface(n.toArray()));}geometry.setAttribute('seaDepth',new THREE.Float32BufferAttribute(depth,1));
+// Preserve the complete coastal ring. Skip faces buried inland, keeping
+// an extra ring of neighbours for the coarser ocean triangulation.
+const index=geometry.index.array,visible=new Uint8Array(depth.length),water=[];
+for(let i=0;i<index.length;i+=3){
+ const a=index[i],b=index[i+1],c=index[i+2];
+ if(Math.max(depth[a],depth[b],depth[c])>=-1)visible[a]=visible[b]=visible[c]=1;
+}
+for(let i=0;i<index.length;i+=3){
+ const a=index[i],b=index[i+1],c=index[i+2];
+ if(visible[a]||visible[b]||visible[c])water.push(a,b,c);
+}
+geometry.setIndex(water);
+// Each ray has exactly one visible side. The fragment shader discards
+// the far surface from above water and keeps the inside from below.
+material.forceSinglePass=true;
+const mesh=new THREE.Mesh(geometry,material);mesh.name='Depth-coloured ocean and moving shorebreak';mesh.renderOrder=2;return {mesh,uniforms};}
+
+export function setOceanLanterns(uniforms,lights=[]){for(let i=0;i<4;i++){const light=lights[i];uniforms.lanternPower.value[i]=light?.intensity||0;uniforms.lanternRange.value[i]=light?.distance||13;if(light){uniforms.lanternPositions.value[i].copy(light.position);uniforms.lanternColors.value[i].set(light.color.r,light.color.g,light.color.b);}}}

@@ -1,0 +1,122 @@
+import {normalize,sub,scale,dot} from './world-data.mjs';
+import {installPanelGestures} from './panel-gestures.mjs';
+
+export function createInput({target,canvas,joystick,jumpButton,actionButton,glideButton,runButton,cameraButton,onCameraToggle=()=>{},onGlideChange=()=>{},onAction,onMenu,onJournal,onBackpack=()=>{},onMap,onLook}){
+ const keys=new Set(),bindings=[],stick={x:0,y:0,id:null,touchId:null},look={id:null,x:0,y:0};
+ let blocked=true,keepFlightWhileBlocked=false,lookEnabled=false,jumpPending=false,glide=false,running=false,latched=null,reframe=true;
+ const pointers=new Map(),buttonPointers=new Map(),held=new Set();
+ const hasTouch=(touches,id)=>{for(let i=0;i<touches.length;i++)if(touches[i].identifier===id)return true;return false;};
+ bindings.push(installPanelGestures(globalThis.document));
+ const setGlide=value=>{glide=value;glideButton?.setAttribute('aria-pressed',String(value));onGlideChange(value);};
+ const bind=(el,type,fn,opts)=>{if(!el)return;el.addEventListener(type,fn,opts);bindings.push(()=>el.removeEventListener(type,fn,opts));};
+ // Suppress native long-press menus on held game controls without cancelling
+ // pointer/touch activation, scrolling in journals, or copying invitation links.
+ for(const surface of [canvas,joystick,jumpButton,actionButton,glideButton,runButton,cameraButton]){
+  for(const event of ['contextmenu','selectstart'])bind(surface,event,e=>e.preventDefault());
+ }
+ const clear=(preserveFlight=false)=>{for(const [id,button]of buttonPointers){button.setAttribute('data-held','false');try{button.releasePointerCapture?.(id);}catch{}}buttonPointers.clear();held.clear();for(const [el,id]of [[canvas,look.id],[joystick,stick.id]]){if(id!==null){try{el?.releasePointerCapture?.(id);}catch{}}}for(const id of pointers.keys()){try{canvas.releasePointerCapture?.(id);}catch{}}pointers.clear();look.id=null;stick.id=null;stick.touchId=null;running=false;if(preserveFlight!==true)setGlide(false);runButton?.setAttribute('aria-pressed','false');keys.clear();jumpButton?.setAttribute('data-key-held','false');actionButton?.setAttribute('data-key-held','false');stick.x=stick.y=0;jumpPending=false;latched=null;reframe=true;if(joystick)joystick.style.setProperty('--stick-transform','translate(0px,0px)');};
+ const syncKeys=()=>{jumpButton?.setAttribute('data-key-held',String(keys.has('Space')));actionButton?.setAttribute('data-key-held',String(keys.has('KeyE')));runButton?.setAttribute('aria-pressed',String(running||keys.has('ShiftLeft')||keys.has('ShiftRight')));};
+ const editable=e=>['INPUT','TEXTAREA','SELECT'].includes(e.target?.tagName);
+ bind(target,'keydown',e=>{
+  if(editable(e)||e.target?.isContentEditable||e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey)return;
+  // Scroll keys and native button activation belong to open dialogs.
+  if((blocked||e.target?.tagName==='BUTTON'||e.target?.tagName==='SUMMARY')&&['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))return;
+  if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
+  if(e.repeat){if(!blocked)keys.add(e.code);return;}
+  if(e.code==='Escape'){e.preventDefault();onMenu();return;}
+  if(e.code==='KeyB'){onBackpack();return;}
+  if(e.code==='KeyM'){onMap();return;}
+  if(blocked)return;
+  keys.add(e.code);syncKeys();
+  if(e.code==='Space')jumpPending=true;
+  if(e.code==='KeyE')onAction();
+  if(e.code==='KeyG')setGlide(!glide);
+  if(e.code==='KeyJ')onJournal();
+  if(e.code==='KeyC')onCameraToggle();
+ });
+ bind(target,'keyup',e=>{keys.delete(e.code);syncKeys();});bind(target,'blur',clear);bind(target,'pagehide',clear);
+ bind(globalThis.document,'visibilitychange',()=>{if(globalThis.document.hidden)clear();});
+ bind(globalThis.window,'orientationchange',clear);
+ // Safari also emits native gesture events when two gameplay fingers move.
+ // Keep native page zoom out of panels as well as game controls. A single
+ // scrolling finger is untouched; the world camera still owns its pinch input.
+ const gameGesture=e=>{const panel=e.target?.closest?.('dialog,.launch')||globalThis.document?.querySelector?.('dialog[open]');if(panel||(!blocked||lookEnabled)&&(stick.id!==null||pointers.size||buttonPointers.size||e.target===canvas||e.target===joystick||e.target?.closest?.('.touch-controls')))e.preventDefault();};
+ for(const event of ['gesturestart','gesturechange','gestureend'])bind(target,event,gameGesture,{passive:false});
+ for(const event of ['touchstart','touchmove'])bind(target,event,e=>{if(e.touches?.length>1)gameGesture(e);},{passive:false});
+
+ // Both globe and ground cameras accept one-finger orbit and two-finger zoom.
+ bind(canvas,'pointerdown',e=>{
+  if(!lookEnabled||pointers.size>=2)return;
+  e.preventDefault();
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,touchId:null});
+  try{canvas.setPointerCapture?.(e.pointerId);}catch{} // Interrupted iOS capture can throw.
+ });
+ bind(canvas,'touchstart',e=>{
+  for(const t of e.changedTouches||[]){
+   let nearest=null,dist=Infinity;
+   for(const p of pointers.values()){
+    const d=Math.abs(p.x-t.clientX)+Math.abs(p.y-t.clientY);
+    if(p.touchId===null&&d<dist){nearest=p;dist=d;}
+   }
+   if(nearest)nearest.touchId=t.identifier;
+  }
+ },{passive:true});
+ bind(canvas,'pointermove',e=>{if(!lookEnabled||!pointers.has(e.pointerId))return;e.preventDefault();const old=pointers.get(e.pointerId);let other,cameraChanged;
+  if(pointers.size>1)for(const p of pointers.values())if(p!==old)other=p;
+  if(other){const before=Math.hypot(old.x-other.x,old.y-other.y),after=Math.hypot(e.clientX-other.x,e.clientY-other.y);if(before>8&&after>8)cameraChanged=onLook(0,0,Math.log(before/after)*18);}
+  else cameraChanged=onLook((e.clientX-old.x)*.006,(e.clientY-old.y)*.0045,0);
+  old.x=e.clientX;old.y=e.clientY;if(cameraChanged!==false)reframe=true;
+ });
+ const endLook=e=>{if(!pointers.has(e.pointerId))return;pointers.delete(e.pointerId);try{canvas.releasePointerCapture?.(e.pointerId);}catch{}};
+ bind(canvas,'pointerup',endLook);bind(canvas,'pointercancel',endLook);bind(canvas,'lostpointercapture',e=>pointers.delete(e.pointerId));
+ for(const event of ['pointerup','pointercancel'])bind(target,event,endLook,true);
+ for(const event of ['touchend','touchcancel'])bind(target,event,e=>{
+  if(!e.touches)return;
+  for(const [pointerId,p] of pointers)if(!e.touches.length||p.touchId!==null&&!hasTouch(e.touches,p.touchId))endLook({pointerId});
+ },{capture:true,passive:true});
+ bind(canvas,'wheel',e=>{if(!lookEnabled)return;e.preventDefault();onLook(0,0,Math.sign(e.deltaY)*1.4);},{passive:false});
+ const stickUpdate=e=>{const r=joystick.getBoundingClientRect(),radius=r.width*.34;let x=(e.clientX-r.left-r.width/2)/radius,y=(r.top+r.height/2-e.clientY)/radius;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l;}stick.x=x;stick.y=y;joystick.style.setProperty('--stick-transform',`translate(${x*radius}px,${-y*radius}px)`);};
+ bind(joystick,'pointerdown',e=>{if(blocked||stick.id!==null)return;e.preventDefault();stick.id=e.pointerId;latched=null;reframe=true;try{joystick.setPointerCapture?.(e.pointerId);}catch{}stickUpdate(e);});
+ bind(joystick,'pointermove',e=>{if(stick.id===e.pointerId&&!blocked)stickUpdate(e);});
+ const endStick=e=>{if(stick.id!==e.pointerId)return;const id=stick.id;stick.id=null;stick.touchId=null;try{joystick.releasePointerCapture?.(id);}catch{}stick.x=stick.y=0;latched=null;reframe=true;joystick.style.setProperty('--stick-transform','translate(0px,0px)');};
+ bind(joystick,'pointerup',endStick);bind(joystick,'pointercancel',endStick);bind(joystick,'lostpointercapture',endStick);
+ // A release can land outside the control when mobile capture is interrupted.
+ for(const event of ['pointerup','pointercancel'])bind(target,event,endStick,true);
+ bind(joystick,'touchstart',e=>{if(stick.id!==null&&stick.touchId===null)stick.touchId=e.changedTouches?.[0]?.identifier??null;},{passive:true});
+ const endTouch=e=>{if(stick.id!==null&&e.touches&&(e.touches.length===0||stick.touchId!==null&&!hasTouch(e.touches,stick.touchId)))endStick({pointerId:stick.id});};
+ for(const event of ['touchend','touchcancel'])bind(target,event,endTouch,{capture:true,passive:true});
+ // Every action owns its pointer, including non-primary touches alongside the stick.
+ function actionButtonBinding(button,activate){
+  if(!button)return;
+  let touchId=null;
+  bind(button,'touchstart',e=>{if(held.has(button)&&touchId===null)touchId=e.changedTouches?.[0]?.identifier??null;},{passive:true});
+  bind(button,'pointerdown',e=>{if(blocked||e.pointerType==='mouse'&&e.button!==0)return;e.preventDefault();if(held.has(button))return;
+   if(Number.isFinite(e.pointerId)){buttonPointers.set(e.pointerId,button);held.add(button);touchId=null;try{button.setPointerCapture?.(e.pointerId);}catch{}button.setAttribute('data-held','true');}activate();
+  });
+  const release=e=>{if(buttonPointers.get(e.pointerId)!==button)return;buttonPointers.delete(e.pointerId);held.delete(button);touchId=null;button.setAttribute('data-held','false');try{button.releasePointerCapture?.(e.pointerId);}catch{}};
+  for(const event of ['pointerup','pointercancel','lostpointercapture'])bind(button,event,release);
+  for(const event of ['pointerup','pointercancel'])bind(target,event,release,true);
+  for(const event of ['touchend','touchcancel'])bind(target,event,e=>{if(held.has(button)&&e.touches&&(!e.touches.length||touchId!==null&&!hasTouch(e.touches,touchId)))for(const [id,b]of buttonPointers)if(b===button)release({pointerId:id});},{capture:true,passive:true});
+  // Keyboard/assistive activation is kept; pointer-generated clicks cannot fire twice.
+  bind(button,'click',e=>{if(!blocked&&!e.pointerType&&!(e.detail>0))activate();});
+ }
+ actionButtonBinding(cameraButton,onCameraToggle);
+ actionButtonBinding(jumpButton,()=>{jumpPending=true;});
+ actionButtonBinding(actionButton,onAction);
+ actionButtonBinding(glideButton,()=>setGlide(!glide));
+ actionButtonBinding(runButton,()=>{running=!running;syncKeys();});
+ return {
+  sample(normal,forward){
+   if(blocked)return {moveX:0,moveY:0,forward,jump:false,glide:keepFlightWhileBlocked&&glide,sprint:false};
+   // Ignore radial thumb noise entirely; outside the dead zone keep full analog angles/speed.
+   const stickActive=Math.hypot(stick.x,stick.y)>.08;
+   let x=(stickActive?stick.x:0)+(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0),y=(stickActive?stick.y:0)+(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0);
+   const length=Math.hypot(x,y);if(length>1){x/=length;y/=length;}
+   // Keep one camera reference for the entire touch gesture, including center pauses.
+   // Otherwise camera-follow turns can become fresh steering on every tiny movement.
+   if(length>.04||stick.id!==null){if(!latched||reframe)latched=[...forward];latched=normalize(sub(latched,scale(normal,dot(latched,normal))));}else latched=null;
+   reframe=false;const jump=jumpPending;jumpPending=false;
+   return{moveX:x,moveY:y,forward:latched||forward,jump,glide,vertical:(keys.has('Space')||held.has(jumpButton)?1:0)-(keys.has('KeyG')||held.has(glideButton)?1:0),sprint:keys.has('ShiftLeft')||keys.has('ShiftRight')||running};
+  },finishGlide(){if(!glide)return false;setGlide(false);return true;},bindActionButton:actionButtonBinding,setBlocked(value,allowLook=false,preserveFlight=false){const nextLook=!value||allowLook;if(value!==blocked||nextLook!==lookEnabled){clear(preserveFlight||keepFlightWhileBlocked);}keepFlightWhileBlocked=value&&preserveFlight;blocked=value;lookEnabled=nextLook;},clear,dispose(){clear();bindings.forEach(f=>f());},get blocked(){return blocked;}
+ };
+}

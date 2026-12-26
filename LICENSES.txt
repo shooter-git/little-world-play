@@ -1,0 +1,46 @@
+Little World · The Living Wilds
+
+Original game implementation and Blender sculpture family created for this workspace in this redesign. Terrain material atlas and illustrated cover generated with the built-in image-generation tool in this invocation. The cover is concept artwork, not gameplay capture.
+
+Three.js 0.185.0, Copyright 2010–2026 Three.js Authors, MIT. Full notice: vendor/THREE-LICENSE.txt. Loader utility example import paths adapted to same-run dependencies; documentation-only external import examples removed for the host preflight.
+
+Audio reused from the user's existing Little World asset set, with original provenance records retained privately; all listed source recordings licensed CC0 1.0. MP3 derivatives encoded in this invocation with FFmpeg for broad browser playback compatibility:
+- little-planet-theme: Kistol, Etirwer (Looped), https://opengameart.org/content/etirwer
+- forest-bed: TinyWorlds, Forest Ambience, https://opengameart.org/content/forest-ambience
+- step-a: Kenney, Impact Sounds, https://kenney.nl/assets/impact-sounds
+- jump, discover, bell: Kenney, RPG Audio, https://kenney.nl/assets/rpg-audio
+- complete: Kenney, Music Jingles (Pizzicato), https://kenney.nl/assets/music-jingles
+- swim-a: rubberduck, 40 CC0 water/splash/slime SFX, https://opengameart.org/content/40-cc0-water-splash-slime-sfx
+- region-waves-soft: jasinski and qubodup, Beach Ocean Waves, https://opengameart.org/content/beach-ocean-waves
+- region-fire: AntumDeluge, Fire Crackling, https://opengameart.org/content/fire-crackling
+- region-wind: SketchMan3, Wind Whoosh Loop, https://opengameart.org/content/wind-whoosh-loop
+
+Mobile/world update: habitat-*, call-* and step-* are new regional mixes and Foley derivatives created in this workspace. Habitat beds use the CC0 recordings credited above, combined with original procedural meadow insects, forest calls, desert grains, gull-like coastal calls, lagoon bubbles, volcanic rumble and ice textures. Regional footsteps process the credited Kenney impact and rubberduck water recordings. Procedural layers are original generated audio, not claimed as field recordings. Production method and source mapping are retained privately in design/audio-production/provenance.json.
+
+Skykeepers update: Canopywing paraglider, Sunspindle motor and revised fir meshes are original project-created Blender geometry. Moon albedo is generated with the built-in image-generation tool; exact prompt and source provenance are in the private design/skykeepers-assets.md. Sunspindle motor audio is original synthesized PCM, encoded to MP3; no third-party recording.
+
+Secrets of the Living Planet expansion: secrets-kit.task contains original Blender-authored tools, grotto, plants, fauna and campsite furnishings. secrets-atlas.png was generated with the built-in image-generation tool; its model selector was not exposed. Exact prompt and source provenance are retained in design/secrets-image-provenance.json. secrets-theme, grotto-water, underwater-bed, cliff-wind, lantern, star, star-miss, constellation, echo, camp and dive audio are original offline compositions and synthesized sound design encoded to MP3, not external field recordings. Source script and measured file provenance: design/compose-secrets.py and design/artifacts/secrets/audio-provenance.json.
+
+Explorer articulation revision: original project-authored Blender knee/elbow/ankle/hand geometry; local two-bone animation. Source and provenance retained in design/artifacts/articulation. No external model or paid generation used.
+
+Expedition trailwear: original Blender-authored shaped hiking boots, tread, laces, clothing and backpack details. No external assets. Editable source, build script and provenance retained in design/artifacts/trailwear and design/refine-explorer-look.py.
+
+Swimming audio refresh: swim-stroke-1..4, swim-under-1..3, water-entry, water-submerge, water-surface and water-exit are newly edited/layered recording derivatives. Sources: Water Waves by transitking (submitted by qubodup), https://opengameart.org/content/water-waves; 6 Short water splashes by ezwa (submitted by qubodup), https://opengameart.org/content/6-short-water-splashes; bubbles from Skippy Fish Water Sound Collection by jcpmcdonald, https://opengameart.org/content/skippy-fish-water-sound-collection. All three item pages verified CC0 on 2026-09-09. Source files, hashes, edits and normalized PCM masters are retained privately in design/swimming-audio. These are crafted recording derivatives, not AI-generated field recordings.
+
+Naturalism environment candidate: assets/natural-kit.task is original Blender-authored geometry with two detail levels for broadleaf trees, pines, palms and weathered rocks. natural-foliage.png, natural-terrain.png and natural-architecture.png are original built-in image-generation outputs created in this invocation. No Ghost of Tsushima assets, textures or reference implementation were extracted or redistributed. Supplied screenshots guided color, organic silhouettes and atmospheric depth. Editable source, exact prompts, hashes and isolated Blender review render are retained privately under design/naturalism. The tool did not expose a model selector; no exact Image 2.5 version is claimed.
+
+Naturalism cast revision: actor-kit.task is original Blender-authored expedition hero, seven regional guides, deer, fox, rabbit, turtle, penguin, reef fish, ray and jellyfish. The hero retains a canvas/leather magical backpack and the existing animation and vehicle sockets. actor-materials.png and ground-botanicals.png are original built-in image-generation outputs; exact model version was not exposed. Editable cast.blend, build-actors.py, prompts, hashes, and local browser review evidence are retained under design/naturalism. No extracted commercial game asset was used.
+
+Diving audio revision (2026-09-10): swim-under-1/2/3 now combine original filtered pressure-wash synthesis and the previously credited CC0 bubbles.wav by jcpmcdonald. No surface-wave or splash recordings are used in those three files. Source: design/swimming-audio/build-diving.py; updated file hashes and measurements in its provenance.json.
+
+Splash artwork refresh (2026-09-10): cover.png, cover-landscape.webp and cover-portrait.webp are original built-in image-generation outputs, guided by this project’s current hero model and woodland gameplay captures. The model selector was not exposed. Portrait is a separately generated composition; WebP files are compressed encodings of the unchanged originals. Exact prompts, originals and provenance: design/splash-20260910.
+
+Landing roll Foley revision (2026-09-10): landing-roll-1/2/3 are new layered edits of Kenney RPG Audio (CC0 1.0), combining dropLeather, cloth, beltHandle and metalClick recordings. Source license rechecked at https://kenney.nl/assets/rpg-audio. Runtime provenance: audio/landing-roll-sources.json. Original PCM masters and editing script retained privately in design/landing-roll-audio. No paid generation or synthesized sound layers.
+
+Sunspindle paramotor cruise (audio/sunspindle-loop.mp3): derivative of Gasoline grass trimmer; take two by Mihacappy, CC0-1.0, https://freesound.org/people/Mihacappy/sounds/812084/ . Edited engine recording with original procedural propeller airflow. Processing and source hashes: audio/sunspindle-sources.json.
+
+Chapter milestone illustration: chapter-homecoming.webp is original artwork generated with the built-in image-generation tool and encoded to WebP. It is illustrative concept art, not a gameplay capture. Source and provenance: design/chapter-milestone-1517/provenance.json.
+
+Whisperfall (2026-09-12): assets/whisperfall-kit.task is original locally authored Blender geometry. It reuses the existing project stone texture and textured Blender tree model. assets/whisperfall-route-sketch.webp and whisperfall-route-rubbing.webp are original built-in image-generation illustrations, encoded to WebP; exact prompts and original outputs are retained under design/chapter-two/C2-01. No SVG environment or journal plates are used. audio/whisper-paddle.mp3 and whisper-open.mp3 are original offline compositions, with no third-party recordings; PCM masters, synthesis source and measured headroom are retained alongside their provenance. Existing grotto ambience retains its earlier credits.
+
+Coast and Reef (2026-09-12): original Blender kit, current ribbon and listening cup portraits, original synthesized mechanism and pulse audio, and generated watercolor field notes created for this project. Sources and asset hashes: design/chapter-two/C2-02. Existing secrets atlas retains its original provenance.

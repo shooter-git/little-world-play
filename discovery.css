@@ -1,0 +1,15 @@
+/* One illustrated field notice. It never captures movement, focus or gestures. */
+.discovery-notice{position:absolute;left:50%;transform:translateX(-50%);width:min(330px,calc(100% - var(--safe-left,0px) - var(--safe-right,0px) - 32px));display:flex;align-items:center;gap:11px;padding:10px 14px 10px 8px;border:1px solid #d8c88a70;border-radius:15px;background:linear-gradient(115deg,#223e36ef,#10292ae8);box-shadow:0 6px 24px #03171d38;color:#f1eddd;pointer-events:none;box-sizing:border-box;z-index:9}
+.discovery-notice[hidden]{display:none}
+.discovery-art{display:grid;place-items:center;flex:0 0 54px;height:54px;border-radius:12px;background:radial-gradient(ellipse,#d9c98a2c,transparent 72%)}
+.discovery-art .inventory-art{width:54px;height:54px;object-fit:contain;margin:0;filter:drop-shadow(0 3px 4px #02171466)}
+.discovery-copy{display:flex;flex-direction:column;min-width:0;gap:3px}
+.discovery-label{font-size:9px;line-height:1.25;letter-spacing:.1em;text-transform:uppercase;color:#d8c88f}
+.discovery-copy strong{font:500 14px/1.25 Georgia,serif;overflow-wrap:anywhere}
+.discovery-detail{font-size:10px;line-height:1.35;color:#d1dfd5}
+@media(prefers-reduced-motion:no-preference){.discovery-notice:not([hidden]){animation:discovery-arrive .24s ease-out}@keyframes discovery-arrive{from{opacity:0;translate:0 6px}to{opacity:1;translate:0 0}}}
+@media(orientation:landscape) and (max-height:540px){.discovery-notice{width:280px;padding:7px 11px 7px 7px}.discovery-art,.discovery-art .inventory-art{width:46px;height:46px}.discovery-art{flex-basis:46px}.discovery-detail{font-size:10px}}
+
+@media(min-width:701px) and (not (pointer:coarse)){.discovery-notice{left:auto;right:24px;transform:none}}
+
+body.modal .discovery-notice,body.map-view .discovery-notice,body:has(.expedition-chat.is-open) .discovery-notice{visibility:hidden}

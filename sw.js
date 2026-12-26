@@ -1,0 +1,64 @@
+// Each deployment gets its own cache. Let existing games finish before switching.
+importScripts('./catalog.js');
+const scope=self.registration.scope;
+const prefix='little-world:'+scope+':';
+const cacheName=prefix+catalog.version;
+const assets=new Set(catalog.paths.map(path=>new URL(path,scope).href));
+const entry=new URL('index.html',scope).href;
+
+self.addEventListener('install',event=>{
+ event.waitUntil((async()=>{
+  const cache=await caches.open(cacheName);
+  await cache.addAll(['index.html','little-world.manifest.json','assets/icons/icon-192-v3.png','assets/icons/icon-512-v3.png']
+    .map(path=>new Request(new URL(path,scope),{cache:'reload'})));
+ })());
+});
+self.addEventListener('activate',event=>{
+ event.waitUntil((async()=>{
+  for(const key of await caches.keys())if(key.startsWith(prefix)&&key!==cacheName)await caches.delete(key);
+  await self.clients.claim();
+ })());
+});
+
+async function serve(url){
+ const cache=await caches.open(cacheName).catch(()=>null);
+ const stored=await cache?.match(url);
+ if(stored)return stored;
+ const response=await fetch(url,{cache:'no-cache',credentials:'omit',redirect:'error'});
+ if(cache&&response.status===200){
+  try{await cache.put(url,response.clone())}catch{/* Still playable when storage is full. */}
+ }
+ return response;
+}
+
+self.addEventListener('fetch',event=>{
+ const {request}=event;
+ if(request.method!=='GET')return;
+ const url=new URL(request.url);
+ url.search='';url.hash='';
+ const path=url.href===scope?entry:url.href;
+ if(!assets.has(path))return;
+ event.respondWith(serve(path));
+});
+
+self.addEventListener('message',event=>{
+ if(event.data!=='download'||!event.ports[0])return;
+ const port=event.ports[0];
+ event.waitUntil((async()=>{
+  const cache=await caches.open(cacheName);
+  const pending=Array.from(assets);
+  let done=0;
+  async function next(){
+   while(pending.length){
+    const url=pending.shift();
+    if(!await cache.match(url)){
+     const result=await fetch(url,{cache:'no-cache',credentials:'omit',redirect:'error'});
+     if(result.status!==200)throw Error('Download failed');
+     await cache.put(url,result);
+    }
+    port.postMessage({done:++done,total:assets.size});
+   }
+  }
+  await Promise.all(Array.from({length:4},next));
+ })().catch(()=>port.postMessage({error:'Download failed'})));
+});
