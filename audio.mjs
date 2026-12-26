@@ -4,6 +4,23 @@ import {whisperLocal} from './investigation.mjs';
 import {chatChimeSamples} from './chat-audio.mjs';
 import {WATER_FILES,createSwimmingSoundState,swimmingSounds,strokeSample} from './swimming-audio.mjs';
 import {CLIMATES,sampleEnvironment} from './environment.mjs';
+// Leather heel, sole and a few loose grains on a hard flagstone.
+// Two repeatable mono buffers, made once when sound is unlocked.
+export function stoneHeel(rate,side){
+ const samples=new Float32Array(Math.round(.185*rate));
+ let seed=174+side*493,wood=0,last=0;
+ for(let i=0;i<samples.length;i++){
+  const t=i/rate,x=t-(side?.049:.042);
+  const noise=(seed=Math.imul(1664525,seed)+1013904223>>>0)/2147483648-1;
+  wood+=(noise-wood)*(1-Math.exp(-3200/rate));
+  const kick=Math.sin(t*(610+side*51+244*Math.exp(-52*t)));
+  const heel=(.45*kick+.43*wood)*Math.exp(-38*t)+.32*noise*Math.exp(-205*t);
+  const toe=x<0?0:(.38*wood+.12*(noise-last)+.16*Math.sin(x*974))*Math.exp(-46*x);
+  samples[i]=(heel+toe)*Math.min(1,t*2200)*Math.min(1,(samples.length-i)/(.008*rate));
+  last=noise;
+ }
+ return samples;
+}
 const FILES={'two-horizons':'./audio/two-horizons.mp3',motor:'./audio/sunspindle-loop.mp3',music:'./audio/little-planet-theme.mp3',wind:'./audio/region-wind.mp3',step:'./audio/step-a.mp3',jump:'./audio/jump.mp3',discover:'./audio/discover.mp3',restore:'./audio/restoration-awakening.mp3',complete:'./audio/complete.mp3','lamp-inland':'./audio/lamp-inland.mp3'};
 // A remote receipt can arrive before or after the world snapshot. Match the
 // same recipe used to issue it, including the final site-count suffix.
@@ -46,7 +63,12 @@ export function createAudio(){
   return pending.get(id);
  }
  const buses={},levels={music:.23,ambience:.57,effects:.6};
- function unlock(){if(!ctx){const AC=globalThis.AudioContext||globalThis.webkitAudioContext;if(!AC)return Promise.resolve(false);ctx=new AC();master=ctx.createGain();master.gain.value=muted?0:.75;master.connect(ctx.destination);for(const key of Object.keys(levels)){buses[key]=ctx.createGain();buses[key].gain.value=levels[key];buses[key].connect(master);}}return ctx.resume().then(()=>true).catch(()=>false);}
+ function unlock(){if(!ctx){const AC=globalThis.AudioContext||globalThis.webkitAudioContext;if(!AC)return Promise.resolve(false);ctx=new AC();master=ctx.createGain();master.gain.value=muted?0:.75;master.connect(ctx.destination);for(const key of Object.keys(levels)){buses[key]=ctx.createGain();buses[key].gain.value=levels[key];buses[key].connect(master);}
+  if(ctx.createBuffer&&ctx.sampleRate)for(const side of [0,1]){
+   const samples=stoneHeel(ctx.sampleRate,side),b=ctx.createBuffer(1,samples.length,ctx.sampleRate);
+   b.getChannelData(0).set(samples);buffers['step-stone-'+side]=b;
+  }
+ }return ctx.resume().then(()=>true).catch(()=>false);}
  function play(id,bus='effects',volume=1,loop=false,rate=1,pan=0){
   if(disposed||!ctx||!buses[bus]||(!loop&&activeVoices>=10))return null;
   if(!buffers[id]){
@@ -126,9 +148,10 @@ export function createAudio(){
   if(!ctx||waterState.mode!==p.mode||t-waterState.lastTransition<.32||t-waterState.lastStroke<.35)return;
   const e=strokeSample(waterState,p.mode,speed,t);
   play(e.id,'effects',e.volume,false,e.rate);
- },step(region,side,speed,wet=false){
+ },step(region,side,speed,wet=false,slab=false){
   if(!ctx||disposed||ctx.currentTime<rollUntil)return;
-  const id=wet?'swim-stroke-'+(stride%4+1):'step-'+region;
+  const stone='step-stone-'+side;
+  const id=wet?'swim-stroke-'+(stride%4+1):slab&&buffers[stone]?stone:'step-'+region;
   if(!buffers[id])return;
   const effort=Math.min(1,speed/8);
   play(id,'effects',(wet?.14:.17)+effort*.12,false,.91+.13*effort+.05*Math.sin(++stride*2.32),side?.09:-.09);
