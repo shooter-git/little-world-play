@@ -28,6 +28,10 @@ This edition uses no account or multiplayer server. It cannot access shared expe
 
 Serve this directory over HTTP on localhost. For example, run `python3 -m http.server 8000 --bind 127.0.0.1` and open `http://localhost:8000/`. The game needs no package install. Run `node catalog.mjs` with Node 22 after changing game files to update the service worker cache version and offline file list. GitHub Pages serves the root of `main`.
 
+## Game size
+
+The full playable download has a **150 MB soft cap** (150,000,000 bytes). Running `node catalog.mjs` reports the shipped code, artwork and sound, along with remaining space. It warns at 90% and flags overages without blocking a build. The separate startup target stays at **10 MB through Play**. Larger assets should load when needed. Browser storage overhead, authoring files and Git history are outside the game download.
+
 ## License
 
 Little World is released under the [MIT License](LICENSE). Third-party components retain their original licenses.
