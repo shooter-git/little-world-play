@@ -498,7 +498,6 @@ dialog.explorer-dialog.compact header img{height:42px;width:42px}
 #panel[data-panel=settings] .setting:has(input[type=range]){grid-template-columns:minmax(0,1fr);gap:2px}
 #panel[data-panel=settings] .setting-value{min-width:42px}
 #panel[data-panel=settings] #graphics-quality-note{font-size:12px;color:#bbd3ca;margin-top:10px}
-#hud[data-cockpit] #context-detail{font-variant-numeric:tabular-nums;text-wrap:balance;color:#e0f0df}
 #hud[data-cockpit] #context-title{color:#ffdf9b}
 #hud[data-cockpit] #jump-touch{border-color:#a1eace}
 #hud[data-cockpit] #run-touch{border-color:#eec088}
@@ -610,4 +609,66 @@ dialog.explorer-dialog.compact header img{height:42px;width:42px}
  #panel[data-panel=backpack] .first-kit .inventory-art{height:96px}
  #panel[data-panel=backpack] .pack-index{position:relative;z-index:1}
  #panel[data-panel=backpack] .pack-index~.pack-feedback{top:0}
+}
+
+/* Wayfarer's brass-edged instrument rail. Gold marks the limit of each
+   graduated reserve, coral means the reading needs attention. */
+#hud[data-cockpit] #context{
+ width:530px;padding:10px 14px;gap:12px;border-radius:17px 5px;
+ background:linear-gradient(114deg,#134647f7,#092332fa 70%);
+ box-shadow:inset 0 0 0 3px #0b242b,inset 0 0 0 4px #ccaa695c,0 4px 14px #01161f59
+}
+#hud[data-cockpit] #context>div{flex:1;min-width:0}
+#hud[data-cockpit] #context-title{display:flex;align-items:center;gap:8px}
+#hud[data-cockpit] #context-title:after{content:'';flex:1;height:1px;background:linear-gradient(90deg,#edc787a6,#edc78711)}
+#hud[data-cockpit] #context-detail{display:none}
+#flight-strip{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);margin:6px -4px 0;text-align:center;font-variant-numeric:tabular-nums}
+#flight-strip>div{position:relative;white-space:nowrap;line-height:1.1;color:#fff9e6}
+#flight-strip>div+div{border-left:1px solid #ebd2994a}
+#flight-strip small{display:block;font-size:11px;font-weight:500;color:#c6e1db;line-height:1.2}
+#flight-strip b{font-size:17px;font-weight:650}
+#flight-strip em{font-style:normal;font-size:11px;margin-left:2px;color:#ffda92}
+#flight-strip .gauge{padding-bottom:7px;--ink:#92ecd3}
+#flight-strip .gauge:after{content:'';position:absolute;bottom:0;left:12%;width:76%;height:4px;
+ background:repeating-linear-gradient(90deg,transparent 0 calc(20% - 1px),#08252c calc(20% - 1px) 20%),linear-gradient(90deg,var(--ink) var(--fill),#577270 var(--fill))}
+#flight-strip .warning{--ink:#ff9778;background:linear-gradient(#9e342660,transparent)}
+#flight-strip .warning :is(small,b,em){color:#ffb28e}
+#flight-strip .warning small:before{content:'! ';font-weight:bold}
+#hud #flight-instrument:is([data-activity=dive],[data-activity=flight]){
+ padding-left:21px;font-variant-numeric:tabular-nums;
+ background:linear-gradient(#facb80,#facb80) 6px 50%/12px 1px no-repeat,
+ repeating-linear-gradient(#bae5db99 0 1px,transparent 1px 6px) 9px 50%/6px 37px no-repeat,
+ linear-gradient(130deg,#08222cf2,#164a49ea)
+}
+#hud #flight-instrument:is([data-activity=dive],[data-activity=flight]):before{
+ content:'';position:absolute;left:9px;top:calc(50% - 3px - var(--lift,0px));width:6px;height:6px;
+ transform:rotate(45deg);background:#ffda8e;box-shadow:0 0 3px #082633
+}
+@media(pointer:coarse),(max-width:700px){
+ #hud[data-cockpit] #context{width:380px;padding:9px 12px}
+ #flight-strip b{font-size:15px}
+ #flight-strip em{font-size:10px}
+ #hud[data-cockpit]{--message-top:calc(var(--safe-top) + 138px)}
+}
+@media(max-width:370px),(orientation:landscape) and (pointer:coarse) and (max-width:675px),(orientation:landscape) and (max-width:675px),(min-width:701px) and (max-width:1050px) and (pointer:fine){
+ #flight-strip b{font-size:13px}
+ #flight-strip small,#flight-strip em{font-size:10px}
+ #flight-strip em{margin-left:1px}
+ #hud[data-cockpit] #context{gap:6px;padding:8px 10px}
+ #hud[data-cockpit] #interact-desktop{padding-inline:9px}
+}
+@media(orientation:landscape) and (max-width:675px){
+ #hud[data-cockpit] #context{max-width:calc(100vw - var(--safe-left) - var(--safe-right) - 294px)}
+}
+@media(min-width:701px) and (not (pointer:coarse)){#hud #flight-instrument{position:relative;inset:auto}}
+
+#hud[data-cockpit] #toast{padding:7px 11px;font-size:13px;line-height:1.32}
+@media(min-width:701px) and (not (pointer:coarse)){
+ body:not(:has(.expedition-chat.is-open)) #hud[data-cockpit] #toast{right:24px;left:auto;transform:none;max-width:44vw;top:var(--desktop-hud-top)}
+}
+@media(orientation:landscape) and (pointer:coarse),(orientation:landscape) and (max-width:700px){
+ body:not(.notes-open) #hud[data-cockpit] #toast{
+  top:calc(var(--safe-top) + 8px);left:calc(var(--safe-left) + 138px);transform:none;
+  max-width:calc(100vw - var(--safe-left) - var(--safe-right) - 216px);font-size:12px
+ }
 }

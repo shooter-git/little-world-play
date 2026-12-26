@@ -1,5 +1,5 @@
 import {DEPARTURE_SITES} from './departure-layout.mjs';
-import {offsetNormal,positionAt,WORLD_RADIUS} from './world-data.mjs';
+import {offsetNormal,positionAt,WORLD_RADIUS,add,sub,dot,scale,normalize,length,tangentBasis} from './world-data.mjs';
 const distance=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
 export function flightStations(test){
  if(test===3){const n=DEPARTURE_SITES.find(q=>q.id==='departure-tidal').normal;return [{id:'headland',name:'Beyond the headland',normal:offsetNormal(n,-32,20),height:58},{id:'open-coast',name:'The open-coast comparison',normal:offsetNormal(n,48,-32),height:65}];}
@@ -13,7 +13,17 @@ export function observeFlightStation(c,ship,e){
  if(distance(e.up,next.normal)*WORLD_RADIUS>24)return null;
  c.stationRecords??=[];c.stationRecords.push(next.id);return next;
 }
-export function missionNavigation(c,ship){
- const q=nextFlightStation(c);if(!q)return null;const destination=flightStationPosition(q),delta=destination.map((v,i)=>v-ship.position[i]),range=Math.hypot(...delta);
- return {target:q.name,destination,range,direction:delta.map(v=>v/(range||1)),maneuver:range>35?`${q.name} · ${Math.round(range)} m. Steer towards the bearing; leave room to slow down.`:'Release the drive, slow below 32 m/s and coast quietly across the receiving area.'};
+// The direct distance measures range. For steering, follow the surface
+// toward the receiver instead of following a chord through Aven.
+export function missionNavigation(c,ship,e){
+ const q=nextFlightStation(c);if(!q)return null;
+ const destination=flightStationPosition(q),range=distance(destination,ship.position);
+ const gap=distance(q.normal,e.up)*WORLD_RADIUS,hold=gap<=24;
+ const horizontal=sub(q.normal,scale(e.up,dot(q.normal,e.up)));
+ const along=length(horizontal)<1e-6?tangentBasis(e.up).forward:normalize(horizontal);
+ const direction=hold?e.up:normalize(add(along,scale(e.up,Math.max(0,q.height-e.clearance)/gap)));
+ const climb=hold&&e.clearance<q.height-18;
+ const maneuver=!hold?`${q.name} · ${Math.round(range)} m. Follow the dial and leave room to brake.`:
+  climb?`Climb to ${q.height-18} m clearance.`:'Slow to 32 m/s or less, then release thrust and brakes to record.';
+ return {target:q.name,destination,range,direction,hold,climb,maneuver};
 }

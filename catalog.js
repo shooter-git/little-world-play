@@ -1,5 +1,5 @@
 const catalog={
-  "version": "1ea076ad7fd6938c",
+  "version": "51a27623900a3f40",
   "paths": [
     "achievement-audio.mjs",
     "actor-art.mjs",

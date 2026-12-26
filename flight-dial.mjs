@@ -51,12 +51,16 @@ export function pilotGuidance(d,id){
  if(p.mode==='excursion'){
   if(excursionStatus(p).canBoard)return hold('Open instruments to board');
   if(nav.range<3.5)return hold('Slow below 4 m/s to board');
-  return {...nav,maneuver:p.air<=30?'Low air · Return to cabin':'Cabin bearing · '+Math.ceil(nav.range)+' m'};
+  const maneuver=p.air<=30?'Low air · Return to cabin':p.packFolded?'Pack folded · Open instruments to unfold':p.pack<=0?'Pack empty · Return on foot':'Cabin bearing · '+Math.ceil(nav.range)+' m';
+  return {...nav,maneuver};
  }
  if(p.mode==='pod')return hold('Sealed recovery · Automatic descent');
  if(p.mode==='landed'){
   if(!d.flags.includes('ground-fire'))return hold('Hold thrust for 3 seconds');
   return {...hold('Open instruments for next steps'),title:p.world==='aster'?'Wayfarer · Aster':'Wayfarer · At rest'};
+ }
+ if(p.mode==='flight'&&(p.reserve<=0||p.heat>=85)){
+  return hold(p.reserve<=0?'Drive empty · Open instruments for recovery':'Drive hot · Release thrust to cool');
  }
  if(!d.flags.includes('course')){
   const test=c.flightTest||1;
@@ -64,12 +68,7 @@ export function pilotGuidance(d,id){
   const step=testStep(c,p,e,nav,test);
   if(step){
    if(nav.scope!=='local')return hold(step);
-   // A straight chord to the next station can go underground on a small
-   // planet. Use the local horizon and the station's actual clearance instead.
-   const q=nextFlightStation(c),under=q.height-e.clearance,dist=length(sub(e.up,q.normal))*WORLD_RADIUS;
-   const heading=tangent(q.normal,e.up);
-   const direction=dist<=24?e.up:normalize(add(normalize(heading),scale(e.up,Math.max(0,under)/dist)));
-   return {...nav,direction,hold:dist<=24,maneuver:step};
+   return {...nav,maneuver:step};
   }
   return {...courseStatus(p,'little-world'),hold:true,title:'Flight test '+test+' · Trace ready',maneuver:nav.speed>=30?'Brake below 30 m/s before landing':'Land gently or use sealed recovery'};
  }

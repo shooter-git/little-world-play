@@ -1,5 +1,5 @@
 import {haulContext} from './haul-feedback.mjs';
-import {flightReadout,flightLocation,showFlightControls} from './cockpit.mjs';
+import {paintTelemetry,flightLocation,showFlightControls} from './cockpit.mjs';
 import {dressPanel,refreshInstrument,rememberInstrumentTap} from './folio.mjs';
 import {trailGuide,idleHeartbeat,inputEdge} from './trail-guide.mjs';
 import {createDeparturePanelUpdates,departurePanelKey} from './departure-panel-updates.mjs';
@@ -418,7 +418,7 @@ function updateHud(){
   if($('context').hidden)$('context').hidden=false;
   setHudText('region-name',place);
   setHudText('context-title',renderer.ready?nav.title:'Preparing your flight view…');
-  setHudText('context-detail',flightReadout(craft,nav));
+  paintTelemetry($('hud'),craft,nav);
   setHudText('mission-title',nav.title);setHudText('mission-text',nav.maneuver);
   setHudText('restored-count','Chapter 3');
   if(!$('mission-progress').hidden)$('mission-progress').hidden=true;

@@ -27,6 +27,9 @@ export function updateFlightInstrument(element,player,time){
  assign(q('flight-detail'),'hidden',hideReading);
  assign(q('altitude'),'textContent',reading.diving?`${depth} m`:reading.label);
  assign(q('climb'),'textContent',reading.rate);
+ // The centre notch is level. Clamp just the needle, never the numeric rate.
+ const tick=String(Math.round(Math.max(-1,Math.min(1,reading.vertical/10))*15))+'px';
+ if(element.style&&element.style.getPropertyValue('--lift')!==tick)element.style.setProperty('--lift',tick);
  assign(q('current'),'textContent',reading.diving?'Breathing charm':reading.status);
  assign(q('reference'),'textContent',reading.diving?'Depth':'Above ground');
  const charge=Math.round((player.flight?.energy??1)*100);

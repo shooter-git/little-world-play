@@ -77,7 +77,9 @@ export function departureAction(sim,id,target){
   const beforeMode=f.mode,ok=command(d.flight,id,arg);if(ok&&beforeMode!=='landed'&&f.mode==='landed')recordLanding(d,c,f);if(ok&&arg==='launch'){c.flightTest=!has(d,'hop')?2:!has(d,'coast')?3:!has(d,'ridge')?4:!has(d,'upper')?5:!has(d,'rehearsal')?6:7;c.lowTrace=false;c.stationRecords=[];c.reference=c.changed=0;c.restart=false;c.coastTime=0;c.courseTurn=0;c.startHeading=[...f.heading];}
   if(ok&&arg==='board'&&f.world==='aster'&&has(d,'shore')&&f.records.includes('aster-excursion-returned'))earn(d,'complete');return result(ok?f.lastMessage:'That action is outside the current safe envelope.',ok,arg==='separate'?'departure-stage':'departure-fit');
  }
- if(action==='bearing'&&arg==='test'&&c.active&&f){const nav=missionNavigation(c,f);if(!nav)return result('Both views are recorded. Return safely to keep the flight report.',false);f.heading=nav.direction;return result('Facing the next receiving area. You still control thrust and braking.');}
+ if(action==='bearing'&&arg==='test'&&c.active&&f){const nav=missionNavigation(c,f,environment(f.position));if(!nav)return result('Both views are recorded. Return safely to keep the flight report.',false);if(nav.hold&&!nav.climb)return result(nav.maneuver);
+  f.heading=nav.direction;
+  return result(nav.climb?nav.maneuver:'Aligned with the dial. You control thrust and braking.');}
  if(action==='bearing'&&c.active&&f&&['aster','little-world'].includes(arg)){c.destination=arg;f.heading=courseStatus(f,arg).direction;return result('Facing the course bearing. Thrust and braking remain under your control.');}
  if(action==='listen'&&c.active&&f?.mode==='flight'){
   const e=environment(f.position);if(c.quiet<1||e.clearance<12)return result('Climb clear of the yard, then coast with the drive quiet before recording.',false);

@@ -7,14 +7,14 @@ export function courseStatus(p,target='aster'){
  return {target:b.name,destination,direction:inside?e.up:unit(delta),range,closing,speed,closest:miss,closestIn:t,brakeDistance,maneuver:inside?'Climb above the atmosphere before turning towards your destination.':closing<-.5?'You are moving away. Turn towards the bearing and add a short drive burn.':range<brakeDistance+100?'Brake now. Watch relative speed fall before the approach.':miss>80?'A short correction can bring the closest approach nearer the shore.':'Coast and watch the approach. Brake before reaching the shore.'};
 }
 
-function pointStatus(p,q){const delta=sub(q.destination,p.position),range=length(delta),speed=length(p.velocity),t=speed>.1?Math.max(0,dot(delta,p.velocity)/(speed*speed)):0;return {...q,range,speed,direction:unit(delta),closing:range?dot(p.velocity,unit(delta)):0,closest:length(sub(delta,scale(p.velocity,t))),closestIn:t,brakeDistance:speed*speed/70,scope:'local'};}
+function pointStatus(p,q){const delta=sub(q.destination,p.position),range=length(delta),speed=length(p.velocity),t=speed>.1?Math.max(0,dot(delta,p.velocity)/(speed*speed)):0;return {...q,range,speed,closing:range?dot(p.velocity,unit(delta)):0,closest:length(sub(delta,scale(p.velocity,t))),closestIn:t,brakeDistance:speed*speed/70,scope:'local'};}
 export function departureHud(d,id){
  const p=d.flight.players[id],c=d.crew[id],e=environment(p.position),nav=courseStatus(p,c?.destination||'aster');
  if(p.mode==='excursion'){
   const delta=sub(p.parkedPosition,p.position),range=length(delta);
   return pointStatus(p,{...nav,target:'Wayfarer',destination:p.parkedPosition,direction:unit(delta),range,title:'Trailjet · sealed excursion',maneuver:range<3.5?'Beside the cabin · open instruments to board.':`Return cabin ${Math.round(range)} m · Air ${Math.round(p.air)}% · Pack ${Math.round(p.pack)}%`});
  }
- if(!d.flags.includes('course')){const mission=missionNavigation(c,p);if(mission)return pointStatus(p,{...nav,...mission,title:`Wayfarer · flight test ${c.flightTest}`});
+ if(!d.flags.includes('course')){const mission=missionNavigation(c,p,e);if(mission)return pointStatus(p,{...nav,...mission,title:`Wayfarer · flight test ${c.flightTest}`});
   if([3,4].includes(c?.flightTest)&&c.stationRecords?.length===2){const home=courseStatus(p,'little-world');return {...home,title:'Both views recorded',maneuver:'Return to a safe landing, or use sealed recovery. The comparison will be kept.'};}
   const goals={1:'Keep the craft secured. Hold thrust to prove the drive.',2:'Climb above 12 m, then coast quietly and land.',3:'Climb above 45 m, make a turning coastal pass, coast and land.',4:'Climb above 80 m, make a controlled turn and return.',5:'Climb above 120 m. Coast; compare reference and changed signals.',6:'Climb beyond 180 m. Coast, restart, release the stage and recover.'};
   return {...nav,title:`Wayfarer · flight test ${c?.flightTest||1}`,maneuver:p.mode==='pod'?'Sealed recovery · open instruments to return to your berth.':goals[c?.flightTest||1],target:'Clearance',range:Math.max(0,e.clearance)};
