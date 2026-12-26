@@ -17,7 +17,7 @@ export const ART_TRANSIT={
  "living-deep-reef-v1.task": "ef8d8adef0aaaf29",
  "living-deep-reef-v2.task": "c5a8957ed32a9ade",
  "living-deep-reef-v3.task": "0ab63f7d64402730",
- "living-deep-reef-v4.task": "cf0e9dc41685297a",
+ "living-deep-reef-v4.task": "5795560d4131eb1e",
  "living-high-mountain-v1.task": "8914df5fbbb4dd14",
  "living-high-mountain-v2.task": "0b23c75f90c13793",
  "living-high-mountain-v3.task": "3bdef1218a802f83",

@@ -24,6 +24,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 ### Solo release history
 
+**1.4.0 · The reef garden** — Tide anemones fold when you swim close and unfurl when you give them room. Look for gold-tipped branches and amber shelves on the basalt. At the lamp rest, follow the blue strap from the old hook down to the repair.
+
 **1.3.0 · Beneath Tideglass** — Swim with gold-striped glassfins and watch a wave travel along each ray’s wings. In the cavern, look for the lanternfish’s four blue lights and the trailing ribbons of the moonbells. Each animal keeps its own rhythm. Reduced motion quiets the new fin and bell movements.
 
 **1.2.0 · Familiar faces** — The keepers beyond Fernwood have new hand-shaped faces, animated eyes and individual greetings. Look for the wheat in Jun’s hat, Nori’s woven braid and the brass ring on Rook’s cap. Their dialogue portraits come from the characters you meet on the trail.

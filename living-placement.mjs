@@ -5,6 +5,7 @@ const upright=new Set(['rock','kelp','coral','anemone','alpine','lamp-rest','ech
 const moving=new Set(['lanternfish','glassfin','ray','jelly','petrel']);
 export function livingPlacement(source,key){
  source.updateMatrixWorld(true);
+ if(source.userData.support)return {bounds:new T.Box3(...source.userData.support.map(v=>new T.Vector3().fromArray(v))),align:false};
  const bounds=new T.Box3().setFromObject(source);
  if(!upright.has(key)&&!moving.has(key)&&key!=='cavern')throw Error('Missing scenery orientation policy: '+key);
  if(!upright.has(key))return {bounds,align:false};

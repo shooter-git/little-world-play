@@ -342,7 +342,11 @@ export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,
   const zone=layer(scene,label,anchor,radius),rows=new Map();
   zone.underwater=anchor===DEEP_REEF;
   zones.push(zone);
+  const lampRest=zone.underwater?vec(landscapePoint(DEEP_REEF,-10,-12)):null;
   function plant(key,n,size,yaw,ratio=1,tint=null,align=false,embed=.056){
+   // Clip only the decorative growth at the repaired strap. Its footprint
+   // stays fixed, as do the sequence and draws of neighbouring plants.
+   if(lampRest&&vec(n).distanceToSquared(lampRest)<(2.5/WORLD_RADIUS)**2)ratio=Math.min(ratio,.24);
    const m=ground.matrix(n,yaw,size,null,align,embed);
    m.scale(new T.Vector3(1,ratio,1));
    add(rows,key,m,tint);

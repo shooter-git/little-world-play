@@ -1,3 +1,4 @@
+import {gardenPart,gardenInstance,finishGarden,openFlower} from './reef-garden.mjs';
 import {bindTide,strokePhase,tideDetail} from './pelagic.mjs';
 import {dressShoal} from './cast-portraits.mjs';
 import {createShoal} from './wildlife-motion.mjs';
@@ -44,7 +45,17 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
   for(const b of z.batches){
    if(b.animate)continue;
    const range=visibleRange(b,quality);
-   if(range===Infinity)continue;
+   if(range===Infinity&&!b.garden)continue;
+   if(b.garden){
+    const part=b.garden;
+    part.mesh.count=part.bank.count=0;
+    for(let i=0;i<b.transforms.length;i++){
+     const pose=b.transforms[i],d2=lastPosition.setFromMatrixPosition(pose).distanceToSquared(observer);
+     if(d2<=range*range&&keep(quality,b.key,i,d2))gardenInstance(part,pose,i,quality?d2:0);
+    }
+    finishGarden(part);
+    continue;
+   }
    let count=0;
    for(let i=0;i<b.transforms.length;i++){
     const pose=b.transforms[i],d2=lastPosition.setFromMatrixPosition(pose).distanceToSquared(observer);
@@ -55,7 +66,7 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
    for(const part of b.parts){part.mesh.count=count;part.mesh.instanceMatrix.needsUpdate=true;}
   }
  }
- function clear(z){z.lastCull=null;z.surfaces?.dispose();z.surfaces=null;for(let i=cameraObjects.length-1;i>=0;i--)if(cameraObjects[i].userData.zone===z.name)cameraObjects.splice(i,1);for(const b of z.batches)for(const part of b.parts)part.mesh.dispose();z.group.clear();for(const g of z.geometry)g.dispose();for(const m of z.materials)m.dispose();z.geometry.clear();z.materials.clear();z.batches=[];z.motion=[];z.asset=null;}
+ function clear(z){z.lastCull=null;z.surfaces?.dispose();z.surfaces=null;for(let i=cameraObjects.length-1;i>=0;i--)if(cameraObjects[i].userData.zone===z.name)cameraObjects.splice(i,1);for(const b of z.batches)for(const part of b.parts){part.mesh.dispose();part.bank?.dispose();}z.group.clear();for(const g of z.geometry)g.dispose();for(const m of z.materials)m.dispose();z.geometry.clear();z.materials.clear();z.batches=[];z.motion=[];z.asset=null;}
  function makeBatch(z,key,placements,animate=null){
   const source=z.asset.getObjectByName('living-'+key);if(!source)throw Error('Missing living landscape model '+key);const placement=livingPlacement(source,key);
   // Loose boulders and low alpine patches belong on ledges, not ravine walls.
@@ -65,6 +76,11 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
   source.traverse(o=>{if(!o.isMesh)return;const batch=new T.InstancedMesh(o.geometry,o.material,placements.length);batch.castShadow=false;batch.receiveShadow=true;batch.frustumCulled=!animate;z.group.add(batch);const part={mesh:batch,local:o.matrixWorld.clone(),name:o.name};bindTide(part,o,placements.length,z.geometry);parts.push(part);});
   const transforms=placements.map(p=>p.matrix||ground.matrix(p.normal,p.yaw||0,p.scale||1,placement.bounds,placement.align,.08));
   if(['rock','cavern','shelter','lamp-rest','summit'].includes(key))for(const transform of transforms)for(const part of parts){const proxy=new T.Mesh(part.mesh.geometry,part.mesh.material);proxy.matrixAutoUpdate=false;proxy.matrix.multiplyMatrices(transform,part.local);proxy.updateMatrixWorld(true);proxy.userData.zone=z.name;cameraObjects.push(proxy);}
+  const garden=gardenPart(z,key,placements.length);
+  if(garden){
+   for(const {mesh} of parts){z.group.remove(mesh);mesh.dispose();}
+   parts.length=0;parts.push(garden);
+  }
   // Decorative solids inherit the precise support transform of the masonry,
   // not its bounding box. No contact, occluder or moving-joint changes.
   const fittingName={shelter:'windbreak',summit:'cairn',cavern:'vaultSides',kelp:'ribbons'}[key];
@@ -78,7 +94,7 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
    z.group.add(mesh);
    parts.push({mesh,local:new T.Matrix4(),name:fitting.name});
   }
-  const b={key,parts,placements,transforms,animate};if(['lanternfish','glassfin','ray'].includes(key))b.shoal=createShoal({count:placements.length,...(key==='glassfin'?{seed:51,centre:[0,2.2,0],extent:[3.3,.7,4.5],speed:.6,spacing:.6}:key==='ray'?{seed:93,centre:[-38,2.7,7],extent:[7,.45,7],speed:.85,spacing:2.3,social:false}:{})});z.batches.push(b);if(animate)z.motion.push(b);
+  const b={key,parts,placements,transforms,animate,garden:garden?.bank?garden:null};if(['lanternfish','glassfin','ray'].includes(key))b.shoal=createShoal({count:placements.length,...(key==='glassfin'?{seed:51,centre:[0,2.2,0],extent:[3.3,.7,4.5],speed:.6,spacing:.6}:key==='ray'?{seed:93,centre:[-38,2.7,7],extent:[7,.45,7],speed:.85,spacing:2.3,social:false}:{})});z.batches.push(b);if(animate)z.motion.push(b);
   for(let i=0;i<transforms.length;i++)for(const part of parts){matrix.multiplyMatrices(transforms[i],part.local);part.mesh.setMatrixAt(i,matrix);}for(const p of parts){p.mesh.instanceMatrix.needsUpdate=true;p.mesh.computeBoundingSphere();}
  }
  async function load(z){if(z.loading||z.asset||z.error||disposed)return;z.loading=true;try{
@@ -123,11 +139,13 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
    }
    for(const b of z.motion){
     const range=visibleRange(b,quality),max2=range*range;
-    const tidal=b.parts[0]?.beat;
+    const tidal=b.parts[0]?.beat,flower=b.parts[0]?.bloom;
     let count=0,nearest=Infinity;
     for(let i=0;i<b.placements.length;i++){
     const item=b.placements[i],t=reduced?0:time,phase=t*.3+i*2.39996;
-    if(b.animate==='kelp'||b.animate==='anemone'){
+    if(flower){
+     matrix.copy(b.transforms[i]);
+    }else if(b.animate==='kelp'||b.animate==='anemone'){
      matrix.copy(b.transforms[i]);const local=sway;if(b.animate==='kelp')local.makeRotationZ(Math.sin(t*.65+i)*.07);else{const origin=lastPosition.setFromMatrixPosition(matrix),open=landscapeResponse('anemone',{distance:origin.distanceTo(pos)}).openness;local.makeScale(1, .28+.72*open,1);}matrix.multiply(local);
     }else{
      let x=0,y=0,d=0,scale=1;
@@ -169,6 +187,11 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
     }
     const distance2=lastPosition.setFromMatrixPosition(matrix).distanceToSquared(observer);
     if(distance2>max2||!keep(quality,b.key,i,distance2))continue;
+    if(flower){
+     nearest=Math.min(nearest,distance2);
+     const open=landscapeResponse('anemone',{distance:Math.sqrt(distance2)}).openness;
+     openFlower(b.parts[0],i,count,open,time,reduced);
+    }
     if(tidal){
      strokePhase(b,item,i,reduced);
      nearest=Math.min(nearest,distance2);
@@ -187,6 +210,11 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
     count++;
    }
    for(const part of b.parts){
+    if(part.bloom){
+     part.bloom.needsUpdate=true;
+     const limit=part.mesh.geometry===part.outer?12:15;
+     part.mesh.geometry=nearest>limit*limit?part.outer:part.detail;
+    }
     if(part.beat)tideDetail(part,nearest);
     part.mesh.count=part.name==='ribbons'?Math.min(count,quality==='performance'?9:20):count;
     part.mesh.instanceMatrix.needsUpdate=true;
