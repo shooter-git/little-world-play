@@ -375,6 +375,8 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
  const earth=createTerrainStream(terrain);scene.add(earth.mesh);
  dressCast(kit,wardrobe.scene);
  installCrowns(kit,crowns.scene);
+ const oak=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.68,metalness:.072});
+ for(const name of ['mill-base','mill-blades','crown-clover'])requiredModel(kit,name).material=oak;
  finishGarden(kit.getObjectByName('conservatory'),gltf.scene.userData.garden,foliageAtlas,kit.userData.citrus);
 
  for(const name of new Set([...Object.values(LANDMARK_MODELS),'pavilion','bridge','shrine','chest','lighthouse'])){
@@ -415,7 +417,7 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
  // The open court uses the canopy cutaway when a column crosses the
  // explorer. Keep the roof solid from above and on steep camera orbits.
  let inCourt=false;
- const addSightTarget=o=>{if(inCourt&&(o.name==='dawnwell-court'||o.name==='dawnwell-sight'))return;if(o.isMesh&&o.layers.mask!==0&&(!o.name.startsWith('hearth-')||o.name==='hearth-shell')&&o.name!=='dawnwell-far'&&o.name!=='dawnwell-sight-far'&&o.name!=='solstice-far'&&o.name!=='solstice-planets-far'&&o.name!=='meridian-far'&&o.name!=='equatorial-far'&&o.name!=='heartwood-far'&&!o.name.startsWith('heartwood-sprout'))sightTargets.push(o);};
+ const addSightTarget=o=>{if(o.name.startsWith('cuprum-'))return;if(inCourt&&(o.name==='dawnwell-court'||o.name==='dawnwell-sight'))return;if(o.isMesh&&o.layers.mask!==0&&(!o.name.startsWith('hearth-')||o.name==='hearth-shell')&&o.name!=='dawnwell-far'&&o.name!=='dawnwell-sight-far'&&o.name!=='solstice-far'&&o.name!=='solstice-planets-far'&&o.name!=='meridian-far'&&o.name!=='equatorial-far'&&o.name!=='heartwood-far'&&!o.name.startsWith('heartwood-sprout'))sightTargets.push(o);};
  const transportForward=V(tangentBasis(V(world.spawn).normalize().toArray()).forward),previousUp=V(world.spawn).normalize(),previousPlayerPosition=V(world.spawn),travelStep=new THREE.Vector3(),lastGroundForward=transportForward.clone(),cameraTarget=V(world.spawn),cameraPosition=V(world.spawn),raycaster=new THREE.Raycaster();let initialized=false,coverPrepared=false,disposed=false,visualTime=0,lodTimer=1,lastRoute='',mapBlend=0,lastSnapshot=null,lastLocalId=null;
  const inscriptions=staticObjects.filter(q=>q.poi?.kind==='secret'&&q.obj.parent===scene);
  const studies=staticObjects.filter(entry=>entry.poi?.kind==='specimen');
@@ -433,6 +435,27 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
    nextStudy=visualTime+20;
    console.warn('Field studies unavailable',e);
   }finally{requestingMist=false;}
+ }
+ const mill=staticObjects.find(item=>item.poi?.id==='clover-landmark');
+ let pendingMill=false,retryMill=0;
+ async function streamMill(){
+  pendingMill=true;
+  let kit;
+  try{
+   const {loadMill}=await import('./cuprum.mjs');
+   if(disposed)return;
+   kit=await loadMill(loader);
+   if(!disposed)await renderer.compileAsync(kit.art,camera,scene);
+   if(disposed){kit.dispose();return;}
+   mill.garden=kit.install(mill.obj);
+   mill.casters??=[];
+   for(const mesh of ['cuprum-sails','cuprum-tower','cuprum-gear']){
+    const part=mill.obj.getObjectByName(mesh);
+    part.castShadow=!!mill.shadowed;mill.casters.push(part);
+   }
+   lodTimer=1;
+  }catch(error){kit?.dispose();retryMill=visualTime+30;console.warn('Copperwind detail unavailable',error);}
+  finally{pendingMill=false;}
  }
  const terrace=staticObjects.find(item=>item.poi?.id==='ember-observation');
  let firebell,pendingFirebell=false,retryFirebell=0;
@@ -599,6 +622,7 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
    (Math.abs(pos.length()-WORLD_RADIUS)<2.45||
     (lodTimer>.23&&Math.abs(pos.length()-WORLD_RADIUS)<8&&
      Math.abs(ground.radiusAt(local.normal)-WORLD_RADIUS)<1.75)))void streamBank();
+  if(mill&&!mill.garden&&!pendingMill&&localId!=='preview'&&mapBlend<.1&&visualTime>=retryMill&&pos.distanceToSquared(mill.position)<75*75)void streamMill();
   if(terrace){
    if(firebell)firebell.update(camera.position.distanceToSquared(terrace.position),mapBlend,visualTime,options.reducedMotion,environment.wind);
    else if(!pendingFirebell&&localId!=='preview'&&mapBlend<.1&&visualTime>=retryFirebell&&pos.distanceToSquared(terrace.position)<78*78)void streamFirebell();
@@ -742,4 +766,4 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
 
 export function findReactivePart(obj,kind){return obj.getObjectByName('orrery-motion')||obj.getObjectByName('weather-cups')||obj.getObjectByName('tide-beacon-light')||obj.getObjectByName('windmill-rotor')||obj.getObjectByName('mirror-panel')||obj.getObjectByName('valve-wheel')||obj.getObjectByName('lens-ring')||obj.getObjectByName('reef-net-weave')||obj.getObjectByName('objective_lens')||obj.getObjectByName('beacon_lens')||obj.getObjectByName('equatorial_rim')||obj.getObjectByName('arched_lid')||(kind==='conservatory'?obj.getObjectByName('planted_tree'):null);}
 const growthVector=new THREE.Vector3();
-export function updateReactive(r,sim,visualTime,reduced=false){const work=sim.workProgress?.[r.poi.id],awake=sim.restored?.includes(r.poi.id)||sim.unlocked?.includes(r.poi.id)||work?.complete;if(r.growth){const growth=1+(work?.phase||0)*.16;if(growth!==r.lastGrowth){r.obj.matrix.copy(r.base).scale(growthVector.setScalar(growth));r.obj.matrixWorldNeedsUpdate=true;r.lastGrowth=growth;}return;}r.halo.visible=!!awake;r.part.position.copy(r.rest);r.part.rotation.copy(r.rotation);if(r.part.indicator)readInstrument(r.part,work);if(r.part.sundial){readSun(r,sim,awake,visualTime,reduced);}else if(r.part.coffer){openCoffer(r,work,sim.collected,visualTime,reduced);}else if(r.part.meridian){turnWaystone(r,awake,visualTime,reduced);}else if(r.part.name==='orrery-motion'){if(r.part.luminous)r.part.luminous.value=awake?1:0;if(awake)r.part.rotation.y+=visualTime*.08;}else if(r.part.name==='weather-cups'){if(awake)r.part.rotation.y+=visualTime*1.4;}else if(r.part.name==='tide-beacon-light'){r.halo.material.opacity=.28+Math.sin(visualTime*1.4)*.10;}else if(r.part.name==='planted_tree'){r.part.scale.copy(r.partScale).multiplyScalar(awake?1.18:1);}else if(r.part.name==='arched_lid'){if(work?.phase>0||sim.collected?.includes(r.poi.id)){r.part.position.y+=.5;r.part.rotation.x-=.7;}}else if(r.part.name==='reef-net-weave'){r.part.visible=!awake;}else if(r.part.name==='windmill-rotor'){if(awake)r.part.rotation.z+=visualTime*.7;}else if(r.part.name==='valve-wheel'){r.part.rotation.z+=(work?.setting||0)*Math.PI*.33;}else if(r.part.name==='mirror-panel'||r.part.name==='lens-ring'){r.part.rotation.y+=(work?.setting||0)*Math.PI*.5;}else{r.part.rotation.y+=(work?.setting||0)*Math.PI*.5;if(awake){r.part.rotation.y+=visualTime*.55;r.part.position.y+=Math.sin(visualTime*1.2)*.12;r.halo.material.opacity=.28+Math.sin(visualTime*1.4)*.10;}}}
+export function updateReactive(r,sim,visualTime,reduced=false){const work=sim.workProgress?.[r.poi.id],awake=sim.restored?.includes(r.poi.id)||sim.unlocked?.includes(r.poi.id)||work?.complete;if(r.growth){const growth=1+(work?.phase||0)*.16;if(growth!==r.lastGrowth){r.obj.matrix.copy(r.base).scale(growthVector.setScalar(growth));r.obj.matrixWorldNeedsUpdate=true;r.lastGrowth=growth;}return;}r.halo.visible=!!awake;r.part.position.copy(r.rest);r.part.rotation.copy(r.rotation);if(r.part.indicator)readInstrument(r.part,work);if(r.part.sundial){readSun(r,sim,awake,visualTime,reduced);}else if(r.part.coffer){openCoffer(r,work,sim.collected,visualTime,reduced);}else if(r.part.meridian){turnWaystone(r,awake,visualTime,reduced);}else if(r.part.name==='orrery-motion'){if(r.part.luminous)r.part.luminous.value=awake?1:0;if(awake)r.part.rotation.y+=visualTime*.08;}else if(r.part.name==='weather-cups'){if(awake)r.part.rotation.y+=visualTime*1.4;}else if(r.part.name==='tide-beacon-light'){r.halo.material.opacity=.28+Math.sin(visualTime*1.4)*.10;}else if(r.part.name==='planted_tree'){r.part.scale.copy(r.partScale).multiplyScalar(awake?1.18:1);}else if(r.part.name==='arched_lid'){if(work?.phase>0||sim.collected?.includes(r.poi.id)){r.part.position.y+=.5;r.part.rotation.x-=.7;}}else if(r.part.name==='reef-net-weave'){r.part.visible=!awake;}else if(r.part.name==='windmill-rotor'){const turn=awake&&!reduced?visualTime*.7:0;r.part.rotation.z+=turn;if(r.part.millGear)r.part.millGear.rotation.z=-2*turn;}else if(r.part.name==='valve-wheel'){r.part.rotation.z+=(work?.setting||0)*Math.PI*.33;}else if(r.part.name==='mirror-panel'||r.part.name==='lens-ring'){r.part.rotation.y+=(work?.setting||0)*Math.PI*.5;}else{r.part.rotation.y+=(work?.setting||0)*Math.PI*.5;if(awake){r.part.rotation.y+=visualTime*.55;r.part.position.y+=Math.sin(visualTime*1.2)*.12;r.halo.material.opacity=.28+Math.sin(visualTime*1.4)*.10;}}}
