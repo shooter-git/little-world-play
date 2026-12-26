@@ -4,7 +4,7 @@ import * as T from './vendor/three.module.min.js';
 // source triangles for the camera. Doors, wheels and breakable seals stay live.
 export function batchArchitecture(root,moving){
  // The two rotating dials and their matching bases keep their LOD nodes.
- if(root.getObjectByName('mill-base')||root.getObjectByName('dawnwell-court')||root.getObjectByName('solstice-court')||root.getObjectByName('meridian-dial')||root.getObjectByName('burl-cabinet'))return;
+ if(root.children.some(o=>o.name.endsWith('-outer'))||root.getObjectByName('mill-base')||root.getObjectByName('dawnwell-court')||root.getObjectByName('solstice-court')||root.getObjectByName('meridian-dial')||root.getObjectByName('burl-cabinet'))return;
  const groups=new Map();
  root.updateMatrixWorld(true);
  const inverse=root.matrixWorld.clone().invert();
