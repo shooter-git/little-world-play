@@ -3,6 +3,37 @@ import {Vector3} from './vendor/three.module.min.js';
 export function createWorldLabels(canvas,{onActivate=()=>{},onPlayer=()=>{}}={}){
  const layer=document.createElement('div');layer.className='world-label-layer';layer.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden';document.body.append(layer);
  const entries=new Map(),sizes=new WeakMap(),signatures=new WeakMap(),point=new Vector3(),axis=new Vector3();let lastWidth=0;
+ // Reserve only occupied instruments. Their container spans empty space on touch.
+ const instruments=[...document.querySelectorAll('#mini-map-button,#hud .compass,#flight-instrument,#toolbar-toggle,#expedition-toolbar,#hud .identity,#toast')];
+ const blocks=[];
+ let dirty=true;
+ const observer=new ResizeObserver(()=>{dirty=true;});
+ for(const node of instruments)observer.observe(node);
+ const invalidate=()=>{dirty=true;};
+ const visibility=new MutationObserver(invalidate);
+ visibility.observe(document.body,{attributes:true,attributeFilter:['class']});
+ window.addEventListener('resize',invalidate);
+ function clearOfInstruments(box){
+  if(dirty){
+   blocks.length=0;
+   for(const node of instruments){
+    const {width,height,left:l,right:r,top:t,bottom:b}=node.getBoundingClientRect();
+    if(width&&height&&getComputedStyle(node).visibility!=='hidden')blocks.push({l,r,t,b});
+   }
+   dirty=false;
+  }
+  const anchor=box.b;
+  // Two adjacent rows may overlap the same label. Never detach a label
+  // from the subject just to make it fit under a tall panel.
+  for(let i=0;i<=blocks.length;i++){
+   let next=box.t;
+   for(const b of blocks)if(box.l<b.r+6&&box.r>b.l-6&&box.t<b.b+6&&box.b>b.t-6)next=Math.max(next,b.b+7);
+   if(next===box.t)return true;
+   box.b+=next-box.t;box.t=next;
+   if(box.b-anchor>108)return false;
+  }
+  return false;
+ }
  return {add(sprite){entries.set(sprite,null);return sprite;},update(scene,camera){
   const rect=canvas.getBoundingClientRect(),occupied=[],visibleEntries=[],resized=rect.width!==lastWidth;lastWidth=rect.width;
   for(const [o,existing]of entries){
@@ -55,9 +86,9 @@ export function createWorldLabels(canvas,{onActivate=()=>{},onPlayer=()=>{}}={})
   // position writes. Moving the camera no longer forces layout for each label.
   for(const {node}of visibleEntries)if(!sizes.has(node))sizes.set(node,{w:node.offsetWidth,h:node.offsetHeight});
   for(const {node,x,y}of visibleEntries){const {w,h}=sizes.get(node),box={l:x-w/2,r:x+w/2,t:y-h,b:y};
-   if(box.l<rect.left+5||box.r>rect.right-5||occupied.some(b=>box.l<b.r+6&&box.r>b.l-6&&box.t<b.b+6&&box.b>b.t-6)){node.hidden=true;continue;}
+   if(box.l<rect.left+5||box.r>rect.right-5||!clearOfInstruments(box)||box.b>rect.bottom-5||occupied.some(b=>box.l<b.r+6&&box.r>b.l-6&&box.t<b.b+6&&box.b>b.t-6)){node.hidden=true;continue;}
    occupied.push(box);const transform=`translate(${Math.round(box.l)}px,${Math.round(box.t)}px)`;
    if(node.style.transform!==transform)node.style.transform=transform;
   }
- },dispose(){layer.remove();entries.clear();}};
+ },dispose(){window.removeEventListener('resize',invalidate);observer.disconnect();visibility.disconnect();layer.remove();entries.clear();}};
 }

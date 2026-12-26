@@ -1,5 +1,5 @@
 const catalog={
-  "version": "42e74c79feeb28b5",
+  "version": "2ef952fec718ae00",
   "paths": [
     "achievement-audio.mjs",
     "actor-art.mjs",
@@ -80,6 +80,7 @@ const catalog={
     "assets/firmament.task",
     "assets/flare.webp",
     "assets/folio/backpack.webp",
+    "assets/folio/bezel.webp",
     "assets/folio/clover.webp",
     "assets/folio/compass.webp",
     "assets/folio/ember.webp",
