@@ -80,13 +80,16 @@ export function animateGuide(root,time,viewer,dt=1/60,reduced=false){
   const joints={look:0,near:false,wave:0,local:new THREE.Vector3(),phase:Math.max(0,regions.indexOf(root.name.slice(4)))*1.37};
   root.traverse(o=>{if(!o.isMesh&&/-(head|arm-[LR]|elbow-[LR])$/.test(o.name))joints[o.name.match(/-(head|arm-[LR]|elbow-[LR])$/)[1]]=o;});
   joints.eyes=joints.head?.getObjectByName('blink');
-  joints.face=joints.head?.getObjectByName('face-fernwood');
+  joints.face=joints.head?.getObjectByName('face-'+root.name.slice(4));
+  const variant=regions.indexOf(root.name.slice(4));
+  joints.dip=[.085,.076,.055,.108,.046,.122,.073][variant]??.085;
+  joints.tilt=[.043,-.082,.071,-.062,.103,.032,-.049][variant]??.043;
   joints.pivot=root.getObjectByName('keeper-pivot');
   if(joints.pivot){
    joints.soles=root.getObjectByName('costume-'+root.name.slice(4)).morphTargetInfluences;
    joints.planted=[0,0];joints.stepping=-1;
   }
-  const sleeves=joints.face?'keeper-elbow-':'trade-'+root.name.slice(4)+'-elbow-';
+  const sleeves=root.name==='npc-fernwood'?'keeper-elbow-':'trade-'+root.name.slice(4)+'-elbow-';
   joints.right=root.getObjectByName(sleeves+'R')?.morphTargetInfluences;
   joints.left=root.getObjectByName(sleeves+'L')?.morphTargetInfluences;
   return joints;
@@ -122,8 +125,8 @@ export function animateGuide(root,time,viewer,dt=1/60,reduced=false){
   blink(rig.eyes,time,rig.phase,reduced);
   rig.head.rotation.y=rig.look+(reduced?0:Math.sin(t*.68)*.032);
   const nod=Math.sin(Math.max(0,rig.wave-.32)*5.03)*Math.sin(rig.wave*2.02);
-  rig.head.rotation.x=reduced?0:Math.sin(t*.93)*.024+nod*.085;
-  rig.head.rotation.z=reduced?0:Math.sin(t*.62)*.022+nod*.043;
+  rig.head.rotation.x=reduced?0:Math.sin(t*.93)*.024+nod*rig.dip;
+  rig.head.rotation.z=reduced?0:Math.sin(t*.62)*.022+nod*rig.tilt;
  }
  rig.wave=reduced?0:Math.max(0,rig.wave-dt);
  // Give the elbow time to travel forward before the fingers fan out.
@@ -131,7 +134,13 @@ export function animateGuide(root,time,viewer,dt=1/60,reduced=false){
  const lift=Math.min(1,rig.wave*rate,(1.55-rig.wave)*rate);
  const hello=lift*lift*(3-2*lift);
  if(rig.right){
-  if(rig.face)express(rig,time,hello*.93,rig.look*.59,0,0,-.48*hello,reduced);
+  if(rig.face){
+   express(rig,t,hello*.93,rig.look*.59,0,0,0,reduced);
+   // Fade idle lip motion out of the wave. A downward idle phase used to
+   // cancel the smile just as the hand reached its highest point.
+   const weights=rig.face.morphTargetInfluences;
+   if(weights)weights[2]+=(.82-weights[2])*hello;
+  }
   rig.left[0]=1;
   rig.right[0]=1-hello;
   const wrist=hello ? .305*hello*Math.sin(11*rig.wave-.55) : 0;

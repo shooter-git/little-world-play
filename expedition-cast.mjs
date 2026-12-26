@@ -72,7 +72,7 @@ export function dressCast(kit,wardrobe){
   const cloth=brush(paint.clone(),wash,3),skin=brush(paint.clone(),wash,0);
   costume.material=cloth;
   const keeper=name==='fernwood',prefix=keeper?'keeper-':'trade-'+name+'-';
-  if(keeper){face.material=skin;expressions(face,eyes);}
+  if(face.userData.regions){face.material=skin;expressions(face,eyes);}
   // The six outfits share their vertex, UV, normal and index streams.
   // Join the individual pocket inserts once before cloning the actors.
   const keepsakes=wardrobe.getObjectByName('keepsakes-'+name);
