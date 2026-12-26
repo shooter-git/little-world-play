@@ -20,3 +20,21 @@ export function placeSurfaceSwimmer(actor,normal,mode,time,dt){
  }else if(mode==='jump'||mode==='glide')offset=(actor.surfaceSwimOffset||0)*Math.exp(-20*Math.max(0,dt));
  actor.surfaceSwimOffset=offset;if(offset){actor.root.position.addScaledVector(up,offset);actor.root.updateMatrixWorld(true);}return offset;
 }
+
+// Movement caps the standing depth at 12 cm. The visible boots still
+// belong on the rendered bed, including the last step before a stroke.
+// Keep bridges and other raised platforms, and carry the dip into takeoff.
+export function placeWader(actor,ground,n,mode,dt,reset){
+ let depth=0,offset=0;
+ if(mode==='walk'||mode==='run'){
+  const r=actor.root.position.length();
+  if(r<OCEAN_RADIUS+.04){
+   const bed=ground.radiusAt(n);
+   depth=Math.max(0,Math.min(1.2,OCEAN_RADIUS-bed));
+   offset=Math.max(-1.09,Math.min(0,bed-r));
+  }
+ }else if(mode==='jump'&&!reset)offset=(actor.wadeOffset||0)*Math.exp(-9*dt);
+ actor.wadeOffset=offset;actor.wading=depth;
+ if(offset)actor.root.position.addScaledVector(up.fromArray(n),offset);
+ return offset;
+}

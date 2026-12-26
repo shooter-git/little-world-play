@@ -31,13 +31,16 @@ float trough=0.,crest=0.;
 #ifdef PAINTED_WATER
 vec3 weight=up*up;
 weight*=weight;weight/=dot(weight,vec3(1.));
-vec3 st=vWorld*.112+vec3(.015,-.009,.026)*time;
+// A long offshore swell shifts the short strokes without locking their
+// repeats to each other. Keep the existing three texture samples.
+vec3 st=vWorld*.117+vec3(.015,-.009,.026)*time;
+st+=.083*sin(vWorld.zxy*.31+vWorld.yzx*.11+time*.23)+.035*gradient;
 vec3 paint=vec3(texture2D(wash,st.yz).r,
                 texture2D(wash,st.zx).r,
                 texture2D(wash,st.xy).r)-.56;
 float ink=dot(weight,paint);
 crest=smoothstep(.059,.159,ink)*nearField;
-trough=clamp(ink*2.1,-.28,.29)*nearField;
+trough=clamp(ink*2.36,-.31,.34)*nearField;
 gradient+=(paint*weight).yzx*(.47*nearField);
 capillary*=.53;
 #endif
@@ -53,16 +56,19 @@ float sparkle=pow(max(dot(reflect(-sunDirection,n),view),0.),160.);float glimmer
 color+=vec3(1.,.85,.62)*(sparkle*1.7+glimmer*pow(sparkle,.25))*sunUp;
 float moonGlint=max(dot(reflect(sunDirection,n),view),0.);
 color+=vec3(.23,.39,.56)*pow(moonGlint,95.)*(1.-lit);
-float shore=1.-smoothstep(.15,2.,depth);float breaker=sin(depth*8.-time*1.5+ripple*.8)*.5+.5;float foam=shore*smoothstep(.62,.95,breaker)*(.65+ripple*.2);foam+=shore*.4*smoothstep(.75,1.,sin(depth*15.+ripple*2.-time*2.+capillary.x))*nearField;color=mix(color,vec3(.77,.86,.82)*(.16+lit*.84),foam*.85);
-
-// Interrupted edge ribbons trace the beach and rejoin on the ebb.
-vec3 flow=vWorld+gradient*1.85;
-float surf=sin(depth*5.6+dot(flow,vec3(.54,.86,.25))+ripple*2.2-time*1.63);
-float tidePool=1.-smoothstep(.25,3.6,depth);
-float lace=smoothstep(.56,.94,surf+capillary.x*.22)*tidePool;
-float glint=smoothstep(.81,.98,ripple)*(.3+fresnel)*.26;
-color+=vec3(.28,.43,.42)*lit*nearField*(lace+glint);
-float alpha=mix(.44,.94,smoothstep(.4,6.,depth))+fresnel*.10+foam*.16;
+// The bright rim follows the actual depth isoline. A second swash
+// approaches the rim from seaward, breaks, then loses its white tips.
+float edge=vSeaDepth+.066*trough+.012*capillary.x;
+float shore=1.-smoothstep(.05,1.9,depth);
+float swell=sin(.57*dot(vWorld,vec3(.67,-.45,.92))+time*1.19+ripple*.55);
+float moving=edge+.021*swell-.033;
+float rim=1.-smoothstep(.012,.046,abs(moving));
+float curl=sin(edge*13.8+time*1.44+.89*ripple+.91*swell+trough*2.);
+float foam=shore*(.073+.28*crest+.56*rim+.48*smoothstep(.68,.992,curl)*(.58+.42*capillary.y));
+foam=clamp(foam,0.,.89)*nearField;
+vec3 pearl=vec3(.87,.98,.93)*(.085+.915*lit);
+color=mix(color,pearl,foam);
+float alpha=mix(.47,.94,smoothstep(.29,6.,depth))+fresnel*.10+foam*.35;
 // The air-side Fresnel reflection is not valid when seen from beneath.
 // A submerged ray terminates at this surface instead of revealing sky meshes.
 if(!gl_FrontFacing){

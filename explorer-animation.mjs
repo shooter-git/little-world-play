@@ -78,7 +78,7 @@ function adaptBoot(foot,limb,actor,ground,amount){
  const root=actor.root;
  const probe=limb.probe||={point:root.position.clone(),normal:root.position.clone(),input:[],inverse:root.quaternion.clone(),position:root.position.clone(),rotation:root.quaternion.clone()};
  const z=foot.z*amount;
- if(probe.z!==z||probe.ground!==ground||!root.position.equals(probe.position)||!root.quaternion.equals(probe.rotation)){
+ if(probe.lift!==ground.stoneLift||probe.z!==z||probe.ground!==ground||!root.position.equals(probe.position)||!root.quaternion.equals(probe.rotation)){
   probe.z=z;probe.ground=ground;probe.position.copy(root.position);probe.rotation.copy(root.quaternion);
   const point=probe.point.set(limb.leg.position.x,0,z).applyQuaternion(root.quaternion).add(root.position);
   if(ground.centre)point.sub(ground.centre);
@@ -93,9 +93,11 @@ function adaptBoot(foot,limb,actor,ground,amount){
   probe.pitch=clamp(Math.atan2(normal.z,normal.y),-.64,.64)*angle;
   probe.bank=-Math.asin(clamp(normal.x,-.51,.51))*angle;
   const lift=1/(Math.cos(probe.pitch)*Math.cos(probe.bank))-1;
-  probe.height=delta*support-limb.soleFloor*lift;
+  probe.lift=ground.stoneLift;
+  probe.stone=probe.lift&&support>.6?probe.lift(hit.position):0;
+  probe.height=delta*support-limb.soleFloor*lift+probe.stone;
  }
- foot.pitch=probe.pitch;foot.bank=probe.bank;foot.height=probe.height;
+ foot.pitch=probe.pitch;foot.bank=probe.bank;foot.height=probe.height;foot.stone=probe.stone;
 }
 function rockSole(limb,angle){
  const sine=Math.sin(angle),cosine=Math.cos(angle);
@@ -229,22 +231,30 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
  actor.rollBank=shoulderSide*(1.03*crossRoll-.22*uncoil);
  actor.rollTwist=shoulderSide*(-.56*crossRoll+.29*uncoil);
  const idleOffset=-.0032;
+ // Break the water with a bent knee. Keep the stance interval unchanged.
+ const wade=grounded&&!tuck?ease(.04,.66,actor.wading||0):0;
  const feet=rig.feet||=[{},{}],angles=rig.angles||=[];
  // Keep a modest, upright hip height but never ask the leg solver to stretch
  // beyond its reach. That old clamp straightened the knee and slid the sole.
  const load=.5+.5*Math.cos(2*gait-TAU*profile.duty);
  let strideOffset=-.032-.025*load-profile.stride*(.012+.006*load);
  const adapt=grounded&&motion.ground&&!actor.rollRemaining&&actor.root.position.lengthSq()>1;
- let descent=0;
+ let descent=Infinity,rock=0;
  for(let i=0;i<2;i++){
   const foot=strideFoot(gait+i*Math.PI,profile,running,feet[i]);
+  if(wade&&!foot.contact)foot.lift+=wade*(.19-.078*profile.stride)*Math.sin(Math.PI*foot.part)**2;
   foot.pitch=foot.bank=foot.height=0;
   strideOffset=Math.min(strideOffset,foot.lift+Math.sqrt(Math.max(.01,.789*.789-foot.z*foot.z))-.79-.006);
   if(adapt){
    adaptBoot(foot,rig.sides[i],actor,motion.ground,amount);
    descent=Math.min(descent,foot.height+foot.lift*amount*.7);
+   rock=Math.max(rock,foot.stone);
+
   }
  }
+ // Let both knees flex on uneven stone. Lift the pelvis only when
+ // the other leg can still reach its support.
+ descent=Math.min(rock*.76,descent);
  const landingDepth=(.075+(actor.impactStrength||0)*.145)*(1-amount*.45);
  const coil=amount*(1-land)*momentum*(.068*Math.max(0,drive)+.12*brake+.05*Math.abs(turn)*sprint);
  const targetBody=grounded?mix(idleOffset,strideOffset,amount)-land*landingDepth-coil+descent:0;
@@ -348,6 +358,12 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
    shoulder=mix(shoulder,-.5-(actor.impactStrength||0)*.4,land);
    elbow=mix(elbow,-.7-(actor.impactStrength||0)*.5,land);
    spread=.058+amount*(.063+.098*Math.max(0,reach))+.30*brake+.78*cut+land*(.15+(actor.impactStrength||0)*.25);
+   if(wade){
+    const balance=wade*(.32+.68*amount);
+    spread+=balance*(.59+.12*reach);
+    shoulder=mix(shoulder,-.15+.44*reach,.61*balance);
+    elbow-=.28*balance;
+   }
    // Push off the outside leg after the roll. Let one hand skim low
    // and the other sweep clear of the ground before the first stride.
    if(burst){
@@ -544,7 +560,7 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
   const airLean=mode==='jump'?(freeFall?mix(.14,.24,nearGround):mix(.21,.025,push)+.12*nearGround)*(1-tuck):0;
   const vault=mode==='jump'&&!freeFall?(1-nearGround)*ease(.015,.18,age)*(1-ease(.42,.65,age))*sideBias*momentum*(1-jet):0;
   const strideTurn=active*amount*(1-land)*life*(1-.76*handWind);
-  const press=active*(amount*(.083+.29*sprint+(.034+.051*sprint)*(load-.5))+land*.16+.29*drive-.24*brake);
+  const press=active*(1-.52*wade)*(amount*(.083+.29*sprint+(.034+.051*sprint)*(load-.5))+land*.16+.29*drive-.24*brake);
   const flourish=shoulderSide*(.35*crossRoll-.40*uncoil+.20*burst);
   rig.chest.rotation.x=hang?glidePitch:mix(rig.chest.rotation.x,press+airLean+jet*.26+tuck*(.60+.51*(1-reachOut)-.38*rise)+.49*crossRoll+.36*burst,response);
   rig.chest.rotation.y=mix(rig.chest.rotation.y,(surface?.275*strokePower*Math.sin(swimPhase-.18)*life:swimming?.12*Math.cos(swimPhase)*life:0)-strideTurn*Math.cos(gait+1.21)*(.26+.29*sprint)+scan*.09+turn*.20+flourish-(.21+.42*ease(.4,5,speed))*vault*(1-ease(.28,.56,age)*1.61),response);

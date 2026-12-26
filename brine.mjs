@@ -9,9 +9,9 @@ function sea(n,time){
  for(let i=0;i<3;i++)xyz[i]*=OCEAN_RADIUS;
  return OCEAN_RADIUS+waveHeight(xyz,time);
 }
-function mark(mesh,n,f,t,x,y,z){
+function mark(mesh,n,f,t,x,y,z,weight=1){
  up.copy(n);forward.copy(f).projectOnPlane(up).normalize();right.crossVectors(up,forward);
- at.copy(up).multiplyScalar(sea(up,t)+.003);
+ at.copy(up).multiplyScalar(OCEAN_RADIUS+(sea(up,t)-OCEAN_RADIUS)*weight+.003);
  m.makeBasis(right,up,forward).scale(size.set(x,y,z)).setPosition(at);
  mesh.setMatrixAt(mesh.count++,m);
 }
@@ -52,6 +52,33 @@ export function makeBrine(art){
   mat.color.setScalar(.115+.885*day);
   wake.count=spray.count=0;
   if(!hidden)for(const a of actors.values()){
+   if(a.wading>.035&&a.root.visible&&a.rig?.feet){
+    const d=eye.distanceToSquared(a.root.position);
+    if(d>(small?225:529))continue;
+    const k=Math.min(1,(a.wading-.035)*2.8),wave=Math.max(0,(a.wading-.15)/1.85);
+    const weight=wave*wave*(3-2*wave);
+    up.copy(a.root.position).normalize();forward.set(0,0,1).applyQuaternion(a.root.quaternion);
+    const pace=a.moveBlend||0;
+    if(pace>.12)mark(wake,up,forward,t,.51*k,.42*k,(.29+.18*pace)*k,weight);
+    if(quiet||d>(small?81:196)||pace<.45)continue;
+    // Store the plant in planet coordinates. Each little fan opens
+    // where the toe landed even after the heel has lifted away.
+    for(let i=0;i<2;i++){
+     const leg=a.rig.sides[i],foot=a.rig.feet[i];
+     const hit=leg.spray??={n:new Vector3(),f:new Vector3(),start:-Infinity};
+     if(foot.contact&&!hit.planted){
+      leg.ankle.getWorldPosition(hit.n).normalize();
+      hit.f.copy(forward);hit.start=t;
+     }
+     hit.planted=foot.contact;
+     const age=(t-hit.start)/.23;
+     if(age<=0||age>=1||hit.n.dot(up)<.9998)continue;
+     const h=k*Math.sin(Math.sqrt(age)*Math.PI),w=k*(.34+.49*age)*(1-age*age);
+     mark(spray,hit.n,hit.f,t,w,h*.87,w,weight);
+     up.copy(a.root.position).normalize();forward.set(0,0,1).applyQuaternion(a.root.quaternion);
+    }
+    continue;
+   }
    const row=a.stroke;
    if(!row?.active||!a.root.visible||row.speed<.52)continue;
    const distance=eye.distanceTo(a.root.position);
