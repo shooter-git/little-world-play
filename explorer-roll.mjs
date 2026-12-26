@@ -56,7 +56,7 @@ function support(mesh,points,skin,local,lowest){
 }
 export function applyExplorerRoll(actor){
  const pivot=actor.rollPivot;if(!pivot)return;
- pivot.rotation.set(actor.rollAngle||0,actor.rollTwist||0,actor.rollBank||0);
+ pivot.rotation.set((actor.rollAngle||0)+(actor.coastPitch||0),actor.rollTwist||0,(actor.rollBank||0)+(actor.coastBank||0));
  if(!(actor.rollRemaining>0))return;
  // Exact rigid-mesh support, only during the short roll: hats, pack and boots
  // stay above the local ground plane throughout the turn, in every hemisphere.

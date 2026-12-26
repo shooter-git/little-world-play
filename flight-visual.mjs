@@ -4,6 +4,7 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export function installFlightVisual(actor){
  const pivot=new Group();pivot.name='explorer-flight-pivot';pivot.position.y=1.3;
  const children=[...actor.root.children];actor.root.add(pivot);for(const child of children){pivot.add(child);child.position.y-=1.3;}
+ if(actor.rollPivot?.parent===pivot)actor.rollMount=actor.rollPivot.position.clone();
  actor.flightPivot=pivot;actor.flightMotion=createFlightMotion();actor.flightSurfaces=[];actor.flightTick=0;actor.flightDeformed=false;
  if(actor.glider?.getObjectByName('Trailwing-frame')){
   actor.wingDetails=actor.glider.children;
@@ -141,7 +142,37 @@ function fold(surface){
  surface.changed=false;
 }
 export function updateFlightVisual(actor,input,dt){
- const s=updateFlightMotion(actor.flightMotion,input,dt);actor.flightPivot.rotation.set(s.pitch,0,s.bank);
+ // Release the wing immediately. Carry the previous visible attitude on
+ // the pilot alone, even if the air controls are pulled again mid-fold.
+ const pivot=actor.flightPivot,wasFlying=actor.flightMotion.active;
+ const pitch=pivot.rotation.x,bank=pivot.rotation.z;
+ const s=updateFlightMotion(actor.flightMotion,input,dt);
+ pivot.rotation.set(s.pitch,0,s.bank);
+ if(actor.rollMount&&(actor.coastPitch||actor.coastBank||wasFlying&&input.mode==='jump')){
+  const falling=input.mode==='jump';
+  if(input.teleported||input.reducedMotion||!falling&&!s.active){
+   actor.coastPitch=actor.coastBank=0;
+  }else{
+   const release=falling&&wasFlying;
+   // Reserve a shorter recovery when the ground is close.
+   if(release){
+    actor.releasePitch=clamp(pitch+(actor.coastPitch||0),-.21,.29);
+    actor.releaseBank=clamp(bank+(actor.coastBank||0),-.63,.63);
+    actor.coastTime=0;
+    actor.coastDuration=clamp((input.clearance??32)/Math.max(5,-(input.verticalVelocity||0)+5),.08,.365);
+   }
+   actor.coastTime+=clamp(dt||0,0,.08);
+   const u=Math.min(1,actor.coastTime/actor.coastDuration),weight=1-u*u*(3-2*u);
+   actor.coastPitch=weight?actor.releasePitch*weight:0;
+   actor.coastBank=weight?actor.releaseBank*weight:0;
+  }
+  // Transfer around the same shoulder height as the wing. Return the
+  // offset before a board or terrain solver reads the parent matrix.
+  const q=actor.rollPivot;
+  q.position.copy(actor.rollMount);q.rotation.set(actor.coastPitch||0,0,actor.coastBank||0);
+  q.position.applyQuaternion(q.quaternion);
+ }
+
  if(actor.propBlur){actor.propBlur.visible=s.active&&input.gear===2&&s.propSpeed>20&&!input.reducedMotion;actor.propBlur.material.opacity=clamp((s.propSpeed-20)/70,0,1)*.18;}
  if(actor.wingDetails||actor.canopyRig){
   const far=!!actor.partySuit?.low.visible;

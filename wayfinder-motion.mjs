@@ -10,10 +10,10 @@ export function tieKerchief(rig,parts){
  const palette=WEAVE.palette.map(v=>new Color('#'+v));
  rig.ties=WEAVE.silk.map((pattern,i)=>{
   const chain=[];
-  for(let j=0;j<4;j++){
+  for(let j=0;j<7;j++){
    const joint=new Group();
    joint.name='Kerchief-'+i+'-'+j;
-   if(j)joint.position.y=i?-.097:-.139;
+   if(j)joint.position.y=i?-.069:-.098;
    else joint.position.set(-.159+(i?.018:-.018),.377,-.373);
    (j?chain[j-1]:rig.chest).add(joint);
    chain.push(joint);
@@ -52,7 +52,7 @@ export function travelBeat(actor,t,speed,mode,dt,motion,fresh,grounded,turn,impa
   s.wet=+wet;s.pace=speed;s.side=s.tip=s.flow=0;
  }
  if(entering){
-  s.lead=actor.gait!==undefined&&speed>1?(sin(actor.gait-.51)>0?-1:1):1;
+  s.lead=actor.boundAgain?-s.lead:actor.gait!==undefined&&speed>1?(sin(actor.gait-.51)>0?-1:1):1;
  }
  const delta=grounded&&wasMoving&&!fresh&&dt>0?limit((speed-s.pace)/(dt*21),-1,1):0;
  const accel=1-Math.exp(-dt*13);
@@ -81,7 +81,7 @@ export function travelBeat(actor,t,speed,mode,dt,motion,fresh,grounded,turn,impa
  s.release=lastTouch>.04&&!s.touch?.26:Math.max(0,s.release-dt);
  s.rest=grounded&&speed<.12&&!actor.rollRemaining?s.rest+dt:0;
  s.stop=follow(s.stop,Math.max(0,-s.drive),1-Math.exp(-dt*8));
- s.boost=follow(s.boost,mode==='run'?limit((speed-3)/5):0,fresh?1:accel);
+ s.boost=follow(s.boost,grounded?limit((speed-4)/5):0,fresh?1:accel);
  s.wet=follow(s.wet,+wet,1-Math.exp(-dt*(wet?6:2)));
  s.bank=follow(s.bank,quiet?0:sail?motion.sail?.bank||0:glide?actor.flightMotion?.bank||0:turn,accel);
  const air=limit(speed/(wet?5:glide?15:10)),pulse=sin((actor.gait||0)*2-.85);
@@ -134,25 +134,46 @@ export function followThrough(actor,t,mode,dt,impact,tuck,reduced,fresh){
  }
  if(rig.scarf)rig.scarf.morphTargetInfluences[1]=reduced?0:flow+.16*s.tip;
  if(actor.coat?.morphTargetInfluences)actor.coat.morphTargetInfluences[0]=reduced?0:flow+.21*s.tip;
- // Stream behind the body, never behind the world Y axis. Tuck the
- // loose ends into the keeper for the powered pack or a shoulder roll.
+ // The bedroll is the contact surface. The first fold clears it, then
+ // each span falls towards gravity, independently of the chest's pitch.
+ // Integrate absolute directions, subtract the parent only for skinning.
  const tuckIn=fold?1:limit(tuck*1.2);
+ const pitch=rig.chest.rotation.x,roll=rig.chest.rotation.z;
+ const force=reduced?0:limit(flow+.19*s.drive-.28*s.stop-.13*impact,0,1);
+ const gust=follow(s.density*(.65+s.gust*.78),.49,wet);
+ const settled=fresh||reduced;
+ const steps=Math.max(1,Math.ceil(dt*120)),h=dt/steps;
  for(let i=0;i<2;i++){
   const chain=rig.ties[i],sign=i?1:-1;
+  const root=chain[0];
+  root.scale.setScalar(follow(root.scale.x,1-.83*tuckIn,settled?1:1-Math.exp(-dt*22)));
+  let ax=0,az=0,ay=0;
   for(let j=0;j<chain.length;j++){
-   const q=chain[j],root=!j,shape=reduced?0:1;
-   const flap=shape*s.density*(.04+.12*flow)*follow(.71+.69*s.gust,.53,wet)*sin(s.phase-1.21*j+1.65*i+sin(t*2)*.4);
-   const aft=root?.39+flow*.94-wet*.63+.14*s.tip+tuckIn*.36:
-    -.083+.16*flap-.04*wet+.045*s.tip;
-   const lateral=root?-.21+.17*sign+side*(sail?.94:.38):sign*.019+side*.063;
-   const gain=fresh||reduced?1:1-Math.exp(-dt*(33-17*wet)/(1+.54*j));
-   q.rotation.x=follow(q.rotation.x,aft+flap*(root?.44:1.22),gain);
-   q.rotation.y=follow(q.rotation.y,(root?-.19:.06)+.88*flap+side*.16-(root?(sail?.67*side:.39*(s.cross||0)):0),gain);
-   q.rotation.z=follow(q.rotation.z,lateral+.52*flap,gain);
-   if(root){
-    // Loose material rolls down into the knot as the pack deploys.
-    q.scale.setScalar(follow(q.scale.x,1-.83*tuckIn,gain));
+   const q=chain[j],f=j/(chain.length-1);
+   const m=q.drape||={x:0,z:0,y:0,vx:0,vz:0};
+   const wave=s.phase*(i?2:1)-f*5.4+1.44*i;
+   const flutter=reduced?0:gust*(.06+.19*force)*(.24+f)*sin(wave+.46*sin(s.phase*2-f));
+   const travel=force*(i?.74:.89);
+   const droop=.37*(1-f)**2+travel*(1.08-.85*f)+s.tip*(.18+.24*f);
+   const swim=.13+force*.36+.31*s.tip-.27*f+(reduced?0:.12*sin(wave));
+   const x=follow(Math.max(pitch+(j===0?.12:-.045),droop+flutter),swim+pitch,wet);
+   const z=sign*(-.018+.167*(1-f)**2)+side*(sail?.78:.52)*(1.22-.82*f)
+    -.54*roll*(1-wet)+.97*flutter+(reduced?0:.105*sin(wave+1.6)*gust);
+   const y=sign*(.24-.31*f)+side*.24+flutter;
+   const w=(i?33:29)/(1+f*.91+wet*.65);
+   if(settled){m.x=x;m.z=z;m.y=y;m.vx=m.vz=0;}
+   else{
+    // Substeps keep the damped springs stable on a missed mobile frame.
+    for(let k=0;k<steps;k++){
+     m.vx+=h*w*(w*(x-m.x)-(1.33+.55*wet)*m.vx);
+     m.vz+=h*w*(w*(z-m.z)-(1.25+.56*wet)*m.vz);
+     m.x+=h*m.vx;m.z+=h*m.vz;
+    }
+    m.y=follow(m.y,y,1-Math.exp(-dt*w*.62));
    }
+   const bend=Math.max(m.x-pitch,j===0?.09:-.12);
+   q.rotation.set(bend-ax,m.y-ay,m.z-az);
+   ax=bend;ay=m.y;az=m.z;
   }
  }
 }

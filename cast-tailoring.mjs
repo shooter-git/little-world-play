@@ -70,6 +70,11 @@ export function stitch(root,parts,name,material=studio,skin=false,coat=null){
   const mate=seam?(joints.includes(part.seam)?joints.indexOf(part.seam):joints.push(part.seam)-1):0;
   const fingers=skin&&part.userData.regions?.knuckle!==undefined&&part.name.startsWith('glove-');
   // Bone zero of a fold is its parent, the rest follow in order.
+  // The outsole and heel turn as one. The leather above the instep
+  // folds over the ankle and the gaiter stays on the lower leg.
+  const shaft=skin&&/^explorer-ankle-/.test(part.parent.name)&&/^(boot-[LR]|party-boot)$/.test(part.name);
+  const shin=shaft?part.parent.parent:null;
+  const calf=shaft?(joints.includes(shin)?joints.indexOf(shin):joints.push(shin)-1):0;
   if(part.weave)joints.push(...part.weave.slice(1));
   let links;
   if(fingers){
@@ -133,9 +138,12 @@ export function stitch(root,parts,name,material=studio,skin=false,coat=null){
    if(skin){
     const pattern=links||seam;
     const j=pattern?(i<pattern.splitStart?i:pattern.parents[i-pattern.splitStart]):-1;
-    if(part.weave){
-     const d=Math.min(3,-attr.position.getY(i)/-part.weave[1].position.y);
-     const k=Math.min(2,Math.floor(d)),w=d-k;
+    if(shaft){
+     const u=Math.max(0,Math.min(1,(attr.position.getY(i)+.012)/.105)),w=u*u*(3-2*u);
+     ids.push(bone,calf,0,0);weights.push(1-w,w,0,0);
+    }else if(part.weave){
+     const d=Math.min(part.weave.length-1,-attr.position.getY(i)/-part.weave[1].position.y);
+     const k=Math.min(part.weave.length-2,Math.floor(d)),w=d-k;
      ids.push(bone+k,bone+k+1,0,0);weights.push(1-w,w,0,0);
     }else if(seam&&j>=seam.regions.join&&j<seam.regions.bound){
      ids.push(bone,mate,0,0);weights.push(.5,.5,0,0);

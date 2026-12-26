@@ -40,18 +40,37 @@ export function solveLimb(y,z,upper,lower,bend=1,out=[]){
 // The support foot travels at the avatar's speed. Shorter ground contact at
 // fast travel leaves time for recovery instead of increasing cadence without limit.
 export function strideProfile(speed,running,out={}){
- const reach=running?.30:.27;
- const duty=mix(.56,running?.16:.24,ease(1.5,running?9:5,speed));
+ // Mode follows the button immediately. The gait follows actual
+ // speed, including the deceleration after letting go of sprint.
+ const stride=ease(5,9,speed);
+ const reach=.27+.03*stride;
+ const duty=Math.min(mix(.56,.24,ease(1.5,5,speed)),2*reach*2.4/Math.max(.1,speed));
+ out.stride=stride;
  out.reach=reach;out.duty=duty;out.frequency=speed*duty/(2*reach*Math.max(.03,clamp(speed/.8,0,1)));return out;
+}
+// Hermite tangents are in strides per unit recovery time. Match the
+// belt speed at both ends while giving heel and knee separate accents.
+function arc(a,b,da,db,u){
+ const v=1-u;
+ return a*v*v*(1+2*u)+b*u*u*(1+2*v)+u*v*(v*da-u*db);
 }
 export function strideFoot(phase,profile,running,out={}){
  const cycle=((phase/TAU)%1+1)%1,{reach:r,duty}=profile;
  if(cycle<=duty){out.z=r*(1-2*cycle/duty);out.lift=0;out.contact=true;out.part=cycle/duty;return out;}
- const u=(cycle-duty)/(1-duty),v=1-u;
- // Quintic recovery has matching backwards velocity at toe-off and contact.
- const tangent=2*r*(1-duty)/duty/5;
- const z=-r*v**5+5*(-r-tangent)*v**4*u+10*(-r*.35)*v**3*u*u+10*(r*.35)*v*v*u**3+5*(r+tangent)*v*u**4+r*u**5;
- out.z=z;out.lift=Math.sin(Math.PI*u)**.72*(running?.24:.18);out.contact=false;out.part=u;return out;
+ const u=(cycle-duty)/(1-duty),belt=2*r*(1-duty)/duty;
+ const rear=-r-.041*belt,front=r+.030*belt;
+ const stride=profile.stride??Number(running),through=-.079-.058*stride;
+ // Heel flicks up and stays behind as the knee passes the other boot.
+ // Unfold in front, then sweep the sole back just before the plant.
+ out.z=u<.10?arc(-r,rear,-.10*belt,0,u/.10)
+  :u<.47?arc(rear,through,0,.61,(u-.10)/.37)
+  :u<.91?arc(through,front,.725,0,(u-.47)/.44)
+  :arc(front,r,0,-.09*belt,(u-.91)/.09);
+ const high=.171+.26*stride,pass=.123+.124*stride;
+ out.lift=u<.31?arc(0,high,.16,0,u/.31)
+  :u<.65?arc(high,pass,0,-.11,(u-.31)/.34)
+  :arc(pass,0,-.113,-.29,(u-.65)/.35);
+ out.contact=false;out.part=u;return out;
 }
 // Per-boot contact is visual only. Locomotion stays on the authoritative
 // sphere, and each planted foot follows the exact rendered triangle below it.
@@ -130,6 +149,12 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
   }
  }
  const swimPhase=actor.swimPhase||0;
+ // A quick second push takes off from the other boot. Keep this
+ // visual only. Input and collision always own the two actual jumps.
+ if(mode==='jump'&&actor.poseMode!=='jump'){
+  actor.boundAgain=!fresh&&age<.12&&actor.landing>0&&!actor.rollRemaining&&speed>3&&
+   actor.landingDuration-actor.landing<.18&&!motion.lowGravity&&!motion.reducedMotion;
+ }
  if(grounded&&(actor.poseMode==='jump'||actor.poseMode==='glide')){
   actor.impactStrength=clamp(((actor.airFallSpeed||0)-5)/25,0,1);
   const roll=actor.flightFall&&(actor.airFallSpeed||0)>=12;
@@ -186,7 +211,14 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
  const momentum=motion.reducedMotion?0:1;
  const drive=step.drive*momentum,brake=step.stop*momentum;
  const sprint=step.boost,sideBias=step.lead;
- const touch=step.touch,jet=mode==='jump'?step.jet:0;
+ // On a committed carve the windward hand catches the hat on the
+ // inside of the turn. Keep the opposite hand free for the lantern.
+ const handWind=grounded&&!actor.rollRemaining&&!motion.lanternOn&&!actor.departureWearables?.packed?
+  sprint*ease(.69,.92,-turn)*(1-land)*momentum:0;
+ if(step.catching&&!handWind&&!fresh)step.release=.24;
+ step.catching=handWind>.08;
+ step.windGrip=handWind;
+ const touch=Math.max(step.touch,handWind),jet=mode==='jump'?step.jet:0;
  const roll=actor.rollRemaining>0?rollProgress:0;
  // Both palms land square. Only after they release do we thread one
  // shoulder under the pack, sweep the outside boot around, then unwind.
@@ -200,7 +232,8 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
  const feet=rig.feet||=[{},{}],angles=rig.angles||=[];
  // Keep a modest, upright hip height but never ask the leg solver to stretch
  // beyond its reach. That old clamp straightened the knee and slid the sole.
- let strideOffset=running?-.045:-.035;
+ const load=.5+.5*Math.cos(2*gait-TAU*profile.duty);
+ let strideOffset=-.032-.025*load-profile.stride*(.012+.006*load);
  const adapt=grounded&&motion.ground&&!actor.rollRemaining&&actor.root.position.lengthSq()>1;
  let descent=0;
  for(let i=0;i<2;i++){
@@ -213,7 +246,8 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
   }
  }
  const landingDepth=(.075+(actor.impactStrength||0)*.145)*(1-amount*.45);
- const targetBody=grounded?mix(idleOffset,strideOffset,amount)-land*landingDepth+descent:0;
+ const coil=amount*(1-land)*momentum*(.068*Math.max(0,drive)+.12*brake+.05*Math.abs(turn)*sprint);
+ const targetBody=grounded?mix(idleOffset,strideOffset,amount)-land*landingDepth-coil+descent:0;
  actor.bodyOffset=actor.rollAnticipation?-.42*tuck:grounded||fresh?targetBody:mix(actor.bodyOffset||0,targetBody,1-Math.exp(-dt*22));
  // The wind opens the cells faster than the reel winds them in. Keep a
  // reversible travel distance so a quick redeploy resumes at the same seam.
@@ -278,6 +312,7 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
   pivot.rotation.x=step.dip;
   pivot.rotation.y=swimming?-step.bank*.23*momentum:0;
  }
+ const spring=actor.boundAgain&&mode==='jump'?ease(.01,.19,age)*(1-ease(.32,.61,age))*(1-nearGround)*(1-jet):0;
  const freeFall=mode==='jump'&&(actor.flightFall||velocity< -12);
  actor.fallPose=actor.rollRemaining>0?'roll':freeFall?'fall':mode==='jump'?'jump':grounded&&land>0?'landing':mode;
  for(let index=0;index<2;index++){
@@ -290,24 +325,36 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
    // Fold the heel earlier in the return, then place the boot toe-first.
    // Keep the planted leg on its exact velocity-matched support path.
    const pull=foot.contact?0:Math.sin(Math.PI*part);
-   const lift=(foot.lift+pull*(.028+sprint*.112)*(.62+.56*Math.cos(Math.PI*part))*momentum)*amount*(1-brace);
+   const lift=foot.lift*amount*(1-brace);
    const footPitch=(swing?mix(.22,-.16,ease(0,1,part)):-.16*(1-ease(0,.18,part))+.22*ease(.72,1,part))*amount*(1-brace);
    const bootRise=rockSole(limb,footPitch)+(foot.height||0);
    [hip,knee]=solveLimb(-.79-actor.bodyOffset+lift+bootRise,z,.39,.40,1,angles);
-   ankle=-hip-knee+footPitch+(foot.pitch||0)+pull*.36*sprint*amount*momentum;
+   ankle=-hip-knee+footPitch+(foot.pitch||0)+pull*(.18+.66*sprint)*(1-ease(.31,.74,part))*amount*momentum;
    // Swing the upper arm back as the same-side foot advances. The old
    // forward bias left both hands in front of the chest during a sprint.
-   const swingArm=clamp(foot.z/profile.reach,-1,1);
-   // The uphill arm punches forward while the opposite elbow drives
-   // back. On a turn the outside hand opens for balance.
-   const outside=Math.max(0,(index?-1:1)*turn);
-   const pump=amount*(.53+.38*sprint);
-   shoulder=pump*swingArm+amount*(.18+.24*sprint)-.035+.28*drive-.32*brake;
-   elbow=-(.26+amount*(.28+.73*sprint)+Math.max(0,-swingArm)*.24*amount)+.24*outside*amount;
-   shoulder+=.16*outside*amount;
+   const side=index?1:-1;
+   // Wind the arms before each plant. The forward fist crosses up
+   // towards the strap. The returning elbow opens past the pack.
+   const reach=Math.cos(phase+.94);
+   const outside=Math.max(0,-side*turn)*amount;
+   const cut=ease(.68,.99,outside)*sprint;
+   const pump=amount*(.61+.45*sprint);
+   shoulder=pump*reach+amount*(.14+.06*sprint)-.035+.19*drive-.32*brake;
+   elbow=-.25-amount*(.38+.57*sprint-.39*reach);
+   shoulder=mix(shoulder,.61,cut*.84);
+   elbow=mix(elbow,-.32,cut);
+   const check=brake*momentum*sideBias*side;
+   shoulder+=.83*check;
    shoulder=mix(shoulder,-.5-(actor.impactStrength||0)*.4,land);
    elbow=mix(elbow,-.7-(actor.impactStrength||0)*.5,land);
-   spread=.05+amount*(.044+.14*outside)+.12*brake+land*(.15+(actor.impactStrength||0)*.25);
+   spread=.058+amount*(.063+.098*Math.max(0,reach))+.30*brake+.78*cut+land*(.15+(actor.impactStrength||0)*.25);
+   // Push off the outside leg after the roll. Let one hand skim low
+   // and the other sweep clear of the ground before the first stride.
+   if(burst){
+    shoulder+=side*shoulderSide*.97*burst;
+    spread+=burst*(side===shoulderSide?.75:.16);
+    elbow=mix(elbow,-.35,burst);
+   }
    if(index===0&&touch>0){
     const [up,fold]=solveLimb(.265,.236,.32,.32,-1,angles);
     shoulder=mix(shoulder,up,touch);
@@ -365,24 +412,39 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
    shoulder=mix(index===0?.16:.28,-.55,nearGround);
    elbow=mix(index===0?-.95:-.80,-1.05,nearGround);
    spread=mix(index===0?.36:.29,.22,nearGround)+(index?-.035:.065)*flutter;hipSpread=.055*(1-nearGround);
+   // Catch air on the low side while the upper boot leads the recovery.
+   const fan=-(actor.coastBank||0)*Math.sign(limb.arm.position.x)*momentum*(1-nearGround);
+   spread+=.93*Math.max(fan,0);
+   hip+=.41*fan;knee-=.33*fan;hipSpread+=.23*Math.abs(fan);
   }else{
    // Vault from the actual stride. The folded toe follows a beat
    // behind the leading knee and the empty arm opens like a wing.
    const launch=motion.lowGravity?age*.838:age;
-   const float=ease(.015,.235,launch)*(1-ease(.38,.68,launch))*(1-nearGround);
+   const float=ease(.005,.175,launch)*(1-ease(.33,.625,launch))*(1-nearGround);
    const flight=ease(.01,.13,launch)*(1-ease(.39,.63,launch))*(1-nearGround);
    const lead=(index===0?1:-1)*sideBias;
    const stride=clamp(speed/5,0,1);
-   const split=.41+.59*stride;
+   const split=.57+.43*stride;
    const reach=lead>0;
-   const soar=ease(.16,.47,launch)*(1-ease(.47,.67,launch));
-   hip=-.055-.035*falling+float*(reach?-1.37*split-.23:.58*split-.24)+soar*(reach?.23:-.26);
-   knee=.22+.11*falling+float*(reach?.91+.18*split:1.27+.26*split);
-   ankle=mix(-hip-knee,-.35+(reach?.34:.02),flight);
-   shoulder=.32-.26*falling+flight*(reach?.60*split:-.33*split-.13)+soar*split*(reach?-.44:.27);
-   elbow=-.52-flight*(reach?.12:.32+.38*stride)-.18*nearGround;
-   spread=.085+flight*(reach?.67:.21)*split+.18*falling;
-   hipSpread=flight*(reach?.079:.054);
+   // Over the crest the lead boot reaches out, the other folds
+   // underneath. Counter-rotate into a wide catch on the way down.
+   const crest=ease(.13,.36,launch)*(1-ease(.40,.60,launch))*(1-nearGround);
+   const fan=(.29+.71*stride)*ease(.22,.42,launch)*(1-ease(.45,.68,launch))*momentum;
+   hip=-.06-.055*falling+float*(reach?-1.58*split-.25:.48*split-.24)-crest*(reach?.045:.65);
+   knee=.22+.11*falling+float*(reach?1.38:1.69)-crest*(reach?.62:.18);
+   ankle=mix(-hip-knee,reach?.22:-.69,flight);
+   shoulder=.24-.38*falling+flight*(reach?.86*split:-.33-.94*stride)-fan*(reach?.96:-.47);
+   elbow=-.51-flight*(reach?.02:.32+.33*stride)+fan*(reach?.19:.73)-.18*nearGround;
+   spread=.093+flight*(reach?.54:.25)*split+fan*(reach?.76:.64)+.11*falling;
+   hipSpread=flight*(reach?.13:.105)+fan*(reach?.115:.18);
+   if(spring){
+    // Gather both heels to one side before reaching down to land.
+    hip-=spring*(reach?.05:.92);
+    knee+=spring*(reach?.66:.37);
+    hipSpread+=spring*(reach?.24:-.23);
+    shoulder+=spring*(reach?-.27:.38);
+    spread+=spring*(reach?-.23:.59);
+   }
   }
   if(jet>0){
    // Counter the Trailjet's push. Draw the elbows clear of the
@@ -421,7 +483,7 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
    hipSpread=.23*crossRoll+.15*uncoil;
   }
   // Blend the arms across mode boundaries; feet use the solved contacts without rotational lag.
-  const response=fresh?1:1-Math.exp(-dt*22);
+  const response=fresh?1:1-Math.exp(-dt*(grounded&&!roll?31:22));
   limb.leg.rotation.set(grounded?hip:mix(limb.leg.rotation.x,hip,response),0,grounded?Math.sign(limb.leg.position.x)*hipSpread:mix(limb.leg.rotation.z,sway+Math.sign(limb.leg.position.x)*hipSpread,response));limb.knee.rotation.set(grounded?knee:mix(limb.knee.rotation.x,knee,response),0,0);limb.ankle.rotation.set(grounded?ankle:mix(limb.ankle.rotation.x,ankle,response),0,feet[index].bank||0);
   if(surface){
    crawl(limb,swimPhase+index*Math.PI,speed,effort,dt,fresh,motion.reducedMotion,SURFACE_SWIM_PITCH,index===1&&motion.lanternOn,releasing,actor.strokeTurn>0);
@@ -461,7 +523,8 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
   }
   const cup=scull?-Math.sign(limb.arm.position.x)*strokePower*(.15-.15*Math.sin(swimPhase+index*Math.PI)):0;
   const flex=index===0&&touch>0?-.62*touch:relaxedHand?.10:grounded&&!motion.lanternOn?Math.sin(phase-.6)*amount*.07:0;
-  const tilt=grounded&&!motion.lanternOn?Math.sin(phase-1)*amount*.035:cup;
+  const tilt=grounded&&!motion.lanternOn?Math.sin(phase-1)*amount*.035
+    -(roll?0:Math.sign(limb.arm.position.x)*Math.max(0,Math.abs(limb.arm.rotation.z)-.23)*.88):cup;
   // The lantern owns the full wrist rotation. Resetting flex or roll
   // here would undo the previous frame before the hand reached the grip.
   if(bracing&&limb.knuckle)continue;
@@ -479,17 +542,17 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
  if(rig.chest){
   const active=grounded*(1-tuck),response=fresh?1:1-Math.exp(-dt*12);
   const airLean=mode==='jump'?(freeFall?mix(.14,.24,nearGround):mix(.21,.025,push)+.12*nearGround)*(1-tuck):0;
-  const vault=mode==='jump'&&!freeFall?(1-nearGround)*ease(.015,.18,age)*sideBias*momentum*(1-jet):0;
-  const strideTurn=active*amount*(1-land)*life;
-  const press=active*(amount*(.09+.22*sprint)+land*.16+.17*drive-.17*brake);
+  const vault=mode==='jump'&&!freeFall?(1-nearGround)*ease(.015,.18,age)*(1-ease(.42,.65,age))*sideBias*momentum*(1-jet):0;
+  const strideTurn=active*amount*(1-land)*life*(1-.76*handWind);
+  const press=active*(amount*(.083+.29*sprint+(.034+.051*sprint)*(load-.5))+land*.16+.29*drive-.24*brake);
   const flourish=shoulderSide*(.35*crossRoll-.40*uncoil+.20*burst);
-  rig.chest.rotation.x=hang?glidePitch:mix(rig.chest.rotation.x,press+airLean+jet*.26+tuck*(.60+.51*(1-reachOut)-.38*rise)+.49*crossRoll+.20*burst,response);
-  rig.chest.rotation.y=mix(rig.chest.rotation.y,(surface?.275*strokePower*Math.sin(swimPhase-.18)*life:swimming?.12*Math.cos(swimPhase)*life:0)+strideTurn*Math.cos(gait-.8)*(.17+.16*sprint)+scan*.09+turn*.20+flourish-.28*vault,response);
-  rig.chest.rotation.z=mix(rig.chest.rotation.z,strideTurn*Math.cos(gait-.41)*.066-turn*(.12+sprint*.13)+idle*.024*Math.sin(beat*1.09)-.15*vault+flourish*.74,response);
+  rig.chest.rotation.x=hang?glidePitch:mix(rig.chest.rotation.x,press+airLean+jet*.26+tuck*(.60+.51*(1-reachOut)-.38*rise)+.49*crossRoll+.36*burst,response);
+  rig.chest.rotation.y=mix(rig.chest.rotation.y,(surface?.275*strokePower*Math.sin(swimPhase-.18)*life:swimming?.12*Math.cos(swimPhase)*life:0)-strideTurn*Math.cos(gait+1.21)*(.26+.29*sprint)+scan*.09+turn*.20+flourish-(.21+.42*ease(.4,5,speed))*vault*(1-ease(.28,.56,age)*1.61),response);
+  rig.chest.rotation.z=mix(rig.chest.rotation.z,strideTurn*Math.cos(gait-.25)*(.078+.07*sprint)-turn*(.16+sprint*.26)+idle*.024*Math.sin(beat*1.09)-(.29+.46*spring)*vault+flourish*.74,response);
   rig.chest.scale.y=1+(grounded?Math.sin(t*1.65)*.0025*(1-amount)*life:0);
  }
- if(rig.head){rig.head.rotation.z=Math.sin(t*.9)*.012*life+turn*.075+.105*crossRoll*shoulderSide;const neck=surface?-.96+.047*strokePower*Math.cos(2*swimPhase)*life:swimming?-.69-step.dip*.27-.06*Math.sin(swimPhase)*life:mode==='glide'?(gear===0?-glidePitch-.055:.12):0;
-  rig.head.rotation.x=mix(rig.head.rotation.x,mix(neck+land*.20-amount*(.05+.13*sprint)+.11*brake-.08*drive+.095*burst+.125*touch,.55,tuck),fresh?1:1-Math.exp(-dt*17));rig.head.rotation.y=mix(rig.head.rotation.y,(rig.chest?-rig.chest.rotation.y*.65:0)+Math.sin(beat*.31)*.018*(1-amount)*life+scan*.26+turn*.31+bank*.37-.15*touch,fresh?1:1-Math.exp(-dt*28));}
+ if(rig.head){rig.head.rotation.z=Math.sin(t*.9)*.012*life+turn*.075*(1-handWind)+.105*crossRoll*shoulderSide;const neck=surface?-.96+.047*strokePower*Math.cos(2*swimPhase)*life:swimming?-.69-step.dip*.27-.06*Math.sin(swimPhase)*life:mode==='glide'?(gear===0?-glidePitch-.055:.12):0;
+  rig.head.rotation.x=mix(rig.head.rotation.x,mix(neck+land*.20-amount*(.05+.13*sprint)+.11*brake-.08*drive+.095*burst+.125*touch+.18*handWind,.55,tuck),fresh?1:1-Math.exp(-dt*17));rig.head.rotation.y=mix(rig.head.rotation.y,(rig.chest?-rig.chest.rotation.y*.65*(1-handWind):0)+Math.sin(beat*.31)*.018*(1-amount)*life+scan*.26+turn*.31*(1-handWind)+bank*.37-.15*touch,fresh?1:1-Math.exp(-dt*28));}
  if(mode==='sail')poseSailRider(actor,t,speed,dt,motion);else actor.sailPose=null;
  rig.wrap?.(rig.head.rotation.x);
  // The lamp rides in the pack while the hands take the landing.
