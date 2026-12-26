@@ -61,7 +61,7 @@ export function createSwimmerContact(actor){
   let required=0;
   // Radial correction changes the sampled direction slightly on a small planet.
   // Two passes keep the feet/head clear at triangle boundaries on steep slopes.
-  for(let pass=0;pass<2;pass++){let extra=0;for(const {node,points}of support)for(const p of points){point.copy(p).applyMatrix4(node.matrixWorld).addScaledVector(up,required);direction.copy(point).normalize();const floor=Math.hypot(...ground.sample(direction.toArray()).position);extra=Math.max(extra,(floor+.06-point.length())/Math.max(.5,up.dot(direction)));}required+=extra;if(extra<.001)break;}
+  for(let pass=0;pass<2;pass++){let extra=0;for(const {node,points}of support)for(const p of points){point.copy(p).applyMatrix4(node.matrixWorld).addScaledVector(up,required);direction.copy(point).normalize();const bed=ground.sample(direction.toArray()).position;const floor=Math.hypot(...bed)+(ground.diveLift?.(bed)||0);extra=Math.max(extra,(floor+.06-point.length())/Math.max(.5,up.dot(direction)));}required+=extra;if(extra<.001)break;}
   // Contact is immediate; release gradually, so arm kicks cannot bob the camera.
   offset=Math.max(required,offset*Math.exp(-Math.max(0,dt)*5));root.position.addScaledVector(up,offset);root.updateMatrixWorld(true);return offset;
  }};

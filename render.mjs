@@ -374,7 +374,11 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
  const fernwoodSky=V(BIOMES[0].normal);
  function place(kind,p,scale=1){const obj=isDewBed(p)?plantBed(nursery,p,wardrobe.scene.userData.tailor):p.kind==='observation'&&!p.waterFeature?createObservationPost(kit):makeModel(kit,p.kind==='npc'?'npc-'+p.region:kind);obj.matrix.copy(matrixAt(p.normal,p.position,p.yaw||0,isDewBed(p)?1:(p.scale||1)*scale));obj.matrixAutoUpdate=false;scene.add(obj);return obj;}
  for(const poi of world.pois){if(poi.kind==='departure'||poi.kind==='landscape'||poi.kind==='heights'||poi.kind==='coastal'||poi.kind==='investigation'||poi.id==='fernwood-secret')continue;const kind=resolveModel(poi);
-  const obj=['sunstone-secret','northlight-secret'].includes(poi.id)?new THREE.Group():place(kind,poi);if(poi.kind==='board-work')workbenches.push(obj);if(poi.waterFeature)floating.push({obj,poi});if(isDewBed(poi)){reactive.push({poi,obj,bed:true,origin:V(poi.position)});}else if(['landmark','shrine','resource','cache'].includes(poi.kind)){const part=findReactivePart(obj,kind);if(part){const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:glow,color:poi.region==='ember'?'#ffc092':poi.region==='northlight'?'#9ce9ff':'#a7f5e0',transparent:true,opacity:.42,depthWrite:false,blending:THREE.AdditiveBlending}));halo.position.copy(part.position).add(new THREE.Vector3(0,.3,0));halo.scale.setScalar(4);if(kind==='mirror')halo.material.opacity=.12;part.parent.add(halo);reactive.push({poi,obj,part,rest:part.position.clone(),rotation:part.rotation.clone(),partScale:part.scale.clone(),halo});}else if(kind==='flower'||kind==='resource-flower'){reactive.push({poi,obj,growth:true,base:obj.matrix.clone()});}}const details=obj.children.filter(o=>o.name.includes('-details-'));for(const detail of details){detail.castShadow=false;detail.visible=false;}staticObjects.push({obj,details,garden:['valve','lens','mirror'].includes(kind)?fitInstrument(obj,kind,kit.userData.azimuth):kind==='pavilion'?fitSun(obj,kit.userData.dawnwell,sight):kind==='orrery'?fitOrrery(obj,gltf.scene.userData.garden):kind==='chest'?fitCoffer(obj,kit.userData.burl):kind==='shrine'?dressWaystone(obj,poi,kit.userData.crests):kind==='conservatory'?gardenDistance(obj):kind==='cottage'?furnishCottage(obj,poi,kit.userData.hearth,kit.userData.print,kit.userData.crests):null,position:V(poi.position),distance:poi.kind==='landmark'?230:115,poi});if(poi.kind==='landmark'||poi.kind==='building'||['pavilion','shrine','lighthouse'].includes(kind))architecture.push(obj);
+  const obj=poi.kind==='secret'?new THREE.Group():place(kind,poi);
+  if(poi.kind==='secret'&&!['sunstone','northlight'].includes(poi.region)){
+   obj.matrixAutoUpdate=false;scene.add(obj);
+  }
+  if(poi.kind==='board-work')workbenches.push(obj);if(poi.waterFeature)floating.push({obj,poi});if(isDewBed(poi)){reactive.push({poi,obj,bed:true,origin:V(poi.position)});}else if(['landmark','shrine','resource','cache'].includes(poi.kind)){const part=findReactivePart(obj,kind);if(part){const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:glow,color:poi.region==='ember'?'#ffc092':poi.region==='northlight'?'#9ce9ff':'#a7f5e0',transparent:true,opacity:.42,depthWrite:false,blending:THREE.AdditiveBlending}));halo.position.copy(part.position).add(new THREE.Vector3(0,.3,0));halo.scale.setScalar(4);if(kind==='mirror')halo.material.opacity=.12;part.parent.add(halo);reactive.push({poi,obj,part,rest:part.position.clone(),rotation:part.rotation.clone(),partScale:part.scale.clone(),halo});}else if(kind==='flower'||kind==='resource-flower'){reactive.push({poi,obj,growth:true,base:obj.matrix.clone()});}}const details=obj.children.filter(o=>o.name.includes('-details-'));for(const detail of details){detail.castShadow=false;detail.visible=false;}staticObjects.push({obj,details,garden:['valve','lens','mirror'].includes(kind)?fitInstrument(obj,kind,kit.userData.azimuth):kind==='pavilion'?fitSun(obj,kit.userData.dawnwell,sight):kind==='orrery'?fitOrrery(obj,gltf.scene.userData.garden):kind==='chest'?fitCoffer(obj,kit.userData.burl):kind==='shrine'?dressWaystone(obj,poi,kit.userData.crests):kind==='conservatory'?gardenDistance(obj):kind==='cottage'?furnishCottage(obj,poi,kit.userData.hearth,kit.userData.print,kit.userData.crests):null,position:V(poi.position),distance:poi.kind==='landmark'?230:115,poi});if(poi.kind==='landmark'||poi.kind==='building'||['pavilion','shrine','lighthouse'].includes(kind))architecture.push(obj);
   if(poi.kind==='landmark'||poi.kind==='shrine'||poi.kind==='npc'||poi.kind==='resource'||poi.kind==='observation'||poi.kind==='secret'||poi.kind==='specimen'||['board-work','channel-marker','coast-watch','flight-trail'].includes(poi.kind)){const sprite=label(poi.kind==='observation'?(poi.waterFeature?'Reef fish lookout':`${BIOMES.find(b=>b.id===poi.region).animal.replace(/^./,c=>c.toUpperCase())} lookout`):poi.kind==='board-work'?'Sailboard workbench':poi.name,poi.kind==='board-work'?'COASTAL WORKBENCH':poi.kind==='specimen'?'FIELD SPECIMEN':poi.kind==='secret'?(['sunstone-secret','northlight-secret'].includes(poi.id)?'FIELD INSTRUMENT':'ROWAN’S ECHO'):poi.kind==='observation'?(poi.waterFeature?'REEF BUOY':'BINOCULAR POST'):poi.kind==='npc'?'REGIONAL GUIDE':poi.kind==='shrine'?'WAYSTONE':poi.kind==='resource'?'RESTORATION SITE':'REGIONAL LANDMARK');sprite.position.copy(V(poi.position)).addScaledVector(V(poi.normal),poi.kind==='landmark'?11:4);scene.add(sprite);const ring=trailSign(poi,ground);scene.add(ring);markers.push({poi,sprite,ring,obj});}
  }
  // Quest buildings use authored world descriptors and the matching shared collision manifest.
@@ -396,6 +400,7 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
  let inCourt=false;
  const addSightTarget=o=>{if(inCourt&&(o.name==='dawnwell-court'||o.name==='dawnwell-sight'))return;if(o.isMesh&&o.layers.mask!==0&&(!o.name.startsWith('hearth-')||o.name==='hearth-shell')&&o.name!=='dawnwell-far'&&o.name!=='dawnwell-sight-far'&&o.name!=='solstice-far'&&o.name!=='solstice-planets-far'&&o.name!=='meridian-far'&&o.name!=='equatorial-far'&&o.name!=='heartwood-far'&&!o.name.startsWith('heartwood-sprout'))sightTargets.push(o);};
  const transportForward=V(tangentBasis(V(world.spawn).normalize().toArray()).forward),previousUp=V(world.spawn).normalize(),previousPlayerPosition=V(world.spawn),travelStep=new THREE.Vector3(),lastGroundForward=transportForward.clone(),cameraTarget=V(world.spawn),cameraPosition=V(world.spawn),raycaster=new THREE.Raycaster();let initialized=false,coverPrepared=false,disposed=false,visualTime=0,lodTimer=1,lastRoute='',mapBlend=0,lastSnapshot=null,lastLocalId=null;
+ const inscriptions=staticObjects.filter(q=>q.poi?.kind==='secret'&&q.obj.parent===scene);
  const studies=staticObjects.filter(entry=>entry.poi?.kind==='specimen');
  let mist,requestingMist=false,nextStudy=0;
  async function streamStudies(){
@@ -425,10 +430,23 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
   }catch(e){retryTraces=visualTime+30;console.warn('Footprints unavailable',e)}
   finally{fetchingTraces=false;}
  }
+ let echo,echoPending=false,retryEcho=0;
+ async function streamEcho(){
+  echoPending=true;
+  try{
+   const {readEchoKit,seatEchoes,disposeEchoKit}=await import('./echo.mjs');
+   if(disposed)return;
+   const kit=await readEchoKit(loader);
+   if(disposed){disposeEchoKit(kit);return;}
+   echo=seatEchoes(kit,inscriptions,ground);fitStone();
+  }catch(e){retryEcho=visualTime+30;console.warn('Inscription unavailable',e)}
+  finally{echoPending=false;}
+ }
  let road,roadPending=false,retryRoad=0;
  function fitStone(){
-  const coast=strand?.stoneLift,slab=road?.lift;
-  ground.stoneLift=coast&&slab?point=>Math.max(coast(point),slab(point)):coast||slab;
+  const coast=strand?.stoneLift,slab=road?.lift,seal=echo?.lift;
+  ground.diveLift=seal;
+  ground.stoneLift=point=>Math.max(coast?.(point)||0,slab?.(point)||0,seal?.(point)||0);
  }
  async function streamRoad(){
   roadPending=true;
@@ -537,6 +555,9 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
    (Math.abs(pos.length()-WORLD_RADIUS)<2.45||
     (lodTimer>.23&&Math.abs(pos.length()-WORLD_RADIUS)<8&&
      Math.abs(ground.radiusAt(local.normal)-WORLD_RADIUS)<1.75)))void streamBank();
+  if(!echo&&!echoPending&&localId!=='preview'&&mapBlend<.1&&visualTime>=retryEcho)
+   for(const q of inscriptions)if(pos.distanceToSquared(q.position)<78*78){void streamEcho();break;}
+  echo?.update(pos,quality.profile.id,sim.secrets?.echoes,visualTime,options.reducedMotion);
   if(!road&&!roadPending&&localId!=='preview'&&mapBlend<.1&&visualTime>=retryRoad&&
     !diving&&BIOMES.some(b=>up.x*b.normal[0]+up.y*b.normal[1]+up.z*b.normal[2]>.958))void streamRoad();
   road?.update(pos,quality.profile.id,mapBlend>.14||diving,time,options.reducedMotion,localDay);
@@ -587,7 +608,7 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
    if(shadow.visible){
     const hit=ground.sample(an.toArray()),lift=ap.length()-PLAYER_HEIGHT-Math.hypot(...hit.position);
     shadow.visible=lift<4;
-    shadow.position.fromArray(hit.position).addScaledVector(an,.024);
+    shadow.position.fromArray(hit.position).addScaledVector(an,.024+(ground.stoneLift?.(hit.position)||0));
     shadow.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),V(hit.normal));
     shadow.material.opacity=.58*(1-smooth(0,4,lift));
     shadow.scale.setScalar(1+clamp(lift,0,4)*.18);
@@ -664,7 +685,7 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
  function renderCelestialLens(canvas,view,observer,time){celestialLens??=createCelestialLens(renderer,celestialObjects,orbits.close);return celestialLens.render(canvas,view,observer,time);}
  function getForward(normal,steering=false){const n=V(normal).normalize(),actual=mapBlend<.2&&!(steering&&framingGuide)?cameraTarget.clone().sub(cameraPosition).projectOnPlane(n):lastGroundForward.clone().projectOnPlane(n);return (actual.lengthSq()>1e-6?actual.normalize():lastGroundForward.clone().projectOnPlane(n).normalize()).toArray();}
  function getOrbitYaw(){const n=previousUp.clone().normalize(),base=transportForward.clone().projectOnPlane(n).normalize(),facing=lastGroundForward.clone().projectOnPlane(n).normalize();return Math.atan2(n.dot(new THREE.Vector3().crossVectors(base,facing)),base.dot(facing));}
- function dispose(){if(disposed)return;disposed=true;mist?.dispose();strand?.dispose();road?.dispose();traces?.dispose();foam?.dispose();water.uniforms.wash?.value?.dispose();sky.dispose();orbits.dispose();terrain.geometry.dispose();departureWearables.dispose();secretsScene.dispose();departureScene.dispose();livingScene.dispose();observatoryScene.dispose();heightsScene.dispose();surveyLens?.dispose();coastalScene.dispose();whisperScene.dispose();chapterVisual.dispose();celestialLens?.dispose();stopTransformTracking();worldLabels.dispose();canvas.removeEventListener('webglcontextlost',onContextLost);const geometries=new Set(),materials=new Set(),textures=new Set([kit.userData.crests,kit.userData.citrus,kit.userData.print,kit.userData.hearth,loom,meadow?.sheet,meadow?.trail,terrain.material.userData.route,canopy,wildflowers,atlas,glow,actorAtlas,structureAtlas,coverAtlas,fieldAtlas,foliageAtlas,moonMap,secretsAtlas,terrain.material.userData.shader?.uniforms.trailMask.value].filter(Boolean));scene.traverse(o=>{if(o.customDepthMaterial)materials.add(o.customDepthMaterial);if(o.isInstancedMesh)o.dispose();if(o.isSkinnedMesh)o.skeleton.dispose();if(o.geometry)geometries.add(o.geometry);if(o.userData.gate){geometries.add(o.userData.gate.near);geometries.add(o.userData.gate.far);}for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[]){materials.add(m);for(const value of Object.values(m))if(value?.isTexture)textures.add(value);}});for(const t of textures)t.dispose();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();renderer.dispose();}
+ function dispose(){if(disposed)return;disposed=true;mist?.dispose();strand?.dispose();road?.dispose();echo?.dispose();traces?.dispose();foam?.dispose();water.uniforms.wash?.value?.dispose();sky.dispose();orbits.dispose();terrain.geometry.dispose();departureWearables.dispose();secretsScene.dispose();departureScene.dispose();livingScene.dispose();observatoryScene.dispose();heightsScene.dispose();surveyLens?.dispose();coastalScene.dispose();whisperScene.dispose();chapterVisual.dispose();celestialLens?.dispose();stopTransformTracking();worldLabels.dispose();canvas.removeEventListener('webglcontextlost',onContextLost);const geometries=new Set(),materials=new Set(),textures=new Set([kit.userData.crests,kit.userData.citrus,kit.userData.print,kit.userData.hearth,loom,meadow?.sheet,meadow?.trail,terrain.material.userData.route,canopy,wildflowers,atlas,glow,actorAtlas,structureAtlas,coverAtlas,fieldAtlas,foliageAtlas,moonMap,secretsAtlas,terrain.material.userData.shader?.uniforms.trailMask.value].filter(Boolean));scene.traverse(o=>{if(o.customDepthMaterial)materials.add(o.customDepthMaterial);if(o.isInstancedMesh)o.dispose();if(o.isSkinnedMesh)o.skeleton.dispose();if(o.geometry)geometries.add(o.geometry);if(o.userData.gate){geometries.add(o.userData.gate.near);geometries.add(o.userData.gate.far);}for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[]){materials.add(m);for(const value of Object.values(m))if(value?.isTexture)textures.add(value);}});for(const t of textures)t.dispose();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();renderer.dispose();}
  return {update,resize,dispose,renderSurveyLens,renderCelestialLens,releaseCelestialLens,celestialLensStats:()=>celestialLens?.stats()||null,celestialState:()=>Object.fromEntries(Object.entries(celestialObjects).map(([id,o])=>[id,{position:o.position.toArray(),radius:BODY_BY_ID[id].radius}])),getForward,getOrbitYaw,sampleQuality:(seconds,options)=>quality.sample(seconds,options),setQuality:mode=>quality.setMode(mode),getQuality:()=>quality.status(),resetQuality:()=>quality.reset(),getCameraState:()=>({position:camera.position.toArray(),target:cameraTarget.toArray(),forward:lastGroundForward.toArray()}),stats:()=>({memory:{...renderer.info.memory},programs:renderer.info.programs?.length??null,quality:quality.status(),pixelRatio:renderer.getPixelRatio(),drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,scatter:scatter.countByKind,visibleHabitatTriangles:scatter.triangles,groundCover:groundCover.stats(),marine:marine.stats(),observatory:observatoryScene.stats(),heights:heightsScene.stats(),living:livingScene.stats(),departure:departureScene.stats(),coast:coastalScene.stats(),whisperfall:whisperScene.stats()})};
 }
 
