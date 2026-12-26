@@ -579,3 +579,18 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
  if(actor.canopyRig)holdBrakes(actor);
  actor.poseMode=mode;return actor.bodyOffset;
 }
+
+// One edge per half-cycle. Read the same clock as the legs, even when a
+// long render frame misses the instant of touchdown.
+export function bootPlant(actor,speed,time,skip=false){
+ const phase=actor.gait||0,side=phase<Math.PI?0:1,previous=actor.lastPlant;
+ const old=actor.plantTime;
+ // A 120 Hz display can cross the edge between fixed simulation ticks.
+ // Defer it to the next tick. Never repeat it while paused.
+ if(!skip&&time===old)return -1;
+ actor.plantTime=time;actor.lastPlant=side;
+ if(skip||speed<.65||actor.rollRemaining>0||actor.rollAnticipation>0||
+    (actor.poseMode!=='walk'&&actor.poseMode!=='run')||
+    !(time>old&&time-old<.55)||previous===side)return -1;
+ return side;
+}

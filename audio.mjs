@@ -126,6 +126,12 @@ export function createAudio(){
   if(!ctx||waterState.mode!==p.mode||t-waterState.lastTransition<.32||t-waterState.lastStroke<.35)return;
   const e=strokeSample(waterState,p.mode,speed,t);
   play(e.id,'effects',e.volume,false,e.rate);
+ },step(region,side,speed,wet=false){
+  if(!ctx||disposed||ctx.currentTime<rollUntil)return;
+  const id=wet?'swim-stroke-'+(stride%4+1):'step-'+region;
+  if(!buffers[id])return;
+  const effort=Math.min(1,speed/8);
+  play(id,'effects',(wet?.14:.17)+effort*.12,false,.91+.13*effort+.05*Math.sin(++stride*2.32),side?.09:-.09);
  },update(player,region,time,sim,tracked=false){
   if(!ctx)return;if(player?.mode==='dive'&&mode!=='dive')for(const voice of sources)if(voice.id.startsWith('swim-stroke-')||voice.id==='water-entry')voice.gain.gain.setTargetAtTime(0,ctx.currentTime,.06);
   // Weather and large area transitions change much slower than foot contacts.
@@ -155,6 +161,6 @@ export function createAudio(){
   if(time>=nextCall){if(mix.callGain&&!extra.underwater)play(mix.call,'ambience',mix.callGain,false,.975+.045*Math.sin(time),.62*Math.cos(time*.87));nextCall=time+mix.callInterval;}
   if(!player)return;const speed=Math.hypot(...player.velocity),cue=movementCue(mode,player.mode,speed,time,lastStep,(player.jumpAt||0)>lastJumpAt&&time-player.jumpAt<.3);lastJumpAt=player.jumpAt||0;
   const water=swimmingSounds(waterState,player,time,tracked);for(const event of water)play(event.id,'effects',event.volume,false,event.rate);
-  if(cue&&cue!=='swim'&&!(cue==='step'&&ctx.currentTime<rollUntil)&&!(cue==='jump'&&['swim','dive'].includes(mode))){play(cue==='step'?mix.footstep:cue,'effects',cue==='step'?.32:.45,false,cue==='step'?1+.042*Math.sin(++stride*2.32):1,cue==='step'?(stride%2?.095:-.095):0);lastStep=time;}mode=player.mode;
+  if(cue&&cue!=='swim'&&!(cue==='step'&&(tracked||ctx.currentTime<rollUntil))&&!(cue==='jump'&&['swim','dive'].includes(mode))){play(cue==='step'?mix.footstep:cue,'effects',cue==='step'?.32:.45,false,cue==='step'?1+.042*Math.sin(++stride*2.32):1,cue==='step'?(stride%2?.095:-.095):0);lastStep=time;}mode=player.mode;
  },setLevel(key,v){levels[key]=Math.max(0,Math.min(1,v));if(buses[key])buses[key].gain.setTargetAtTime(levels[key],ctx.currentTime,.1);},getLevel:key=>levels[key],mute(v){muted=v;if(master)master.gain.setTargetAtTime(v?0:.75,ctx.currentTime,.1);},get muted(){return muted;},duck(v){if(master)master.gain.setTargetAtTime(muted?0:v?.2:.75,ctx.currentTime,.2);},stats:()=>({activeLoops:loops.size,activeVoices,decodes:pending.size,clips:Object.keys(buffers).length}),dispose(){disposed=true;loops.clear();buffers={};sources.forEach(x=>{try{x.source.stop();}catch{}});sources=[];ctx?.close();}};
 }
