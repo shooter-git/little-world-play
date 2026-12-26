@@ -39,7 +39,7 @@ function damp(o,k,v,target,omega,dt){
 }
 export function travelBeat(actor,t,speed,mode,dt,motion,fresh,grounded,turn,impact){
  const s=actor.characterMotion||={flow:0,df:0,side:0,ds:0,tip:0,dv:0,drive:0,wet:0,bank:0,
-  step:0,stop:0,pace:0,jet:0,boost:0,phase:0,lead:1,rest:0,touch:0,release:0};
+  dip:0,dd:0,gust:0,step:0,stop:0,pace:0,jet:0,boost:0,phase:0,lead:1,rest:0,touch:0,release:0};
  const wet=mode==='dive'||mode==='swim',sail=mode==='sail',glide=mode==='glide',jump=mode==='jump';
  const quiet=motion.reducedMotion;
  const y=motion.verticalVelocity||0;
@@ -59,6 +59,11 @@ export function travelBeat(actor,t,speed,mode,dt,motion,fresh,grounded,turn,impa
  s.drive=follow(s.drive,delta,accel);
  s.pace=speed;
  s.jet=follow(s.jet,jump?limit(motion.jetThrust||0):0,fresh?1:1-Math.exp(-dt*(motion.jetThrust?11:6)));
+ // Forward roll for the plunge, chin up on ascent. Let the hips
+ // settle back to neutral under the surface stroke without snapping.
+ const dip=mode==='dive'?limit(.29*limit(speed/4)-.26*y,-.58,.88)*(quiet?.38:1):0;
+ if(fresh||!wet){s.dip=dip;s.dd=0;}
+ else damp(s,'dip','dd',dip,mode==='swim'?17:12,dt);
  // Wind catches the brim at the end of a run. Reach only after both
  // boots settle. Abort the gesture the instant a control is needed.
  const lastTouch=s.touch;
@@ -78,17 +83,24 @@ export function travelBeat(actor,t,speed,mode,dt,motion,fresh,grounded,turn,impa
  s.stop=follow(s.stop,Math.max(0,-s.drive),1-Math.exp(-dt*8));
  s.boost=follow(s.boost,mode==='run'?limit((speed-3)/5):0,fresh?1:accel);
  s.wet=follow(s.wet,+wet,1-Math.exp(-dt*(wet?6:2)));
- s.bank=follow(s.bank,sail?motion.sail?.bank||0:glide?actor.flightMotion?.bank||0:turn,accel);
+ s.bank=follow(s.bank,quiet?0:sail?motion.sail?.bank||0:glide?actor.flightMotion?.bank||0:turn,accel);
  const air=limit(speed/(wet?5:glide?15:10)),pulse=sin((actor.gait||0)*2-.85);
  const step=grounded?air*pulse:0;
  s.step=follow(s.step,step,1-Math.exp(-dt*26));
  const stream=wet?.46+.45*air:jump?limit(.31+.5*air-y*.052):low?.11+.11*air:.085+.74*air;
  const density=limit(motion.airDensity??(low?.15:1));
  s.density=density;
- const gust=density*(sin(t*6.1+sin(t*2.3))+.37*sin(t*11.8));
- const flow=quiet?0:limit(stream*density+.11*s.step+.072*gust-.18*s.stop-.09*s.wet+.13*impact);
+ // Water damps the short ripples. A slower wave follows each pull.
+ const ripple=wet?sin((actor.swimPhase||0)-.51):0;
+ // Use Aven's local weather, with shelter below the waterline. Wind
+ // is a strength, not a compass direction. Relative airspeed still
+ // drives the longer sweep at a run and under a wing.
+ const weather=limit(motion.wind??.42);
+ s.gust=follow(s.gust,weather,fresh?1:1-Math.exp(-dt*3.5));
+ const gust=density*follow((.42+1.2*s.gust)*(sin(t*6.1+sin(t*2.3))+.37*sin(t*11.8)),.54*ripple,s.wet);
+ const flow=quiet?0:limit((stream+.14*(s.gust-.42)*(1-s.wet))*density+.11*s.step+.072*gust-.18*s.stop-.09*s.wet+.13*impact);
  const side=quiet?0:limit(-s.bank*.64+.09*gust+.1*air*density*sin(t*4),-.8,.8);
- const lift=quiet?0:limit((wet?.58+limit(y*.039,-.32,.32):0)-(jump?y*.071*density:0)-s.jet*.36+s.step*.34-.58*impact+gust*.085,-.76,1);
+ const lift=quiet?0:limit((wet?.42+limit(-y*.095,-.32,.32)+.08*ripple:0)-(jump?y*.071*density:0)-s.jet*.36+s.step*.34-.58*impact+gust*.085,-.76,1);
  if(fresh||quiet){
   s.flow=flow;s.side=side;s.tip=lift;s.df=s.ds=s.dv=0;
  }else{
@@ -106,7 +118,7 @@ export function followThrough(actor,t,mode,dt,impact,tuck,reduced,fresh){
  const flow=s.flow,wet=s.wet,side=s.side;
  const jump=mode==='jump',sail=mode==='sail';
  const hair=rig.face?.morphTargetInfluences;
- const pulse=reduced?0:sin(6*t+sin(t*2.6))*.09*s.density;
+ const pulse=reduced?0:follow(sin(6*t+sin(t*2.6)),sin(s.phase)*.35,wet)*.09*s.density;
  const fold=actor.departureWearables?.packed||mode==='glide'&&actor.takeGear===2;
  if(hair){
   hair[0]=reduced?0:limit(.09+flow+.25*s.tip+pulse,-.17,1.18);
@@ -126,11 +138,11 @@ export function followThrough(actor,t,mode,dt,impact,tuck,reduced,fresh){
   const chain=rig.ties[i],sign=i?1:-1;
   for(let j=0;j<chain.length;j++){
    const q=chain[j],root=!j,shape=reduced?0:1;
-   const flap=shape*s.density*(.04+.12*flow)*sin(s.phase-1.21*j+1.65*i+sin(t*2)*.4);
+   const flap=shape*s.density*(.04+.12*flow)*follow(.71+.69*s.gust,.53,wet)*sin(s.phase-1.21*j+1.65*i+sin(t*2)*.4);
    const aft=root?.39+(sail?.32:0)+flow*.94-wet*.63+.14*s.tip+tuckIn*.36:
     -.083+.16*flap-.04*wet+.045*s.tip;
    const lateral=root?-.21+.17*sign+side*.38:sign*.019+side*.063;
-   const gain=fresh||reduced?1:1-Math.exp(-dt*(wet?16:33)/(1+.54*j));
+   const gain=fresh||reduced?1:1-Math.exp(-dt*(33-17*wet)/(1+.54*j));
    q.rotation.x=follow(q.rotation.x,aft+flap*(root?.44:1.22),gain);
    q.rotation.y=follow(q.rotation.y,(root?-.19:.06)+.88*flap+side*.16,gain);
    q.rotation.z=follow(q.rotation.z,lateral+.52*flap,gain);

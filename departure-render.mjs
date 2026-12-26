@@ -19,8 +19,14 @@ export function createDepartureScene(scene,world,loader,prepare=async()=>{},deco
    // This scene unloads independently of the shared decorations.
    const trim=decor.getObjectByName(attachment).clone();
    trim.geometry=trim.geometry.clone();trim.material=trim.material.clone();
+   if(name==='tidal-works'){
+    trim.userData.detail='near';
+    // Three's clone skips the custom shader hook on the shared phosphor.
+    trim.material.onBeforeCompile=decor.getObjectByName(attachment).material.onBeforeCompile;
+   }
    g.scene.add(trim);
   }
+  if(name==='condenser-load')g.scene.dial=g.scene.getObjectByName('haul-dial');
   await prepare(g.scene);if(disposed){free(g.scene);return;}models.set(name,g.scene);root.add(g.scene);}).catch(e=>failures.set(name,e.message)).finally(()=>pending.delete(name));pending.set(name,promise);}
  function unload(){for(const m of models.values()){root.remove(m);free(m);}models.clear();}
  function update(sim,p,time,reduced=false){if(disposed||!p)return;if(!p.flightScene)fleet.update(sim,p,time,reduced);pilot.fromArray(p.position);
@@ -40,7 +46,21 @@ export function createDepartureScene(scene,world,loader,prepare=async()=>{},deco
  }else if(near.id==='departure-ridge'){
  for(const [name,pos]of [['suspended-nose',[0,1.3,-3]],['trailjet',[1.5,2,-3]]]){void load(name);const obj=models.get(name);if(obj){obj.visible=name!=='trailjet'||d.flags.includes('guidance');const tilt=name==='suspended-nose'?Math.sin(time*2.4)*Math.min(.65,d.machine.sway+.03):Math.sin(time)*.04;obj.matrix.copy(near.matrix).multiply(transform.makeTranslation(...pos)).multiply(transform.makeRotationZ(tilt));obj.matrixAutoUpdate=false;obj.matrixWorldNeedsUpdate=true;}}
  }else if(near.id==='departure-tidal'){
-  void load('condenser-load');const obj=models.get('condenser-load');if(obj){obj.visible=!d.flags.includes('condenser');obj.matrix.copy(near.matrix).multiply(transform.makeTranslation(d.machine.cargoX,d.machine.float,d.machine.cargoZ));obj.matrixAutoUpdate=false;obj.matrixWorldNeedsUpdate=true;}
+  if(base)chooseRig(base,Math.sqrt(distance));
+  if(!d.flags.includes('condenser')){
+   void load('condenser-load');
+   const obj=models.get('condenser-load');
+   if(obj){
+    const m=d.machine;
+    obj.visible=true;
+    obj.matrix.copy(near.matrix).multiply(transform.makeTranslation(m.cargoX,m.float,m.cargoZ));
+    obj.matrixAutoUpdate=false;obj.matrixWorldNeedsUpdate=true;
+    // The sled moves between exits. Use its own distance for the detail switch.
+    const e=obj.matrix.elements;
+    chooseRig(obj,Math.hypot(e[12]-pilot.x,e[13]-pilot.y,e[14]-pilot.z));
+    if(obj.dial)obj.dial.rotation.z=(2-m.float)*1.09;
+   }
+  }
  }
  }
  return {update,get cameraObjects(){return [...models.entries()].filter(([name,obj])=>obj.visible&&(sites.some(s=>s.model===name)||name==='journey-carriage')).map(([,obj])=>obj);},stats:()=>({fleet:fleet.stats(),loaded:[...models.keys()],pending:pending.size,errors:Object.fromEntries(failures)}),dispose(){disposed=true;fleet.dispose();unload();scene.remove(root);},retry(){failures.clear();}};

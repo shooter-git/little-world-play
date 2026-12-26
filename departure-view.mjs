@@ -1,3 +1,4 @@
+import {haulReading} from './haul-feedback.mjs';
 import {liftFeedback,paintLiftFeedback} from './departure-lift-feedback.mjs';
 import {workshopGuidance} from './departure-workshop.mjs';
 import {ASTER_FIELDWORK,asterFieldTarget} from './departure-fieldwork.mjs';
@@ -76,9 +77,25 @@ function departureContent(sim,id,site,message){
   if(has('frame'))content+=group(button('board','Climb into Wayfarer'),button('recall','Recover landed craft to yard'),button('stop','Pause the bench'));
   if(has('rehearsal'))content+=`<h3>Choose your departure</h3>${trace('Coastal pass · beyond the local cliff',[0,2,5,8])}${trace('Upper air · a changed response',[0,3,5,9])}<p>The edge-of-space bearing agrees with these independent records. It points to a shore, not to a person.</p><p>The independent records overlap near an Aster shore. The wider approach leaves more correction room; the direct route asks for earlier braking. Both keep a way home.</p>${group(button('course:outer','Wide outer approach'),button('course:direct','Direct approach'))}`;
  }
- if(site==='departure-tidal')content+=`<h3>Bring the condenser into the light</h3><p>The old haul rail leads through the open service exit. The sheltered side opening lies between the middle piers on your right; the service rail continues to the far end. Trim the lift bladder so the load clears the bottom without rising into the vault. Take the haul line, close these controls, swim beside the condenser and lead it out through the far opening. If it grounds or rises too high, come back to adjust the bladder.</p>${group(button('route:shelter','Broad sheltered passage',d.route==='shelter'),button('route:current','Service rail',d.route==='current'))}${setting(d,'intake','Lift bladder intake')}${setting(d,'return','Bladder release')}${setting(d,'seal','Load sling',['Loose','Hooked','Secured','Tensioned','Checked'])}${button('work:float','Take the haul line')}`;
+ if(site==='departure-tidal'&&has('hop')){
+  if(has('condenser'))content=`<h3>Condenser recovered</h3><p>${esc(objective.text)}</p>`;
+  else{
+   const h=haulReading(d,id);
+   const path=d.route==='shelter'?'Follow the gold arrows, then turn right between the blue fins.':'Follow the gold arrows straight past the last pair of lights.';
+   content=`<h3>Bring the condenser into the light</h3>${group(button('route:shelter','Sheltered passage',d.route==='shelter'),button('route:current','Service rail',d.route==='current'))}
+    <p>${path} Stay within five metres of the load.</p>
+    <div class="instrument-feedback haul-gauge"><strong data-haul-level>${h.level} · ${h.trend}</strong>
+    <div class="haul-track" aria-hidden="true"><i style="left:${d.machine.float*25}%"></i></div>
+    <div role="status" data-haul-hint>${h.hint}</div>
+    ${h.working?`<button data-do="hold-lift"${d.bench.return===d.bench.intake?' disabled':''}>Match valves · hold lift</button>`:''}</div>
+    ${setting(d,'seal','Load sling',['Loose','Hooked','Secured','Tensioned','Checked'])}
+    ${setting(d,'intake','Lift bladder intake')}${setting(d,'return','Bladder release')}
+    ${h.working?'':button('work:float','Take the haul line')}`;
+  }
+ }
+
  if(site==='departure-ridge')content+=`<h3>Steady the next flight</h3><p>Balance the collectors, keep a reserve for the load spike and damp the suspended nose. Take the trim control to the two exposed ends of the station. The lee side needs less nose trim; the windward side needs more. Hold the load steady in both places. Its motion is the response; no numbered code is needed.</p>${setting(d,'collector','Collector balance')}${setting(d,'reserve','Power reserve')}${setting(d,'yaw','Nose trim')}${setting(d,'damping','Counter-thrust damping')}${button('work:steer','Test the moving load')}${has('guidance')?`<h3>A smaller pair of wings</h3><p>Centre the paired jets and secure the folded latch before loading the harness. The counterweight approximates reduced weight; it does not prove Aster’s air.</p>${setting(d,'jet','Paired jet balance')}${setting(d,'latch','Folded latch',['Open','Resting','Engaged','Locked','Load checked'])}${button('work:pack','Load the suspended pack')}`:''}`;
- content+=`${site==='departure-yard'&&!has('yard')?'':`<div class="departure-readings" role="status"><p>Load ${(d.machine.load*100).toFixed(0)}% · Sway ${d.machine.sway.toFixed(2)} · Temperature ${d.machine.temperature.toFixed(0)} · Air ${(d.machine.pressure*100).toFixed(0)}%</p><p>Lift ${d.machine.float.toFixed(1)} · Condenser travel ${(d.machine.cargo*100).toFixed(0)}%</p></div>`}${group(button('stop','Pause equipment'),button('journal','Read the flight journal'))}<button class="primary" data-do="resume">Back to exploring</button>`;
+ content+=`${site==='departure-tidal'||site==='departure-yard'&&!has('yard')?'':`<div class="departure-readings" role="status"><p>Load ${(d.machine.load*100).toFixed(0)}% · Sway ${d.machine.sway.toFixed(2)} · Temperature ${d.machine.temperature.toFixed(0)} · Air ${(d.machine.pressure*100).toFixed(0)}%</p><p>Lift ${d.machine.float.toFixed(1)} · Condenser travel ${(d.machine.cargo*100).toFixed(0)}%</p></div>`}${group(button('stop','Pause equipment'),button('journal','Read the flight journal'))}<button class="primary" data-do="resume">Back to exploring</button>`;
  return content;
 }
 function flightReserves(f){
@@ -87,6 +104,14 @@ function flightReserves(f){
 export function paintDepartureReadings(root,sim,id){
  const d=sim.departure,m=d.machine;
  paintLiftFeedback(root,d,id);
+ const track=root.querySelector('.haul-track i');
+ if(track){
+  const h=haulReading(d,id);
+  setText(root.querySelector('[data-haul-level]'),h.level+' · '+h.trend);
+  setText(root.querySelector('[data-haul-hint]'),h.hint);
+  const at=(m.float*25).toFixed(1)+'%';
+  if(track.dataset.at!==at){track.dataset.at=at;track.style.left=at;}
+ }
  const el=root.querySelector('.departure-readings');
  if(el)setText(el,`Load ${Math.round(m.load*100)}% · Sway ${m.sway.toFixed(2)} · Temperature ${Math.round(m.temperature)}° · Air ${Math.round(m.pressure*100)}% · Lift ${m.float.toFixed(1)} · Load travel ${Math.round(m.cargo*100)}%`);
  const status=root.querySelector('.departure-flight-readings');

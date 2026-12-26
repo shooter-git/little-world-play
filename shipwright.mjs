@@ -8,9 +8,9 @@ const shells=new Set(['wayfarer-frame','wayfarer-drive','wayfarer-cabin',
  'tidal-works','ridge-station','route-marker','aster-shore','shore-receiver',
  'forming-jig','loaded-cradle','launch-marks','suspended-nose','condenser-load']);
 export function plateShell(root,name){
- if(name==='drive-plume'){
+ if(name==='drive-plume'||name==='tidal-works'||name==='condenser-load'){
   root.traverse(p=>{if(p.userData.detail)p.visible=p.userData.detail==='near';});
-  return root;
+  if(name==='drive-plume'||root.getObjectByName('bellglass')||root.getObjectByName('tidehouse'))return root;
  }
  if(!shells.has(name))return root;
  if(name.startsWith('wayfarer-')&&root.getObjectByName('voyager-'+name.slice(9))){

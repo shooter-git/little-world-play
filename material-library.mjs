@@ -1,3 +1,4 @@
+import {TIDEWORKS} from './tideworks-art.mjs';
 import {WAYFARER} from './wayfarer-art.mjs';
 import {SUNSKATE} from './sunskate-art.mjs';
 import {SUNLEAF} from './sunleaf-art.mjs';
@@ -123,7 +124,8 @@ export function artLoader(loader){
   if(key&&typeof document!=='undefined'&&typeof DecompressionStream==='function'&&!onProgress){
    try{
     const base=url.slice(0,url.lastIndexOf('/')+1);
-    const vessel=WAYFARER[url.slice(url.lastIndexOf('/')+1)];
+    const file=url.slice(url.lastIndexOf('/')+1);
+    const vessel=WAYFARER[file]||TIDEWORKS[file];
     if(vessel)return await loadSculpt(loader,base,vessel,WAYFARER.wash);
     const garden=/\/(landmarks|crowns)\.task$/.exec(url);
     if(url.endsWith('/actor-kit.task')||url.endsWith('/horizons.task')){

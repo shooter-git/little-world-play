@@ -114,7 +114,22 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
  actor.strokeTurn=fresh||mode==='glide'||mode==='sail' ? 0 :
   strokeChanged ? .24 : Math.max(0,(actor.strokeTurn||0)-dt);
  actor.hadLamp=!!motion.lanternOn;
- const effort=swimEffort(speed);if(swimming){if(actor.poseMode!=='swim'&&actor.poseMode!=='dive')actor.swimPhase=t*3.5+(motion.phase||0);else actor.swimPhase+=dt*swimCadence(speed);}const swimPhase=actor.swimPhase||0;
+ // The simulation reports tangent speed separately from diving speed.
+ // Keep kick timing continuous across the waterline (three beats vs two).
+ const diving=mode==='dive',wetLast=actor.poseMode==='swim'||actor.poseMode==='dive';
+ const aquaticSpeed=diving?Math.hypot(speed,velocity):speed;
+ const effort=swimEffort(aquaticSpeed);
+ if(swimming){
+  if(fresh||!wetLast){
+   actor.swimPhase=(t*3.5+(motion.phase||0))%TAU;
+   actor.kickPhase=actor.swimPhase*(diving?2:3);
+  }else{
+   const advance=dt*swimCadence(aquaticSpeed);
+   actor.swimPhase+=advance;
+   actor.kickPhase=(actor.kickPhase+advance*(diving?2:3))%TAU;
+  }
+ }
+ const swimPhase=actor.swimPhase||0;
  if(grounded&&(actor.poseMode==='jump'||actor.poseMode==='glide')){
   actor.impactStrength=clamp(((actor.airFallSpeed||0)-5)/25,0,1);
   const roll=actor.flightFall&&(actor.airFallSpeed||0)>=12;
@@ -161,13 +176,13 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
  // eyes, while the feet stay on the original support constraints.
  const prev=actor.travelHeading,h=motion.heading,n=motion.normal;
  let rate=0;
- if(prev&&h&&n&&dt>0&&!fresh&&grounded&&amount>.04&&!motion.reducedMotion){
+ if(prev&&h&&n&&dt>0&&!fresh&&(grounded&&amount>.04||swimming&&aquaticSpeed>.15)&&!motion.reducedMotion){
   const sine=(prev[1]*h[2]-prev[2]*h[1])*n[0]+(prev[2]*h[0]-prev[0]*h[2])*n[1]+(prev[0]*h[1]-prev[1]*h[0])*n[2];
   rate=clamp(Math.asin(clamp(sine,-1,1))/dt,-3,3);
  }
  if(h){const a=actor.travelHeading||=[0,0,0];a[0]=h[0];a[1]=h[1];a[2]=h[2];}
- const turn=actor.turnLean=fresh||!grounded||motion.reducedMotion?0:mix(actor.turnLean||0,rate/3,1-Math.exp(-dt*10));
- const step=travelBeat(actor,t,speed,mode,dt,motion,fresh,grounded,turn,land);
+ const turn=actor.turnLean=fresh||(!grounded&&!swimming)||motion.reducedMotion?0:mix(actor.turnLean||0,rate/3,1-Math.exp(-dt*10));
+ const step=travelBeat(actor,t,aquaticSpeed,mode,dt,motion,fresh,grounded,turn,land);
  const momentum=motion.reducedMotion?0:1;
  const drive=step.drive*momentum,brake=step.stop*momentum;
  const sprint=step.boost,sideBias=step.lead;
@@ -255,7 +270,14 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
  const sway=flying&&!motion.reducedMotion?clamp(motion.flightSway||0,-.13,.13):0;
  const trail=hang?(.18+.41*cruise)*(1-.65*flare):0;
  const glidePitch=rig.chest&&hang?mix(rig.chest.rotation.x,trail,fresh?1:1-Math.exp(-dt*12)):0;
- const surface=mode==='swim',strokePower=ease(.1,4,speed);
+ const surface=mode==='swim',strokePower=ease(.1,4,aquaticSpeed);
+ // Keep the camera and collision capsule independent of the diver. The
+ // shoulders roll about the spine into a turn, then the feet follow.
+ if(actor.flightPivot&&(swimming||wetLast&&mode!=='glide')){
+  const pivot=actor.flightPivot;
+  pivot.rotation.x=step.dip;
+  pivot.rotation.y=swimming?-step.bank*.23*momentum:0;
+ }
  const freeFall=mode==='jump'&&(actor.flightFall||velocity< -12);
  actor.fallPose=actor.rollRemaining>0?'roll':freeFall?'fall':mode==='jump'?'jump':grounded&&land>0?'landing':mode;
  for(let index=0;index<2;index++){
@@ -322,7 +344,7 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
    }else [shoulder,elbow]=solveLimb(-.6*Math.cos(-2),-.6*Math.sin(-2),.32,.32,-1,angles);
   }else if(swimming){
    const reach=swimPhase+index*Math.PI,cycle=Math.sin(reach);
-   const kick=swimPhase*(surface?3:2)+index*Math.PI;
+   const kick=actor.kickPhase+index*Math.PI;
    const power=.24+.76*strokePower;
    // Lead with the thigh. The boot points back and trails each knee.
    hip=-.14-.19*(1-strokePower)+Math.sin(kick)*(.22+.105*effort)*power;
@@ -466,7 +488,7 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
   rig.chest.rotation.z=mix(rig.chest.rotation.z,strideTurn*Math.cos(gait-.41)*.066-turn*(.12+sprint*.13)+idle*.024*Math.sin(beat*1.09)-.15*vault+flourish*.74,response);
   rig.chest.scale.y=1+(grounded?Math.sin(t*1.65)*.0025*(1-amount)*life:0);
  }
- if(rig.head){rig.head.rotation.z=Math.sin(t*.9)*.012*life+turn*.075+.105*crossRoll*shoulderSide;const neck=surface?-.96+.047*strokePower*Math.cos(2*swimPhase)*life:swimming?-.69-.06*Math.sin(swimPhase)*life:mode==='glide'?(gear===0?-glidePitch-.055:.12):0;
+ if(rig.head){rig.head.rotation.z=Math.sin(t*.9)*.012*life+turn*.075+.105*crossRoll*shoulderSide;const neck=surface?-.96+.047*strokePower*Math.cos(2*swimPhase)*life:swimming?-.69-step.dip*.27-.06*Math.sin(swimPhase)*life:mode==='glide'?(gear===0?-glidePitch-.055:.12):0;
   rig.head.rotation.x=mix(rig.head.rotation.x,mix(neck+land*.20-amount*(.05+.13*sprint)+.11*brake-.08*drive+.095*burst+.125*touch,.55,tuck),fresh?1:1-Math.exp(-dt*17));rig.head.rotation.y=mix(rig.head.rotation.y,(rig.chest?-rig.chest.rotation.y*.65:0)+Math.sin(beat*.31)*.018*(1-amount)*life+scan*.26+turn*.31+bank*.37-.15*touch,fresh?1:1-Math.exp(-dt*28));}
  if(mode==='sail')poseSailRider(actor,t,speed,dt,motion);else actor.sailPose=null;
  rig.wrap?.(rig.head.rotation.x);

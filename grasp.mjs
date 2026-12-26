@@ -46,6 +46,11 @@ export function poseGrips(actor,mode,gear,dt,lantern,fresh){
   if(i===1)actor.retrievingLamp=false;
   if(carry||hold){
    parent.copy(rig.chest.quaternion).multiply(l.arm.quaternion).multiply(l.elbow.quaternion).invert();
+   // The shoulder harness tips with the diver. Counter it before
+   // closing the thumb so the lantern handle stays horizontal.
+   if(carry&&actor.flightPivot&&(mode==='swim'||mode==='dive')){
+    parent.multiply(target.copy(actor.flightPivot.quaternion).invert());
+   }
    target.copy(parent).multiply(carry?carryBar:sail?board[i]:wing?bar[i]:toggle);
    if(reaching){
     l.hand.quaternion.rotateTowards(target,17*dt);

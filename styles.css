@@ -232,3 +232,14 @@ body:has(#launch:not([hidden])) .world-label-layer,body.modal .world-label-layer
 .departure-lift-feedback{padding:1rem;border:1px solid #d5c28a40;border-radius:1rem;background:rgba(3,24,26,.35)}.departure-lift-feedback h4{margin:0;font-size:1rem}.departure-lift-feedback p{font-size:.9rem;line-height:1.5;margin:.5rem 0 0;min-block-size:4.5em}.departure-lift-meters{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin:1rem 0 0}.departure-lift-meters dt{font-size:.8rem;color:#b9cabe}.departure-lift-meters dd{font-variant-numeric:tabular-nums;font-size:1.25rem;margin:.25rem 0 0;white-space:nowrap}.departure-lift-help{font-size:.9rem;line-height:1.5;min-block-size:4.5em}.departure-readings{font-variant-numeric:tabular-nums}
 
 .departure-yard-note{min-block-size:6.4em}
+
+.haul-track{position:relative;margin:12px 6px;height:9px;border-radius:8px;background:linear-gradient(to right,#8b6950 32.5%,#70dbbf 32.5% 67.5%,#8b6950 67.5%)}
+.haul-track i{position:absolute;top:50%;transform:translate(-50%,-50%);width:6px;height:19px;border:2px solid #142f2c;background:#ffe9aa;border-radius:4px}
+.haul-gauge [data-haul-hint]{line-height:1.45;min-height:2.9em}
+#panel[data-panel] .instrument-feedback.haul-gauge{background:#143d3d}
+#panel .haul-gauge button{margin-top:8px;width:100%;min-height:44px}
+@media(max-width:360px){.haul-gauge [data-haul-hint]{min-height:4.35em}}
+@media(min-height:540px){
+ #panel .haul-gauge{position:sticky;top:0;z-index:3;box-shadow:0 6px 12px #041c2144}
+ #panel-content:has(.haul-gauge){scroll-padding-top:192px}
+}
