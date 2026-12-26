@@ -1,3 +1,4 @@
+import {loadGyre,coastWater} from './gyre.mjs';
 import {cabinFraming} from './cabin-framing.mjs';
 import {plateShell} from './shipwright.mjs';
 import {fitVessel,flyVessel} from './departure-fleet.mjs';
@@ -5,7 +6,7 @@ import {dressCast} from './expedition-cast.mjs';
 import {installExplorerSkin,disposeExplorerSkin,installPartySkin,updatePartySkin} from './explorer-skin.mjs';
 import {finishes,crystalCoast} from './horizons.mjs';
 import {artLoader} from './material-library.mjs';
-import {starRiver,orbitalBody} from './orbital-art.mjs';
+import {starRiver,orbitalAven} from './orbital-art.mjs';
 import {createAdaptiveQuality,graphicsPixelRatio,skipHiddenSceneTransforms} from './graphics-quality.mjs';
 import {createRemoteMotion} from './remote-motion.mjs';
 import {asterFieldTarget} from './departure-fieldwork.mjs';
@@ -17,7 +18,7 @@ import {createTerrainStream} from './terrain-tiles.mjs';
 import {excursionGround} from './terrain-contact.mjs';
 import {createDepartureScene} from './departure-render.mjs';
 import {BODIES,environment,EXPLORER_CLEARANCE,surfaceFrame} from './departure-flight.mjs';
-import {asterSurface,ASTER_SHORE_NORMAL,departureGround} from './departure-ground.mjs';
+import {ASTER_SHORE_NORMAL,departureGround} from './departure-ground.mjs';
 import {mountEquipment,deployEquipment,createPorterLibrary,detachEquipment} from './departure-wearables.mjs';
 import {animateExplorer,explorerRig} from './explorer-animation.mjs';
 import {installActorArt} from './actor-art.mjs';
@@ -26,6 +27,7 @@ export function disposeTree(root){const g=new Set(),m=new Set(),t=new Set();root
 export async function createFlightView(canvas,world,options={}){
  const renderer=createGraphicsRenderer(canvas);const quality=createAdaptiveQuality({storage:options.qualityStorage,onChange:()=>resize()});renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;
  const scene=new T.Scene();scene.background=new T.Color('#030c1a');const camera=new T.PerspectiveCamera(58,1,.08,12000),loader=artLoader(new GLTFLoader());
+ const spaceSky=new T.Color("#c7dced"),spaceGround=new T.Color("#696156"),spaceSun=new T.Color("#fff3d2");
  const ambient=new T.HemisphereLight('#c7dced','#696156',2.2),sun=new T.DirectionalLight('#fff3d2',3);sun.position.set(-300,600,-250);scene.add(ambient,sun);
  const stopTracking=skipHiddenSceneTransforms(scene),motions=new Map();
  const panorama=new T.TextureLoader().loadAsync('./assets/river-of-stars.webp').catch(()=>{
@@ -34,11 +36,12 @@ export async function createFlightView(canvas,world,options={}){
  });
  const names=['expedition','horizons','wayfarer-frame','wayfarer-cabin','wayfarer-drive','wayfarer-cooler','wayfarer-hatch','trailjet','breathing-mantle','aster-shore','aster-terrain','route-marker','shore-receiver','drive-plume'];
  const assets=new Map(),porters=createPorterLibrary(loader);
- let disposed=false,actorMap,terrainMap,sky;
+ let disposed=false,actorMap,terrainMap,sky,gyre;
  // Wait for the complete batch even on failure so late loaders cannot leak resources.
  try{
   const textures=new T.TextureLoader();
   const jobs=[
+   loadGyre(new GLTFLoader(),true).then(art=>{gyre=art.globe;scene.add(gyre)}),
    panorama.then(map=>{sky=starRiver(map);scene.add(sky.dome);}),
    textures.loadAsync('./assets/actor-materials.webp').then(map=>{actorMap=map;}),
    textures.loadAsync('./assets/natural-terrain.webp').then(map=>{terrainMap=map;map.colorSpace=T.SRGBColorSpace;}),
@@ -56,10 +59,15 @@ export async function createFlightView(canvas,world,options={}){
   stopTracking();actorMap?.dispose();terrainMap?.dispose();sky?.dome.material.uniforms.skyMap.value.dispose();
   disposeTree(scene);for(const asset of assets.values())disposeTree(asset);renderer.dispose();throw error;
  }
- const distant=new Map();for(const b of BODIES){const globe=orbitalBody(b);scene.add(globe);distant.set(b.id,globe);}
+ const distant=new Map();for(const b of BODIES){const globe=b.id==='aster'?gyre:orbitalAven(b);if(globe===gyre)globe.position.fromArray(b.centre);else scene.add(globe);distant.set(b.id,globe);}
  const localViewer={value:new T.Vector3(),walking:{value:0}};
  let surface=null,sea=null,terrain=null,contact=null,terrainBody=null,avenScene=null,shore=null,receiver=null;const vehicles=new Map(),avatars=new Map(),markers=new Map();let target=new T.Vector3(),lastForward=[0,0,1],lastCourse=[0,0,1],first=true;
- function changeWorld(id){if(id===terrainBody)return;surface=null;sea=null;if(terrain){scene.remove(terrain);terrain.material.map=null;disposeTree(terrain);terrain=null;}avenScene?.dispose();avenScene=null;if(shore){scene.remove(shore);shore=null;}if(receiver){scene.remove(receiver);receiver=null;}contact=null;terrainBody=id;
+ function changeWorld(id){if(id===terrainBody)return;surface=null;
+  if(terrainBody==='aster'&&sea){
+   // The orbital mesh owns these shared textures across re-entry and ascent.
+   sea.mesh.material.map=sea.mesh.material.emissiveMap=null;
+  }
+  sea=null;if(terrain){scene.remove(terrain);terrain.material.map=null;disposeTree(terrain);terrain=null;}avenScene?.dispose();avenScene=null;if(shore){scene.remove(shore);shore=null;}if(receiver){scene.remove(receiver);receiver=null;}contact=null;terrainBody=id;
   for(const [key,obj] of distant)obj.visible=key!==id;
   if(id==='space')return;
   const body=BODIES.find(b=>b.id===id),aven=id==='little-world'?makeTerrain(terrainMap):null,geometry=aven?aven.geometry:(()=>{const root=assets.get('aster-terrain');root.updateMatrixWorld(true);let mesh;root.traverse(o=>{if(o.isMesh)mesh=o;});return mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);})();
@@ -106,7 +114,8 @@ export async function createFlightView(canvas,world,options={}){
   surface=aven?createTerrainStream(terrain):createTerrainStream(terrain,48,24);
   terrain=surface.mesh;
   terrain.position.fromArray(body.centre);terrain.updateMatrix();scene.add(terrain);
-  const water=new T.Mesh(new T.SphereGeometry(body.radius-.2,96,48),new T.MeshStandardMaterial({color:id==='aster'?'#253d49':'#397a87',roughness:.4,transparent:true,opacity:.72}));
+  const water=id==='aster'?coastWater(gyre,body.radius):
+   new T.Mesh(new T.SphereGeometry(body.radius-.2,96,48),new T.MeshStandardMaterial({color:'#397a87',roughness:.4,transparent:true,opacity:.72}));
   sea=createTerrainStream(water,24,12);terrain.add(sea.mesh);
   if(id==='little-world')avenScene=createDepartureScene(scene,world,loader,undefined,assets.get('horizons'));
   else{crystalCoast(terrain,assets.get('horizons'),localViewer,terrainMap);shore=assets.get('aster-shore').clone(true);for(const key of ['asterTrim','asterRim'])shore.add(assets.get('horizons').getObjectByName(key).clone());const n=V(ASTER_SHORE_NORMAL),p=n.clone().multiplyScalar(body.radius+departureGround('aster',ASTER_SHORE_NORMAL));shore.position.copy(p).add(V(body.centre)).addScaledVector(n,.035);shore.quaternion.setFromUnitVectors(Y,n);scene.add(shore);receiver=assets.get('shore-receiver').clone(true);const rn=asterFieldTarget({x:17,z:31});receiver.position.fromArray(rn.map((v,i)=>v*(140+departureGround('aster',rn))+(i===0?1600:0)));receiver.quaternion.setFromUnitVectors(Y,V(rn));scene.add(receiver);}
@@ -135,6 +144,11 @@ export async function createFlightView(canvas,world,options={}){
   const aster=terrainBody==='aster';
   ambient.color.set(aster?'#97ddf4':'#c7dced');ambient.groundColor.set(aster?'#6d678a':'#696156');
   ambient.intensity=aster?1.86:2.2;sun.color.set(aster?'#ffdab0':'#fff3d2');
+  if(aster){
+   const blend=T.MathUtils.smoothstep(e.altitude,16,e.body.atmosphere);
+   ambient.color.lerp(spaceSky,blend);ambient.groundColor.lerp(spaceGround,blend);
+   ambient.intensity+=.34*blend;sun.color.lerp(spaceSun,blend);
+  }
   const ships=sim.departure.flight.players;
   for(const [key,vehicle] of vehicles)if(!ships[key]){
    scene.remove(vehicle.root,vehicle.stage);vehicles.delete(key);motions.delete(key);

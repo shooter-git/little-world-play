@@ -1,3 +1,4 @@
+import {loadGyre} from './gyre.mjs';
 import * as T from './vendor/three.module.min.js';
 import {BODY_BY_ID,celestialPosition} from './celestial-model.mjs';
 import {ORBITS} from './firmament-art.mjs';
@@ -14,13 +15,14 @@ export async function loadFirmament(loader){
   }catch{return loader.loadAsync(base+'firmament.task')}
  }
  const paint=new T.TextureLoader();
- const [kit,ochre,flare]=await Promise.all([models(),paint.loadAsync(base+'ochre.webp'),paint.loadAsync(base+'flare.webp')]);
- return {kit:kit.scene,ochre,flare};
+ const [kit,gyre,ochre,flare]=await Promise.all([models(),loadGyre(loader),paint.loadAsync(base+'ochre.webp'),paint.loadAsync(base+'flare.webp')]);
+ return {kit:kit.scene,ochre,flare,gyre};
 }
 // Distant silhouettes use the same pivots, axial tilt and paint as the scope.
 // Lens and sky share the finish. The world owns and retires both geometries.
-export function celestialArt({kit,ochre,flare},chalk){
+export function celestialArt({kit,ochre,flare,gyre},chalk){
  const close=new Map();
+ if(gyre)close.set(gyre.globe.geometry,gyre.detail);
  for(const t of [ochre,flare,chalk]){
   t.colorSpace=T.SRGBColorSpace;t.flipY=false;t.wrapS=T.RepeatWrapping;
  }
@@ -55,5 +57,5 @@ export function celestialArt({kit,ochre,flare},chalk){
  rings.material.forceSinglePass=true;
  rings.rotation.copy(turn);
  farPlanet.add(gas,rings);farPlanet.position.fromArray(celestialPosition('ringed-world',0));
- return {sunCore,moon,farPlanet,close,dispose(){for(const geometry of close.values())geometry.dispose();close.clear()}};
+ return {sunCore,moon,farPlanet,aster:gyre?.globe,close,dispose(){for(const geometry of close.values())geometry.dispose();close.clear()}};
 }

@@ -1,15 +1,14 @@
 import {lampAssembly,lampDetail,placeLamp} from './tide-lantern.mjs';
-import {BODY_BY_ID,celestialPosition,CHART_STARS} from './celestial-model.mjs';
+import {celestialPosition,CHART_STARS} from './celestial-model.mjs';
 import {setShadowQuality} from './graphics-quality.mjs';
 import {createMarineMotion,stepMarineMotion} from './marine-behavior.mjs';
 import * as THREE from './vendor/three.module.min.js';
 import {WORLD_RADIUS,positionAt,offsetNormal,sampleSurface,tangentBasis,BIOMES} from './world-data.mjs';
 import {lanternProfile,secretState} from './secrets.mjs';
 import {sampleSunlight} from './environment.mjs';
-import {CONSTELLATIONS,ASTER} from './astronomy.mjs';
 const V=a=>new THREE.Vector3().fromArray(a);
 function pose(normal,position,yaw=0,size=1){const up=V(normal),forward=V(tangentBasis(normal).forward).applyAxisAngle(up,yaw),right=new THREE.Vector3().crossVectors(up,forward).normalize();return new THREE.Matrix4().makeBasis(right,up,forward).scale(new THREE.Vector3().setScalar(size)).setPosition(V(position));}
-export function createSecretsScene(scene,kit,world,atlas,glowMap=null,paint=null){
+export function createSecretsScene(scene,kit,world,atlas,glowMap=null,paint=null,aster=new THREE.Group()){
  const workshop=lampAssembly(kit,paint),lanterns=new WeakMap();
  atlas.colorSpace=THREE.SRGBColorSpace;const sway=new THREE.Matrix4(),clones=[],lights=new Map(),camps=new Map(),plants=[],fauna=[];
  const prototype=kit.getObjectByName('echo-stone');if(!prototype)throw Error('Missing secrets asset kit');
@@ -53,7 +52,7 @@ export function createSecretsScene(scene,kit,world,atlas,glowMap=null,paint=null
   }
  }
  const reef=world.pois.find(p=>p.id==='tideglass-secret');const chamber=model('waterfall-grotto',reef.normal,positionAt(reef.normal),.6);chamber.traverse(o=>{if(o.isMesh){const original=o.material;o.material=original.clone();o.material.color.set('#748d83');o.material.onBeforeCompile=original.onBeforeCompile;o.material.customProgramCacheKey=original.customProgramCacheKey;}});for(let i=0;i<7;i++){const obj=model(i===0?'reef-ray':'moon-jelly',reef.normal,reef.position,i===0?1:.65);fauna.push({obj,index:i});}
- const aster=new THREE.Mesh(new THREE.SphereGeometry(BODY_BY_ID.aster.radius,24,16),new THREE.MeshStandardMaterial({color:'#3c9bbd',roughness:.55,emissive:'#072636',emissiveIntensity:.2,fog:false}));aster.position.fromArray(celestialPosition('aster',0));scene.add(aster);const stars=[];for(const s of CHART_STARS){const star=new THREE.Mesh(new THREE.SphereGeometry(s.radius,8,6),new THREE.MeshBasicMaterial({color:s.color,fog:false,transparent:true,opacity:1,toneMapped:false}));star.position.fromArray(celestialPosition(s.id,0));scene.add(star);stars.push(star);}
+ aster.position.fromArray(celestialPosition('aster',0));scene.add(aster);const stars=[];for(const s of CHART_STARS){const star=new THREE.Mesh(new THREE.SphereGeometry(s.radius,8,6),new THREE.MeshBasicMaterial({color:s.color,fog:false,transparent:true,opacity:1,toneMapped:false}));star.position.fromArray(celestialPosition(s.id,0));scene.add(star);stars.push(star);}
  function update(sim,localId,camera,mapBlend,time,actors=null,graphics={},quiet=false){const p=sim.players[localId];if(!p)return;const pos=V(p.position),day=sampleSunlight(time,p.normal).daylight;for(const item of clones){item.obj.visible=mapBlend<.4&&item.position.distanceTo(pos)<(item.range||100);if(item.lamp&&!item.carried)lampDetail(item.lamp,camera.position.distanceTo(item.position),true);}
  for(let i=0;i<plants.length;i++){
   const plant=plants[i];

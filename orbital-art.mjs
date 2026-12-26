@@ -1,6 +1,5 @@
 import {STAR_WASH} from './star-wash.mjs';
 import * as T from './vendor/three.module.min.js';
-import {asterSurface} from './departure-ground.mjs';
 import {sampleSurface} from './world-data.mjs';
 
 // Camera-centred celestial sphere. Atmospheric colour fades with the actual
@@ -38,15 +37,14 @@ export function starRiver(map){
 
 // Use the same elevation fields as the playable surfaces, baking a small
 // distant mesh once. Keep ocean level flat and the coast silhouette intact.
-export function orbitalBody(body){
- const aster=body.id==='aster',geometry=new T.SphereGeometry(body.radius,96,48);
+export function orbitalAven(body){
+ const geometry=new T.SphereGeometry(body.radius,96,48);
  const positions=geometry.attributes.position,colors=new Float32Array(positions.count*3);
- const v=new T.Vector3(),c=new T.Color(),shore=new T.Color(aster?'#8ba69c':'#65d5c9');
+ const v=new T.Vector3(),c=new T.Color(),shore=new T.Color('#65d5c9');
  for(let i=0;i<positions.count;i++){
   v.fromBufferAttribute(positions,i).normalize();
-  const height=(aster?asterSurface:sampleSurface)(v.toArray());
-  if(height<0)c.set(aster?'#274858':'#17496b').lerp(shore,Math.exp(height*.17));
-  else if(aster)c.set(height>4?'#e1c4a1':'#8b7974');
+  const height=sampleSurface(v.toArray());
+  if(height<0)c.set('#17496b').lerp(shore,Math.exp(height*.17));
   else c.set(height<1?'#d3b77c':height<10?'#749b5c':height<20?'#705e49':'#eff3e5');
   c.multiplyScalar(.88+.12*Math.sin(v.x*33+v.z*15+height*.6)).toArray(colors,3*i);
   v.multiplyScalar(body.radius+Math.max(-.2,height));
