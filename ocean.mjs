@@ -23,7 +23,8 @@ if(!gl_FrontFacing&&length(cameraPosition)>${OCEAN_RADIUS}+oceanSwell(cameraPosi
 vec3 up=normalize(vWorld),view=normalize(cameraPosition-vWorld);float depth=max(vSeaDepth,0.);float lit=smoothstep(-.16,.12,dot(up,sunDirection));
 vec3 gradient=vec3(.075,0.,.06)*cos(vWorld.x*.075+vWorld.z*.06+time*.8)*.075+vec3(0.,.14,-.11)*cos(vWorld.y*.14-vWorld.z*.11-time*1.15)*.035;
 gradient+=vec3(.35,.12,.4)*cos(dot(vWorld,vec3(.35,.12,.4))+time*1.7)*.026;
-float nearField=1.-smoothstep(14.,83.,length(cameraPosition-vWorld));
+float rangeToEye=length(cameraPosition-vWorld);
+float nearField=1.-smoothstep(12.,58.,rangeToEye);
 vec2 capillary=sin(vec2(dot(vWorld,vec3(1.77,.68,-1.2))+time*2.2,dot(vWorld,vec3(2.1,-1.43,1.17))-time*1.5));
 // Weight the three planes by the local radial normal. A projection
 // approaching edge-on fades out before it stretches into stripes.
@@ -33,21 +34,30 @@ vec3 weight=up*up;
 weight*=weight;weight/=dot(weight,vec3(1.));
 // A long offshore swell shifts the short strokes without locking their
 // repeats to each other. Keep the existing three texture samples.
-vec3 st=vWorld*.117+vec3(.015,-.009,.026)*time;
-st+=.083*sin(vWorld.zxy*.31+vWorld.yzx*.11+time*.23)+.035*gradient;
+// Shear the weave in world space and stagger the three periods. Off-axis
+// drift breaks up the straight bands without extra samples or UV seams.
+vec3 st=vWorld*vec3(.087,.119,.102)+vWorld.zxy*vec3(.016,-.024,.019)
+       +vec3(.016,-.008,.023)*time;
+vec3 drift=sin(vWorld.zxy*.26+vWorld.yzx*.19+time*.27);
+st+=.124*drift+.065*drift.yzx+.035*gradient;
 vec3 paint=vec3(texture2D(wash,st.yz).r,
                 texture2D(wash,st.zx).r,
                 texture2D(wash,st.xy).r)-.56;
-float ink=dot(weight,paint);
-crest=smoothstep(.059,.159,ink)*nearField;
-trough=clamp(ink*2.36,-.31,.34)*nearField;
+float ink=dot(weight,paint)+.012;
+// Only individual whitecaps in a gust catch full light. Modulate the
+// rest with the broad cross-swell rather than repeating a bright motif.
+float gust=.54+.46*dot(drift.zxy,weight);
+crest=smoothstep(.052,.169,ink)*nearField*(.22+.78*gust);
+trough=clamp(ink*3.2,-.28,.27)*nearField;
 gradient+=(paint*weight).yzx*(.47*nearField);
 capillary*=.53;
 #endif
 gradient+=vec3(capillary,capillary.x*capillary.y)*(.029*nearField);
-vec3 n=normalize(up-(gradient-up*dot(gradient,up))*2.3);float fresnel=.025+.975*pow(1.-max(dot(n,view),0.),5.);
+// Damp high-angle reflection bands where grazing ripples fall below
+// a pixel. The same analytic swell still moves the board and the shore.
+vec3 n=normalize(up-(gradient-up*dot(gradient,up))*(.63+1.67*nearField));float fresnel=.025+.975*pow(1.-max(dot(n,view),0.),5.);
 float ripple=sin(dot(vWorld,vec3(.44,.17,.29))+time)*sin(dot(vWorld,vec3(-.19,.36,.27))-time*.73);
-vec3 shallow=vec3(.032,.57,.445),deep=vec3(.004,.067,.163);vec3 water=mix(shallow,deep,smoothstep(.3,11.,depth));water*=.93+ripple*.075;water+=vec3(.008,.106,.095)*exp(-abs(depth-4.)*.45);
+vec3 shallow=vec3(.032,.57,.445),deep=vec3(.004,.067,.163);vec3 water=mix(shallow,deep,smoothstep(.3,11.,depth));water*=.93+ripple*.075*nearField;water+=vec3(.008,.106,.095)*exp(-abs(depth-4.)*.45);
 float sunUp=max(dot(up,sunDirection),0.);vec3 reflection=mix(vec3(.025,.044,.09),vec3(.27,.48,.66),lit);reflection=mix(reflection,vec3(.57,.66,.69)*(.12+lit*.88),pow(1.-abs(dot(up,reflect(-view,n))),3.)*.42);
 water*=1.+trough;
 vec3 color=mix(water*(.13+lit*.78+sunUp*.2),reflection,fresnel*.75);

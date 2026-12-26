@@ -44,18 +44,18 @@ export function createChapterVisual(scene,kit,world,glow){
  const landing=new THREE.Group();align(landing,WIND_LANDING,positionAt(WIND_LANDING,.07));const flowerGeo=new THREE.CircleGeometry(.18,6),flowerMat=new THREE.MeshBasicMaterial({color:'#ffe4a3',side:THREE.DoubleSide});const flowers=new THREE.InstancedMesh(flowerGeo,flowerMat,64);for(let i=0;i<64;i++){const a=i/64*Math.PI*2;const fm=new THREE.Matrix4().makeRotationX(-Math.PI/2);fm.setPosition(Math.sin(a)*10,0,Math.cos(a)*10);flowers.setMatrixAt(i,fm);}landing.add(flowers);scene.add(landing);
  const archData=world.structures.find(s=>s.id==='coastal-stone-arch'),arch=kit.getObjectByName('coastal-stone-arch').clone(true);align(arch,archData.normal,archData.position,archData.forward);scene.add(arch);
  const lighthouse=world.pois.find(p=>p.id==='shell-landmark'),beacon=new THREE.Group();align(beacon,lighthouse.normal,positionAt(lighthouse.normal,13));const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:glow,color:'#ffe1a0',transparent:true,opacity:.8,depthWrite:false,blending:THREE.AdditiveBlending}));halo.scale.set(9,9,1);beacon.add(halo);scene.add(beacon);
- function boat(id){if(boats.has(id))return boats.get(id);const root=new THREE.Group(),model=boardProto.clone(true),wake=createWake();root.add(model,wake);scene.add(root);const b={root,model,wake,sail:model.getObjectByName('board-sail'),frame:model.getObjectByName('sunskate'),far:model.getObjectByName('sunskate-far'),cloth:model.getObjectByName('distant-sail')};boats.set(id,b);return b;}
- return {arch,update(sim,actors,local,time,mapBlend,reducedMotion){
+ function boat(id){if(boats.has(id))return boats.get(id);const root=new THREE.Group(),model=boardProto.clone(true),wake=createWake();root.add(model,wake);scene.add(root);const b={root,model,wake,track:wake.userData.track,sail:model.getObjectByName('board-sail'),frame:model.getObjectByName('sunskate'),far:model.getObjectByName('sunskate-far'),cloth:model.getObjectByName('distant-sail')};boats.set(id,b);return b;}
+ return {arch,update(sim,actors,local,time,mapBlend,reducedMotion,eye=local,day=1){
   for(const [id,p]of Object.entries(sim.players)){
    const actor=actors?.get(id);
    if(actor)actor.sunskate=null;
-   const s=p.sail;if(!s?.active&&!s?.parked){if(boats.has(id))boats.get(id).root.visible=false;continue;}const b=boat(id),normal=s.active?p.normal:s.parked,position=normal.map(x=>x*(WORLD_RADIUS-.05+(s.active?s.hop:0)));b.root.visible=mapBlend<.4&&new THREE.Vector3().fromArray(position).distanceTo(local)<100;if(!b.root.visible)continue;align(b.root,normal,position,s.active?p.heading:parkedBoardHeading(s));const rock=sailDeckMotion(s,time,reducedMotion);b.model.rotation.set(rock.pitch,0,rock.roll);if(b.frame){
-   const distance=b.root.position.distanceTo(local),small=distance>(b.far.visible?14:18);
+   const s=p.sail;if(!s?.active&&!s?.parked){const old=boats.get(id);if(old){old.root.visible=false;old.track.count=0;}continue;}const b=boat(id),normal=s.active?p.normal:s.parked,position=normal.map(x=>x*(WORLD_RADIUS-.05+(s.active?s.hop:0)));b.root.visible=mapBlend<.4&&new THREE.Vector3().fromArray(position).distanceTo(local)<100;if(!b.root.visible){b.track.count=0;continue;}align(b.root,normal,position,s.active?p.heading:parkedBoardHeading(s));const rock=sailDeckMotion(s,time,reducedMotion);b.model.rotation.set(rock.pitch,0,rock.roll);if(b.frame){
+   const small=b.root.position.distanceToSquared(eye)>(b.far.visible?16*16:20*20);
    setRig(b,small,time,Math.min(1,s.speed/15),reducedMotion);
    b.model.position.y=sailSwell(normal,time);
    if(actor)actor.sunskate=s.active?b.model:null;
   }
-   trail(b,s,time,reducedMotion);
+   trail(b,s,time,reducedMotion,day);
   }
   function drop(b){scene.remove(b.root);b.wake.geometry.dispose();b.wake.material.dispose();}
   for(const [id,b]of boats)if(!sim.players[id]){drop(b);boats.delete(id);}
