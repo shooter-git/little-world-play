@@ -1,5 +1,5 @@
 const catalog={
-  "version": "f7cea5511ff54ba2",
+  "version": "4ae02246f6361265",
   "paths": [
     "achievement-audio.mjs",
     "actor-art.mjs",
@@ -511,6 +511,7 @@ const catalog={
     "journal-view.mjs",
     "journey-renderer.mjs",
     "keeper-camera.mjs",
+    "kerchief-art.mjs",
     "kingfisher-art.mjs",
     "little-world.manifest.json",
     "living-landscape.mjs",
@@ -594,6 +595,7 @@ const catalog={
     "viewport.css",
     "viewport.mjs",
     "wayfarer-art.mjs",
+    "wayfinder-motion.mjs",
     "waypoints.mjs",
     "whisperfall-layout.mjs",
     "whisperfall-render.mjs",

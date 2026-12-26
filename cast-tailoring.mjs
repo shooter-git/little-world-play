@@ -1,3 +1,4 @@
+import {tieKerchief} from './wayfinder-motion.mjs';
 import {softenPointLight} from './atelier-cloth.mjs';
 import * as T from './vendor/three.module.min.js';
 
@@ -68,6 +69,8 @@ export function stitch(root,parts,name,material=studio,skin=false,coat=null){
   const seam=skin&&part.seam&&part.userData.regions?.join!==undefined?part.userData:null;
   const mate=seam?(joints.includes(part.seam)?joints.indexOf(part.seam):joints.push(part.seam)-1):0;
   const fingers=skin&&part.userData.regions?.knuckle!==undefined&&part.name.startsWith('glove-');
+  // Bone zero of a fold is its parent, the rest follow in order.
+  if(part.weave)joints.push(...part.weave.slice(1));
   let links;
   if(fingers){
    const sign=part.name.endsWith('R')?1:-1;
@@ -130,7 +133,11 @@ export function stitch(root,parts,name,material=studio,skin=false,coat=null){
    if(skin){
     const pattern=links||seam;
     const j=pattern?(i<pattern.splitStart?i:pattern.parents[i-pattern.splitStart]):-1;
-    if(seam&&j>=seam.regions.join&&j<seam.regions.bound){
+    if(part.weave){
+     const d=Math.min(3,-attr.position.getY(i)/-part.weave[1].position.y);
+     const k=Math.min(2,Math.floor(d)),w=d-k;
+     ids.push(bone+k,bone+k+1,0,0);weights.push(1-w,w,0,0);
+    }else if(seam&&j>=seam.regions.join&&j<seam.regions.bound){
      ids.push(bone,mate,0,0);weights.push(.5,.5,0,0);
     }else if(links&&j>=links.thumb&&j<links.regions.knuckle){
      const ring=Math.floor((j-links.thumb)/(links.mitten?4:links.stride));
@@ -179,6 +186,7 @@ export function tailorExplorer(actor){
    if(o.isMesh&&!o.isSkinnedMesh&&!['blink','face-explorer','costume-explorer','explorer__actor-cloth'].includes(o.name))parts.push(o);
   });
  }
+ tieKerchief(actor.rig,parts);root.updateMatrixWorld(true);
  actor.trim=stitch(root,parts,'Sundial boots, cuffs and satchel',leather,true);
  for(const limb of actor.rig.sides){
   const id=limb.hand.name.endsWith('R')?'R':'L';

@@ -23,26 +23,29 @@ function targets(mesh,channels,fill){
 // the neck, brooch, bag, lower hem and all their UV copies fixed.
 export function tailorKerchief(mesh){
  if(mesh.userData.regions?.kerchief===undefined)return;
- targets(mesh,['chin clearance'],([cloth],i,k,r,x,y,z)=>{
+ targets(mesh,['chin clearance','lift hem'],([cloth,hem],i,k,r,x,y,z)=>{
   if(k<r.kerchief||k>=r.endKerchief)return;
   const row=Math.floor((k-r.kerchief)/34);
   const f=Math.min(1,Math.max(0,(z+.015)/.163));
   const gather=f*f*(3-2*f)*Math.max(0,Math.min(1,(y-1.264)/.215));
   const fold=Math.min(1,row/11);
+  const loose=(1-fold)**2;hem.setXYZ(i,x*.047*loose,loose*.015,z*.04*loose);
   cloth.setXYZ(i,x*.064*gather,-(.033+.015*fold)*gather,.008*gather*(1-fold));
  });
 }
 export function expressions(face,eyes){
  if(!face.userData.regions||!eyes.userData.regions)return;
- targets(face,['breeze','curiosity','smile'],([wind,brow,smile],i,k,r,x,y,z)=>{
+ targets(face,['breeze','curiosity','smile','crosswind','lift'],([wind,brow,smile,side,lift],i,k,r,x,y,z)=>{
   if((k>=r['tendril-1']&&k<r['tip-1'])||(k>=r.tendril1&&k<r.tip1)){
    const tip=Math.min(1,Math.max(0,(.11-y)/.23))**2;
    wind.setXYZ(i,.027*tip,.007*tip,.021*tip);
   }else if(k>=r.plume){
    const flex=Math.max(0,y-.163)**2;
+   side.setXYZ(i,1.25*flex,.58*flex,0);lift.setXYZ(i,0,.73*flex,-.48*flex);
    wind.setXYZ(i,-.36*flex,.12*flex,-1.6*flex);
   }else if(k>=r.locks&&k<r.felt&&z<.026){
    const tip=Math.min(1,Math.max(0,(.043-y)*9))**2;
+   side.setXYZ(i,.021*tip,-.038*x*tip,.03*x*tip);lift.setXYZ(i,0,.016*tip,-.012*tip);
    wind.setXYZ(i,.006*tip,.011*tip,-.014*tip);
   }else if(k>=r.smile&&k<r.locks){
    const dy=.007*(Math.abs(x)/.052)**2-.001;
@@ -127,4 +130,15 @@ export function keeperBoots(costume){
   a[start+1].setXYZ(i,x*weight,0,z*weight);
   a[start+2].setXYZ(i,0,.068*weight,0);
  });
+}
+
+// The bias-cut bottom flares around both thighs, below the belt only.
+export function freeHem(g){
+ const p=g.attributes.position,hem=new Float32BufferAttribute(new Float32Array(3*p.count),3);
+ for(let i=0;i<p.count;i++){
+  const w=Math.max(0,Math.min(1,(.95-p.getY(i))/.2))**2;
+  const z=p.getZ(i);
+  hem.setXYZ(i,p.getX(i)*.123*w,(.02-.066*z)*w,z*w*(z<0?.32:.12));
+ }
+ hem.name='coat hem';g.morphTargetsRelative=true;g.morphAttributes.position=[hem];
 }

@@ -1,3 +1,4 @@
+import {freeHem} from './atelier-motion.mjs';
 import {ATELIER} from './atelier-assets.mjs';
 import {tailorExplorer,stitch} from './cast-tailoring.mjs';
 import {explorerRig} from './explorer-animation.mjs';
@@ -59,6 +60,7 @@ function fitPanels(positions,indices,weights,first,count,chest,left,right){
 }
 function bindCoat(root,chest,src){
  const geo=src.geometry.clone(),p=geo.attributes.position;
+ freeHem(geo);
  const indices=new Uint16Array(4*p.count),weights=new Float32Array(4*p.count);
  const legs=['L','R'].map(s=>root.getObjectByName('explorer-leg-'+s)).sort((a,b)=>a.position.x-b.position.x);
  fitPanels(p,indices,weights,0,p.count,0,1,2);

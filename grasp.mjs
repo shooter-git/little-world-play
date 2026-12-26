@@ -62,7 +62,7 @@ export function poseGrips(actor,mode,gear,dt,lantern,fresh){
   const open=mode==='swim'||mode==='dive'||mode==='jump';
   // Approach the boom with open fingers and close them as the palm seats.
   const reach=sail?Math.max(0,Math.min(1,(actor.takeTime-.064)/.076)):0;
-  const bend=press?.12:hold?(wing?0:sail?-.18+.94*reach:-.29):carry?-.21:open?.76:mode==='run'?.12:.44;
+  const bend=i===0&&actor.characterMotion?.touch>0?.44+.34*actor.characterMotion.touch:press?.12:hold?(wing?0:sail?-.18+.94*reach:-.29):carry?-.21:open?.76:mode==='run'?.12:.44;
   const t=fresh||sail?1:1-Math.exp(-dt*25);
   if(l.thumb&&(press||l.thumb.rotation.x)){
    // Open the thumb out of its handle-shaped curl. The last three

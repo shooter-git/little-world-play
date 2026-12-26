@@ -34,7 +34,7 @@ export function poseSailRider(actor,time,speed,dt,motion={}){
  // Solve each target in its joint parent's frame, not in the avatar root frame.
  // Sailing has already cancelled any roll; clear the previous frame's rotation
  // before reading matrices, just as applyExplorerRoll will after this pose.
- if(actor.rollPivot)actor.rollPivot.rotation.x=actor.rollAngle||0;
+ if(actor.rollPivot)actor.rollPivot.rotation.set(actor.rollAngle||0,0,0);
  actor.root.updateMatrixWorld(true);
  const inParent=(target,joint)=>target.applyMatrix4(rootToParent.copy(joint.parent.matrixWorld).invert().multiply(actor.root.matrixWorld));
  for(let i=0;i<2;i++){
