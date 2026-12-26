@@ -18,6 +18,10 @@ Open the link in a browser with WebGL 2 enabled. On touchscreens, use the left s
 
 For offline play, open the expedition menu, choose **Download for offline play** and wait for **Ready to play offline**. Allow about 100 MB for the game plus browser storage overhead. Repeat after an update. If the download is interrupted, retry to finish the remaining files.
 
+## Check your build
+
+The title screen and Settings show the solo version and an eight-character build ID. This identifies the installed code even when offline. The full build ID matches the version in `catalog.js`. To pick up a new build, reconnect and close all game windows before reopening. Keep your site data so your save stays on the device.
+
 ## Saves
 
 The game saves automatically in this browser on this device. The installed app and a regular browser tab may have separate saves. Clearing site data or using a private window can remove progress. Use one game window at a time. Starting a new expedition retains one previous expedition as a backup. Switch between them in the menu.
@@ -26,7 +30,7 @@ This edition uses no account or multiplayer server. It cannot access shared expe
 
 ## Run locally
 
-Serve this directory over HTTP on localhost. For example, run `python3 -m http.server 8000 --bind 127.0.0.1` and open `http://localhost:8000/`. The game needs no package install. Run `node catalog.mjs` with Node 22 after changing game files to update the service worker cache version and offline file list. GitHub Pages serves the root of `main`.
+Serve this directory over HTTP on localhost. For example, run `python3 -m http.server 8000 --bind 127.0.0.1` and open `http://localhost:8000/`. The game needs no package install. Run `node catalog.mjs` with Node 22 after changing game files to update the build stamp, service worker cache version and offline file list. Verify all three with `node catalog.mjs --check`. GitHub Pages serves the root of `main`.
 
 ## Game size
 

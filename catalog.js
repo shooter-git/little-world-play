@@ -1,5 +1,5 @@
 const catalog={
-  "version": "fff8f96adfa0fe2b",
+  "version": "79b31fb2d199bccc",
   "paths": [
     "achievement-audio.mjs",
     "actor-art.mjs",
@@ -234,7 +234,6 @@ const catalog={
     "assets/stream/381e5e3d50eb52df.task",
     "assets/stream/39b993530837b72f.task",
     "assets/stream/39f7b4eb46d9250a.task",
-    "assets/stream/3a463e5dd74a7f15.task",
     "assets/stream/3b347c20cfcc4ee4.task",
     "assets/stream/3b8d74598d90d970.task",
     "assets/stream/3bdef1218a802f83.task",
@@ -281,6 +280,7 @@ const catalog={
     "assets/stream/a0d6854503742084.task",
     "assets/stream/a2fa8035257c7dcb.task",
     "assets/stream/a35b02acd2fb9a2e.task",
+    "assets/stream/a3ac4251a22b4a08.task",
     "assets/stream/a58cdc4e1c627bd4.task",
     "assets/stream/ac3e1b4d2a5d6ce1.task",
     "assets/stream/acc5e548b769be7c.task",

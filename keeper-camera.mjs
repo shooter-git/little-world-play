@@ -6,7 +6,7 @@ const smooth=MathUtils.smoothstep;
 // still passes through both terrain and architecture checks in render.mjs.
 export function keeperCamera(pois){
  const sites=pois.filter(p=>p.kind==='npc'||(p.kind==='specimen'&&p.region!=='tideglass')||(p.kind==='resource'&&p.region==='fernwood'))
-  .map(p=>({point:new Vector3().fromArray(p.position),garden:p.kind!=='npc',gate:p.model==='grotto-fern'}));
+  .map(p=>({point:new Vector3().fromArray(p.position),bed:p.kind==='resource',garden:p.kind!=='npc',gate:p.model==='grotto-fern'}));
  const delta=new Vector3(),side=new Vector3(),boom=new Vector3();
  let manual=false,previousYaw,shoulder=0,angle=0,offset=0,lift=0,down=0,track=0;
  return function frameKeeper(target,eye,up,forward,pitch,distance,dt,enabled,reset,yawInput){
@@ -16,8 +16,8 @@ export function keeperCamera(pois){
   previousYaw=yawInput;
   let nearby=false;
   if(enabled&&distance<12&&pitch<.65){
-   for(const {point,garden,gate} of sites){
-    if(point.distanceToSquared(target)>49)continue;
+   for(const {point,garden,gate,bed} of sites){
+    if(point.distanceToSquared(target)>(bed?121:49))continue;
     side.crossVectors(forward,up).normalize();
     nearby=true;
     // A deliberate orbit owns the camera until the player leaves this
@@ -27,10 +27,12 @@ export function keeperCamera(pois){
     if(manual)break;
     delta.subVectors(point,target);
     const depth=delta.dot(forward),across=delta.dot(side);
-    if(depth<=0||depth>=6.4||Math.abs(across)>1.25)continue;
+    const limit=bed?10.4:6.4;
+    if(depth<=0||depth>=limit||Math.abs(across)>1.25)continue;
     // Choose once. Crossing the centre line must not flip the shot.
     if(!shoulder)shoulder=across<-.1?-1:1;
-    weight=smooth(depth,0,.74)*(1-smooth(depth,.9,6.4))
+    const approach=bed?.17*(1-smooth(depth,5.2,limit))*smooth(depth,3.4,5.2):0;
+    weight=smooth(depth,0,.74)*(1-smooth(depth,.9,6.4)+approach)
      *(1-smooth(Math.abs(across),.22,1.25))*(1-smooth(distance,8,12))*(1-smooth(pitch,.34,.65));
     yaw=shoulder*weight*(.26+.48*(1-smooth(depth,.75,4.8)));
     reach=Math.min(.78,depth*.5)*weight;
@@ -43,6 +45,8 @@ export function keeperCamera(pois){
      centering=across*.61*smooth(depth,0,.82)*(1-smooth(depth,3.1,6.4))
       *(1-smooth(Math.abs(across),.84,1.25))*(1-smooth(distance,8,12))*(1-smooth(pitch,.34,.65));
      yaw*=1.28;
+     // At walking distance bring the bed clear of the hat before the close shot.
+     if(bed)yaw+=shoulder*weight*.69*smooth(depth,3.4,5.2);
      reach=Math.min(1.12,depth*.49)*weight;
      // The fern is at the entrance to a narrow sluice. A normal
      // shoulder offset clips the boom against the stone doorpost.
