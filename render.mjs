@@ -91,14 +91,31 @@ function colorFor(n,h){
 export function cameraFloorRadius(normal,diving=false,clearance=.7){
  const surface=sampleSurface(normal);return WORLD_RADIUS+(diving?surface:Math.max(WATER_LEVEL,surface))+clearance;
 }
-export function makeTerrain(texture,trailMask=null,brush=null){
+export function makeTerrain(texture,trailMask=null,brush=null,watch=null){
  const geo=createTerrainGeometry();const p=geo.attributes.position,colors=[],blend=[];
  for(let i=0;i<p.count;i++){const n=new THREE.Vector3().fromBufferAttribute(p,i),h=n.length()-WORLD_RADIUS,c=colorFor(n.normalize().toArray(),h);colors.push(c.color.r,c.color.g,c.color.b);blend.push(...c.weights);}
+ // Paint the foot of the outcrop on the actual slope, including the strip
+ // beside the compass. These vertex colours remain when the bank streams out.
+ if(watch){
+  const up=V(watch.normal),origin=V(watch.position),along=V(tangentBasis(watch.normal).forward);
+  const side=up.clone().cross(along),delta=new THREE.Vector3();
+  for(let i=0;i<p.count;i++){
+   delta.fromBufferAttribute(p,i).sub(origin);
+   if(delta.lengthSq()>400)continue;
+   const x=delta.dot(side),z=delta.dot(along);
+   const d=Math.hypot((x+3.6)*1.52,z+.65)+.66*Math.sin(z*1.42+x*.9);
+   const w=(1-smooth(5.1,12,d))*(1-smooth(-1.7,1.95,x));
+   const seam=.5+.5*Math.cos(delta.dot(up)*2.8+.46*z);
+   colors[3*i]*=1-w*(.76-.24*seam);
+   colors[3*i+1]*=1-w*(.85-.08*seam);
+   colors[3*i+2]*=1-w*(.62-.14*seam);
+  }
+ }
  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setAttribute('substrate',new THREE.Float32BufferAttribute(blend,4));geo.computeVertexNormals();geo.computeBoundingSphere();
  const material=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,map:texture,roughness:.94,metalness:0});
  material.onBeforeCompile=shader=>{
   shader.uniforms.bankGrain=material.userData.bankGrain??={value:null};
-  shader.uniforms.tidalTime={value:0};shader.uniforms.tidalLight={value:0};const route=material.userData.route||trailMask;shader.uniforms.trailMask={value:route};shader.uniforms.hasTrails={value:route?1:0};shader.uniforms.hazeColor={value:new THREE.Color('#c2dfe1')};material.userData.shader=shader;
+  shader.uniforms.tidalTime={value:0};shader.uniforms.tidalLight={value:0};const route=material.userData.route||trailMask;shader.uniforms.trailMask={value:route};shader.uniforms.hasTrails={value:route?1:0};shader.uniforms.hazeColor=material.userData.haze??={value:new THREE.Color('#c2dfe1')};material.userData.shader=shader;
   shader.vertexShader='varying vec2 vTrailUV; attribute vec4 substrate; varying vec4 vSubstrate; varying vec3 vGroundPosition; varying vec3 vGroundNormal;\n'+shader.vertexShader;
   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvTrailUV=uv;vSubstrate=substrate;vGroundPosition=position;vGroundNormal=normal;');
   shader.fragmentShader='uniform sampler2D bankGrain;uniform float tidalTime,tidalLight;uniform sampler2D trailMask;uniform float hasTrails;varying vec2 vTrailUV;uniform vec3 hazeColor; varying vec4 vSubstrate; varying vec3 vGroundPosition; varying vec3 vGroundNormal;\n'+shader.fragmentShader;
@@ -315,7 +332,7 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
  fieldAtlas.colorSpace=THREE.SRGBColorSpace;fieldAtlas.anisotropy=2;moonMap.colorSpace=THREE.SRGBColorSpace;
  const finds=finishes(treasures.scene);
  const kit=gltf.scene;kit.userData.optics=optics;installChapterArt(kit,chapterKit.scene);kit.add(...[...secretsKit.scene.children]);installActorArt(kit,cast.scene,actorAtlas);
- atlas.colorSpace=THREE.SRGBColorSpace;addCraftSurfaceDetail(kit,atlas);const sight=trailSight();installNaturalArt(kit,naturalKit.scene,foliageAtlas,atlas,sight);kit.updateMatrixWorld(true);validateKit(kit,world);installArchitectureMaterials(kit,structureAtlas);installBotanicalProps(kit,harvest?meadow.sheet:fieldAtlas,harvest?meadow.kit:null);installLandmarkStone(kit);atlas.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());const terrain=makeTerrain(atlas,null,meadow?.trail);
+ atlas.colorSpace=THREE.SRGBColorSpace;addCraftSurfaceDetail(kit,atlas);const sight=trailSight();installNaturalArt(kit,naturalKit.scene,foliageAtlas,atlas,sight);kit.updateMatrixWorld(true);validateKit(kit,world);installArchitectureMaterials(kit,structureAtlas);installBotanicalProps(kit,harvest?meadow.sheet:fieldAtlas,harvest?meadow.kit:null);installLandmarkStone(kit);atlas.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());const terrain=makeTerrain(atlas,null,meadow?.trail,world.pois.find(p=>p.id==="ember-observation"));
  const fittings={'field-house':'traveller-camp',spore:'luminous-mushroom',ephemeris:'echo-stone',geode:'resource-crystal'};
  for(const [prop,name] of Object.entries(fittings)){
   const trim=requiredModel(finds,prop),target=requiredModel(kit,name);
@@ -416,6 +433,19 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
    nextStudy=visualTime+20;
    console.warn('Field studies unavailable',e);
   }finally{requestingMist=false;}
+ }
+ const terrace=staticObjects.find(item=>item.poi?.id==='ember-observation');
+ let firebell,pendingFirebell=false,retryFirebell=0;
+ async function streamFirebell(){
+  pendingFirebell=true;
+  try{
+   const {loadBank,firebellBank}=await import('./firebell.mjs');
+   if(disposed)return;
+   const bank=firebellBank(await loadBank(loader),terrace.obj,terrain.material.userData.haze??={value:scene.background.clone()});
+   if(disposed){bank.dispose();return;}
+   scene.add(bank.mesh);firebell=bank;
+  }catch(error){retryFirebell=visualTime+30;console.warn('Ember scree unavailable',error)}
+  finally{pendingFirebell=false;}
  }
  const buoys=floating.filter(item=>item.poi.kind==='channel-marker');
  const narrows=[chapterVisual.arch.position,...buoys.map(item=>V(item.poi.position))];
@@ -569,6 +599,10 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
    (Math.abs(pos.length()-WORLD_RADIUS)<2.45||
     (lodTimer>.23&&Math.abs(pos.length()-WORLD_RADIUS)<8&&
      Math.abs(ground.radiusAt(local.normal)-WORLD_RADIUS)<1.75)))void streamBank();
+  if(terrace){
+   if(firebell)firebell.update(camera.position.distanceToSquared(terrace.position),mapBlend,visualTime,options.reducedMotion,environment.wind);
+   else if(!pendingFirebell&&localId!=='preview'&&mapBlend<.1&&visualTime>=retryFirebell&&pos.distanceToSquared(terrace.position)<78*78)void streamFirebell();
+  }
   if(!marl&&!loadingMarl&&localId!=='preview'&&mapBlend<.1&&visualTime>=retryMarl)
    for(const site of narrows)if(pos.distanceToSquared(site)<84*84){void streamMarl();break;}
   marl?.update(camera.position,sim.chapterOne?.markers||0,time,options.reducedMotion);
@@ -702,7 +736,7 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
  function renderCelestialLens(canvas,view,observer,time){celestialLens??=createCelestialLens(renderer,celestialObjects,orbits.close);return celestialLens.render(canvas,view,observer,time);}
  function getForward(normal,steering=false){const n=V(normal).normalize(),actual=mapBlend<.2&&!(steering&&framingGuide)?cameraTarget.clone().sub(cameraPosition).projectOnPlane(n):lastGroundForward.clone().projectOnPlane(n);return (actual.lengthSq()>1e-6?actual.normalize():lastGroundForward.clone().projectOnPlane(n).normalize()).toArray();}
  function getOrbitYaw(){const n=previousUp.clone().normalize(),base=transportForward.clone().projectOnPlane(n).normalize(),facing=lastGroundForward.clone().projectOnPlane(n).normalize();return Math.atan2(n.dot(new THREE.Vector3().crossVectors(base,facing)),base.dot(facing));}
- function dispose(){if(disposed)return;disposed=true;mist?.dispose();strand?.dispose();road?.dispose();marl?.dispose();echo?.dispose();traces?.dispose();foam?.dispose();water.uniforms.wash?.value?.dispose();sky.dispose();orbits.dispose();terrain.geometry.dispose();departureWearables.dispose();secretsScene.dispose();departureScene.dispose();livingScene.dispose();observatoryScene.dispose();heightsScene.dispose();surveyLens?.dispose();coastalScene.dispose();whisperScene.dispose();chapterVisual.dispose();celestialLens?.dispose();stopTransformTracking();worldLabels.dispose();canvas.removeEventListener('webglcontextlost',onContextLost);const geometries=new Set(),materials=new Set(),textures=new Set([kit.userData.crests,kit.userData.citrus,kit.userData.print,kit.userData.hearth,loom,meadow?.sheet,meadow?.trail,terrain.material.userData.route,canopy,wildflowers,atlas,glow,actorAtlas,structureAtlas,coverAtlas,fieldAtlas,foliageAtlas,moonMap,secretsAtlas,terrain.material.userData.shader?.uniforms.trailMask.value].filter(Boolean));scene.traverse(o=>{if(o.customDepthMaterial)materials.add(o.customDepthMaterial);if(o.isInstancedMesh)o.dispose();if(o.isSkinnedMesh)o.skeleton.dispose();if(o.geometry)geometries.add(o.geometry);if(o.userData.gate){geometries.add(o.userData.gate.near);geometries.add(o.userData.gate.far);}for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[]){materials.add(m);for(const value of Object.values(m))if(value?.isTexture)textures.add(value);}});for(const t of textures)t.dispose();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();renderer.dispose();}
+ function dispose(){if(disposed)return;disposed=true;mist?.dispose();strand?.dispose();road?.dispose();marl?.dispose();firebell?.dispose();echo?.dispose();traces?.dispose();foam?.dispose();water.uniforms.wash?.value?.dispose();sky.dispose();orbits.dispose();terrain.geometry.dispose();departureWearables.dispose();secretsScene.dispose();departureScene.dispose();livingScene.dispose();observatoryScene.dispose();heightsScene.dispose();surveyLens?.dispose();coastalScene.dispose();whisperScene.dispose();chapterVisual.dispose();celestialLens?.dispose();stopTransformTracking();worldLabels.dispose();canvas.removeEventListener('webglcontextlost',onContextLost);const geometries=new Set(),materials=new Set(),textures=new Set([kit.userData.crests,kit.userData.citrus,kit.userData.print,kit.userData.hearth,loom,meadow?.sheet,meadow?.trail,terrain.material.userData.route,canopy,wildflowers,atlas,glow,actorAtlas,structureAtlas,coverAtlas,fieldAtlas,foliageAtlas,moonMap,secretsAtlas,terrain.material.userData.shader?.uniforms.trailMask.value].filter(Boolean));scene.traverse(o=>{if(o.customDepthMaterial)materials.add(o.customDepthMaterial);if(o.isInstancedMesh)o.dispose();if(o.isSkinnedMesh)o.skeleton.dispose();if(o.geometry)geometries.add(o.geometry);if(o.userData.gate){geometries.add(o.userData.gate.near);geometries.add(o.userData.gate.far);}for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[]){materials.add(m);for(const value of Object.values(m))if(value?.isTexture)textures.add(value);}});for(const t of textures)t.dispose();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();renderer.dispose();}
  return {update,resize,dispose,renderSurveyLens,renderCelestialLens,releaseCelestialLens,celestialLensStats:()=>celestialLens?.stats()||null,celestialState:()=>Object.fromEntries(Object.entries(celestialObjects).map(([id,o])=>[id,{position:o.position.toArray(),radius:BODY_BY_ID[id].radius}])),getForward,getOrbitYaw,sampleQuality:(seconds,options)=>quality.sample(seconds,options),setQuality:mode=>quality.setMode(mode),getQuality:()=>quality.status(),resetQuality:()=>quality.reset(),getCameraState:()=>({position:camera.position.toArray(),target:cameraTarget.toArray(),forward:lastGroundForward.toArray()}),stats:()=>({memory:{...renderer.info.memory},programs:renderer.info.programs?.length??null,quality:quality.status(),pixelRatio:renderer.getPixelRatio(),drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,scatter:scatter.countByKind,visibleHabitatTriangles:scatter.triangles,groundCover:groundCover.stats(),marine:marine.stats(),observatory:observatoryScene.stats(),heights:heightsScene.stats(),living:livingScene.stats(),departure:departureScene.stats(),coast:coastalScene.stats(),whisperfall:whisperScene.stats()})};
 }
 

@@ -1,12 +1,12 @@
 import {meadowBeds,meadowContacts,brushContact} from './meadow.mjs';
 import * as THREE from './vendor/three.module.min.js';
-import {mergeGeometries} from './vendor/BufferGeometryUtils.mjs';
+import {chips} from './ember-chips.mjs';
 import {WORLD_RADIUS,BIOMES,biomeAt,sampleSurface,tangentBasis} from './world-data.mjs';
 const V=a=>new THREE.Vector3().fromArray(a);
 const hash=(row,column,salt=0)=>{let n=Math.imul(row+7219,374761393)^Math.imul(column+317,668265263)^salt;n=Math.imul(n^n>>>13,1274126177);return ((n^n>>>16)>>>0)/4294967296;};
 
 export const COVER_LIMIT=1500,COVER_RADIUS=36;
-export const COVER_STYLES={grass:{color:'#9cac65',height:.65,flex:1},fern:{color:'#4c7043',height:.5,flex:.65},grain:{color:'#d9c38c',height:1.05,flex:.65},reeds:{color:'#768153',height:.85,flex:.6},sand:{color:'#c6aa77',height:.06,flex:0},snow:{color:'#c6dbe2',height:.12,flex:0},scoria:{color:'#514a47',height:.15,flex:0}};
+export const COVER_STYLES={grass:{color:'#9cac65',height:.65,flex:1},fern:{color:'#4c7043',height:.5,flex:.65},grain:{color:'#d9c38c',height:1.05,flex:.65},reeds:{color:'#768153',height:.85,flex:.6},sand:{color:'#c6aa77',height:.06,flex:0},snow:{color:'#c6dbe2',height:.12,flex:0},scoria:{color:'#ccc1ce',height:.15,flex:0}};
 function pathDistance(n,a,b){
  const x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2],u=n[0]-a[0],v=n[1]-a[1],w=n[2]-a[2];
  const t=Math.max(0,Math.min(1,(u*x+v*y+w*z)/Math.max(1e-10,x*x+y*y+z*z)));
@@ -57,16 +57,16 @@ function* collectCover(world,normal,place=null,summer=false){
 export function coverSamples(world,normal,place=null,summer=false){const work=collectCover(world,normal,place,summer);let result;do{result=work.next();}while(!result.done);return result.value;}
 function geometryFor(type){
  if(type==='scoria'){
-  const parts=[];for(let i=0;i<2;i++){const g=new THREE.SphereGeometry(.08+i*.04,6,3);g.scale(1.2,.62,.83);g.rotateY(i*2.399);g.translate(Math.sin(i*4)*.45,.025,Math.cos(i*3)*.45);g.setAttribute('color',new THREE.Float32BufferAttribute(new Array(g.attributes.position.count*3).fill(.88+i*.09),3));parts.push(g);}
-  const geometry=mergeGeometries(parts);parts.forEach(g=>g.dispose());geometry.computeBoundingSphere();return geometry;
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(chips.xyz.map(v=>v/10000),3));
+  g.setAttribute('color',new THREE.Uint8BufferAttribute(chips.color,3,true));g.setIndex(chips.index);
+  g.computeVertexNormals();g.computeBoundingSphere();return g;
  }
  const points=[],colors=[];const triangle=(a,b,c,tone)=>{points.push(...a,...b,...c);for(let i=0;i<3;i++)colors.push(tone,tone,tone);};
  if(['sand','snow'].includes(type)){
   const snow=type==='snow',width=snow?1.2:1.1,length=snow?.9:.85;
   const point=(x,z)=>[x*width,(snow?.10:.045)*Math.pow(Math.max(0,1-x*x),2)*Math.pow(Math.max(0,1-z*z),2),z*length];
   for(let i=0;i<6;i++)for(let j=0;j<2;j++){const x=-1+i/3,z=-1+j,a=point(x,z),b=point(x+1/3,z),c=point(x+1/3,z+1),d=point(x,z+1);triangle(a,d,b,1);triangle(b,d,c,1);}
- }else if(type==='scoria'){
-  for(let i=0;i<4;i++){const x=Math.sin(i*4)*.55,z=Math.cos(i*3)*.55,r=.06+i*.018;const top=[x,r*1.3,z],a=[x-r,0,z-r],b=[x+r,0,z-r],c=[x+r*.5,0,z+r],d=[x-r*.7,0,z+r*.5];triangle(a,top,b,.8);triangle(b,top,c,1);triangle(c,top,d,.7);triangle(d,top,a,.9);}
  }else{
   const count=type==='fern'?9:type==='grain'?5:8,H=COVER_STYLES[type].height;
   for(let i=0;i<count;i++){const angle=i*2.399,x=Math.sin(angle)*.34,z=Math.cos(angle)*.34,h=H*(.65+(i%4)*.11),w=type==='fern'?.075:.025,dx=Math.cos(angle)*w,dz=Math.sin(angle)*w,lean=type==='fern'?.34:.10;
