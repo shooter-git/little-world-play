@@ -687,7 +687,7 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
   }
   for(const [id,a] of actors)if(!players[id]){scene.remove(a.root,a.nameplate,a.shadow);a.shadow.material.dispose();a.shadow.geometry.dispose();departureWearables.detach(a);disposeFlightVisual(a);disposeExplorerSkin(a);a.nameplate.material.map.dispose();a.nameplate.material.dispose();for(const m of a.customMaterials)m.dispose();actors.delete(id);displayedPlayers.delete(id);}
   const animalPoses=sampleAnimals(sim);
-  for(const [id,a] of wildlife){const state=animalPoses[id];if(state)updateWildlifeActor(a,state,dt,visualTime+(a.descriptor.phase||0),pos,mapBlend,ground);}
+  for(const [id,a] of wildlife){const state=animalPoses[id];if(state)updateWildlifeActor(a,state,dt,visualTime+(a.descriptor.phase||0),pos,mapBlend,ground,displayedPlayers.get(state.focus)?.position,options.reducedMotion);}
   contacts.wildlife(wildlife,pos,options.reducedMotion);
   sight.update(camera,pos,mapBlend<.1&&!work&&localId!=='preview'&&!local.departureCabin);
   lodTimer+=dt;

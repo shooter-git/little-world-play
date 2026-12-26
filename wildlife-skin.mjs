@@ -38,6 +38,9 @@ export function wildlifeFinish(atlas){
 }
 
 function bake(root,parts){
+ // Only near heads carry the painted blink. The shared geometry keeps
+ // the same bone order and draw count. Each animal controls its own timing.
+ const lids=parts.some(p=>p.geometry.attributes._lid)?[]:null;
  const position=[],normal=[],color=[],marking=[],coat=[],ids=[],indices=[],weights=[];
  // Flexion channels are front left, front right, back left, back right.
  // Resolve by joint name once so mesh traversal order cannot swap a stride.
@@ -49,6 +52,11 @@ function bake(root,parts){
   const n=new T.Matrix3().getNormalMatrix(local),tile=fibres[m.material.name.replace(/^actor-/,'')];
   for(let i=0;i<g.attributes.position.count;i++){
    v.fromBufferAttribute(g.attributes.position,i).applyMatrix4(local).toArray(position,position.length);
+   if(lids){
+    const key=g.attributes._lid;
+    if(key)lids.push((key.getX(i)*255-128)*.0005,(key.getY(i)*255-128)*.0005,(key.getZ(i)*255-128)*.0005);
+    else lids.push(0,0,0);
+   }
    v.fromBufferAttribute(g.attributes.normal,i).applyNormalMatrix(n).toArray(normal,normal.length);
    m.material.color.toArray(color,color.length);
    const paint=g.attributes.color;
@@ -68,6 +76,10 @@ function bake(root,parts){
  for(const [key,list] of Object.entries({position,normal,color,coat,marking}))g.setAttribute(key,new T.Float32BufferAttribute(list,3));
  g.setAttribute('skinIndex',new T.Uint16BufferAttribute(ids,4));
  g.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4));
+ if(lids){
+  g.morphTargetsRelative=true;
+  g.morphAttributes.position=[new T.Float32BufferAttribute(lids,3)];
+ }
  g.setIndex(indices);g.computeBoundingSphere();return g;
 }
 export function bindWildlife(root,material,cache,wardrobe){

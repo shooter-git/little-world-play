@@ -94,7 +94,8 @@ export function meadowContacts(){
    }else {paws[1].copy(p);second=d}
    // A four-legged animal presses a strip between the front and rear
    // hooves. Follow its displayed pose on the sphere, including turns.
-   const half=a.descriptor?.kind==='deer' ? .54*(a.descriptor.scale||1) : 0;
+   const kind=a.descriptor?.kind;
+   const half=(kind==='deer'?.54:kind==='turtle'?.57:kind==='fox'?.32:0)*(a.descriptor?.scale||1);
    spans[slot].set(0,0,half);
    if(half)spans[slot].applyQuaternion(a.root.quaternion);
    n=Math.min(2,n+1);
@@ -142,7 +143,7 @@ export const brushContact=`
 `;
 function foliage(sheet,clock,shore=false){
  const m=new T.MeshStandardMaterial({name:'Painted understorey',map:sheet,side:T.DoubleSide,alphaTest:.45,roughness:1,vertexColors:true});
- m.customProgramCacheKey=()=>shore?'haytide-2':'meadow-9';
+ m.customProgramCacheKey=()=>shore?'haytide-3':'meadow-10';
  m.onBeforeCompile=s=>{
   Object.assign(s.uniforms,clock);
   s.vertexShader=brushContact+'uniform float coverTime,coverWind;uniform vec3 coverHero;\n'+s.vertexShader.replace('#include <begin_vertex>',`
@@ -171,7 +172,7 @@ function foliage(sheet,clock,shore=false){
    transformed.xz+=flex*(wind*coverWind*drift*.24+press*.39*vec2(dot(delta,dx),dot(delta,dz))/max(dot(dx,dx),.01));
    transformed.y*=1.-.62*press*press*smoothstep(.0,.2,position.y);
    // Leave roots underground as the view passes through tall seed heads.
-   ${shore?`if(position.y>0.)transformed.y*=mix(.19,1.,smoothstep(.6,1.86,length(cameraPosition-pivot)));`:`
+   ${shore?`if(position.y>0.)transformed.y*=mix(.19,1.,smoothstep(.6,1.86,length(cameraPosition-pivot)));`:''}
    // A wide, flattened fan can cross the lens sideways even when the
    // root is a metre away. Fold the whole crown in from its anchor.
    vec3 toEye=cameraPosition-pivot;
@@ -199,9 +200,10 @@ function foliage(sheet,clock,shore=false){
      lateral+=up*clamp(-dot(up,lateral),0.,1.);
      fold=max(fold,(1.-smoothstep(.17,1.12,dot(lateral,lateral)/radius2))*(1.-smoothstep(1.4,3.,along)));
     }
-    transformed.y*=1.-.84*fold*smoothstep(.025,.28,position.y);
+    float bow=fold*smoothstep(.025,.28,position.y);
+    transformed.y*=1.-.88*bow;
+    transformed.xz*=1.-.44*bow;
    }
-   `}
    transformed*=1.-smoothstep(27.,35.,length(pivot-coverHero));
    float warmth=.5+.5*sin(pivot.x*.54+pivot.y*.73+sin(pivot.z+1.4*pivot.x));
    vColor.rgb*=mix(vec3(.44,.72,.76),vec3(1.04,1.15,.95),warmth);

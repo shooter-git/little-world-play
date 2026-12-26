@@ -184,6 +184,44 @@ function seatFoxLeg(actor,joint,amount,ground,lift){
  const height=ground?THREE.MathUtils.clamp(support(actor,ground,sole.x,sole.z,true),-.105,.105):0;
  node.position.y+=height+lift-base;
 }
+// The simulation owns the choice of visitor. Use that visitor's smoothed
+// position on every client, even when another explorer is nearer the camera.
+const listener=new THREE.Vector3(),inverseRoot=new THREE.Quaternion();
+function listen(actor,focus,mode,dt,reset,reduced){
+ const kind=actor.descriptor.kind;
+ const attending=focus&&(mode==='watch'||mode==='follow');
+ let yaw=0,pitch=0;
+ if(attending){
+  listener.subVectors(focus,actor.root.position).applyQuaternion(inverseRoot.copy(actor.root.quaternion).invert());
+  const range=Math.hypot(listener.x,listener.z);
+  if(range>.25&&range<18){
+   const limit=kind==='turtle'?.31:kind==='deer'?.56:.49;
+   const angle=Math.atan2(listener.x,listener.z);
+   // Release a departing visitor behind the shoulders instead of
+   // changing sides abruptly at the wrap from +pi to -pi.
+   const weight=1-THREE.MathUtils.smoothstep(Math.abs(angle),1.8,2.9);
+   yaw=THREE.MathUtils.clamp(angle,-limit,limit)*weight;
+   const eye=kind==='deer'?1.81:kind==='fox'?.82:kind==='penguin'?1.05:kind==='rabbit'?.47:.31;
+   pitch=THREE.MathUtils.clamp(Math.atan2(eye*actor.root.scale.y-listener.y-.47,range),-.26,.18)*weight;
+  }
+ }
+ const rate=kind==='turtle'?4.1:kind==='rabbit'?14:9;
+ const alpha=reset?1:1-Math.exp(-dt*rate);
+ actor.attention=(actor.attention||0)*(1-alpha)+yaw*alpha;
+ actor.incline=(actor.incline||0)*(1-alpha)+pitch*alpha;
+ actor.listening=(actor.listening||0)*(1-alpha)+(attending?1:0)*alpha;
+ actor.earTurn=reset?actor.attention:(actor.earTurn||0)+(actor.attention-(actor.earTurn||0))*(1-Math.exp(-dt*6));
+ actor.quiet=reduced;
+}
+// Close quickly, pause, then lift slowly. Phases are offset at the call
+// site. A second shorter blink follows only on the occasional resting beat.
+export function eyeBeat(time,kind){
+ const span=kind==='turtle'?.36:kind==='rabbit'?.15:.21;
+ const t=time%13.73;
+ const age=t<3.27?t:t<7.68?t-3.27:t<8.04?t-7.68:t<11.8?t-8.04:t-11.8;
+ if(age>=span||kind==='turtle'&&t>=8.04&&t<11.8)return 0;
+ return THREE.MathUtils.smoothstep(age,0,.33*span)*(1-THREE.MathUtils.smoothstep(age,.47*span,span));
+}
 export function animateWildlife(actor,time,distance,speed,mode,dt=1/60,ground){
  const kind=actor.descriptor.kind,cfg=SPECIES[kind],scale=actor.descriptor.scale||1;
  actor.gait=((actor.gait||0)+distance/(cfg.stride*scale)*Math.PI*2)%(Math.PI*2);
@@ -192,6 +230,10 @@ export function animateWildlife(actor,time,distance,speed,mode,dt=1/60,ground){
  const graze=actor.graze=(actor.graze||0)+((mode==='graze'?1:0)-(actor.graze||0))*alpha;
  const alert=actor.alert=(actor.alert||0)+((mode==='watch'?1:0)-(actor.alert||0))*alpha;
  const deer=kind==='deer',fox=kind==='fox',rabbit=kind==='rabbit',turtle=kind==='turtle',penguin=kind==='penguin';
+ const attending=actor.listening||0;
+ const glance=actor.attention||0;
+ const lids=actor.coat?.morphTargetInfluences;
+ if(lids)lids[0]=actor.quiet||mode==='flee'||!actor.coat.geometry.morphAttributes.position?0:eyeBeat(time,kind);
  const hop=rabbit?Math.max(0,stride)**2*amount:0;
  if(rabbit){
   if(actor.display)actor.root.position.copy(actor.display);
@@ -251,9 +293,14 @@ export function animateWildlife(actor,time,distance,speed,mode,dt=1/60,ground){
     node.rotation.x+=(turtle?.19:.48)*dip+.032*Math.sin(time*1.57)-.086*alert+amount*.056*Math.cos(phase*2);
     node.rotation.y+=Math.sin(time*.83)*(.16+.12*alert)*(1-amount);
     node.rotation.z+=.13*alert*Math.sin(time*.7)+stride*.09*amount*(penguin?1:0);
+    if(attending){
+     node.rotation.y=node.rotation.y*(1-.92*attending)+glance;
+     node.rotation.x+=alert*.086*attending+actor.incline;
+     node.rotation.z*=1-.7*attending;
+    }
     if(throat){
-     node.rotation.x=.038*Math.sin(time*1.57)-.04*alert-.55*graze;
-     node.rotation.y=(node.rotation.y+(actor.look||0))*(1-.77*graze);
+     node.rotation.x=(actor.incline||0)+.038*Math.sin(time*1.57)-.04*alert-.55*graze;
+     node.rotation.y=(node.rotation.y+(actor.look||0)*(1-attending))*(1-.77*graze);
      break;
     }
     node.position.y-=dip*(deer?.088:fox?.089:rabbit?.062:.025);
@@ -267,6 +314,8 @@ export function animateWildlife(actor,time,distance,speed,mode,dt=1/60,ground){
     if(rabbit)node.position.z+=.006*Math.sin(time*14.6);
     break;
    case 'ear':{
+    // Swivel the nearer ear forward and let the far one trail the head.
+    if(attending)node.rotation.y+=actor.earTurn*(side*glance>0?.32:-.46);
     const flick=Math.pow(Math.max(0,Math.sin(time*2.34+side*.62)),12);
     node.rotation.x+=.23*flick-.21*alert+.22*dash+.24*hop;
     node.rotation.z+=side*(.13*flick-.07*alert+Math.cos(phase-.28)*.065*amount);
@@ -313,7 +362,7 @@ function trackAnimal(a,dt,reset){
 
 // Cosmetic interpolation only. Sample the displayed mesh for feet and
 // shoreline flippers without changing the authoritative position or heading.
-export function updateWildlifeActor(actor,state,dt,time,viewer,mapBlend,ground){
+export function updateWildlifeActor(actor,state,dt,time,viewer,mapBlend,ground,focus,reduced=false){
  target.fromArray(state.position);
  if(mapBlend>=.45||target.distanceToSquared(viewer)>105*105){
   actor.root.visible=false;actor.fresh=true;actor.display.copy(target);actor.last.copy(target);
@@ -351,6 +400,7 @@ export function updateWildlifeActor(actor,state,dt,time,viewer,mapBlend,ground){
   else if(d2<15*15)actor.coat.geometry=gate.near;
  }
  // The far coat shares these joints. Keep support on steep rock across the LOD switch.
+ listen(actor,focus,state.mode,dt,teleported,reduced);
  const brace=kind==='fox'&&slope.dot(normal)<.976;
  animateWildlife(actor,time,distance,Math.min(SPECIES[kind].flee,speed),state.mode,dt,
   ground?.radiusAt&&(brace||actor.display.distanceToSquared(viewer)<18*18)?ground:null);
