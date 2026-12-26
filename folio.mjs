@@ -14,7 +14,7 @@ const art={
  map:'./assets/folio/compass.webp',coastal:'./assets/items/listening-cup.png',
  heights:'./assets/items/survey-sight.png',observatory:'./assets/items/telescope.png',
  campsite:'./assets/items/camp.png',departure:'./assets/folio/wayfarer.webp',
- 'field-records':'./assets/field-records/grotto-fern.png',settings:'./assets/folio/compass.webp',
+ 'field-records':'./assets/field-records/grotto-fern-thumb.webp',settings:'./assets/folio/compass.webp',
  help:'./assets/items/journal.png',invite:'./assets/items/lantern.png'
 };
 const links=[

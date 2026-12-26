@@ -156,10 +156,36 @@ function journal(map=false){
 }if(!map&&journalView.epoch===sim.epoch){for(const d of journalDetails())d.open=journalView.open.includes(journalKey(d));$('panel-content').scrollTop=journalView.scroll;
  if(backToCard)$('panel-content').querySelector(`[data-memory="${backToCard}"]`)?.focus({preventScroll:true});
 }}
-function openFieldRecords(category='all'){const returning=panelMode==='field-record'&&category===fieldRecordCategory&&fieldRecordSelected;if(panelMode==='journal')fieldJournalScroll=$('panel-content').scrollTop;fieldRecordCategory=category;fieldRecordSelected=null;openPanel('Your discoveries','field-records',fieldRecordsMarkup(sim,category));if(returning){const body=$('panel-content');body.scrollTop=collectionScroll;[...body.querySelectorAll('[data-record]')].find(b=>b.dataset.record===returning)?.focus({preventScroll:true});}}
-function openFieldRecord(id){collectionScroll=$('panel-content').scrollTop;const markup=fieldRecordDetail(sim,id,fieldRecordCategory);if(!markup)return;fieldRecordSelected=id;openPanel('Field notes','field-record',markup);}
+function openFieldRecords(category='all'){const returning=panelMode==='field-record'&&category===fieldRecordCategory&&fieldRecordSelected;if(panelMode==='journal')fieldJournalScroll=$('panel-content').scrollTop;fieldRecordCategory=category;fieldRecordSelected=null;openPanel('Your discoveries','field-records',fieldRecordsMarkup(sim,category));if(returning){
+ const body=$('panel-content');
+ body.scrollTop=collectionScroll;
+ const card=[...body.querySelectorAll('[data-record]')].find(b=>b.dataset.record===returning);
+ if(card){
+  card.focus({preventScroll:true});
+  const r=card.getBoundingClientRect(),frame=body.getBoundingClientRect();
+  if(r.top<frame.top||r.bottom>frame.bottom)card.scrollIntoView({block:'nearest'});
+ }
+}}
+function openFieldRecord(id,step){
+ const markup=fieldRecordDetail(sim,id,fieldRecordCategory);
+ if(!markup)return;
+ fieldRecordSelected=id;
+ const body=$('panel-content');
+ if(panelMode==='field-record'){
+  body.innerHTML=markup;
+  body.scrollTop=0;
+  body.querySelector(step==='previous'?'[data-step="previous"]':'[data-step="next"]')?.focus({preventScroll:true});
+  return;
+ }
+ collectionScroll=body.scrollTop;
+ openPanel('Field notes','field-record',markup);
+}
 function returnToFieldJournal(){journal();$('panel-content').scrollTop=fieldJournalScroll;$('panel-content').querySelector('[data-records]')?.focus({preventScroll:true});}
-function refreshFieldRecords(){if(!['field-record','field-records'].includes(panelMode)||!$('panel').open)return;const content=$('panel-content'),scroll=content.scrollTop,focused=document.activeElement?.dataset||{};const detail=panelMode==='field-record'&&fieldRecordDetail(sim,fieldRecordSelected,fieldRecordCategory);if(panelMode==='field-record'&&!detail){openFieldRecords(fieldRecordCategory);return;}content.innerHTML=detail||fieldRecordsMarkup(sim,fieldRecordCategory);content.scrollTop=scroll;for(const key of ['record','records'])if(focused[key])content.querySelector(`[data-${key}="${CSS.escape(focused[key])}"]`)?.focus({preventScroll:true});}
+function refreshFieldRecords(){if(!['field-record','field-records'].includes(panelMode)||!$('panel').open)return;const content=$('panel-content'),scroll=content.scrollTop,focused=document.activeElement?.dataset||{};const detail=panelMode==='field-record'&&fieldRecordDetail(sim,fieldRecordSelected,fieldRecordCategory);if(panelMode==='field-record'&&!detail){openFieldRecords(fieldRecordCategory);return;}content.innerHTML=detail||fieldRecordsMarkup(sim,fieldRecordCategory);content.scrollTop=scroll;for(const key of ['step','record','records']){
+ if(!focused[key])continue;
+ content.querySelector(`[data-${key}="${CSS.escape(focused[key])}"]`)?.focus({preventScroll:true});
+ break;
+}}
 
 
 
@@ -225,7 +251,7 @@ $('panel-content').addEventListener('click',async e=>{
  if(button.dataset.heights){network.action('interact',button.dataset.heights);return;}if(button.hasAttribute('data-heights-notes')){openPanel('Survey and response notes','heights-notes',heightsEvidence(sim));return;}if(button.dataset.surveyReference){surveyView.reference=button.dataset.surveyReference;showHeights('ridge-survey');return;}if(button.dataset.surveyTurn){surveyView.angle=(surveyView.angle+Number(button.dataset.surveyTurn)+360)%360;showHeights('ridge-survey');return;}if(button.hasAttribute('data-survey-assist')){surveyView.angle=surveyBearings(world)[surveyView.reference];showHeights('ridge-survey');return;}
  if(button.dataset.coastal){network.action('interact',button.dataset.coastal);return;}if(button.dataset.coastNotes){openPanel('Coast and reef notes','coastal-evidence',coastalEvidence(sim));return;}if(button.dataset.coastListen){sound.cue(button.dataset.coastListen);return;}if(button.dataset.silt){const reduced=button.dataset.silt==='reduce';try{localStorage.setItem('little-world.silt',reduced?'reduced':'normal');}catch{}showCoastal(coastalTarget, reduced?'Silt visibility reduced on this device.':'Normal silt visibility restored.');return;}
  if(button.dataset.investigation){network.action('interact',button.dataset.investigation);return;}if(button.dataset.evidence&&sim.investigation?.sketch){openPanel('The route notes','evidence',routeEvidenceMarkup(sim));return;}if(button.hasAttribute('data-evidence-back')){journal();return;}
- if(button.hasAttribute('data-records-journal')){returnToFieldJournal();return;}if(button.hasAttribute('data-records')){openFieldRecords(button.dataset.records);return;}if(button.dataset.record){openFieldRecord(button.dataset.record);return;}if(button.hasAttribute('data-pack-return')){dismissPanel();return;}if(button.dataset.scopeMode){if(button.dataset.scopeMode==='patterns')renderer?.releaseCelestialLens();scopeView=button.dataset.scopeMode==='bodies'?bodyScope('pale-moon'):centreScope(CONSTELLATIONS[0],sim.players[network.id].position,sim.time);refreshScope();return;}if(button.dataset.scopeBody){scopeView=bodyScope(button.dataset.scopeBody);refreshScope();return;}if(button.hasAttribute('data-scope-centre')){scopeView=scopeView.mode==='bodies'?bodyScope(scopeView.bodyId):centreScope(CONSTELLATIONS.find(c=>c.id===scopeView.id),sim.players[network.id].position,sim.time);refreshScope();return;}if(button.hasAttribute('data-locate-planet')){scopeView=bodyScope('aster');refreshScope();return;}if(button.hasAttribute('data-planet')){scopeView=bodyScope('aster');refreshScope();return;}
+ if(button.hasAttribute('data-records-journal')){returnToFieldJournal();return;}if(button.hasAttribute('data-records')){openFieldRecords(button.dataset.records);return;}if(button.dataset.record){openFieldRecord(button.dataset.record,button.dataset.step);return;}if(button.hasAttribute('data-pack-return')){dismissPanel();return;}if(button.dataset.scopeMode){if(button.dataset.scopeMode==='patterns')renderer?.releaseCelestialLens();scopeView=button.dataset.scopeMode==='bodies'?bodyScope('pale-moon'):centreScope(CONSTELLATIONS[0],sim.players[network.id].position,sim.time);refreshScope();return;}if(button.dataset.scopeBody){scopeView=bodyScope(button.dataset.scopeBody);refreshScope();return;}if(button.hasAttribute('data-scope-centre')){scopeView=scopeView.mode==='bodies'?bodyScope(scopeView.bodyId):centreScope(CONSTELLATIONS.find(c=>c.id===scopeView.id),sim.players[network.id].position,sim.time);refreshScope();return;}if(button.hasAttribute('data-locate-planet')){scopeView=bodyScope('aster');refreshScope();return;}if(button.hasAttribute('data-planet')){scopeView=bodyScope('aster');refreshScope();return;}
  if(button.dataset.star){network.action('interact','sky:'+button.dataset.star);return;}
  if(button.dataset.skyPattern){const c=CONSTELLATIONS.find(c=>c.id===button.dataset.skyPattern);scopeView=centreScope(c,sim.players[network.id].position,sim.time);refreshScope();return;}
  if(button.dataset.skyPan){const offset={left:[-14,0],right:[14,0],up:[0,14],down:[0,-14]}[button.dataset.skyPan];scopeView=panScope(scopeView,...offset);scopeView.tracking=false;refreshScope();return;}

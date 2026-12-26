@@ -50,7 +50,7 @@ function sideTrails(sim){
   const state=complete?'All recorded':count+' of '+sites.length+' recorded';
   const icon=region==='ember'?'alpine':'kelp';
   const body=`<p>${note}</p><div class="chapter-actions">${complete?'<button data-records="all">See field records</button>':`<button data-secret="${start}">${action} ↗</button>`}</div>`;
-  return `<div class="trail-entry"><img src="./assets/field-records/living-${icon}-thumb-v1.webp" width="62" height="62" alt="" loading="lazy">${fold(title,body,state)}</div>`;
+  return `<div class="trail-entry"><img src="./assets/field-records/${icon}-thumb.webp" width="62" height="62" alt="" loading="lazy">${fold(title,body,state)}</div>`;
  }
  const reef=area('tideglass','Outer reef','Follow the shelf beyond the listening well. Take your lantern past the kelp and look for small lights below.','kelp-observation','Find the outer shelf');
  const heights=sim.heights?.jun?area('ember','High country','The path beside the resonator climbs through a garden to a sheltered saddle. Follow the switchbacks or land with your wing.','mountain-garden-observation','Find the mountain path'):'';
