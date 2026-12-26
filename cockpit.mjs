@@ -1,3 +1,4 @@
+import {environment} from './departure-flight.mjs';
 // Keep the same touch targets and pointer ownership as walking. Exchange only the
 // labels and pictograms while a pilot is at the controls or outside the cabin.
 const marks={
@@ -52,6 +53,10 @@ export function flightReadout(ship,nav){
  if(ship.mode==='excursion'){
   const fuel=ship.packFolded?'Pack folded':'Pack '+Math.round(ship.pack)+'%';
   return speed+' · '+near+' · Air '+Math.round(ship.air)+'% · '+fuel;
+ }
+ if(nav.scope==='local'&&ship.mode==='flight'){
+  const height=Math.max(0,Math.floor(environment(ship.position).clearance));
+  return speed+' · Clearance '+height+' m · Range '+Math.round(nav.range)+' m · Drive '+Math.round(ship.reserve)+'% · Heat '+Math.round(ship.heat)+'°';
  }
  if(ship.mode==='pod')return speed+' · Sealed recovery';
  return speed+' · '+near+' · Drive '+Math.round(ship.reserve)+'% · Heat '+Math.round(ship.heat)+'°';

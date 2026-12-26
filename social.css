@@ -92,3 +92,11 @@
 
 /* Solo expeditions reserve no HUD space for chat. */
 .expedition-chat[hidden]{display:none!important}
+
+/* Give a maneuver the second line it needs. Keep chat and the menu reachable. */
+#hud[data-cockpit] .compass{white-space:normal;line-height:1.35;padding-block:7px;text-align:left;height:auto}
+#hud[data-cockpit] #waypoint-text{overflow:visible;overflow-wrap:anywhere;white-space:normal}
+@media(max-width:700px),(pointer:coarse){
+ body:has(.expedition-chat:not([hidden])) #hud[data-cockpit] .compass{max-width:min(380px,calc(100vw - var(--safe-left) - var(--safe-right) - 104px))}
+ #hud .flight-instrument[data-activity=dive] [data-flight-reading]{display:grid;justify-items:center;justify-content:center;gap:2px;line-height:1.15}
+}

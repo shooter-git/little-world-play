@@ -136,10 +136,12 @@ export function createMiniMap(canvas,{schedule=callback=>setTimeout(callback,0)}
    disc(v.x*R,v.y*R,6,poi.kind==='shrine'?'#b3ede0':'#fff6da','#213e39');
   }
   const target=resolveWaypoint(sim.world,sim,targetId,identities);
+  const occupied=[];
   if(target){
    const v=mapOffset(n,target.position,glass),dist=Math.hypot(v.x,v.y)*R;
    if(dist<2)disc(0,0,24,'#fff0a1','#12423f');
    else{
+    occupied.push({x:v.x*R*Math.min(61,Math.max(26,dist))/dist,y:v.y*R*Math.min(61,Math.max(26,dist))/dist});
     ctx.save();ctx.rotate(Math.atan2(v.y,v.x));
     // A bearing tab surrounds the needle at close range. Never bury a
     // destination under the traveller or paint a false location on a trail.
@@ -161,8 +163,18 @@ export function createMiniMap(canvas,{schedule=callback=>setTimeout(callback,0)}
    if(peer.id===player.id)continue;
    const v=mapOffset(n,peer.position,glass);if(Math.hypot(v.x,v.y)>.9)continue;
    const identity=identities.find(p=>p.id===peer.id);
-   ctx.fillStyle=identity?.color||'#99dcff';ctx.font='bold 26px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
-   ctx.fillText(identity?.symbol||'●',v.x*R,v.y*R);
+   const x=v.x*R,y=v.y*R,pin=placePin(x,y,occupied);
+   occupied.push(pin);
+   ctx.save();ctx.translate(pin.x,pin.y);
+   const color=identity?.color||'#99dcff';
+   if(Math.hypot(x-pin.x,y-pin.y)>16){
+    ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(x-pin.x,y-pin.y);
+    ctx.lineWidth=4;ctx.strokeStyle='#122735';ctx.stroke();
+    ctx.lineWidth=2;ctx.strokeStyle=color;ctx.stroke();
+   }
+   disc(0,0,14,'#102936','#081d29');disc(0,0,12,'#102936',color);
+   ctx.fillStyle=color;ctx.font='bold 18px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+   ctx.fillText(identity?.symbol||'●',0,1,18);ctx.restore();
   }
   ctx.rotate(Math.atan2(dot(player.heading,basis.right),dot(player.heading,basis.forward)));
   ctx.fillStyle=identities.find(p=>p.id===player.id)?.color||'#fff7db';ctx.strokeStyle='#0b262c';ctx.lineWidth=4;ctx.lineJoin='round';
@@ -173,4 +185,16 @@ export function createMiniMap(canvas,{schedule=callback=>setTimeout(callback,0)}
   else disc(0,-76,4,'#ffc974');
   ctx.restore();
  }};
+}
+
+// Keep clustered party badges clear of both the needle and the destination.
+// Try the true bearing first, then the nearest free sector on either side.
+export function placePin(x,y,occupied){
+ const angle=Math.atan2(y,x),r=Math.min(60,Math.max(40,Math.hypot(x,y)));
+ for(let i=0;i<24;i++){
+  const a=angle+(i%2?1:-1)*Math.ceil(i/2)*Math.PI/12;
+  const u=Math.cos(a)*r,v=Math.sin(a)*r;
+  if(occupied.every(p=>(p.x-u)**2+(p.y-v)**2>=32**2))return {x:u,y:v};
+ }
+ return {x:Math.cos(angle)*r,y:Math.sin(angle)*r};
 }

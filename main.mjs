@@ -4,7 +4,8 @@ import {trailGuide,idleHeartbeat,inputEdge} from './trail-guide.mjs';
 import {createDeparturePanelUpdates,departurePanelKey} from './departure-panel-updates.mjs';
 import {workshopGuidance} from './departure-workshop.mjs';
 import {environment as departureEnvironment} from './departure-flight.mjs';
-import {courseStatus,departureHud,paintDepartureCompass} from './departure-navigation.mjs';
+import {courseStatus} from './departure-navigation.mjs';
+import {pilotAxes,pilotGuidance,paintDepartureCompass} from './flight-dial.mjs';
 import {departurePanel,paintDepartureReadings} from './departure-view.mjs';
 import {departureActive} from './departure.mjs';
 import {observatoryPanel,observatoryEvidence,defaultObservationView,paintObservationChart} from './observatory-view.mjs';
@@ -403,7 +404,7 @@ function updateHud(){
  updateDesktopControls($('desktop-controls'),p,{craft,charm:ownsTool(sim,'charm'),wingActive:$('glide-touch').getAttribute('aria-pressed')==='true'});
  if(craft){
   sound.departure(sim,network.id);
-  const nav=departureHud(sim.departure,network.id),place=flightLocation(craft);
+  const nav=pilotGuidance(sim.departure,network.id),place=flightLocation(craft);
   if($('context').hidden)$('context').hidden=false;
   setHudText('region-name',place);
   setHudText('context-title',renderer.ready?nav.title:'Preparing your flight view…');
@@ -415,10 +416,10 @@ function updateHud(){
   setHudText('weather-status',place);setHudText('movement-mode',craft.mode==='excursion'?'Trailjet':'Wayfarer');
   setHudText('bearing','✦');
   if($('bearing').dataset.rotation){delete $('bearing').dataset.rotation;$('bearing').style.transform='';}
-  setHudText('waypoint-text',nav.maneuver);
+  const dial=paintDepartureCompass($('mini-map'),craft,nav,renderer.getForward(departureEnvironment(craft.position).up,true));
+  setHudText('waypoint-text',nav.maneuver+(dial.hint?' · '+dial.hint:''));
   setHudText('day-phase',craft.world==='space'?'Space':place);
-  paintDepartureCompass($('mini-map'),craft,nav);
-  setHudAttribute($('mini-map-button'),'aria-label','Open flight instruments');
+  setHudAttribute($('mini-map-button'),'aria-label','Open flight instruments · '+dial.label);
   setHudAttribute($('jump-touch'),'aria-label',craft.mode==='excursion'?'Jump or hold for Trailjet thrust':'Hold for drive thrust');
   return;
  }
@@ -458,7 +459,7 @@ compass.onclick=()=>{if(!launched||$('panel').open||network.stale)return;if(depa
 compass.onkeydown=event=>{if(['Enter',' '].includes(event.key)){event.preventDefault();event.stopPropagation();if(!event.repeat)compass.click();}};
 let lastSent=null;
 function frame(now){if(ended)return;const diagnosticStart=diagnostics.active?performance.now():0;try{const rawDt=(now-lastFrame)/1000;renderer?.sampleQuality(rawDt,{active:launched&&!document.hidden&&!$('panel').open&&!$('confirm-dialog').open&&!network?.stale});const dt=Math.min(rawDt||.016,.1);lastFrame=now;
- if(launched){const p=sim.players[network.id];if(p){if(checkedLoadoutEpoch!==sim.epoch&&p.grounded&&(!p.flight||p.flight.phase==='idle')){checkedLoadoutEpoch=sim.epoch;const remembered=loadoutPreference(preferenceStorage,loadoutKey(),sim);if(remembered&&remembered!==p.equippedTransport)network.action('equip',remembered);}if(p.flight?.cooldown>0&&input.finishGlide()){if(p.flight.reason==='clearance')toast('Find open ground for takeoff.');else if(p.flight.reason==='water')toast('Reach dry ground to take off.');}if(departureActive(sim,network.id)){const ready=renderer.ready&&!input.blocked&&!document.hidden&&!network.stale;if(!ready)sim.departure.crew[network.id].viewReady=false;const key=network.id+':'+ready;if(departureHoldSent!==key){departureHoldSent=key;network.action('interact','departure:view:'+(ready?'ready':'hold'));}}else departureHoldSent=null;const controlNormal=departureActive(sim,network.id)?departureEnvironment(sim.departure.flight.players[network.id].position).up:p.normal;const value=input.sample(controlNormal,renderer.getForward(controlNormal,true));if(!renderer.ready){value.moveX=value.moveY=value.vertical=0;value.jump=value.sprint=false;}network.input(value);
+ if(launched){const p=sim.players[network.id];if(p){if(checkedLoadoutEpoch!==sim.epoch&&p.grounded&&(!p.flight||p.flight.phase==='idle')){checkedLoadoutEpoch=sim.epoch;const remembered=loadoutPreference(preferenceStorage,loadoutKey(),sim);if(remembered&&remembered!==p.equippedTransport)network.action('equip',remembered);}if(p.flight?.cooldown>0&&input.finishGlide()){if(p.flight.reason==='clearance')toast('Find open ground for takeoff.');else if(p.flight.reason==='water')toast('Reach dry ground to take off.');}if(departureActive(sim,network.id)){const ready=renderer.ready&&!input.blocked&&!document.hidden&&!network.stale;if(!ready)sim.departure.crew[network.id].viewReady=false;const key=network.id+':'+ready;if(departureHoldSent!==key){departureHoldSent=key;network.action('interact','departure:view:'+(ready?'ready':'hold'));}}else departureHoldSent=null;const ship=departureActive(sim,network.id)?sim.departure.flight.players[network.id]:null,controlNormal=ship?departureEnvironment(ship.position).up:p.normal;const value=pilotAxes(input.sample(controlNormal,renderer.getForward(controlNormal,true)),ship);if(!renderer.ready){value.moveX=value.moveY=value.vertical=0;value.jump=value.sprint=false;}network.input(value);
  stepSimulation(sim,dt,null);}
  saveClock+=dt;if(saveClock>7){saveClock=0;void saveState().catch(()=>{});}hudClock+=dt;if(hudClock>.1){hudClock=0;updateHud();}}
  if(diagnostics.active)diagnostics.phase('simulationAndHud',performance.now()-diagnosticStart);

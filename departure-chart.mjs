@@ -9,6 +9,8 @@ const fourSeconds=ship=>ship.position.map((n,i)=>n+ship.velocity[i]*4);
 // below each world for its caption, even above or behind the home planet.
 export function chartProjection(ship,nav){
  const local=nav.scope==='local',basis=local?surfaceFrame(ship.position):null;
+ // The dynamics frame names the port axis 'right'. Chart x grows to starboard.
+ if(local)basis.right=basis.right.map(x=>-x);
  const project=local?p=>{
   const delta=p.map((n,i)=>n-ship.position[i]);
   return [dot(delta,basis.right),dot(delta,basis.forward)];

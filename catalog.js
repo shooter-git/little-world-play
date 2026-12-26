@@ -1,5 +1,5 @@
 const catalog={
-  "version": "2ef952fec718ae00",
+  "version": "005a3b99896da2a8",
   "paths": [
     "achievement-audio.mjs",
     "actor-art.mjs",
@@ -83,6 +83,7 @@ const catalog={
     "assets/folio/bezel.webp",
     "assets/folio/clover.webp",
     "assets/folio/compass.webp",
+    "assets/folio/course.webp",
     "assets/folio/ember.webp",
     "assets/folio/fernwood.webp",
     "assets/folio/northlight.webp",
@@ -453,6 +454,7 @@ const catalog={
     "firmament-art.mjs",
     "firmament.mjs",
     "flight-aerodynamics.mjs",
+    "flight-dial.mjs",
     "flight-hud.mjs",
     "flight-motion.mjs",
     "flight-visual.mjs",
