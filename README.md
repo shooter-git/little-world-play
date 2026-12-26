@@ -24,6 +24,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 ### Solo release history
 
+[Browse tagged releases and download a source snapshot](https://github.com/shooter-git/little-world-play/releases). Each tag from v1.1.0 onward points to the commit that introduced that playable build.
+
 **1.4.0 · The reef garden** — Tide anemones fold when you swim close and unfurl when you give them room. Look for gold-tipped branches and amber shelves on the basalt. At the lamp rest, follow the blue strap from the old hook down to the repair.
 
 **1.3.0 · Beneath Tideglass** — Swim with gold-striped glassfins and watch a wave travel along each ray’s wings. In the cavern, look for the lanternfish’s four blue lights and the trailing ribbons of the moonbells. Each animal keeps its own rhythm. Reduced motion quiets the new fin and bell movements.
@@ -43,6 +45,13 @@ This edition uses no account or multiplayer server. It cannot access shared expe
 ## Run locally
 
 Serve this directory over HTTP on localhost. For example, run `python3 -m http.server 8000 --bind 127.0.0.1` and open `http://localhost:8000/`. The game needs no package install. Run `node catalog.mjs` with Node 22 after changing game files to update the build stamp, service worker cache version and offline file list. Verify all three with `node catalog.mjs --check`. GitHub Pages serves the root of `main`.
+
+## Publishing a solo release
+
+1. Bump the three-part version in `release.mjs`. Use a patch for a fix, a minor release for new content and a major release for a breaking change.
+2. Add one line under Solo release history using `**X.Y.Z · Title** — What players will notice.` Run `node catalog.mjs` and commit the notes, stamp, catalog and game files together.
+3. Before pushing, run `node catalog.mjs --check`, `node --test tools/release.test.mjs` and `node tools/release.mjs` in a full clone. The last command previews the notes for the committed build.
+4. A push to `main` runs the Solo release workflow. It verifies the catalog and publishes a GitHub release with the version tag, build ID and play link. Check the workflow and Pages deployment separately. After a transient failure, rerun the workflow on current main. Published tags stay fixed. A rollback gets a new patch version.
 
 ## Game size
 

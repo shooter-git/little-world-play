@@ -1,0 +1,34 @@
+name: Solo release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: little-world-solo-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.repository == 'shooter-git/little-world-play' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate game, release notes and version
+        run: |
+          node catalog.mjs --check
+          node --test tools/release.test.mjs
+          node tools/release.mjs
+      - name: Publish the stamped solo build once
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/release.mjs --publish

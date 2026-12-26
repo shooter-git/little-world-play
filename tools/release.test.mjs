@@ -1,0 +1,29 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {readFileSync} from 'node:fs';
+import {checkTarget,describe,plan} from './release.mjs';
+
+const build='1234567890abcdef',sha='a'.repeat(40);
+function sample(version='1.4.0',previous='1.3.0',notes='**'+version+' · Garden** — Dive in.',id=build){
+ return describe('Object.freeze({version:"'+version+'",build:"'+build+'"})','const catalog={"version":"'+id+'"};',notes,previous,sha);
+}
+test('The release describes the playable HEAD, even after a docs-only change',()=>{
+ const item=plan();
+ assert.equal(item.build,JSON.parse(readFileSync('catalog.js','utf8').trim().slice(14,-1)).version);
+ assert.match(item.title,/^Little World Solo v/);
+ assert.ok(item.notes.includes(item.sha)&&item.notes.includes(item.build));
+});
+test('Require a single matching release entry and the exact cache ID',()=>{
+ for(const s of ['','**1.3.0 · Garden** — Dive in.','**1.4.0 · A** — A\n**1.4.0 · B** — B'])assert.throws(()=>sample(undefined,undefined,s),/README/);
+ assert.throws(()=>sample(undefined,undefined,undefined,'a'.repeat(16)),/disagree/);
+});
+test('Accept numeric patch, minor and major increments, reject reuse and rollback',()=>{
+ for(const v of ['1.3.1','1.10.0','2.0.0'])assert.equal(sample(v).tag,'v'+v);
+ for(const v of ['1.3.0','1.2.9','0.99.0','01.4.0','1.4'])assert.throws(()=>sample(v));
+});
+test('A retry can use the same commit but never retarget a release',()=>{
+ const item=sample();
+ assert.equal(checkTarget(new Map(),item),false);
+ assert.equal(checkTarget(new Map([[item.tag,sha]]),item),true);
+ assert.throws(()=>checkTarget(new Map([[item.tag,'b'.repeat(40)]]),item),/already/);
+});
