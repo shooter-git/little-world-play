@@ -1,3 +1,4 @@
+import {loadSaltwake,frameSaltwake} from './saltwake.mjs';
 import {loadGyre,coastWater} from './gyre.mjs';
 import {cabinFraming} from './cabin-framing.mjs';
 import {plateShell} from './shipwright.mjs';
@@ -34,13 +35,14 @@ export async function createFlightView(canvas,world,options={}){
   // The craft remains controllable even if the decorative sky cannot be fetched.
   const fallback=new T.DataTexture(new Uint8Array([7,19,39,255]),1,1);fallback.needsUpdate=true;return fallback;
  });
- const names=['expedition','horizons','wayfarer-frame','wayfarer-cabin','wayfarer-drive','wayfarer-cooler','wayfarer-hatch','trailjet','breathing-mantle','aster-shore','aster-terrain','route-marker','shore-receiver','drive-plume'];
+ const names=['expedition','horizons','wayfarer-frame','wayfarer-cabin','wayfarer-drive','wayfarer-cooler','wayfarer-hatch','trailjet','breathing-mantle','aster-terrain','route-marker','drive-plume'];
  const assets=new Map(),porters=createPorterLibrary(loader);
  let disposed=false,actorMap,terrainMap,sky,gyre;
  // Wait for the complete batch even on failure so late loaders cannot leak resources.
  try{
   const textures=new T.TextureLoader();
   const jobs=[
+   loadSaltwake(new GLTFLoader(),assets),
    loadGyre(new GLTFLoader(),true).then(art=>{gyre=art.globe;scene.add(gyre)}),
    panorama.then(map=>{sky=starRiver(map);scene.add(sky.dome);}),
    textures.loadAsync('./assets/actor-materials.webp').then(map=>{actorMap=map;}),
@@ -118,7 +120,7 @@ export async function createFlightView(canvas,world,options={}){
    new T.Mesh(new T.SphereGeometry(body.radius-.2,96,48),new T.MeshStandardMaterial({color:'#397a87',roughness:.4,transparent:true,opacity:.72}));
   sea=createTerrainStream(water,24,12);terrain.add(sea.mesh);
   if(id==='little-world')avenScene=createDepartureScene(scene,world,loader,undefined,assets.get('horizons'));
-  else{crystalCoast(terrain,assets.get('horizons'),localViewer,terrainMap);shore=assets.get('aster-shore').clone(true);for(const key of ['asterTrim','asterRim'])shore.add(assets.get('horizons').getObjectByName(key).clone());const n=V(ASTER_SHORE_NORMAL),p=n.clone().multiplyScalar(body.radius+departureGround('aster',ASTER_SHORE_NORMAL));shore.position.copy(p).add(V(body.centre)).addScaledVector(n,.035);shore.quaternion.setFromUnitVectors(Y,n);scene.add(shore);receiver=assets.get('shore-receiver').clone(true);const rn=asterFieldTarget({x:17,z:31});receiver.position.fromArray(rn.map((v,i)=>v*(140+departureGround('aster',rn))+(i===0?1600:0)));receiver.quaternion.setFromUnitVectors(Y,V(rn));scene.add(receiver);}
+  else{crystalCoast(terrain,assets.get('horizons'),localViewer,terrainMap);shore=assets.get('aster-shore').clone(true);const n=V(ASTER_SHORE_NORMAL),p=n.clone().multiplyScalar(body.radius+departureGround('aster',ASTER_SHORE_NORMAL));shore.position.copy(p).add(V(body.centre)).addScaledVector(n,.035);shore.quaternion.setFromUnitVectors(Y,n);scene.add(shore);receiver=assets.get('shore-receiver').clone(true);const rn=asterFieldTarget({x:17,z:31});receiver.position.fromArray(rn.map((v,i)=>v*(140+departureGround('aster',rn))+(i===0?1600:0)));receiver.quaternion.setFromUnitVectors(Y,V(rn));scene.add(receiver);}
  }
  function craft(id){
   if(!vehicles.has(id))vehicles.set(id,fitVessel(scene,assets));
@@ -127,15 +129,25 @@ export async function createFlightView(canvas,world,options={}){
  const skyUp=pos=>environment(pos).up;
  function explorer(id,remote){if(avatars.has(id))return avatars.get(id);const root=assets.get('explorer').clone(true);for(const name of ['explorer-glider','explorer-paraglider','explorer-paramotor','explorer-backpack']){const obj=root.getObjectByName(name);if(obj)obj.visible=false;}const actor=installExplorerSkin({root});if(remote){actor.glider=root.getObjectByName('explorer-glider');actor.paraglider=root.getObjectByName('explorer-paraglider');actor.motor=root.getObjectByName('explorer-paramotor');installPartySkin(actor,assets.get('expedition'));}const jet=assets.get('trailjet').clone(true);const air=assets.get('breathing-mantle').clone(true);mountEquipment(actor,jet,air);const shadow=new T.Mesh(new T.CircleGeometry(.58,24),new T.MeshBasicMaterial({color:'#061016',transparent:true,opacity:.24,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));shadow.material.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.a*=1.-smoothstep(.12,.5,length(vUv-vec2(.5)));');s.vertexShader='#define USE_UV\n'+s.vertexShader;s.fragmentShader='#define USE_UV\n'+s.fragmentShader;};scene.add(shadow);Object.assign(actor,{rig:actor.rig||explorerRig(root),jet,air,shadow});scene.add(root);avatars.set(id,actor);return actor;}
  // The contact disc must lie on the slope, including for remote explorers.
- const discAxis=new T.Vector3(0,0,1),slope=new T.Vector3();
+ const footLocal=new T.Vector3(),discAxis=new T.Vector3(0,0,1),slope=new T.Vector3();
  function placeShadow(actor,ep,ground){
   if(!ground||ep.clearance>EXPLORER_CLEARANCE+5){actor.shadow.visible=false;return;}
   const last=actor.lastFooting??={up:new T.Vector3(),ground:null};
+  actor.shadow.visible=true;
   if(last.ground===ground&&last.up.x===ep.up[0]&&last.up.y===ep.up[1]&&last.up.z===ep.up[2])return;
   last.ground=ground;last.up.fromArray(ep.up);
   const hit=ground.sample(ep.up);
   slope.fromArray(hit.normal);
   actor.shadow.position.fromArray(hit.position).addScaledVector(slope,.014);
+  if(shore){
+   // The paving and its flush inlays are just above the planet triangles.
+   const q=footLocal.copy(actor.shadow.position).sub(shore.position);
+   const z=q.z*ASTER_SHORE_NORMAL[1]-q.y*ASTER_SHORE_NORMAL[2];
+   if(Math.abs(q.x)<10&&Math.abs(z)<9){
+    slope.fromArray(ASTER_SHORE_NORMAL);
+    actor.shadow.position.addScaledVector(slope,Math.max(0,.018-q.dot(slope)));
+   }
+  }
   actor.shadow.quaternion.setFromUnitVectors(discAxis,slope);
  }
  function update(sim,id,dt,opts={}){if(disposed)return;const local=sim.departure.flight.players[id];if(!local)return;const e=environment(local.position);changeWorld(e.world);const centre=V(local.position),up=V(e.up),heading=V(local.heading);ambient.position.copy(up);const detailed=e.world==='little-world'||e.world==='aster';scene.background.set(detailed&&e.density>.08?(e.world==='aster'?'#1d3036':'#699cba'):'#030c1a');
@@ -189,7 +201,7 @@ export async function createFlightView(canvas,world,options={}){
   }
   lastCourse=fwd.toArray();
   if(!opts.follow)fwd.applyAxisAngle(up,Number.isFinite(opts.yaw)?opts.yaw:0);const distance=Math.max(walking?7:17,Math.min(32,Number.isFinite(opts.distance)?opts.distance:walking?7:16)),pitch=Math.max(.08,Math.min(1.25,Number.isFinite(opts.pitch)?opts.pitch:.32)),desired=centre.clone().addScaledVector(fwd,-distance*Math.cos(pitch)).addScaledVector(up,distance*Math.sin(pitch));target.copy(centre).addScaledVector(up,walking?.5:0);const camEnv=environment(desired.toArray());if(camEnv.clearance<2)desired.addScaledVector(V(camEnv.up),2-camEnv.clearance);
-  if(first||camera.position.distanceTo(desired)>65){camera.position.copy(desired);first=false;}else camera.position.lerp(desired,1-Math.exp(-dt*7));camera.up.copy(up);camera.lookAt(target);lastForward=fwd.toArray();sky.update(camera,e);surface?.update(camera);sea?.update(camera);renderer.render(scene,camera);
+  if(first||camera.position.distanceTo(desired)>65){camera.position.copy(desired);first=false;}else camera.position.lerp(desired,1-Math.exp(-dt*7));camera.up.copy(up);camera.lookAt(target);lastForward=fwd.toArray();if(shore)frameSaltwake(shore,receiver,camera.position);sky.update(camera,e);surface?.update(camera);sea?.update(camera);renderer.render(scene,camera);
  }
  const frameCabin=cabinFraming(camera);
  function resize(){const r=canvas.getBoundingClientRect();const ratio=graphicsPixelRatio(quality.profile,devicePixelRatio,r.width,r.height);if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);renderer.setSize(Math.max(1,r.width),Math.max(1,r.height),false);frameCabin.resize(r.width,r.height);camera.aspect=Math.max(1,r.width)/Math.max(1,r.height);camera.updateProjectionMatrix();}

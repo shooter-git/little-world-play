@@ -26,7 +26,7 @@ export function finishes(kit){
  const polished=new T.MeshStandardMaterial({vertexColors:true,roughness:.36,metalness:.19});
  for(const part of kit.children){
   if(!part.geometry?.attributes.color)throw Error('Missing painted geometry for '+part.name);
-  part.material=part.name.startsWith('agave')?petals:['vault','seaLace','vaultSides','tideTrim'].includes(part.name)?phosphor:['fairing','driveTrim','outfitter','quartz','asterTrim'].includes(part.name)?polished:paint;
+  part.material=part.name.startsWith('agave')?petals:['vault','seaLace','vaultSides','tideTrim'].includes(part.name)?phosphor:['fairing','driveTrim','outfitter','quartz'].includes(part.name)?polished:paint;
   part.receiveShadow=true;
  }
  return kit;
