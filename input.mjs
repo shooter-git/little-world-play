@@ -89,7 +89,12 @@ export function createInput({target,canvas,joystick,jumpButton,actionButton,glid
  function actionButtonBinding(button,activate){
   if(!button)return;
   let touchId=null;
-  bind(button,'touchstart',e=>{if(held.has(button)&&touchId===null)touchId=e.changedTouches?.[0]?.identifier??null;},{passive:true});
+  // Use opens a dialog on pointerdown. Consume its native tap even
+  // when opening the dialog has already cleared the held pointer.
+  bind(button,'touchstart',e=>{
+   if(button===actionButton&&e.cancelable)e.preventDefault();
+   if(held.has(button)&&touchId===null)touchId=e.changedTouches?.[0]?.identifier??null;
+  },{passive:button!==actionButton});
   bind(button,'pointerdown',e=>{if(blocked||e.pointerType==='mouse'&&e.button!==0)return;e.preventDefault();if(held.has(button))return;
    if(Number.isFinite(e.pointerId)){buttonPointers.set(e.pointerId,button);held.add(button);touchId=null;try{button.setPointerCapture?.(e.pointerId);}catch{}button.setAttribute('data-held','true');}activate();
   });

@@ -22,14 +22,39 @@ function solve(upper,lower,end,target,pole){
 }
 export function poseSailRider(actor,time,speed,dt,motion={}){
  const s=motion.sail||{speed,bank:0,hop:0,lift:0},rig=actor.rig;
- const state=actor.sailPose||={compression:0,hop:0,height:-.16};
- if(state.hop>0&&!s.hop)state.compression=.036;
- state.hop=s.hop||0;state.compression*=Math.exp(-dt*9);
+ // Read the gust through the sail. Eyes lead, then shoulders, then
+ // the heels take the load. Solve both wrists and both soles afterwards.
  const effort=clamp((s.speed??speed)/15,0,1),life=motion.reducedMotion?0:1;
- const crouch=-.16-effort*.04-(.020*Math.min(1,(s.hop||0)*5))-state.compression+Math.sin(time*1.4)*.003*life;
- state.height+=(crouch-state.height)*(1-Math.exp(-dt*14));actor.bodyOffset=state.height;
- offset.set(.30,.17+state.height,.10);
- const chest=rig.chest;if(chest){chest.rotation.set(-.374+effort*.012,.28-(s.bank||0)*.11,(s.bank||0)*.10);chest.scale.y=1;}
+ const curve=clamp((s.bank||0)/.35,-1,1)*life;
+ const lift=clamp((s.lift||0)/4.4,-1,1)*life;
+ if(motion.teleported)actor.sailPose=null;
+ const state=actor.sailPose||={compression:0,catch:0,hop:0,height:-.16,look:curve,lean:curve,heel:curve,
+  rise:lift,load:effort,x:.30,z:.10};
+ const gain=1-Math.exp(-dt*14);
+ state.look+=(curve-state.look)*(1-Math.exp(-dt*24));
+ state.lean+=(curve-state.lean)*gain;
+ state.heel+=(state.lean-state.heel)*(1-Math.exp(-dt*9));
+ state.rise+=(lift-state.rise)*gain;
+ state.load+=(effort-state.load)*(1-Math.exp(-dt*6));
+ if(state.hop>0&&!s.hop)state.compression=.036+.027*life;
+ state.hop=s.hop||0;state.compression*=Math.exp(-dt*9);
+ // The knees touch down first. Do not feed the step in deck contact
+ // straight into the neck or shoulders on a high refresh display.
+ state.catch+=(state.compression-state.catch)*(1-Math.exp(-dt*19));
+ const landing=state.catch*life,heel=state.heel,rise=state.rise;
+ const carve=Math.abs(heel)*state.load;
+ const crouch=-.16-state.load*.041-.036*carve-.025*Math.min(1,state.hop*5)-state.compression+
+   .021*rise+Math.sin(time*2)*.006*life;
+ state.height+=(crouch-state.height)*gain;actor.bodyOffset=state.height;
+ state.x=.30+.023*heel-.037*landing;
+ state.z=.10+.048*heel-.044*rise-.37*landing;
+ offset.set(state.x,.17+state.height,state.z);
+ const chest=rig.chest;
+ if(chest){
+  chest.rotation.set(-.331-.053*state.load+.047*state.lean-.041*rise+.98*landing,
+   .28-.131*state.lean+.057*rise,.123*state.lean-.075*rise-.65*landing);
+  chest.scale.y=1;
+ }
  // The live actor includes the landing-roll pivot between root and chest/hips.
  // Solve each target in its joint parent's frame, not in the avatar root frame.
  // Sailing has already cancelled any roll; clear the previous frame's rotation
@@ -40,7 +65,7 @@ export function poseSailRider(actor,time,speed,dt,motion={}){
  for(let i=0;i<2;i++){
   const limb=rig.sides[i];
   const ankle=socket.set(i===0?-.025:.025,.17-limb.soleFloor,i===0?-.22:.60).sub(offset).applyQuaternion(inverseYaw);
-  solve(limb.leg,limb.knee,limb.ankle,inParent(ankle,limb.leg),pole.set(0,0,1));
+  solve(limb.leg,limb.knee,limb.ankle,inParent(ankle,limb.leg),pole.set(.28*heel+.14*rise,0,1));
   // Two positions on the actual sloping boom in chapter-one-kit, plus wrist-to-palm offset.
   const grip=i===0?.60:.10;
   const wrist=socket.set(.17-.59*grip,1.30-.05*grip+.055,.07-.90*grip).sub(offset).applyQuaternion(inverseYaw);
@@ -52,14 +77,15 @@ export function poseSailRider(actor,time,speed,dt,motion={}){
    wrist.y+=.112*reach;
    wrist.z-=.076*reach;
   }
-  solve(limb.arm,limb.elbow,limb.hand,inParent(wrist,limb.arm),pole.set(i===0?.29:-.29,.957,-.4));
+  solve(limb.arm,limb.elbow,limb.hand,inParent(wrist,limb.arm),pole.set((i===0?.29:-.29)+.16*state.lean,.957+.13*rise,-.4));
  }
- if(rig.head){rig.head.rotation.set(.035,.85-(s.bank||0)*.15,0);}
+ if(rig.head){rig.head.rotation.set(.035-.137*rise+.54*landing,
+  .92-.31*state.look-.07*rise,-.117*state.lean+.065*rise);}
  return actor.bodyOffset;
 }
 export function placeSailRider(actor,p,time,reduced=false){
  const rock=sailDeckMotion(p.sail,time,reduced);rotation.setFromEuler(euler.set(rock.pitch,0,rock.roll));
- offset.set(.30,.17+(actor.bodyOffset||0),.10).applyQuaternion(rotation).applyQuaternion(actor.root.quaternion);
+ offset.set(actor.sailPose?.x??.30,.17+(actor.bodyOffset||0),actor.sailPose?.z??.10).applyQuaternion(rotation).applyQuaternion(actor.root.quaternion);
  actor.root.position.fromArray(p.normal).multiplyScalar(WORLD_RADIUS-.05+(p.sail.hop||0)).add(offset);
  actor.root.quaternion.multiply(rotation).multiply(yaw);
 }

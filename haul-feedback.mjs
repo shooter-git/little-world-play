@@ -1,3 +1,4 @@
+import {ridgeContext} from './ridge-feedback.mjs';
 import {departureSites} from './departure.mjs';
 import {tangentBasis,sub,dot} from './world-data.mjs';
 
@@ -17,6 +18,7 @@ export function haulReading(d,id){
 }
 
 export function haulContext(sim,id,context){
+ context=ridgeContext(sim,id,context);
  const d=sim.departure,p=sim.players[id];
  if(!p||!d||!d.flags.includes('hop')||d.flags.includes('condenser')||
     d.crew[id]?.active||context&&context.id!=='departure-tidal')return context;

@@ -10,7 +10,7 @@ export const ART_TRANSIT={
  "expedition.task": "d9c529a1f899f098",
  "forming-jig.task": "a58cdc4e1c627bd4",
  "heights-mountain-v1.task": "39f7b4eb46d9250a",
- "horizons.task": "cb0907b934474ca4",
+ "horizons.task": "abc26caa27e3b5d9",
  "journey-instruments.task": "e68e26c558efd61c",
  "journey-yard.task": "e5138cfe31177387",
  "landmarks.task": "3cec2470cd779ec6",
@@ -24,7 +24,7 @@ export const ART_TRANSIT={
  "loaded-cradle.task": "3b347c20cfcc4ee4",
  "natural-kit.task": "27ac1af7374d5a70",
  "observatory-v1.task": "dc6c45167c9d2fc0",
- "ridge-station.task": "1820131bc57695da",
+ "ridge-station.task": "bd0ca0db6c84b6a0",
  "secrets-kit.task": "b1718f17fbbd7b66",
  "tidal-works.task": "ad1b945522b31539",
  "trailjet.task": "acc5e548b769be7c",
@@ -36,5 +36,6 @@ export const ART_TRANSIT={
  "wayfarer-hatch.task": "55d871c5894c8773",
  "wayfarer-cooler.task": "b84417d4d35688eb",
  "drive-plume.task": "39b993530837b72f",
- "condenser-load.task": "9edbd7158fc255e3"
+ "condenser-load.task": "9edbd7158fc255e3",
+ "suspended-nose.task": "5db1dbcf11091235"
 };

@@ -92,15 +92,18 @@ export function travelBeat(actor,t,speed,mode,dt,motion,fresh,grounded,turn,impa
  s.density=density;
  // Water damps the short ripples. A slower wave follows each pull.
  const ripple=wet?sin((actor.swimPhase||0)-.51):0;
- // Use Aven's local weather, with shelter below the waterline. Wind
- // is a strength, not a compass direction. Relative airspeed still
- // drives the longer sweep at a run and under a wing.
+ // Ground-level wind has a known direction at the ridge. The explorer
+ // shelters the ties from a tailwind. Water and thin air attenuate drag.
  const weather=limit(motion.wind??.42);
  s.gust=follow(s.gust,weather,fresh?1:1-Math.exp(-dt*3.5));
  const gust=density*follow((.42+1.2*s.gust)*(sin(t*6.1+sin(t*2.3))+.37*sin(t*11.8)),.54*ripple,s.wet);
- const flow=quiet?0:limit((stream+.14*(s.gust-.42)*(1-s.wet))*density+.11*s.step+.072*gust-.18*s.stop-.09*s.wet+.13*impact);
- const side=quiet?0:limit(-s.bank*.64+.09*gust+.1*air*density*sin(t*4),-.8,.8);
- const lift=quiet?0:limit((wet?.42+limit(-y*.095,-.32,.32)+.08*ripple:0)-(jump?y*.071*density:0)-s.jet*.36+s.step*.34-.58*impact+gust*.085,-.76,1);
+ const exposure=wet?0:(.45+.42*s.gust)*(1-.49*air)*density;
+ s.cross=follow(s.cross||0,quiet?0:exposure*(motion.crosswind||0),fresh||quiet?1:accel);
+ const flow=quiet?0:limit((stream+.14*(s.gust-.42)*(1-s.wet))*density+.11*s.step+.072*gust-.18*s.stop-.09*s.wet+.13*impact+.41*exposure*(motion.headwind||0));
+ // On deck the rider faces across the board. The slipstream comes
+ // over his forward shoulder and runs towards the stern.
+ const side=quiet?0:limit(exposure*(motion.crosswind||0)-(sail?.57*air:0)-s.bank*.64+.09*gust+.1*air*density*sin(t*4),-.8,.8);
+ const lift=quiet?0:limit((sail?-.081*y:0)+(wet?.42+limit(-y*.095,-.32,.32)+.08*ripple:0)-(jump?y*.071*density:0)-s.jet*.36+s.step*.34-.58*impact+gust*.085,-.76,1);
  if(fresh||quiet){
   s.flow=flow;s.side=side;s.tip=lift;s.df=s.ds=s.dv=0;
  }else{
@@ -139,12 +142,12 @@ export function followThrough(actor,t,mode,dt,impact,tuck,reduced,fresh){
   for(let j=0;j<chain.length;j++){
    const q=chain[j],root=!j,shape=reduced?0:1;
    const flap=shape*s.density*(.04+.12*flow)*follow(.71+.69*s.gust,.53,wet)*sin(s.phase-1.21*j+1.65*i+sin(t*2)*.4);
-   const aft=root?.39+(sail?.32:0)+flow*.94-wet*.63+.14*s.tip+tuckIn*.36:
+   const aft=root?.39+flow*.94-wet*.63+.14*s.tip+tuckIn*.36:
     -.083+.16*flap-.04*wet+.045*s.tip;
-   const lateral=root?-.21+.17*sign+side*.38:sign*.019+side*.063;
+   const lateral=root?-.21+.17*sign+side*(sail?.94:.38):sign*.019+side*.063;
    const gain=fresh||reduced?1:1-Math.exp(-dt*(33-17*wet)/(1+.54*j));
    q.rotation.x=follow(q.rotation.x,aft+flap*(root?.44:1.22),gain);
-   q.rotation.y=follow(q.rotation.y,(root?-.19:.06)+.88*flap+side*.16,gain);
+   q.rotation.y=follow(q.rotation.y,(root?-.19:.06)+.88*flap+side*.16-(root?(sail?.67*side:.39*(s.cross||0)):0),gain);
    q.rotation.z=follow(q.rotation.z,lateral+.52*flap,gain);
    if(root){
     // Loose material rolls down into the knot as the pack deploys.

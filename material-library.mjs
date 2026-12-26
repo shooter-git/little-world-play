@@ -1,3 +1,4 @@
+import {RIDGELINE} from './ridgeline-art.mjs';
 import {TIDEWORKS} from './tideworks-art.mjs';
 import {WAYFARER} from './wayfarer-art.mjs';
 import {SUNSKATE} from './sunskate-art.mjs';
@@ -125,7 +126,7 @@ export function artLoader(loader){
    try{
     const base=url.slice(0,url.lastIndexOf('/')+1);
     const file=url.slice(url.lastIndexOf('/')+1);
-    const vessel=WAYFARER[file]||TIDEWORKS[file];
+    const vessel=WAYFARER[file]||TIDEWORKS[file]||RIDGELINE[file];
     if(vessel)return await loadSculpt(loader,base,vessel,WAYFARER.wash);
     const garden=/\/(landmarks|crowns)\.task$/.exec(url);
     if(url.endsWith('/actor-kit.task')||url.endsWith('/horizons.task')){

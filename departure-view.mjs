@@ -1,3 +1,4 @@
+import {ridgeReading} from './ridge-feedback.mjs';
 import {haulReading} from './haul-feedback.mjs';
 import {liftFeedback,paintLiftFeedback} from './departure-lift-feedback.mjs';
 import {workshopGuidance} from './departure-workshop.mjs';
@@ -94,7 +95,29 @@ function departureContent(sim,id,site,message){
   }
  }
 
- if(site==='departure-ridge')content+=`<h3>Steady the next flight</h3><p>Balance the collectors, keep a reserve for the load spike and damp the suspended nose. Take the trim control to the two exposed ends of the station. The lee side needs less nose trim; the windward side needs more. Hold the load steady in both places. Its motion is the response; no numbered code is needed.</p>${setting(d,'collector','Collector balance')}${setting(d,'reserve','Power reserve')}${setting(d,'yaw','Nose trim')}${setting(d,'damping','Counter-thrust damping')}${button('work:steer','Test the moving load')}${has('guidance')?`<h3>A smaller pair of wings</h3><p>Centre the paired jets and secure the folded latch before loading the harness. The counterweight approximates reduced weight; it does not prove Aster’s air.</p>${setting(d,'jet','Paired jet balance')}${setting(d,'latch','Folded latch',['Open','Resting','Engaged','Locked','Load checked'])}${button('work:pack','Load the suspended pack')}`:''}`;
+ if(site==='departure-ridge'){
+  if(!has('coast')||has('pack-rig')){
+   content=`<h3>${has('pack-rig')?'Both tests complete':'Waiting for the coast flight'}</h3><p>${esc(objective.text)}</p>`;
+  }else{
+   const r=ridgeReading(sim,id),got=r.got;
+   content=`<section class="instrument-feedback ridge-gauge">
+    <strong data-ridge-title>${esc(r.label)}</strong><div class="ridge-strip" aria-hidden="true"><i style="width:${r.progress}%"></i></div>
+    <p role="status" data-ridge-hint>${esc(r.hint)}</p></section>`;
+   if(r.pack)content+='<h3>A smaller pair of wings</h3><p>Both wind tests held. Now load the Trailjet harness. The counterweight simulates lighter gravity, but we still need to test it in flight.</p>';
+   else content+=`<p class="ridge-pair">${got.includes('lee')?'✓':'○'} Lee &nbsp; · &nbsp; ${got.includes('windward')?'✓':'○'} Windward</p>`;
+   if(r.next&&!r.busy)content+='<p>Only the outer ends count. Your settings travel with you.</p><button class="primary" data-do="resume">Walk to the next mark</button>';
+   else if(!r.busy){
+    content+=r.running?'<p>Test running. Adjust the controls as the load settles.</p>':button('work:'+r.job,r.pack?'Load the harness':'Test the moving load');
+    content+=r.pack?setting(d,'jet','Paired jet balance')+setting(d,'latch','Folded latch',['Open','Resting','Engaged','Locked','Secured']):
+     setting(d,'collector','Collector balance',['Far left','Left','Balanced','Right','Far right'])+
+     setting(d,'reserve','Power reserve',['Empty','Low','Half','High','Full'])+
+     setting(d,'yaw','Nose trim',['Lowest','Low','Centre','High','Highest'])+
+     setting(d,'damping','Damping',['Off','Light','Medium','Firm','Full']);
+   }
+   if(c?.working)content+=button('stop','Pause equipment');
+  }
+  return content+group(button('journal','Read the flight journal'))+(content.includes('data-do="resume"')?'':'<button class="primary" data-do="resume">Back to exploring</button>');
+ }
  content+=`${site==='departure-tidal'||site==='departure-yard'&&!has('yard')?'':`<div class="departure-readings" role="status"><p>Load ${(d.machine.load*100).toFixed(0)}% · Sway ${d.machine.sway.toFixed(2)} · Temperature ${d.machine.temperature.toFixed(0)} · Air ${(d.machine.pressure*100).toFixed(0)}%</p><p>Lift ${d.machine.float.toFixed(1)} · Condenser travel ${(d.machine.cargo*100).toFixed(0)}%</p></div>`}${group(button('stop','Pause equipment'),button('journal','Read the flight journal'))}<button class="primary" data-do="resume">Back to exploring</button>`;
  return content;
 }
@@ -104,6 +127,14 @@ function flightReserves(f){
 export function paintDepartureReadings(root,sim,id){
  const d=sim.departure,m=d.machine;
  paintLiftFeedback(root,d,id);
+ const bar=root.querySelector('.ridge-strip i');
+ if(bar){
+  const r=ridgeReading(sim,id);
+  setText(root.querySelector('[data-ridge-title]'),r.label);
+  setText(root.querySelector('[data-ridge-hint]'),r.hint);
+  const width=r.progress+'%';
+  if(bar.style.width!==width)bar.style.width=width;
+ }
  const track=root.querySelector('.haul-track i');
  if(track){
   const h=haulReading(d,id);
