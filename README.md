@@ -24,6 +24,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 ### Solo release history
 
+**1.3.0 · Beneath Tideglass** — Swim with gold-striped glassfins and watch a wave travel along each ray’s wings. In the cavern, look for the lanternfish’s four blue lights and the trailing ribbons of the moonbells. Each animal keeps its own rhythm. Reduced motion quiets the new fin and bell movements.
+
 **1.2.0 · Familiar faces** — The keepers beyond Fernwood have new hand-shaped faces, animated eyes and individual greetings. Look for the wheat in Jun’s hat, Nori’s woven braid and the brass ring on Rook’s cap. Their dialogue portraits come from the characters you meet on the trail.
 
 **1.1.0 · Atlas of Aven** — Open the world map and choose Regions. Each illustration shows the landmark you will find there. Set waypoint tracks your next stop and keeps a selected waystone on the compass. When some waystones are awake, Fast travel lists only those destinations. Once all seven are awake, every region offers Travel.

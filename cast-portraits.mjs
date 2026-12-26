@@ -1,3 +1,4 @@
+import {tideMaterial} from './pelagic.mjs';
 import * as T from './vendor/three.module.min.js';
 
 // Mesh children are replaced in the authored joint frames. Preserve non-mesh
@@ -9,6 +10,7 @@ function paint(source,name,material){
  const mesh=source.getObjectByName(name);
  if(!mesh?.geometry?.attributes.color)throw Error('Missing painted part '+name);
  const image=mesh.clone();
+ if(name.startsWith("deep-"))image.drift=source.getObjectByName(name+"-drift")?.geometry;
  image.material=material;
  image.receiveShadow=image.castShadow=true;
  return image;
@@ -83,6 +85,7 @@ export function dressShoal(scene,deep){
     #include <opaque_fragment>`);
   };
   const body=paint(scene,id,m);
+  if(body.drift)tideMaterial(m,kind);
   strip(root);root.add(body);
   if(kind==='ray'||kind==='petrel'){
    for(const s of [-1,1]){

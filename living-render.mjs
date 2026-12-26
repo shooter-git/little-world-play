@@ -1,3 +1,4 @@
+import {bindTide,strokePhase,tideDetail} from './pelagic.mjs';
 import {dressShoal} from './cast-portraits.mjs';
 import {createShoal} from './wildlife-motion.mjs';
 import * as T from './vendor/three.module.min.js';
@@ -61,7 +62,7 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
   // Keep authored points of interest fixed; only decorative scatter is filtered.
   if(key==='rock'||key==='alpine')placements=placements.filter(p=>p.matrix||V(ground.sample(p.normal).normal).dot(V(p.normal))>=(key==='alpine'?.94:.8));
   const parts=[];
-  source.traverse(o=>{if(!o.isMesh)return;const batch=new T.InstancedMesh(o.geometry,o.material,placements.length);batch.castShadow=false;batch.receiveShadow=true;batch.frustumCulled=!animate;z.group.add(batch);parts.push({mesh:batch,local:o.matrixWorld.clone(),name:o.name});});
+  source.traverse(o=>{if(!o.isMesh)return;const batch=new T.InstancedMesh(o.geometry,o.material,placements.length);batch.castShadow=false;batch.receiveShadow=true;batch.frustumCulled=!animate;z.group.add(batch);const part={mesh:batch,local:o.matrixWorld.clone(),name:o.name};bindTide(part,o,placements.length,z.geometry);parts.push(part);});
   const transforms=placements.map(p=>p.matrix||ground.matrix(p.normal,p.yaw||0,p.scale||1,placement.bounds,placement.align,.08));
   if(['rock','cavern','shelter','lamp-rest','summit'].includes(key))for(const transform of transforms)for(const part of parts){const proxy=new T.Mesh(part.mesh.geometry,part.mesh.material);proxy.matrixAutoUpdate=false;proxy.matrix.multiplyMatrices(transform,part.local);proxy.updateMatrixWorld(true);proxy.userData.zone=z.name;cameraObjects.push(proxy);}
   // Decorative solids inherit the precise support transform of the masonry,
@@ -122,7 +123,8 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
    }
    for(const b of z.motion){
     const range=visibleRange(b,quality),max2=range*range;
-    let count=0;
+    const tidal=b.parts[0]?.beat;
+    let count=0,nearest=Infinity;
     for(let i=0;i<b.placements.length;i++){
     const item=b.placements[i],t=reduced?0:time,phase=t*.3+i*2.39996;
     if(b.animate==='kelp'||b.animate==='anemone'){
@@ -144,7 +146,7 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
      const radius=b.animate==='lanternfish'?(WORLD_RADIUS-43+y)/up.dot(reef):WORLD_RADIUS+sampleSurface(up.toArray(axis))+y;
      position.copy(up).multiplyScalar(radius);
      if(b.animate==='jelly'){
-      const pulse=Math.sin(t*1.7+i);
+      const pulse=tidal?0:Math.sin(t*1.7+i);
       right.set(up.y,-up.x,0).normalize();vertical.crossVectors(right,up).normalize();
       size.set(scale*(1+.045*pulse),scale*(1-.055*pulse),scale*(1+.045*pulse));
       matrix.makeBasis(right,up,vertical).setPosition(position).scale(size);
@@ -167,7 +169,14 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
     }
     const distance2=lastPosition.setFromMatrixPosition(matrix).distanceToSquared(observer);
     if(distance2>max2||!keep(quality,b.key,i,distance2))continue;
-    for(const part of b.parts){partMatrix.copy(part.local);if(part.name.startsWith('wing-')||part.name.startsWith('fin-')){const side=part.name.startsWith('wing--')||part.name.startsWith('fin--')?-1:1;const bird=b.animate==='petrel';
+    if(tidal){
+     strokePhase(b,item,i,reduced);
+     nearest=Math.min(nearest,distance2);
+    }
+    for(const part of b.parts){
+     partMatrix.copy(part.local);
+     if(part.beat)part.beat.setXYZ(count,item.beat,item.gain,part.local.elements[14]);
+     else if(part.name.startsWith('wing-')||part.name.startsWith('fin-')){const side=part.name.startsWith('wing--')||part.name.startsWith('fin--')?-1:1;const bird=b.animate==='petrel';
      const amplitude=bird?.12+.29*Math.max(0,Math.sin(t*.82+i)):.23;
      const bend=bird?-.66*(b.perch?.[i]||0):0;
      partMatrix.premultiply(turn.makeRotationZ(side*(bend+Math.sin(t*(bird?5.4:1.87)+i)*amplitude)));
@@ -178,6 +187,7 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
     count++;
    }
    for(const part of b.parts){
+    if(part.beat)tideDetail(part,nearest);
     part.mesh.count=part.name==='ribbons'?Math.min(count,quality==='performance'?9:20):count;
     part.mesh.instanceMatrix.needsUpdate=true;
    }
