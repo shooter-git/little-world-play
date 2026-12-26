@@ -22,6 +22,12 @@ For offline play, open the expedition menu, choose **Download for offline play**
 
 The title screen and Settings show the solo version and an eight-character build ID. This identifies the installed code even when offline. The full build ID matches the version in `catalog.js`. To pick up a new build, reconnect and close all game windows before reopening. Keep your site data so your save stays on the device.
 
+### Solo release history
+
+**1.1.0 · Atlas of Aven** — Open the world map and choose Regions. Each illustration shows the landmark you will find there. Set waypoint tracks your next stop and keeps a selected waystone on the compass. When some waystones are awake, Fast travel lists only those destinations. Once all seven are awake, every region offers Travel.
+
+For the original 1.0 builds, use the build ID to distinguish updates. The hosted multiplayer game has its own version history.
+
 ## Saves
 
 The game saves automatically in this browser on this device. The installed app and a regular browser tab may have separate saves. Clearing site data or using a private window can remove progress. Use one game window at a time. Starting a new expedition retains one previous expedition as a backup. Switch between them in the menu.

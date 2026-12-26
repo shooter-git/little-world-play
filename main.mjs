@@ -108,7 +108,14 @@ function toggleFieldNotes(){setFieldNotes($('mission').hidden);}
 setFieldNotes(!matchMedia('(pointer:coarse),(max-width:700px)').matches);
 $('notes-close').onclick=()=>{setFieldNotes(false);$('world').focus({preventScroll:true});};
 function trackPlayer(id){if(!launched||!camera.map||$('panel').open||$('confirm-dialog').open||!network||id===network.id)return;const target=resolveWaypoint(world,sim,playerWaypointId(id),network.social.identities());if(!target)return;keeperTarget=targetId=target.id;closePanel();setWorldView(false);toast(`Following ${target.name}.`);updateHud();$('world').focus({preventScroll:true});}
-function track(region){keeperTarget=null;activeRegion=region;const q=questInfo(sim,region);targetId=q.targetId;if(sim.completed)keeperTarget=targetId;closePanel();setWorldView(false);toast(`Following ${BIOMES.find(b=>b.id===region).name}: ${q.text}`);}
+function track(region){
+ activeRegion=region;
+ const q=questInfo(sim,region);
+ // Finishing a region advances the guide. A manually chosen waystone still belongs to the player.
+ targetId=q.targetId;
+ keeperTarget=q.stage===4?targetId:null;
+ closePanel();setWorldView(false);toast(`Following ${BIOMES.find(b=>b.id===region).name}: ${q.text}`);
+}
 const preferenceStorage={getItem(key){try{return window.localStorage.getItem(key);}catch{return null;}},setItem(key,value){window.localStorage.setItem(key,value);}};
 const loadoutKey=()=>`little-planet-loadout:${location.pathname}:${network.role}`;let checkedLoadoutEpoch='';
 let packSelected=null,packGridScroll=0,packFeedback='',packPocket='all';
@@ -149,7 +156,7 @@ function appendCompanions(){
 }
 function journal(map=false){
  const backToCard=panelMode==='milestone'&&journalReturn?$('panel-content').querySelector('.chapter-milestone')?.dataset.memory:null;
- openPanel(map?'Your living world':'The field journal',map?'map':'journal',journalMarkup(sim,map,network.id));if(!map){
+ openPanel(map?'Regions & travel':'The field journal',map?'map':'journal',journalMarkup(sim,map,network.id));if(!map){
  const trail=$('panel-content').querySelector('.journal-current');
  if(trail)trail.dataset.chapter=trailGuide(sim,network.id,activeRegion).chapter;
  appendCompanions();

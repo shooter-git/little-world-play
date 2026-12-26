@@ -7,7 +7,8 @@ import {investigationJournal} from './investigation-view.mjs';
 import {coastalJournal} from './coastal-investigation-view.mjs';
 import {completedJournalEntry,chapterActivitiesMarkup} from './chapter-one-view.mjs';
 import {fieldRecordsSummary} from './field-records.mjs';
-import {BIOMES} from './world-data.mjs';
+import {departureActive} from './departure.mjs';
+import {BIOMES,dot,WORLD_RADIUS} from './world-data.mjs';
 import {CHAPTER_ONE_ORDER,chapterOneComplete} from './chapter-one.mjs';
 import {questInfo} from './simulation.mjs';
 import {journalRegions} from './journal-progress.mjs';
@@ -39,7 +40,39 @@ function pastAdventures(sim){const entries=[],one=chapterActivitiesMarkup(sim,'c
  return entries.length?`<section class="chapter journal-archive"><h3>Past adventures</h3>${entries.join('')}</section>`:'';
 }
 function peopleDirectory(sim){const regions=journalRegions(sim);return `<section class="chapter journal-directory"><h3>People and places</h3>${fold('Return to a familiar place',`<div class="journal-places">${regions.map(b=>{const q=questInfo(sim,b.id);return `<article><div class="keeper-card">${q.stage?`<img loading="lazy" alt="" class="resident-portrait" src="./assets/portraits/npc-${b.id}.webp">`:''}<div><h4>${esc(b.npc)} · ${esc(b.name)}</h4><p>${q.stage?esc(b.landmark):'A place to introduce yourself'}${q.stage===4?' · Restored':''}</p></div></div><div class="chapter-actions"><button data-track="${b.id}">Set waypoint ↗</button>${sim.unlocked.includes(b.id+'-shrine')?`<button data-travel="${b.id}-shrine">Travel</button>`:''}</div></article>`;}).join('')}</div>`,`${regions.length} ${regions.length===1?'place':'places'}`)}</section>`;}
-function worldMap(sim){return `<p>Choose a place to explore. You can travel freely, whether or not you have an errand there.</p><h3>Places on ${HOME_WORLD.name}</h3><div class="journal-list illustrated-regions">${CHAPTER_ONE_ORDER.map(id=>{const b=BIOMES.find(b=>b.id===id),q=questInfo(sim,id);return `<article class="chapter ${q.stage===4?'complete':''}"><img alt="" class="region-vignette" loading="lazy" decoding="async" width="240" height="240" src="./assets/folio/${id}.webp"><span class="eyebrow">${esc(b.name)}</span><h3>${q.stage?esc(b.landmark):`A visit to ${esc(b.name)}`}</h3><p>${q.stage?esc(q.text):`Look around and introduce yourself to ${esc(b.npc)}.`}</p><div class="chapter-actions"><button data-track="${id}">Set waypoint ↗</button>${sim.unlocked.includes(id+'-shrine')?`<button data-travel="${id}-shrine">Travel</button>`:''}</div></article>`;}).join('')}</div>`;}
+function worldMap(sim,player){
+ const away=departureActive(sim,player);
+ const here=!away&&sim.players?.[player]?.normal;
+ const count=CHAPTER_ONE_ORDER.filter(id=>sim.unlocked.includes(id+'-shrine')).length;
+ const filter=!away&&count>0&&count<CHAPTER_ONE_ORDER.length;
+ const index=filter?`<nav class="atlas-tabs" aria-label="Show destinations"><button data-all-regions aria-pressed="true">All regions</button><button data-open-only aria-pressed="false">Fast travel (${count})</button></nav>`:'';
+ const hint=away?'Return to '+HOME_WORLD.name+' in your craft to use waystones.':count===0?'Set a waypoint to follow your compass. Restore a landmark to unlock fast travel.':'';
+ const cards=CHAPTER_ONE_ORDER.map(id=>{
+  const b=BIOMES.find(b=>b.id===id),q=questInfo(sim,id);
+  const open=sim.unlocked.includes(id+'-shrine');
+  const site=sim.world.pois.find(p=>p.id===q.targetId);
+  const distance=here&&site?Math.round(Math.acos(Math.max(-1,Math.min(1,dot(here,site.normal))))*WORLD_RADIUS):null;
+  const task=[
+   `Meet ${b.npc}, ${b.role.toLowerCase()}`,
+   `Next stop · ${site?.name}`,
+   `Restore the ${b.landmark}`,
+   `Return to ${b.npc}`,
+   'Waystone'
+  ][q.stage];
+  const track=`<button data-track="${id}" aria-label="Set waypoint for ${esc(site?.name||b.name)}">Set waypoint</button>`;
+  const travel=open&&!away?`<button class="primary" data-travel="${id}-shrine" aria-label="Travel to ${esc(b.name)}">Travel</button>`:'';
+  return `<article class="chapter${q.stage===4?' complete':''}" aria-label="${esc(b.name)}">
+    <img alt="" class="region-vignette" loading="lazy" decoding="async" width="284" height="284" src="./assets/folio/${id}.webp">
+    <div class="atlas-copy">
+     <h3>${esc(b.name)}</h3>
+     ${q.stage&&q.stage!==2?`<small>${esc(b.landmark)}</small>`:''}
+     <p>${esc(task)}${distance==null?'':` <span>· ${distance} m</span>`}</p>
+    </div>
+    <div class="chapter-actions">${track}${travel}</div>
+   </article>`;
+ });
+ return index+(hint?`<p class="atlas-hint">${hint}</p>`:'')+`<div class="journal-list illustrated-regions">${cards.join('')}</div>`;
+}
 function sideTrails(sim){
  if(!sim.coastal?.nori)return '';
  const explored=new Set(sim.observed||[]);
@@ -56,4 +89,4 @@ function sideTrails(sim){
  const heights=sim.heights?.jun?area('ember','High country','The path beside the resonator climbs through a garden to a sheltered saddle. Follow the switchbacks or land with your wing.','mountain-garden-observation','Find the mountain path'):'';
  return `<section class="chapter journal-landscapes"><span class="eyebrow">Optional fieldwork</span><h3>Beyond the instruments</h3>${reef}${heights}</section>`;
 }
-export function journalMarkup(sim,map=false,id){if(map)return worldMap(sim);const landscapes=sideTrails(sim);const optional=chapterActivitiesMarkup(sim,'active')+workshop(sim,'active')+secretsJournal(sim,'active');return `${currentTrail(sim,id)}${fieldRecordsSummary(sim)}${landscapes}${optional?`<section class="chapter journal-optional"><h3>Along the way</h3>${fold('Other things to explore',optional,'Optional')}</section>`:''}${pastAdventures(sim)}${peopleDirectory(sim)}`;}
+export function journalMarkup(sim,map=false,id){if(map)return worldMap(sim,id);const landscapes=sideTrails(sim);const optional=chapterActivitiesMarkup(sim,'active')+workshop(sim,'active')+secretsJournal(sim,'active');return `${currentTrail(sim,id)}${fieldRecordsSummary(sim)}${landscapes}${optional?`<section class="chapter journal-optional"><h3>Along the way</h3>${fold('Other things to explore',optional,'Optional')}</section>`:''}${pastAdventures(sim)}${peopleDirectory(sim)}`;}

@@ -237,14 +237,57 @@
 #panel:is([data-panel=journal],[data-panel=map],[data-panel=field-records],[data-panel=field-record]) #panel-content :is(button,summary):focus-visible,
 #panel[data-panel=journal] .folio-index button:focus-visible{outline:2px solid #8f4917;outline-offset:1px}
 #panel[data-panel=journal] #panel-content .journal-current button:focus-visible{outline-color:#8cdfda}
-#panel[data-panel=map] #panel-content>.illustrated-regions{gap:16px}
-#panel[data-panel=map] #panel-content .illustrated-regions article{
- display:grid;grid-template-columns:minmax(0,1fr) 35%;grid-template-rows:auto auto 1fr auto;
- align-items:center;gap:9px 6px
+/* Regional plates, kept clear of the interactive targets even with enlarged text. */
+#panel[data-panel=map] #panel-content{
+ padding:clamp(11px,2vw,20px);scroll-padding:12px
 }
-#panel .illustrated-regions .region-vignette{grid-column:2;grid-row:1/4;width:100%;height:auto}
-#panel .illustrated-regions .chapter-actions{grid-column:1/-1;margin-top:10px}
-#panel .illustrated-regions .chapter-actions>*{flex:1}
+#panel[data-panel=map] #panel-content>.illustrated-regions{
+ gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,288px),1fr))
+}
+#panel[data-panel=map] #panel-content .illustrated-regions article{
+ display:grid;grid-template-columns:40% minmax(0,1fr);
+ grid-template-rows:1fr auto;align-items:center;gap:13px 12px;
+ padding:clamp(11px,1.8vw,18px);background:linear-gradient(102deg,#fffdfa9c,#fff6dd77);
+ box-shadow:0 2px 4px #80531b11;border-radius:6px 16px
+}
+#panel[data-panel=map] #panel-content .illustrated-regions article[hidden]{display:none}
+#panel .illustrated-regions .region-vignette{width:100%;height:auto;align-self:center}
+#panel[data-panel=map] #panel-content .atlas-copy{min-width:0}
+#panel[data-panel=map] #panel-content .atlas-copy h3{font-size:clamp(23px,3.2vw,29px);text-wrap:balance}
+#panel[data-panel=map] #panel-content .atlas-copy small{
+ display:block;color:#874c1c;font:600 12px/1.35 system-ui;margin-top:4px;text-wrap:balance
+}
+#panel[data-panel=map] #panel-content .atlas-copy p{margin:9px 0 0;font-size:14px;line-height:1.42}
+.atlas-copy span{white-space:nowrap;font-variant-numeric:tabular-nums}
+#panel[data-panel=map] #panel-content .atlas-copy p{text-wrap:pretty}
+#panel[data-panel=map] .panel-shell{height:min(780px,calc(var(--panel-height) - 2px))}
+#panel[data-panel=map] #panel-content{flex:1 1 auto}
+#panel[data-panel=map] #panel-content:has(.atlas-tabs){padding-top:0;scroll-padding-top:72px}
+#panel .illustrated-regions .chapter-actions{grid-column:1/-1}
+#panel[data-panel=map] #panel-content .chapter-actions>button{
+ flex:1 1 0;min-width:0;padding:9px 6px;font-size:14px;border-radius:6px 12px
+}
+#panel[data-panel=map] #panel-content .chapter-actions>button[data-track]{flex-grow:1.38}
+#panel[data-panel=map] #panel-content .atlas-hint{
+ margin:1px 4px 14px;font-size:14px;color:var(--ink);line-height:1.47
+}
+.atlas-tabs{
+ display:flex;gap:10px;position:sticky;z-index:2;top:0;
+ padding:10px 0;background:linear-gradient(90deg,#f6ecd4,#fcf6e6);
+ border-bottom:1px solid var(--line);margin-bottom:12px
+}
+#panel[data-panel=map] #panel-content .atlas-tabs button{
+ flex:1;min-width:0;font-size:14px;background:#fff8e2;color:#17493f;
+ border:1px solid #9e7a43;padding:9px 4px;border-radius:5px 11px
+}
+#panel[data-panel=map] #panel-content .atlas-tabs button[aria-pressed=true]{
+ background:#154c47;color:var(--ivory);box-shadow:none;border-color:#154c47
+}
+@media(max-height:500px) and (orientation:landscape){
+ #panel[data-panel=map] #panel-content .illustrated-regions article{padding:10px;grid-template-columns:34% minmax(0,1fr);gap:10px}
+ #panel[data-panel=map] #panel-content .atlas-copy h3{font-size:22px}
+ #panel[data-panel=map] #panel-content .atlas-copy p{margin-top:4px}
+}
 #panel #panel-content .field-record-card{
  border-radius:5px;background:linear-gradient(160deg,#fffdf2dd,#e9d8ab5c);
  box-shadow:0 2px 4px #5f492113;border:1px solid #94682754;

@@ -61,6 +61,17 @@ export function dressPanel(panel,kind){
   if(!prior)header.prepend(img);
  }else prior?.remove();
  if(kind==='journal')journalIndex(header,body);
+ if(kind==='map'){
+  const filters=body.querySelector('.atlas-tabs');
+  if(filters)filters.onclick=e=>{
+   const selected=e.target.closest('button');
+   if(!selected)return;
+   const openOnly=selected.hasAttribute('data-open-only');
+   for(const tab of filters.querySelectorAll('button'))tab.setAttribute('aria-pressed',String(tab===selected));
+   for(const card of body.querySelectorAll('.illustrated-regions article'))card.hidden=openOnly&&!card.querySelector('[data-travel]');
+   body.scrollTop=0;
+  };
+ }
  if(kind==='settings'){
   for(const input of body.querySelectorAll('input[type=range]')){
    const label=input.closest('label')?.querySelector('span');
