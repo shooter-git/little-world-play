@@ -17,11 +17,11 @@ function quickAction(item){
  if(item.category==='transport')return `<button class="inventory-quick" data-equip="${item.active?'none':item.id}" data-pack-quick data-quick-item="${item.id}" aria-pressed="${item.active}" aria-label="${item.active?'Stow':'Equip'} ${esc(item.name)}"><span>${item.active?'Stow':'Equip'}</span><span class="quick-switch" aria-hidden="true"></span></button>`;
  if(item.category!=='tool')return '';
  const toggle=['lantern','charm','camp','sailboard'].includes(item.id),verb=item.id==='sailboard'?(item.active?'Pack away':'Launch'):item.id==='lantern'?(item.active?'Extinguish':'Light'):item.id==='charm'?(item.active?'Surface':'Dive'):item.id==='camp'?(item.active?'Pack away':'Pitch'):'Use';
- return `<button class="inventory-quick" data-tool="${item.id}" data-pack-quick data-quick-item="${item.id}" ${toggle?`aria-pressed="${item.active}"`:''} aria-label="${verb} ${esc(item.name)}"><span>${item.id==='lantern'?(item.active?'Off':'On'):item.id==='camp'&&item.active?'Pack':verb}</span>${toggle?'<span class="quick-switch" aria-hidden="true"></span>':'<span aria-hidden="true">↗</span>'}</button>`;
+ return `<button class="inventory-quick" data-tool="${item.id}" data-pack-quick data-quick-item="${item.id}" ${toggle?`aria-pressed="${item.active}"`:''} aria-label="${verb} ${esc(item.name)}"><span>${item.id==='lantern'&&item.active?'Put out':(item.id==='camp'||item.id==='sailboard')&&item.active?'Pack':item.id==='journal'?'Read':verb}</span>${toggle?'<span class="quick-switch" aria-hidden="true"></span>':'<span aria-hidden="true">↗</span>'}</button>`;
 }
 function tile(item){return `<article class="inventory-cell"><button class="inventory-slot ${item.active?'is-active':''}" data-pack-item="${item.id}" aria-label="Examine ${esc(item.name)} · ${status(item)}">${picture(item)}${item.quantity?`<span class="inventory-badge">×${item.quantity}</span>`:item.active?'<span class="inventory-badge">✓</span>':''}<span class="inventory-name">${esc(item.name)}</span></button>${quickAction(item)}</article>`;}
 
-function detail(item,sim,id){
+function detail(item,sim,id,back){
  const p=sim.players[id]||{};
  let description=item.description,action='';if(item.id==='sailboard'&&sim.chapterOne?.sailStage===2)description='Borrowed from Nori. Secure both channel markers to earn it permanently. '+description;
  if(item.category==='keepsake')description='A keepsake from Rowan’s hidden trail. Pitch your foldaway campsite to display it.';
@@ -30,15 +30,40 @@ function detail(item,sim,id){
  else if(item.id==='survey-sight')action='<button data-heights-notes>Read the survey notes</button>';
  else if(item.category==='attachment')action='<button data-coast-notes="read">Read the field notes</button>';
  else if(item.category==='supply')action=`<p class="pack-note">${item.quantity?'Used automatically by the activities that need them. Shared with your expedition.':'None left in your pack.'}</p>`;
- return `<button class="inventory-back" data-pack-back>← All items</button><article class="inventory-detail">${picture(item,true)}<div><span class="eyebrow">${status(item)}</span><h3>${esc(item.name)}</h3><p>${esc(description||'')}</p><div class="inventory-actions">${action.replace('<button ','<button class="primary" ')}</div></div></article>`;
+ return `<button class="inventory-back" data-pack-back>← ${back}</button><article class="inventory-detail">${picture(item,true)}<div><span class="eyebrow">${status(item)}</span><h3>${esc(item.name)}</h3><p>${esc(description||'')}</p><div class="inventory-actions">${action.replace('<button ','<button class="primary" ')}</div></div></article>`;
 }
-export function backpackMarkup(sim,id,owner=false,selectedId=null,feedback=''){
- const items=inventoryItems(sim,id),selected=items.find(i=>i.id===selectedId),pack=backpackContents(sim,id);
- return `<div class="inventory-contents"><p id="backpack-feedback" class="pack-feedback" role="alert" aria-atomic="true" ${feedback?'':'hidden'}>${esc(feedback)}</p>${selected?detail(selected,sim,id):`<p class="inventory-hint">Tap an image to examine. Use its switch for quick access.</p>${[['tool','Travelling kit'],['transport','Flight gear'],['supply','Supplies'],['keepsake','Camp keepsakes'],['attachment','Instrument attachments'],['misc','Little things']].map(([category,title])=>{
- const visible=items.filter(i=>i.category===category);
- if(!visible.length)return '';
- return `<section class="inventory-compartment" aria-labelledby="inventory-${category}"><h3 id="inventory-${category}">${title}<span>${visible.length}</span></h3><div class="inventory-grid">${visible.map(tile).join('')}</div></section>`;
- }).join('')}`}${(sim.wingTier||0)>=2&&(!selected||selected.id==='sunspindle')?`<label class="pack-charge">Sunspindle charge <meter id="pack-charge" min="0" max="1" value="${pack.energy}"></meter><span id="pack-charge-label">${Math.round(pack.energy*100)}%</span></label>`:''}<footer class="pack-footer"><button class="pack-return" data-do="resume">Back to exploring <span aria-hidden="true">↗</span></button></footer></div>`;
+const pockets=[
+ ['kit','Kit',[['tool','Travelling kit'],['attachment','Instrument attachments']]],
+ ['flight','Flight',[['transport','Flight gear']]],
+ ['finds','Finds',[['supply','Supplies'],['keepsake','Camp keepsakes'],['misc','Little things']]]
+];
+function charge(energy){
+ return `<label class="pack-charge">Sunspindle charge <meter id="pack-charge" min="0" max="1" value="${energy}"></meter><span id="pack-charge-label">${Math.round(energy*100)}%</span></label>`;
+}
+export function backpackMarkup(sim,id,owner=false,selectedId=null,feedback='',pocket='all'){
+ const items=inventoryItems(sim,id),selected=items.find(i=>i.id===selectedId);
+ const available=pockets.filter(([, ,groups])=>groups.some(([category])=>items.some(i=>i.category===category)));
+ const indexed=items.length>4&&available.length>1;
+ const current=indexed&&available.find(([key])=>key===pocket);
+ const active=current?current[0]:'all';
+ const flight=items.some(i=>i.id==='sunspindle')?charge(backpackContents(sim,id).energy):'';
+ const alert=`<p id="backpack-feedback" class="pack-feedback" role="alert" aria-atomic="true" ${feedback?'':'hidden'}>${esc(feedback)}</p>`;
+ const footer='<footer class="pack-footer"><button class="pack-return" data-do="resume">Back to exploring <span aria-hidden="true">↗</span></button></footer>';
+ if(selected)return `<div class="inventory-contents">${alert}${detail(selected,sim,id,current?current[1]:'All items')}${selected.id==='sunspindle'?flight:''}${footer}</div>`;
+ const index=indexed?`<nav class="pack-index" aria-label="Backpack pockets">${[['all','All'],...available].map(([key,title])=>
+  `<button data-pack-pocket="${key}" aria-pressed="${active===key}">${title}</button>`).join('')}</nav>`:'';
+ const compact=items.length<=4;
+ const groups=(current?[current]:available).flatMap(([, ,sections])=>sections);
+ // Keep the wings directly below the tools in the combined view.
+ const order=['tool','transport','supply','keepsake','attachment','misc'];
+ groups.sort(([a],[b])=>order.indexOf(a)-order.indexOf(b));
+ const sections=compact?`<section class="inventory-compartment first-kit" aria-label="Your items"><div class="inventory-grid">${items.map(tile).join('')}</div>${flight}</section>`:
+  groups.map(([category,title])=>{
+   const visible=items.filter(i=>i.category===category);
+   if(!visible.length)return '';
+   return `<section class="inventory-compartment" aria-labelledby="inventory-${category}"><h3 id="inventory-${category}">${title}<span>${visible.length}</span></h3><div class="inventory-grid">${visible.map(tile).join('')}</div>${category==='transport'?flight:''}</section>`;
+  }).join('');
+ return `<div class="inventory-contents">${index}${alert}${compact?'<p class="inventory-hint">Choose an item to take a closer look.</p>':''}${sections}${footer}</div>`;
 }
 
 // Only visible inventory state: no position, clock or animation churn.

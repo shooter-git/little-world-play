@@ -568,3 +568,46 @@ dialog.explorer-dialog.compact header img{height:42px;width:42px}
  #panel .log-sheet{padding:10px 13px;gap:9px}
  #panel .log-leaf[open] summary{padding-block:7px}
 }
+
+#panel[data-panel=backpack] #panel-content:has(.pack-index){padding-top:0}
+#panel[data-panel=backpack] .pack-index::before{
+ content:"";position:absolute;inset:-1px;box-shadow:24px 0 #0b2a2d,-24px 0 #0b2a2d;z-index:-1;background:#0b2a2d;border-bottom:1px solid #bda46982
+}
+/* Pockets appear as the expedition grows. Keep actions clear of the sticky index. */
+#panel[data-panel=backpack] .pack-index{
+ display:flex;gap:5px;position:sticky;top:0;z-index:4;padding:5px;
+ border-radius:11px;border:1px solid #bda46982;background:#0b2a2d;
+ box-shadow:0 6px 12px #04151b55;margin:0 0 16px
+}
+#panel[data-panel=backpack] .pack-index button{
+ flex:1;min-width:44px;min-height:44px;padding:6px 1px;font-size:14px;
+ border:1px solid transparent;border-radius:7px;background:transparent;color:#c7dfd8
+}
+#panel[data-panel=backpack] .pack-index [aria-pressed=true]{
+ color:#153938;background:linear-gradient(#ffe5a8,#e7b564);border-color:#ffedc5;font-weight:700
+}
+#panel[data-panel=backpack] .pack-index~.pack-feedback{top:60px}
+#panel[data-panel=backpack] .pack-index~section{scroll-margin-top:72px}
+#panel[data-panel=backpack] :is(.inventory-quick,.inventory-slot,.inventory-compartment h3){scroll-margin-top:76px}
+#panel[data-panel=backpack] .inventory-slot{gap:7px}
+#panel[data-panel=backpack] .inventory-quick{padding-inline:8px;font-weight:600}
+#panel[data-panel=backpack] .inventory-quick[aria-pressed=true] .quick-switch{background:#ffe4a0}
+#panel[data-panel=backpack] .first-kit .inventory-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#panel[data-panel=backpack] .first-kit .inventory-slot{
+ flex:none;min-height:0;border-radius:10px 24px;
+ background:radial-gradient(ellipse at 52% 38%,#497364,#194643 58%,#103237);padding:16px 8px
+}
+#panel[data-panel=backpack] .first-kit .inventory-art{height:clamp(106px,35vw,192px)}
+#panel[data-panel=backpack] .first-kit .inventory-name{font:400 clamp(17px,4.7vw,24px)/1.12 var(--display);min-height:2.24em;display:grid;place-items:center;color:#ffedc6}
+#panel[data-panel=backpack] .inventory-portrait{background:radial-gradient(ellipse,#406351,#133c3b 69%,#102f30);border:1px solid #bda46982;box-shadow:inset 0 0 0 4px #103533,inset 0 0 0 5px #89b49435}
+#panel[data-panel=backpack] .inventory-compartment .pack-charge{margin:16px 0 0}
+@media(max-width:430px){
+ #panel[data-panel=backpack] .inventory-quick{padding-inline:5px}
+ #panel[data-panel=backpack] .inventory-quick .quick-switch{min-width:23px;width:23px}
+ #panel[data-panel=backpack] .inventory-quick[aria-pressed=true] .quick-switch:after{transform:translateX(6px)}
+}
+@media(max-height:470px){
+ #panel[data-panel=backpack] .first-kit .inventory-art{height:96px}
+ #panel[data-panel=backpack] .pack-index{position:relative;z-index:1}
+ #panel[data-panel=backpack] .pack-index~.pack-feedback{top:0}
+}
