@@ -41,6 +41,29 @@ self.addEventListener('fetch',event=>{
  event.respondWith(serve(path));
 });
 
+// A weak connection can interrupt a single file in a long download.
+// Keep completed entries, retry transient failures and stop the queue
+// before telling the player they can try again.
+async function storeOffline(cache,url){
+ for(let attempt=0;;attempt++){
+  let status;
+  try{
+   if(await cache.match(url))return;
+   const result=await fetch(url,{cache:'no-cache',credentials:'omit',redirect:'error'});
+   status=result.status;
+   if(status!==200)throw Error('Download failed');
+   await cache.put(url,result);
+   return;
+  }catch(error){
+   if(attempt>=2||error.name==='QuotaExceededError'||(status>=400&&status<500&&status!==408&&status!==429)){
+    console.warn('Offline download interrupted',new URL(url).pathname,status,error.name);
+    throw error;
+   }
+   await new Promise(resolve=>setTimeout(resolve,400*(attempt+1)));
+  }
+ }
+}
+
 self.addEventListener('message',event=>{
  if(event.data!=='download'||!event.ports[0])return;
  const port=event.ports[0];
@@ -51,14 +74,12 @@ self.addEventListener('message',event=>{
   async function next(){
    while(pending.length){
     const url=pending.shift();
-    if(!await cache.match(url)){
-     const result=await fetch(url,{cache:'no-cache',credentials:'omit',redirect:'error'});
-     if(result.status!==200)throw Error('Download failed');
-     await cache.put(url,result);
-    }
+    try{await storeOffline(cache,url)}
+    catch(error){pending.length=0;throw error}
     port.postMessage({done:++done,total:assets.size});
    }
   }
-  await Promise.all(Array.from({length:4},next));
+  const results=await Promise.allSettled(Array.from({length:4},next));
+  if(results.some(r=>r.status==='rejected'))throw Error('Download failed');
  })().catch(()=>port.postMessage({error:'Download failed'})));
 });

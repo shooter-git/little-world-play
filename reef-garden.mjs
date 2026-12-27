@@ -10,7 +10,7 @@ export function gardenPart(zone,key,capacity){
  material.name='Painted '+key;
  // Reuse the cavern slate. Project in local metres so nearby shelves keep
  // their brushwork through a mesh change. The warm lip and brass stay clean.
- const slate=(key==='rock'||key==='lamp-rest')&&zone.surfaces.textures.get('slate');
+ const slate=(key==='rock'||key==='lamp-rest'||key==='cavern')&&zone.surfaces.textures.get('slate');
  material.customProgramCacheKey=()=>slate?'reef-slate-1':'reef-bounce-1';
  material.onBeforeCompile=shader=>{
   let bounce='vColor.rgb';
@@ -34,7 +34,7 @@ export function gardenPart(zone,key,capacity){
  zone.materials.add(material);
  const mesh=new T.InstancedMesh(view.geometry,material,capacity);
  mesh.receiveShadow=true;mesh.name='Tideglass '+key;
- const part={mesh,local:new T.Matrix4(),name:view.name,detail:view.geometry,outer};
+ const part={mesh,vault:key==='cavern',local:new T.Matrix4(),name:view.name,detail:view.geometry,outer};
  zone.group.add(mesh);
  if(key==='anemone'){
   const bloom=new T.InstancedBufferAttribute(new Float32Array(capacity*3),3).setUsage(T.DynamicDrawUsage);
@@ -62,12 +62,14 @@ export function gardenPart(zone,key,capacity){
   bank.name=mesh.name+' shelf';bank.receiveShadow=true;bank.count=0;bank.visible=false;
   part.far=new Uint8Array(capacity);
   zone.group.add(bank);
+  if(key==='kelp')installKelp(part);
  }
  return part;
 }
 
 export function gardenInstance(part,pose,index,distance2){
- const limit=part.far[index]?12:15;
+ // The cave is 42 m long. Keep the detailed shell through both mouths.
+ const limit=part.vault?(part.far[index]?39:44):part.surge?(part.far[index]?7:9):(part.far[index]?12:15);
  if(distance2>limit*limit){
   part.far[index]=1;
   part.bank.setMatrixAt(part.bank.count++,pose);
@@ -87,4 +89,64 @@ export function finishGarden(part){
 export function openFlower(part,index,slot,open,time,reduced){
  const phase=time*1.14+index*2.4;
  part.bloom.setXYZ(slot,open,reduced?0:.037*Math.sin(phase),reduced?0:.029*Math.cos(phase*.83));
+}
+
+// Both detail levels sample the same wave at the same point. The instance
+// matrix stays fixed. The current trails the root higher up the blade.
+// Local bending is purely visual and never changes a multiplayer snapshot.
+function installKelp(part){
+ const mat=part.mesh.material;
+ const surge=part.surge={value:new T.Vector4(0,0,0,-1)};
+ const company=part.company={value:[new T.Vector3(),new T.Vector3(),new T.Vector3()]};
+ const guests=part.guests={value:0};
+ for(const mesh of [part.mesh,part.bank])mesh.frustumCulled=false;
+ mat.customProgramCacheKey=()=> 'tideglass-surge-3';
+ mat.onBeforeCompile=shader=>{
+  shader.uniforms.surge=surge;shader.uniforms.company=company;shader.uniforms.guests=guests;
+  shader.vertexShader='varying vec3 kelpRay;varying vec3 swimmerRay;uniform vec4 surge;uniform vec3 company[3];uniform int guests;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    if(surge.w>=0. && position.y>.46){
+     float h=smoothstep(.46,5.9,position.y);
+     vec3 root=instanceMatrix[3].xyz;
+     float phase=dot(root,vec3(.59,.19,-.31));
+     float bend=surge.w*.84+phase-position.y*.73;
+     vec3 sway=vec3(.41*sin(bend),.14*cos(.51*bend),.29*sin(.67*bend+.42*phase))*h;
+     vec3 blade=(instanceMatrix*vec4(position,1.)).xyz;
+     vec3 delta=blade-surge.xyz;
+     // The closest swimmer wins so a party cannot stretch one blade four times.
+     for(int i=0;i<3;i++){
+      if(i>=guests)break;
+      vec3 other=blade-company[i];
+      if(dot(other,other)<dot(delta,delta))delta=other;
+     }
+     float reach=(1.-smoothstep(.09,2.9,dot(delta,delta)))*smoothstep(.46,1.35,position.y);
+     float invScale=1./dot(instanceMatrix[1].xyz,instanceMatrix[1].xyz);
+     vec3 flow=sway+reach*delta*inversesqrt(dot(delta,delta)+.055)*.72;
+     transformed.xz+=vec2(dot(flow,instanceMatrix[0].xyz),dot(flow,instanceMatrix[2].xyz))*invScale;
+     transformed.y+=h*.051*sin(1.7*bend+position.x*2.7)-.09*reach;
+    }
+    kelpRay=(instanceMatrix*vec4(transformed,1.)).xyz-cameraPosition;
+    // Aim between the shoulders and the kick, a hand above the dive origin.
+    swimmerRay=surge.xyz*1.0008-cameraPosition;
+  `);
+  // A plant can sit well behind the swimming body and still mask the
+  // follow camera. Clear only the intervening cone. Keep the same depth
+  // buffer and avoid a second, blended plant pass.
+  shader.fragmentShader='varying vec3 kelpRay;varying vec3 swimmerRay;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',`
+   #include <clipping_planes_fragment>
+   float line2=dot(swimmerRay,swimmerRay);
+   float along=dot(kelpRay,swimmerRay)/max(.001,line2);
+   if(line2>2.72&&along>0.&&along<1.13){
+    vec3 gap=kelpRay-along*swimmerRay;
+    float width=.17+.69*along;
+    float edge=smoothstep(.75,1.44,dot(gap,gap)/(width*width));
+    float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+    if(edge<grain)discard;
+   }
+  `).replace('#include <opaque_fragment>',`
+   float leaf=smoothstep(.05,.22,vColor.g-vColor.b*.55);
+   outgoingLight+=vColor.rgb*mix(.19,.42,leaf);
+   #include <opaque_fragment>
+  `);
+ };
 }

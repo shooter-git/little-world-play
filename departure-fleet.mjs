@@ -93,15 +93,17 @@ export function flyVessel(model,p,flags,time,reduced,observer,upAt){
 }
 const localUp=(p)=>normal.fromArray(p).normalize().toArray();
 export function createDepartureFleet(scene,loader,decor=null){const templates=new Map(),ships=new Map();let pending=null,disposed=false,error=null,idle=0;
- function free(){for(const {root,stage}of ships.values())scene.remove(root,stage);ships.clear();const geo=new Set(),mats=new Set(),tex=new Set();for(const o of templates.values())o.traverse(n=>{if(n.geometry)geo.add(n.geometry);for(const m of Array.isArray(n.material)?n.material:n.material?[n.material]:[]){mats.add(m);for(const v of Object.values(m))if(v?.isTexture)tex.add(v);}});for(const x of geo)x.dispose();for(const x of mats)x.dispose();for(const x of tex)x.dispose();templates.clear();}
- function load(){if(pending||disposed||error||templates.size===6)return;pending=Promise.all(['wayfarer-frame','wayfarer-cabin','wayfarer-drive','wayfarer-cooler','wayfarer-hatch','drive-plume'].map(async name=>{if(!templates.has(name))templates.set(name,plateShell((await loader.loadAsync('./assets/'+name+'.task')).scene,name));})).then(()=>{if(disposed)free();}).catch(e=>error=e.message).finally(()=>pending=null);}
+ let silk,fx;
+ function free(){for(const {root,stage,silk}of ships.values()){silk?.release();scene.remove(root,stage);}ships.clear();const geo=new Set(),mats=new Set(),tex=new Set();for(const o of [...templates.values(),silk].filter(Boolean))o.traverse(n=>{if(n.geometry)geo.add(n.geometry);for(const m of Array.isArray(n.material)?n.material:n.material?[n.material]:[]){mats.add(m);for(const v of Object.values(m))if(v?.isTexture)tex.add(v);}});for(const x of geo)x.dispose();for(const x of mats)x.dispose();for(const x of tex)x.dispose();templates.clear();silk=null;}
+ function load(){if(pending||disposed||error||templates.size===6)return;const extra=typeof document==='undefined'?null:Promise.all([import('./firstfire-effects.mjs'),loader.loadAsync('./assets/sky-silk.task')]).then(([code,asset])=>{fx=code;silk=asset.scene;}).catch(e=>{console.warn('Recovery rig',e)});
+ pending=Promise.all(['wayfarer-frame','wayfarer-cabin','wayfarer-drive','wayfarer-cooler','wayfarer-hatch','drive-plume'].map(async name=>{if(!templates.has(name))templates.set(name,plateShell((await loader.loadAsync('./assets/'+name+'.task')).scene,name));}).concat(extra)).then(()=>{if(disposed)free();}).catch(e=>error=e.message).finally(()=>pending=null);}
  function make(id){const ship=fitVessel(scene,templates);ships.set(id,ship);return ship;}
  const eye=new T.Vector3(),pos=new T.Vector3(),n=new T.Vector3();
  function update(sim,observer,time,reduced=false){
   const players=sim.departure?.flight?.players;
   if(ships.size)for(const [key,model]of ships){
    model.root.visible=model.stage.visible=false;
-   if(!players?.[key]){scene.remove(model.root,model.stage);ships.delete(key);}
+   if(!players?.[key]){model.silk?.release();scene.remove(model.root,model.stage);ships.delete(key);}
   }
   let active=false;
   eye.fromArray(observer.position);
@@ -113,6 +115,7 @@ export function createDepartureFleet(scene,loader,decor=null){const templates=ne
    const model=ships.get(id)||make(id);
    model.root.visible=true;
    flyVessel(model,p,sim.departure.flags,time,reduced,eye,localUp);
+   if(silk)fx.update(model,p,time,reduced,eye.distanceTo(pos),silk);
   }
   if(active)idle=time;
   else if(time-idle>12&&!pending&&templates.size)free();

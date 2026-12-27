@@ -1,0 +1,145 @@
+.at-winch #hud,.at-winch .world-label-layer,.at-winch #toast{visibility:hidden!important}
+#reef-winch{inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;background:none;color:#fff7e6;box-shadow:none;backdrop-filter:none;border:0;border-radius:0;touch-action:none;user-select:none;-webkit-user-select:none}
+#reef-winch[open]{display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:max(14px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+#reef-winch::backdrop{background:linear-gradient(#021727ed,transparent 28%,transparent 50%,#031726d9 78%,#031625ef);backdrop-filter:none;-webkit-backdrop-filter:none;touch-action:none}
+#reef-winch button{touch-action:none;min-height:46px;font-weight:600;border-radius:14px;padding:0 16px;color:inherit;border:1px solid #9be2dc48;background:#184343;box-shadow:none}
+#reef-winch button:focus-visible{outline:3px solid #ffe2a6;outline-offset:3px}
+#reef-winch button:active,#reef-winch button[aria-pressed=true]{background:#67cabf;color:#0d2931}
+.winch-top,.winch-desk{width:min(100%,440px);border:0;background:none;text-shadow:0 1px 4px #001626,0 0 3px #001626}
+.winch-top,.winch-read,.winch-tools{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.winch-top{padding:10px 12px 10px 18px}
+.winch-top small{display:block;color:#f0cc84;text-transform:uppercase;font-size:10px;letter-spacing:.19em;font-weight:700}
+#reef-winch h2{font:normal 26px/1.2 Georgia,serif;margin:4px 0 0;letter-spacing:-.02em}
+#reef-winch button[data-close]{font:26px/1 system-ui}
+.winch-desk{padding:18px 20px 14px}
+.winch-read strong{color:#ffda8a;font-variant-numeric:tabular-nums}
+.winch-line{position:relative;margin:13px 0 17px;height:10px;border-radius:10px;background:linear-gradient(to right,#031f28 73%,#643f28 73%);box-shadow:0 0 0 1px #8adbc548}
+.winch-line i{display:block;height:100%;background:linear-gradient(90deg,#47ccbe,#baefae);border-radius:inherit;transform-origin:left}
+.winch-line:after{content:'';position:absolute;top:-4px;bottom:-4px;left:73%;border-radius:2px;width:3px;background:#f6d185}
+#reef-winch[data-strain=true] i{background:#ff9661}
+#reef-winch button[data-pull]{background:linear-gradient(#ffdf9b,#edb56d);color:#112f37;min-height:54px;flex:1;display:flex;align-items:center;justify-content:center;gap:10px;font-size:1rem}
+#reef-winch button[data-pull]:active{background:#ffe5b4}
+#reef-winch [data-pull] span{width:26px;height:26px;flex-shrink:0;border:2px solid;border-radius:50%;background:radial-gradient(currentColor 3px,transparent 4px),repeating-conic-gradient(currentColor 0deg 12deg,transparent 12deg 60deg)}
+#reef-winch p{font:14px/1.4 system-ui;color:#c0dadd;margin:12px 0 0;min-height:2.8em}
+@media(max-width:360px){.winch-desk{padding:14px}.winch-tools{gap:8px}#reef-winch button{padding:0 10px}}
+@media(max-height:540px){#reef-winch[open]{align-items:flex-end;justify-content:center;gap:8px}.winch-top,.winch-desk{width:min(46vw,360px);padding:10px 12px}#reef-winch p{min-height:0;margin-top:8px;font-size:13px}#reef-winch h2{font-size:20px}#reef-winch button{padding:0 10px}.winch-top small{font-size:9px}.winch-line{margin:9px 0 11px}}
+@media(prefers-reduced-motion:reduce){#reef-winch [data-pull] span{transform:none!important}}
+
+#reef-winch.iris .winch-desk{padding:15px 18px}
+.iris .winch-read{font-size:15px}
+.iris-time{height:4px;background:#051f26;border-radius:3px;overflow:hidden;margin:11px 0}
+.iris-time i{display:block;height:100%;background:#77e4c1;transform-origin:left}
+.iris-row{display:flex;align-items:center;gap:11px;margin-bottom:10px}
+.iris-row label{display:grid;row-gap:4px;flex:1;min-width:0;color:#f0d4a0;font-size:11px;text-transform:uppercase;letter-spacing:.12em;font-weight:650;text-align:center}
+#reef-winch.iris input{display:block;touch-action:none;width:100%;height:32px;min-width:0;margin:0;padding:0;accent-color:#f6ca79;border:0;background:transparent}
+#reef-winch.iris .iris-row button{font:26px/1 system-ui;padding:0;width:46px;flex-shrink:0}
+#reef-winch.iris .winch-tools span{font-size:14px;line-height:1.35;color:#d8e7da}
+#reef-winch.iris [data-lock]{background:#ffd789;color:#14303a;min-width:108px}
+#reef-winch.iris [hidden]{display:none}
+.iris.seated .iris-row{display:none}
+@media(max-height:720px){
+ #reef-winch.iris .winch-desk{padding:10px 12px}
+ .iris-row{gap:6px;margin-bottom:6px}
+ #reef-winch.iris .winch-tools span{font-size:13px}
+ #reef-winch.iris .winch-top{padding:6px 10px}
+ #reef-winch.iris .winch-top h2{font-size:21px}
+}
+@media(max-height:540px){
+ #reef-winch.iris .winch-top,#reef-winch.iris .winch-desk{width:min(48vw,425px)}
+ .iris .winch-read{font-size:14px}
+ .iris-time{margin:6px 0}
+}
+@media(max-height:360px){
+ #reef-winch.iris .winch-top small{display:none}
+ #reef-winch.iris .winch-top h2{font-size:17px}
+ #reef-winch.iris .winch-tools span{font-size:12px}
+}
+
+#reef-winch.iris:not(.seated){cursor:grab}
+#reef-winch.iris:not(.seated):active{cursor:grabbing}
+.iris .winch-desk,.iris .winch-top{cursor:default}
+.iris input{cursor:ew-resize}
+#reef-winch.iris input:focus-visible{outline:2px solid #ffe2a6;outline-offset:-2px;border-radius:10px}
+
+#reef-winch.keeper .winch-desk{padding:17px 20px;max-height:42dvh;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain}
+#reef-winch.keeper .winch-top,#reef-winch.keeper .winch-desk{width:min(100%,530px)}
+.keeper .winch-top small{color:#ffda91;font:700 11px/1.3 system-ui;text-transform:uppercase;letter-spacing:.17em}
+#reef-winch.keeper p{font:normal clamp(17px,2.25vh,22px)/1.38 Georgia,serif;margin:0 0 16px;color:#fff6df;min-height:0}
+.wing-actions,.wing-sequence{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#reef-winch.keeper .wing-actions button{padding:0 12px;font-size:15px;flex:auto}
+#reef-winch.keeper [data-stop],#reef-winch.keeper [data-next],#reef-winch.keeper [data-short],#reef-winch.keeper [data-long]{background:#ffda91;color:#17363a}
+#reef-winch.keeper [hidden]{display:none}
+.wing-sequence{margin:0 0 15px}
+.wing-sequence i{border:2px solid #dec18e;width:16px;height:16px;border-radius:20px}
+.wing-sequence .L{width:47px}
+.wing-sequence [data-light=now]{background:#fff4ab;box-shadow:0 0 12px #fff79a}
+.wing-sequence [data-light=lit]{background:#64e9c2;border-color:#9cfdd9}
+@media(max-height:540px),(min-width:980px){
+ #reef-winch.keeper[open]{align-items:flex-end;justify-content:center;gap:12px}
+ #reef-winch.keeper .winch-top,#reef-winch.keeper .winch-desk{width:min(47vw,520px)}
+ #reef-winch.keeper .winch-desk{max-height:calc(100dvh - 140px)}
+}
+@media(max-height:640px),(max-width:360px){
+ #reef-winch.keeper .winch-top,#reef-winch.keeper .winch-desk{padding:9px 12px}
+ #reef-winch.keeper p{font-size:16px;margin:0 0 10px}
+ #reef-winch.keeper .wing-actions button{padding:0 9px;font-size:14px}
+ .wing-actions{gap:7px}
+}
+
+.wing-sequence [data-light=waiting]{opacity:.38;width:16px}
+#reef-winch.keeper .wing-actions [data-lamp]{flex:1 0 100%;position:relative;overflow:hidden;border-color:#f8d184;color:#fff4ce;background:#59442c;-webkit-touch-callout:none}
+#reef-winch.keeper [data-lamp] span{position:relative;pointer-events:none}
+#reef-winch.keeper [data-lamp]:before{content:"";position:absolute;inset:0;background:#a25b18;transform:scaleX(0);transform-origin:left;pointer-events:none}
+#reef-winch.keeper [data-hold]:before{transform:scaleX(1);transition:transform 450ms linear}
+#reef-winch.keeper [data-hold=long]:before{background:#ffdb80}
+#reef-winch.keeper [data-hold=long] span{color:#0e3034}
+#reef-winch.keeper .wing-actions [data-moth]:has(~[data-lamp]:not([hidden])){order:2}
+#reef-winch.keeper .wing-actions [data-stop]{order:3}
+@media(max-height:700px),(max-width:360px){
+ #reef-winch.keeper .winch-desk{max-height:48dvh}
+ #reef-winch.keeper .wing-actions button{padding:0 8px;font-size:14px}
+}
+@media(max-height:540px){#reef-winch.keeper .winch-desk{max-height:calc(100dvh - 114px)}}
+@media(prefers-reduced-motion:reduce){#reef-winch.keeper [data-hold]:before{transition:none}}
+
+#reef-winch.keeper .wing-actions:has([data-lamp]:not([hidden])){display:grid;grid-template-columns:1fr 1fr}
+#reef-winch.keeper .wing-actions [data-lamp]{grid-column:1/-1}
+@media(max-height:700px) and (min-width:361px), (min-width:430px){
+ #reef-winch.keeper .wing-actions:has([data-lamp]:not([hidden])){grid-template-columns:repeat(4,1fr)}
+ #reef-winch.keeper .wing-actions [data-lamp]{grid-column:span 2}
+ #reef-winch.keeper .wing-actions [data-stop],#reef-winch.keeper .wing-actions [data-moth]{grid-column:span 2}
+}
+@media(max-height:420px){
+ #reef-winch.keeper[open]{gap:6px;padding-block:6px}
+ #reef-winch.keeper .winch-top,#reef-winch.keeper .winch-desk{padding:6px 10px;width:min(50vw,520px)}
+ #reef-winch.keeper .winch-desk{max-height:calc(100dvh - 84px)}
+ #reef-winch.keeper p{font-size:15px;margin-bottom:6px}
+ #reef-winch.keeper .wing-sequence{margin-bottom:6px}
+ #reef-winch.keeper .wing-actions button{font-size:14px;padding:0 5px}
+ #reef-winch.keeper .wing-actions [data-lamp]{font-size:13px}
+}
+
+#reef-winch button{background:#00172380;border-radius:24px;border:1px solid #ffe4a960}
+#reef-winch button:is([data-close],[data-exit]){padding:0;width:46px;border-radius:50%;color:#ffe4af}
+#reef-winch .winch-desk button:is([data-lock],[data-pull],[data-short],[data-long],[data-next]){
+ background:linear-gradient(165deg,#ffe7ad,#efbf73);border:0;color:#092333;clip-path:polygon(0 50%,12px 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,12px 100%);border-radius:0;text-shadow:none
+}
+@media(max-height:540px),(min-width:980px){
+ #reef-winch.keeper::backdrop{background:linear-gradient(90deg,transparent 30%,#011625ce 56%,#011625ed)}
+}
+@media(max-height:540px){
+ #reef-winch::backdrop{background:linear-gradient(90deg,transparent 30%,#011625ce 56%,#011625ed)}
+}
+
+#reef-winch.sap[open]{align-items:center;justify-content:space-between}
+#reef-winch.sap .winch-top{width:min(100%,440px)}
+#reef-winch.sap::backdrop{background:linear-gradient(#122125e6,transparent 23%,transparent 74%,#0d211ef5)}
+#reef-winch.sap .sap-root{text-align:center;text-shadow:0 1px 4px #072725}
+#reef-winch.sap p{color:#fffbea;margin:0 0 12px;font-size:16px}
+#reef-winch.sap [data-seed]{border-radius:30px;background:#ffe4a1;color:#182e26;padding:0 23px}
+@media(max-height:540px){#reef-winch.sap[open]{flex-direction:row;align-items:flex-start}#reef-winch.sap .winch-top,#reef-winch.sap .sap-root{width:27vw}#reef-winch.sap .sap-root{align-self:flex-end}}
+
+#reef-winch.wind-letter[open]{justify-content:flex-end}
+#reef-winch.wind-letter::backdrop{background:linear-gradient(#29140838,transparent 20% 77%,#28130872)}
+#reef-winch.wind-letter p{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+#reef-winch.wind-letter button{background:#183536ed;color:#fff4d7;border-color:#ffe5aaad}

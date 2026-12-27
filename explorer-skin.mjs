@@ -124,7 +124,7 @@ export function installPartySkin(actor,wardrobe){
   return sample;
  }
  const head=attach(rig.head,'head'),panels=attach(rig.chest,'coat');
- attach(rig.chest,'pack');
+ const bag=attach(rig.chest,'pack');
  attach(actor.rollPivot||root,'waist',actor.rollPivot?-.9:0);
  for(const limb of rig.sides){
   attach(limb.arm,'shoulder');attach(limb.arm,'sleeve').seam=limb.elbow;
@@ -147,7 +147,7 @@ export function installPartySkin(actor,wardrobe){
  fitPanels(position,skinIndex.array,skinWeight.array,first,panels.geometry.attributes.position.count,
   bones.indexOf(rig.chest),bones.indexOf(left),bones.indexOf(right));
  low.visible=false;
- actor.partySuit={low,near};
+ actor.partySuit={low,near,bag:[head.geometry.index.count+panels.geometry.index.count,bag.geometry.index.count]};
 }
 
 // Alternate triangle lists share all vertex data. Never change an index on
@@ -182,7 +182,7 @@ export function installCompanionDetail(actor,parts){
  if(!parts||!suit||suit.medium)return;
  const medium=[];
  for(const part of suit.near){
-  const spec=parts.get(part.name),original=part.geometry;
+  const spec=parts.get(part.name),original=part.worn||part.geometry;
   if(!spec||original.attributes.position.count!==spec.vertices)continue;
   let detail=variants.get(original);
   if(!detail){

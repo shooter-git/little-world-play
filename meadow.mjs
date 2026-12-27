@@ -1,6 +1,25 @@
 import * as T from './vendor/three.module.min.js';
 import {MEADOW} from './meadow-art.mjs';
-import {BIOMES} from './world-data.mjs';
+import {BIOMES,offsetNormal} from './world-data.mjs';
+
+// One terrain frame for Jun’s wicket, the clipped verges and the hinge.
+export function wicketFrame(ground,jun){
+ return ground.matrix(offsetNormal(jun.normal,-2,-6.2),Math.PI-.33,1,null,false,0);
+}
+export function orchardVerge(world,ground){
+ const jun=world.npcs?.find(p=>p.id==='clover-npc');
+ if(!jun||!ground?.matrix)return null;
+ const frame=wicketFrame(ground,jun).invert(),v=new T.Vector3();
+ return matrix=>{
+  v.setFromMatrixPosition(matrix).applyMatrix4(frame);
+  if(Math.abs(v.y)>3||Math.abs(v.x)>5.3||Math.abs(v.z)>4.8)return;
+  const wall=Math.max(Math.abs(v.x)-4.6,Math.abs(v.z)-.43);
+  const sweep=Math.max(Math.abs(v.x+.58)-1.4,Math.abs(v.z+1.66)-1.78);
+  const path=Math.max(Math.abs(v.x)-.85,Math.abs(v.z)-3.9);
+  const h=.09+.91*T.MathUtils.smoothstep(Math.min(wall,sweep,path),0,.8);
+  for(let i=4;i<7;i++)matrix.elements[i]*=h;
+ };
+}
 
 export async function loadMeadow(loader){
  const base='./assets/stream/';

@@ -10,6 +10,7 @@ function paint(source,name,material){
  const mesh=source.getObjectByName(name);
  if(!mesh?.geometry?.attributes.color)throw Error('Missing painted part '+name);
  const image=mesh.clone();
+ if(name==='shoal'||name==='shoal-tail')image.current=source.getObjectByName(name+'-shoalview')?.geometry;
  if(name.startsWith("deep-"))image.drift=source.getObjectByName(name+"-drift")?.geometry;
  image.material=material;
  image.receiveShadow=image.castShadow=true;
@@ -39,6 +40,8 @@ export function dressWildlife(kit,source){
    if(ear)add(ear,'-ear-'+s);
    for(const back of [false,true]){
     const leg=root.getObjectByName(kind+'-leg-'+(back?'back-':'')+side);
+    // The narrow forepaws tuck under the bib, inside the broad haunches.
+    if(kind==='rabbit'&&!back&&leg)leg.position.x=s*.096;
     if(leg)add(leg,kind==='turtle'||kind==='penguin'?'-leg-'+s:back?'-hind':'-fore');
     if(kind==='deer'){
      const type=back?'-hind':'-fore';
@@ -56,8 +59,10 @@ export function dressWildlife(kit,source){
  strip(fish);
  const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.4});
  material.name='fish-lacquer';
- fish.add(paint(source,'shoal',material));
- fish.getObjectByName('reef-fish-tail').add(paint(source,'shoal-tail',material));
+ const lacquer=material.clone();
+ lacquer.name='lagoon-fins';lacquer.side=T.DoubleSide;
+ fish.add(paint(source,'shoal',lacquer));
+ fish.getObjectByName('reef-fish-tail').add(paint(source,'shoal-tail',lacquer));
  const ray=kit.getObjectByName('reef-ray');
  ray.clear();ray.add(paint(source,'grotto-ray',material));
  for(const sign of [-1,1]){
@@ -69,7 +74,11 @@ export function dressWildlife(kit,source){
  const moonlight=material.clone();
  moonlight.emissive.set('#664893');moonlight.emissiveIntensity=.42;
  bell.add(paint(source,'grotto-jelly',moonlight));
- for(const key of ['shelf-grass','shelf-coral'])kit.add(source.getObjectByName(key));
+ for(const key of ['shelf-grass','shelf-coral']){
+  const part=source.getObjectByName(key);
+  part.current=source.getObjectByName(key+'-shoalview')?.geometry;
+  kit.add(part);
+ }
 }
 
 export function dressShoal(scene,deep){

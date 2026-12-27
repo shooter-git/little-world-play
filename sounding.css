@@ -1,0 +1,127 @@
+/* The old service yard. The controls stay still as receipts arrive. */
+#panel[data-panel]:has(.bell){width:min(870px,calc(100vw - 24px));height:auto;max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px)}
+#panel[data-panel]:has(.bell) .panel-shell{max-height:inherit}
+#panel[data-panel]:has(.bell) .panel-shell>header{padding:10px 16px}
+#panel[data-panel]:has(.bell) .folio-emblem{width:50px}
+#panel[data-panel]:has(.bell) #panel-content{padding:12px clamp(10px,3vw,20px) 16px}
+#panel-content .departure-panel:has(.bell){gap:12px;grid-template-columns:minmax(0,1fr)}
+.bell{display:grid;gap:10px;grid-template-columns:minmax(0,1fr);color:#ffefd2}
+.bell-look,.bell-controls{min-width:0}
+.bell canvas{display:block;width:100%;border-radius:13px 13px 0 0;touch-action:none;cursor:grab;background:#245359;aspect-ratio:2}
+.bell canvas:active{cursor:grabbing}
+.bell-level,.bell-cap,.bell-start,.bell-pads{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.bell-level{background:#061f29;padding:6px 12px 8px;border-radius:0 0 11px 11px;font-size:13px;color:#c4e6dd}
+.bell-level b{color:#ffe1a0;font-variant-numeric:tabular-nums;display:inline-block;min-width:40px;text-align:right}
+.bell-message{display:grid;align-content:start;line-height:1.32;font-size:14px;min-height:5.65em;padding-top:8px;color:#dae8da}
+.bell-message strong{font:400 21px/1.22 var(--display);color:#ffda94;margin-bottom:3px}
+.bell-controls{display:grid;gap:8px;align-content:center}
+#panel #panel-content .bell button{margin:0;min-width:0;min-height:44px;padding:6px;font-size:14px;line-height:1.1;flex:1}
+#panel #panel-content .bell .bell-start .primary{flex:2}
+#panel #panel-content .bell .bell-start button:disabled{opacity:.68;cursor:default}
+.bell-cap{font-size:14px;padding-inline:3px;color:#ffefd5}
+.bell-cap span{color:#ffb782}
+.bell-cap [data-fit=true]{color:#96e8cc}
+.notches{display:flex;background:linear-gradient(#071d22,#071d22) center/80% 6px no-repeat,linear-gradient(#092228,#815c37 70%,#fad07c) center/81% 10px no-repeat;touch-action:pan-y;user-select:none}
+#panel #panel-content .bell .notches button{background:none;border:none;box-shadow:none;display:grid;place-items:center;padding:0;touch-action:pan-y;border-radius:6px}
+.notches i{display:block;width:15px;height:15px;border-radius:50%;background:#122f32;border:2px solid #c49655;box-shadow:0 2px 2px #031a21}
+.notches [aria-pressed=true] i,.notches button[data-pull] i{width:31px;height:31px;background:radial-gradient(circle,#fdf2bc 12%,#ffcf64 14% 39%,#a45d25 41% 47%,#ffdc84 49% 61%,#9d571c 64%);border-color:#fee693;box-shadow:0 3px 0 #6a411f,0 5px 6px #041b22}
+.notches button:active i{transform:scale(.92)}
+.notches:has([data-pull]) button:not([data-pull]) i{opacity:.5}
+@media(min-width:645px){
+ .bell{grid-template-columns:1.25fr 1fr;gap:22px;align-items:center}
+ .bell-message strong{font-size:25px}
+ .bell-message{font-size:16px}
+}
+@media(max-height:740px) and (max-width:644px){
+ #panel[data-panel]:has(.bell) .folio-emblem{display:none}
+ .bell canvas{max-height:22dvh;width:auto;max-width:100%;margin:auto}
+ .bell-controls{gap:4px}
+ .bell-message{font-size:13px;min-height:5.9em}
+}
+@media(max-height:480px) and (min-width:645px){
+ .bell-look{position:sticky;top:0;align-self:start}
+ .bell-controls{gap:4px}
+ .bell canvas{width:auto;max-width:100%;max-height:36dvh;margin:auto}
+ .bell-message{font-size:13px;min-height:5.9em}
+}
+
+@media(max-height:650px) and (max-width:644px){
+ .bell-controls{gap:2px}
+ .bell-look{display:grid;grid-template-columns:46% 1fr;gap:4px 9px;align-items:center}
+ .bell-look canvas{width:100%;margin:0;max-height:none;border-radius:9px}
+ .bell-message{grid-column:2;grid-row:1;min-height:8.55em;padding:0;align-content:center;font-size:12px}
+ .bell-message strong{font-size:16px}
+ .bell-level{grid-column:1/-1;grid-row:2;padding:3px 8px;border-radius:6px}
+ .bell-cap{line-height:1.15}
+ #panel #panel-content .bell-start .primary{font-size:13px}
+}
+@media(max-height:480px) and (min-width:645px){
+ #panel[data-panel]:has(.bell) .panel-shell>header{padding-block:4px}
+ .bell-controls{gap:1px}
+ .bell-cap{line-height:1.05}
+ .bell-message strong{font-size:19px}
+ .bell-message{min-height:5.5em}
+ #panel[data-panel]:has(.bell) #panel-content{padding-block:6px}
+}
+
+#panel #panel-content button.yard-strip{position:relative;display:block;overflow:hidden;width:100%;padding:0;touch-action:pan-y;border-radius:16px;isolation:isolate}
+.yard-strip img{display:block;width:100%;height:auto;pointer-events:none}
+.yard-strip span{position:absolute;left:14%;right:14%;top:37%;height:11%;border-bottom:1px solid #82482577}
+.yard-strip span+span{top:52%;animation:feed .55s ease-out}
+.yard-strip i{position:absolute;top:0;height:100%;width:2.1%;border-radius:50%;background:#6f3622;transform:skew(-8deg)}
+.yard-strip span+span i{background:#175657}
+.yard-strip:after{content:'';position:absolute;inset:0;background:radial-gradient(circle at var(--beam,86%) 49%,#fff9c3b0,transparent 28%);mix-blend-mode:screen;pointer-events:none}
+@keyframes feed{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+@media(prefers-reduced-motion:reduce){.yard-strip span+span{animation:none}}
+
+#panel #panel-content button.yard-strip{touch-action:none;user-select:none}
+.yard-strip img{-webkit-user-drag:none}
+.bell-drawing{display:flex;align-items:center;gap:16px;font:18px/1.35 var(--display);color:#f7d698}
+.bell-drawing img{width:39%;max-width:165px;border-radius:6px;transform:rotate(-2deg);box-shadow:0 3px 7px #001e24}
+.bell-drawing p{margin:0}
+
+/* The forming press and the cradle use the expedition's existing captured pointers. */
+#hud[data-shop]>:not(#copperbend,#copper-lever,.touch-controls,#waiting,#toast),#hud[data-shop] :is(#glide-touch,#run-touch,.touch-actions button>*){display:none!important}
+#hud[data-shop] .touch-controls{display:flex;position:absolute;left:max(20px,env(safe-area-inset-left));right:max(20px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));justify-content:space-between;align-items:end;pointer-events:none}
+#hud[data-shop] .touch-actions{display:flex;flex-direction:column;gap:12px}
+#hud[data-shop] .touch-actions button{width:96px;height:54px;border-radius:22px;pointer-events:auto;padding:0}
+#hud[data-shop] #action-touch:after{content:"Seat · E";font-weight:700}
+#hud[data-shop] #jump-touch:after{content:"Press";font-weight:700}
+#hud[data-shop=roll] .touch-actions{display:none}
+#hud:has(#copperbend[data-fit=true]) #action-touch,#hud[data-shop] #jump-touch:is([data-held=true],[data-key-held=true]){background:#ffda86;color:#112a31}
+#copperbend:not([hidden]){position:absolute;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(450px,94%);display:flex;align-items:start;gap:7px;color:#ffedca;font-size:14px}
+#copperbend>div,#copperbend button{background:linear-gradient(155deg,#183e41fa,#092630f7);border:1px solid #ebc58088;border-radius:16px;padding:12px;box-shadow:0 4px 12px #0e181830}
+#copperbend>div{display:grid;grid-template-columns:1fr auto;flex:1;gap:5px}
+#copperbend strong{font-size:15px}
+#copperbend b{color:#ffcf75;font-variant-numeric:tabular-nums}
+#copperbend button{pointer-events:auto;min-height:46px;color:inherit}
+#copperbend span,#copperbend meter{grid-column:1/-1;width:100%}
+#copperbend span{color:#dceae6;line-height:1.25}
+#copperbend meter{height:12px}
+#copperbend[data-fit=true] b{color:#98f6cc}
+#hud[data-shop] #joystick{pointer-events:auto}
+#hud[data-shop] #joystick:before{position:absolute;left:50%;bottom:103%;transform:translateX(-50%);content:"Ease back";white-space:nowrap;font-size:13px;color:white;text-shadow:0 1px 4px #102727}
+#hud[data-shop=roll] #joystick:before{content:"Roll · steer"}
+.truss{background:radial-gradient(ellipse at 60% 60%,#52847b,#11313b);overflow:hidden;border-radius:12px 12px 0 0}
+.truss img,.cart-plate{width:100%;max-height:min(25dvh,230px);object-fit:contain;display:block}
+.truss img{transform-origin:50% 0;transition:transform .18s ease-out}
+.copper-desk .notches button{flex:1;min-height:44px}
+@media(prefers-reduced-motion:reduce){.truss img{transition:none;transform:none!important}}
+@media(max-height:500px){
+ #copperbend:not([hidden]){top:5px;font-size:12px;width:365px}
+ #copperbend>div{padding:6px 12px;gap:1px}
+ #hud[data-shop] #joystick:before{display:none}
+}
+
+@media(pointer:fine){
+ #hud[data-shop] #joystick{display:none}
+ #hud[data-shop] .touch-controls{justify-content:center}
+ #hud[data-shop] .touch-actions{flex-direction:row}
+ #hud[data-shop] #jump-touch{width:155px;order:-1}
+ #hud[data-shop] #jump-touch:after{content:"Press · Space"}
+ #hud[data-shop=roll] .touch-controls:after{content:"W / S   Roll & reverse      ·      A / D   Steer";padding:11px 18px;background:#072328eb;color:#ffeac7;border-radius:16px}
+}
+
+#hud[data-shop=form] #copper-lever{position:absolute;left:8%;right:8%;top:24%;bottom:29%;pointer-events:auto;touch-action:none;cursor:grab}
+#hud[data-shop=form] #copper-lever:active{cursor:grabbing}
+#hud[data-shop] :is(#copperbend,.touch-controls){z-index:2}

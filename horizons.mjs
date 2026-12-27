@@ -1,4 +1,5 @@
-import {meadowContacts,brushContact} from './meadow.mjs';
+import {bedBatch,waterColumn} from './vault-garden.mjs';
+import {orchardVerge,meadowContacts,brushContact} from './meadow.mjs';
 import {gateMaterial,selectGate} from './fairweek.mjs';
 import * as T from './vendor/three.module.min.js';
 import {BIOMES,offsetNormal,biomeAt,tangentBasis,WORLD_RADIUS} from './world-data.mjs';
@@ -48,7 +49,7 @@ function cards(rect,angles,ratio=1){
 }
 const shapes={
  oak:[.011,.611,.484,.99],maple:[.524,.59,.987,.99],
- spruce:[.018,.016,.467,.588],fan:[.528,.017,.985,.567],
+ spruce:[.018,.016,.467,.588],
  // Emergency cutouts use the same top-left image origin as the sculpt UVs.
  flowers:[.52,.439,.969,.008],lupine:[.072,.998,.426,.444],
  poppy:[.022,.442,.48,.003],bracken:[.508,.998,.982,.442]
@@ -311,10 +312,10 @@ export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,
  const floraMat=atlasMaterial(flowers,clock,day,contacts,false,sight,true);
  const lookup=new Map();
  for(const [key,rect] of Object.entries(shapes)){
-  const tree=['oak','maple','spruce'].includes(key),fan=key==='fan';
-  if(sculpted&&!tree&&!fan)continue;
+  const tree=['oak','maple','spruce'].includes(key);
+  if(sculpted&&!tree)continue;
   const g=cards(rect,tree?[0,1.05,2.1]:[0,1.57],tree?key==='spruce'?.84:1.29:1);
-  lookup.set(key,{geometry:g,material:tree||fan?canopyMat:floraMat});
+  lookup.set(key,{geometry:g,material:tree?canopyMat:floraMat});
  }
  const hollow=new Map();
  if(sculpted){
@@ -332,11 +333,13 @@ export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,
    summer.set(key,{material:blossoms,geometry:meadow.kit.getObjectByName('meadow-'+part+'-bank').geometry,fine:meadow.kit.getObjectByName('meadow-'+part).geometry});
   }
  }
- const zones=[],roots=[],blooms=[];
+ const zones=[],roots=[],blooms=[],white=new T.Color();
+ let column;
  const entrance=gateMaterial(loom,clock,day,hero);
+ const vergeHeight=orchardVerge(world,ground);
  const distantGate=kit.getObjectByName('festoon-far');
  const simpler={
-  agave:'agaveSoft',ice:'iceSoft',sandspire:'sandspireSoft',cinder:'cinderSoft',garden:'gardenSoft'
+  agave:'agaveSoft',ice:'iceSoft',sandspire:'sandspireSoft',cinder:'cinderSoft'
  };
  function build(label,anchor,radius,fill){
   const zone=layer(scene,label,anchor,radius),rows=new Map();
@@ -347,8 +350,15 @@ export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,
    // Clip only the decorative growth at the repaired strap. Its footprint
    // stays fixed, as do the sequence and draws of neighbouring plants.
    if(lampRest&&vec(n).distanceToSquared(lampRest)<(2.5/WORLD_RADIUS)**2)ratio=Math.min(ratio,.24);
+   if(zone.underwater){
+    if(key==='agave')key='trumpet';
+    if(key==='fan')key='seaFan';
+    // Retain per-colony variation while preserving the cool painted edges.
+    if(tint)tint.lerp(white,.77);
+   }
    const m=ground.matrix(n,yaw,size,null,align,embed);
    m.scale(new T.Vector3(1,ratio,1));
+   if(label==='clover banks')vergeHeight?.(m);
    add(rows,key,m,tint);
    if(key==='flowers'||key==='lupine'||key==='poppy')blooms.push(new T.Vector3().setFromMatrixPosition(m));
    // Bake the footprint only. Canopy cards are attached higher up in the tree.
@@ -358,9 +368,14 @@ export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,
   fill(plant,rows);
   const sprig=key=>(label==='fernwood banks'&&summer.get(key))||hollow.get(key);
   zone.meshes=batches(zone.root,rows,key=>sprig(key)||lookup.get(key)||kit.getObjectByName(key));
+  if(zone.underwater)column=waterColumn(zone.root,ground,rows.get('trumpet'),clock);
   for(const mesh of zone.meshes){
    const key=mesh.name.slice(8);
    mesh.userData.form=key;
+   if(zone.underwater&&key!=='vault'){
+    mesh.userData.select=bedBatch(zone.root,mesh,kit.getObjectByName(key+'Soft').geometry,clock,hero,rows.get('garden'));
+    continue;
+   }
    if(key==='festoon'&&distantGate){
     const matrix=new T.Matrix4();mesh.getMatrixAt(0,matrix);
     mesh.userData.gate={near:mesh.geometry,far:distantGate.geometry,at:new T.Vector3().setFromMatrixPosition(matrix)};
@@ -570,17 +585,18 @@ export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,
   for(const z of zones){
    const distance=z.anchor.distanceTo(position);
    z.root.visible=map<.3&&distance<z.radius&&(z.underwater?under:!under);
+   if(z.underwater)column(position,time,z.root.visible&&!reduced,quality);
    if(!z.root.visible)continue;
    for(const mesh of z.meshes){
     const n=mesh.instanceMatrix.count,{form,coarse,fine}=mesh.userData;
     const low=quality==='performance',medium=quality==='balanced';
+    if(mesh.userData.select){mesh.userData.select(position,quality,partySize);continue;}
     if(mesh.userData.gate){selectGate(mesh,position,quality);continue;}
     if((form==='bracken'||form==='lupine'||form==='oak'||form==='poppy'||form==='flowers')&&z[form]){z[form].select(position,quality,partySize);continue;}
     if(form==='agave'){z.aloe.select(position,quality);continue;}
-    if(coarse)mesh.geometry=low||medium&&(form==='garden'||n>32||distance>(mesh.geometry===coarse?49:57))?coarse:fine;
+    if(coarse)mesh.geometry=low||medium&&(n>32||distance>(mesh.geometry===coarse?49:57))?coarse:fine;
     mesh.visible=true;
     let density=n<30?1:low?.49:medium?.84:1;
-    if(low&&form==='seaLace')density=.24;
 
     if(low&&form==='vault')density=.36;
     mesh.count=Math.ceil(n*density);

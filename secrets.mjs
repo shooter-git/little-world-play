@@ -1,25 +1,26 @@
 import {CHAPTER_ONE_STORY,chapterOneComplete} from './chapter-one.mjs';
-import {campsiteAction} from './campsite.mjs';
+import {WIND_LANDING} from './sailboard.mjs';
+import {campsiteAction,updateCampRest} from './campsite.mjs';
 import {BIOMES,WORLD_RADIUS,positionAt,sampleSurface,tangentBasis,offsetNormal,normalize,dot} from './world-data.mjs';
 import {sampleSunlight} from './environment.mjs';
 export const TOOLS=[
  {id:'journal',name:'Living field journal',region:'fernwood',stage:1,description:'Identify the planet’s inhabitants and follow the places and people you discover.',verb:'Read'},
  {id:'lantern',name:'Tide lantern',region:'shell',stage:4,description:'A steady light for caves and submerged inscriptions.',verb:'Light / extinguish'},
- {id:'charm',name:'Breathing charm',region:'tideglass',stage:4,description:'Breathe freely underwater. Hold the wing button to descend; hold Jump to rise.',verb:'Dive'},
+ {id:'charm',name:'Reef Siphon',region:'tideglass',stage:4,description:'Draw dissolved oxygen from moving water. Hold the wing button to descend; hold Jump to rise.',verb:'Dive'},
  {id:'telescope',name:'Folding telescope',region:'sunstone',stage:4,description:'Find three star patterns in the real night sky and chart the unknown.',verb:'Look through'},
  {id:'cell',name:'Resonance cell',region:'ember',stage:4,description:'Powers the forgotten signal stations. Keep it for later machinery.',verb:'Find resonator'},
- {id:'atlas',name:'Star atlas',region:'northlight',stage:4,description:'Connect the explorer’s seven echoes with your constellation records.',verb:'Read atlas'},
+ {id:'atlas',name:'Star atlas',region:'northlight',stage:4,description:'Connect the seven records of Rowan with your constellation records.',verb:'Read atlas'},
  {id:'camp',name:'Foldaway campsite',region:'clover',stage:4,description:'Pitch a tent on open, gentle ground. Display keepsakes recovered on your travels.',verb:'Pitch / pack camp'}
 ];
 export const STORY=CHAPTER_ONE_STORY;
 export const SECRET_TEXT={
- fernwood:'Rowan’s first echo: “The falls conceal a door. The light remembers my hand.”',
- clover:'Rowan’s second echo: “From the cliff I saw a shadow cross the stars. It moved against the wind.”',
- shell:'Rowan’s third echo: “The tide marks repeat every night. Something below is keeping time.”',
- tideglass:'Rowan’s fourth echo: “The reef is not calling for help. It is answering.”',
- sunstone:'Rowan’s fifth echo: “Lantern, Wing, Gate. Three shapes. One destination.”',
- ember:'Rowan’s sixth echo: “The cell carries no stored voice. The message is arriving now.”',
- northlight:'Rowan’s last echo: “If you are reading this, keep the lantern lit. I can see another dawn.”'
+ "fernwood":"Record 01 · Carved slate · brass stud · “The falls hide a working sluice, not a ruin. Someone built this door to stay dry—and the old lamp-hook inside was still warm.”",
+ "clover":"Record 02 · Under the sight hood · “09:05 from the high shelf. Watched a dark pinprick cross the morning stars—slow, steady, moving straight against the high wind. Not a bird. Not cloud.”",
+ "shell":"Record 03 · Relay tag · “The tide marks reset every night. Something beneath this coast doesn’t. It’s keeping strict time.”",
+ "tideglass":"Record 04 · Rim of the contact plate · “The reef isn’t echoing the harbour bell, and it isn’t calling for help. It’s answering—one beat off.”",
+ "sunstone":"Record 05 · Slip under the nineteenth plate · “Lantern, Wing, Gate. Not constellations—sighting gates. Three angles, one moving body.”",
+ "ember":"Record 06 · Carbon paper · “Tested an altered interval. It adjusted in real time. The cell isn’t playing back a stored voice—the message is arriving now.”",
+ "northlight":"Record 07 · Wax folio · “19 Rainmoot, midnight. If you’re reading this, you followed every mark I left—and you know it isn’t a ghost in the wires. Keep Mira’s lantern lit. From up here, I can see another dawn.”"
 };
 export const KEEPSAKES=['Moss lantern','Wind pennant','Star mobile','Shell chime','Reef terrarium','Warmstone brazier','Aurora crystal'];
 export const ownsTool=(sim,id)=>{const t=TOOLS.find(t=>t.id===id);return !!t&&(sim.quests[t.region]||0)>=t.stage;};
@@ -34,8 +35,8 @@ export function lanternProfile(daylight=1,depth=0){
 }
 export function expeditionAction(sim,p,target){const state=sim.secrets??=newSecrets();
  if(target.startsWith('tool:')){const id=target.slice(5);if(!ownsTool(sim,id))return {ok:false,message:'That tool has not been earned yet.'};if(id==='lantern'){p.lanternOn=!p.lanternOn;return {ok:true,changed:true,kind:'tool',entityId:id,message:p.lanternOn?'Tide lantern lit. Its light reveals hidden inscriptions.':'Tide lantern extinguished.',cue:'lantern'};}
- if(id==='charm'){if(p.diving&&!p.surfacing){p.surfacing=true;return {ok:true,changed:true,kind:'tool',entityId:id,message:'Rising gently to the surface. Your charm keeps you breathing.'};}p.surfacing=false;if(sampleSurface(p.normal)>-2.2)return {ok:false,message:'Reach deeper water before diving.'};p.diving=true;p.grounded=false;p.velocity=p.normal.map(n=>n*-2);return {ok:true,changed:true,kind:'tool',entityId:id,message:'Breathing charm active. Hold the wing button to descend; hold Jump to rise.',cue:'dive'};}
- if(id==='camp'){if(p.camp){p.camp=null;return {ok:true,changed:true,kind:'tool',entityId:id,message:'Camp packed away.'};}if(!p.grounded||sampleSurface(p.normal)<.3)return {ok:false,message:'Pitch camp on dry ground.'};const centre=positionAt(p.normal);if(sim.world.pois.some(q=>v(q.position,centre)<9)||(sim.world.scenery||[]).some(q=>v(q.position,centre)<q.radius+4))return {ok:false,message:'Find an open clearing away from structures and rocks.'};if([[-4,0],[4,0],[0,4],[0,-4]].some(([x,y])=>Math.abs(sampleSurface(offsetNormal(p.normal,x,y))-sampleSurface(p.normal))>1))return {ok:false,message:'This slope is too steep for your tent.'};p.camp=[...p.normal];return {ok:true,changed:true,kind:'tool',entityId:id,message:'Your camp is ready. Recovered keepsakes are displayed beside it.',cue:'camp'};}
+ if(id==='charm'){if(p.diving&&!p.surfacing){p.surfacing=true;return {ok:true,changed:true,kind:'tool',entityId:id,message:'Rising gently to the surface. The Reef Siphon keeps you breathing.'};}p.surfacing=false;if(sampleSurface(p.normal)>-2.2)return {ok:false,message:'Reach deeper water before diving.'};p.diving=true;p.grounded=false;p.velocity=p.normal.map(n=>n*-2);return {ok:true,changed:true,kind:'tool',entityId:id,message:'Reef Siphon active. Hold the wing button to descend; hold Jump to rise.',cue:'dive'};}
+ if(id==='camp'){if(p.camp){p.camp=null;updateCampRest(sim);return {ok:true,changed:true,kind:'tool',entityId:id,message:'Camp packed away.'};}if(!p.grounded||sampleSurface(p.normal)<.3)return {ok:false,message:'Pitch camp on dry ground.'};const centre=positionAt(p.normal);if(sim.world.pois.some(q=>v(q.position,centre)<9)||(sim.world.scenery||[]).some(q=>v(q.position,centre)<q.radius+4))return {ok:false,message:'Find an open clearing away from structures and rocks.'};if([[-4,0],[4,0],[0,4],[0,-4]].some(([x,y])=>Math.abs(sampleSurface(offsetNormal(p.normal,x,y))-sampleSurface(p.normal))>1))return {ok:false,message:v(centre,positionAt(WIND_LANDING))<58?'The canvas won’t sit straight here. Look downhill for a ring of flat stones beside the wildflowers.':'This slope is too steep for your tent.'};p.camp=[...p.normal];return {ok:true,changed:true,kind:'tool',entityId:id,message:'Your camp is ready. Recovered keepsakes are displayed beside it.',cue:'camp'};}
  return {ok:true,changed:false,kind:'tool',entityId:id,message:`${TOOLS.find(t=>t.id===id).name} opened.`};}
  if(target.startsWith('camp:'))return campsiteAction(sim,p,target);
  return {ok:false,message:'Unknown backpack action.'};

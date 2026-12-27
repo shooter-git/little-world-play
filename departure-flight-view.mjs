@@ -1,3 +1,4 @@
+import {RIDGE,atHollow} from './departure.mjs';
 import {loadSaltwake,frameSaltwake} from './saltwake.mjs';
 import {loadGyre,coastWater} from './gyre.mjs';
 import {cabinFraming} from './cabin-framing.mjs';
@@ -25,6 +26,41 @@ import {animateExplorer,explorerRig} from './explorer-animation.mjs';
 import {installActorArt} from './actor-art.mjs';
 const V=a=>new T.Vector3().fromArray(a),Y=new T.Vector3(0,1,0);
 export function disposeTree(root){const g=new Set(),m=new Set(),t=new Set();root.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)g.add(o.geometry);if(o.isSkinnedMesh)o.skeleton.dispose();for(const a of Array.isArray(o.material)?o.material:o.material?[o.material]:[]){m.add(a);for(const v of Object.values(a))if(v?.isTexture)t.add(v);}});for(const x of t)x.dispose();for(const x of g)x.dispose();for(const x of m)x.dispose();}
+// Coordinates in Saltwake's Y-up frame. The original cup and passage collider stay fixed.
+function makeSignal(shore){
+ const bail=shore.getObjectByName('fern-bail'),housing=shore.getObjectByName('tide-case'),glass=shore.getObjectByName('tide-glass');
+ const glow=new T.Mesh(new T.SphereGeometry(.224,10,7),new T.MeshBasicMaterial({color:0xffe9a2,toneMapped:false}));
+ glow.name="ridge-reply";glow.position.set(-1.1,2.32,-46.21);shore.add(glow);
+ const halo=new T.Sprite(new T.SpriteMaterial({color:0xffc049,opacity:.55,blending:T.AdditiveBlending,depthWrite:false}));
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=64;
+ const ctx=canvas.getContext('2d'),wash=ctx.createRadialGradient(32,32,0,32,32,32);
+ wash.addColorStop(0,'#fff');wash.addColorStop(.3,'#ffffff77');wash.addColorStop(1,'#ffffff00');
+ ctx.fillStyle=wash;ctx.fillRect(0,0,64,64);halo.material.map=new T.CanvasTexture(canvas);
+ halo.scale.setScalar(3.32);glow.add(halo);
+ const cameraAt=new T.Vector3(),look=new T.Vector3(),inland=glow.position.clone();
+ let pickup=null,answer=null,flash=null,seen=false,first=false;
+ return function(o,simTime,walking,near,desired,target,steady){
+  if(o.signalAge!=null)answer=simTime;
+  const t=o.signalAge,light=o.ridgeLit||t>=RIDGE[0]&&(t<RIDGE[0]+.21||t>=RIDGE[1]&&t<RIDGE[1]+.21);
+  if(o.bail&&!seen&&near)pickup=simTime;
+  if(o.firstFlash&&!first&&near)flash=simTime;
+  first=o.firstFlash;seen=o.bail;glow.visible=!!light;
+  const elapsed=pickup===null?Infinity:simTime-pickup;
+  const focus=near&&walking&&elapsed<2.25&&!first;
+  bail.visible=!o.bail||focus;
+  housing.visible=glass.visible=!!o.bail&&!o.ridgeLit;
+  glass.material.emissive.setHex(t!=null?t<.23?0xffbc59:0x191012:flash!=null&&simTime-flash<.26?0xfffbbe:o.firstFlash?0x211315:0xffa13a);
+  glass.material.emissiveIntensity=t!=null&&t>=.23?.15:2;
+  if(!near||!walking)return false;
+  if(focus){
+   cameraAt.set(-3.56,1.96,-.94);look.set(-3.75,1.26,-1.75);
+  }else if(t!=null||o.ridgeLit&&answer!==null&&simTime-answer<2.9){
+   cameraAt.set(-2.34,1.95,-2.58);look.copy(inland);look.y-=4.15;
+  }else return false;
+  desired.copy(shore.localToWorld(cameraAt));target.copy(shore.localToWorld(look));
+  return true;
+ };
+}
 export async function createFlightView(canvas,world,options={}){
  const renderer=createGraphicsRenderer(canvas);const quality=createAdaptiveQuality({storage:options.qualityStorage,onChange:()=>resize()});renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;
  const scene=new T.Scene();scene.background=new T.Color('#030c1a');const camera=new T.PerspectiveCamera(58,1,.08,12000),loader=artLoader(new GLTFLoader());
@@ -63,13 +99,15 @@ export async function createFlightView(canvas,world,options={}){
  }
  const distant=new Map();for(const b of BODIES){const globe=b.id==='aster'?gyre:orbitalAven(b);if(globe===gyre)globe.position.fromArray(b.centre);else scene.add(globe);distant.set(b.id,globe);}
  const localViewer={value:new T.Vector3(),walking:{value:0}};
- let surface=null,sea=null,terrain=null,contact=null,terrainBody=null,avenScene=null,shore=null,receiver=null;const vehicles=new Map(),avatars=new Map(),markers=new Map();let target=new T.Vector3(),lastForward=[0,0,1],lastCourse=[0,0,1],first=true;
+ let signal=null,surface=null,sea=null,terrain=null,contact=null,terrainBody=null,avenScene=null,shore=null,receiver=null;const vehicles=new Map(),avatars=new Map(),markers=new Map();let target=new T.Vector3(),lastForward=[0,0,1],lastCourse=[0,0,1],first=true;
  function changeWorld(id){if(id===terrainBody)return;surface=null;
   if(terrainBody==='aster'&&sea){
    // The orbital mesh owns these shared textures across re-entry and ascent.
    sea.mesh.material.map=sea.mesh.material.emissiveMap=null;
   }
-  sea=null;if(terrain){scene.remove(terrain);terrain.material.map=null;disposeTree(terrain);terrain=null;}avenScene?.dispose();avenScene=null;if(shore){scene.remove(shore);shore=null;}if(receiver){scene.remove(receiver);receiver=null;}contact=null;terrainBody=id;
+  sea=null;if(terrain){scene.remove(terrain);terrain.material.map=null;disposeTree(terrain);terrain=null;}avenScene?.dispose();avenScene=null;if(shore){scene.remove(shore);
+   const reply=shore.getObjectByName('ridge-reply');if(reply){reply.children[0].material.map.dispose();reply.children[0].material.dispose();reply.geometry.dispose();reply.material.dispose();}
+   signal=null;shore=null;}if(receiver){scene.remove(receiver);receiver=null;}contact=null;terrainBody=id;
   for(const [key,obj] of distant)obj.visible=key!==id;
   if(id==='space')return;
   const body=BODIES.find(b=>b.id===id),aven=id==='little-world'?makeTerrain(terrainMap):null,geometry=aven?aven.geometry:(()=>{const root=assets.get('aster-terrain');root.updateMatrixWorld(true);let mesh;root.traverse(o=>{if(o.isMesh)mesh=o;});return mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);})();
@@ -120,7 +158,7 @@ export async function createFlightView(canvas,world,options={}){
    new T.Mesh(new T.SphereGeometry(body.radius-.2,96,48),new T.MeshStandardMaterial({color:'#397a87',roughness:.4,transparent:true,opacity:.72}));
   sea=createTerrainStream(water,24,12);terrain.add(sea.mesh);
   if(id==='little-world')avenScene=createDepartureScene(scene,world,loader,undefined,assets.get('horizons'));
-  else{crystalCoast(terrain,assets.get('horizons'),localViewer,terrainMap);shore=assets.get('aster-shore').clone(true);const n=V(ASTER_SHORE_NORMAL),p=n.clone().multiplyScalar(body.radius+departureGround('aster',ASTER_SHORE_NORMAL));shore.position.copy(p).add(V(body.centre)).addScaledVector(n,.035);shore.quaternion.setFromUnitVectors(Y,n);scene.add(shore);receiver=assets.get('shore-receiver').clone(true);const rn=asterFieldTarget({x:17,z:31});receiver.position.fromArray(rn.map((v,i)=>v*(140+departureGround('aster',rn))+(i===0?1600:0)));receiver.quaternion.setFromUnitVectors(Y,V(rn));scene.add(receiver);}
+  else{crystalCoast(terrain,assets.get('horizons'),localViewer,terrainMap);shore=assets.get('aster-shore').clone(true);const n=V(ASTER_SHORE_NORMAL),p=n.clone().multiplyScalar(body.radius+departureGround('aster',ASTER_SHORE_NORMAL));shore.position.copy(p).add(V(body.centre)).addScaledVector(n,.035);shore.quaternion.setFromUnitVectors(Y,n);scene.add(shore);signal=makeSignal(shore);receiver=assets.get('shore-receiver').clone(true);const rn=asterFieldTarget({x:17,z:31});receiver.position.fromArray(rn.map((v,i)=>v*(140+departureGround('aster',rn))+(i===0?1600:0)));receiver.quaternion.setFromUnitVectors(Y,V(rn));scene.add(receiver);}
  }
  function craft(id){
   if(!vehicles.has(id))vehicles.set(id,fitVessel(scene,assets));
@@ -201,7 +239,8 @@ export async function createFlightView(canvas,world,options={}){
   }
   lastCourse=fwd.toArray();
   if(!opts.follow)fwd.applyAxisAngle(up,Number.isFinite(opts.yaw)?opts.yaw:0);const distance=Math.max(walking?7:17,Math.min(32,Number.isFinite(opts.distance)?opts.distance:walking?7:16)),pitch=Math.max(.08,Math.min(1.25,Number.isFinite(opts.pitch)?opts.pitch:.32)),desired=centre.clone().addScaledVector(fwd,-distance*Math.cos(pitch)).addScaledVector(up,distance*Math.sin(pitch));target.copy(centre).addScaledVector(up,walking?.5:0);const camEnv=environment(desired.toArray());if(camEnv.clearance<2)desired.addScaledVector(V(camEnv.up),2-camEnv.clearance);
-  if(first||camera.position.distanceTo(desired)>65){camera.position.copy(desired);first=false;}else camera.position.lerp(desired,1-Math.exp(-dt*7));camera.up.copy(up);camera.lookAt(target);lastForward=fwd.toArray();if(shore)frameSaltwake(shore,receiver,camera.position);sky.update(camera,e);surface?.update(camera);sea?.update(camera);renderer.render(scene,camera);
+  const framing=signal?.(sim.departure.observations,sim.time,walking,atHollow(local),desired,target,options.reducedMotion);
+  if(first||framing||camera.position.distanceTo(desired)>65){camera.position.copy(desired);first=false;}else camera.position.lerp(desired,1-Math.exp(-dt*7));camera.up.copy(up);camera.lookAt(target);lastForward=fwd.toArray();if(shore)frameSaltwake(shore,receiver,camera.position);sky.update(camera,e);surface?.update(camera);sea?.update(camera);renderer.render(scene,camera);
  }
  const frameCabin=cabinFraming(camera);
  function resize(){const r=canvas.getBoundingClientRect();const ratio=graphicsPixelRatio(quality.profile,devicePixelRatio,r.width,r.height);if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);renderer.setSize(Math.max(1,r.width),Math.max(1,r.height),false);frameCabin.resize(r.width,r.height);camera.aspect=Math.max(1,r.width)/Math.max(1,r.height);camera.updateProjectionMatrix();}

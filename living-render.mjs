@@ -66,7 +66,7 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
    for(const part of b.parts){part.mesh.count=count;part.mesh.instanceMatrix.needsUpdate=true;}
   }
  }
- function clear(z){z.lastCull=null;z.surfaces?.dispose();z.surfaces=null;for(let i=cameraObjects.length-1;i>=0;i--)if(cameraObjects[i].userData.zone===z.name)cameraObjects.splice(i,1);for(const b of z.batches)for(const part of b.parts){part.mesh.dispose();part.bank?.dispose();}z.group.clear();for(const g of z.geometry)g.dispose();for(const m of z.materials)m.dispose();z.geometry.clear();z.materials.clear();z.batches=[];z.motion=[];z.asset=null;}
+ function clear(z){z.lastCull=null;z.surfaces?.dispose();z.surfaces=null;for(let i=cameraObjects.length-1;i>=0;i--)if(cameraObjects[i].userData.zone===z.name)cameraObjects.splice(i,1);for(const b of z.batches)for(const part of b.parts){part.mesh.dispose();part.bank?.dispose();}z.group.clear();for(const g of z.geometry)g.dispose();for(const m of z.materials)m.dispose();z.geometry.clear();z.materials.clear();z.batches=[];z.motion=[];z.kelp=null;z.asset=null;}
  function makeBatch(z,key,placements,animate=null){
   const source=z.asset.getObjectByName('living-'+key);if(!source)throw Error('Missing living landscape model '+key);const placement=livingPlacement(source,key);
   // Loose boulders and low alpine patches belong on ledges, not ravine walls.
@@ -83,7 +83,7 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
   }
   // Decorative solids inherit the precise support transform of the masonry,
   // not its bounding box. No contact, occluder or moving-joint changes.
-  const fittingName={shelter:'windbreak',summit:'cairn',cavern:'vaultSides',kelp:'ribbons'}[key];
+  const fittingName={shelter:'windbreak',summit:'cairn',cavern:'vaultSides',kelp:garden?null:'ribbons'}[key];
   const fitting=fittingName&&decor?.getObjectByName(fittingName);
   if(fitting?.isMesh){
    const mesh=new T.InstancedMesh(fitting.geometry,fitting.material,placements.length);
@@ -94,7 +94,7 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
    z.group.add(mesh);
    parts.push({mesh,local:new T.Matrix4(),name:fitting.name});
   }
-  const b={key,parts,placements,transforms,animate,garden:garden?.bank?garden:null};if(['lanternfish','glassfin','ray'].includes(key))b.shoal=createShoal({count:placements.length,...(key==='glassfin'?{seed:51,centre:[0,2.2,0],extent:[3.3,.7,4.5],speed:.6,spacing:.6}:key==='ray'?{seed:93,centre:[-38,2.7,7],extent:[7,.45,7],speed:.85,spacing:2.3,social:false}:{})});z.batches.push(b);if(animate)z.motion.push(b);
+  const b={key,parts,placements,transforms,animate,garden:garden?.bank?garden:null};if(['lanternfish','glassfin','ray'].includes(key))b.shoal=createShoal({count:placements.length,...(key==='glassfin'?{seed:51,centre:[0,2.2,0],extent:[3.3,.7,4.5],speed:.6,spacing:.6}:key==='ray'?{seed:93,centre:[-38,2.7,7],extent:[7,.45,7],speed:.85,spacing:2.3,social:false}:{})});z.batches.push(b);if(garden?.surge){b.animate=null;z.kelp=garden;}else if(animate)z.motion.push(b);
   for(let i=0;i<transforms.length;i++)for(const part of parts){matrix.multiplyMatrices(transforms[i],part.local);part.mesh.setMatrixAt(i,matrix);}for(const p of parts){p.mesh.instanceMatrix.needsUpdate=true;p.mesh.computeBoundingSphere();}
  }
  async function load(z){if(z.loading||z.asset||z.error||disposed)return;z.loading=true;try{
@@ -124,6 +124,17 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
  function update(sim,p,time,mapBlend=0,reduced=false,allowLoad=true,quality=null){if(!p)return;const pos=observer.fromArray(p.position);
   for(const z of zones){const distance=landscapeLocal(p.normal,z.anchor).distance;if(distance<z.range&&mapBlend<.3&&allowLoad){z.lastNear=time;void load(z);}z.group.visible=!!z.asset&&!z.loading&&distance<z.range+25&&mapBlend<.3;
    if(!z.group.visible){if(z.asset&&!z.loading&&distance>z.range+65&&time-z.lastNear>15)clear(z);continue;}
+   if(z.kelp){
+    const {surge,company,guests}=z.kelp;
+    surge.value.set(pos.x,pos.y,pos.z,reduced?-1:time);
+    guests.value=0;
+    if(!reduced)for(const id in sim.players){
+     const other=sim.players[id];
+     if(other===p||other.id===p.id||other.mode!=='dive'||!other.position)continue;
+     company.value[guests.value++].fromArray(other.position);
+     if(guests.value===company.value.length)break;
+    }
+   }
    compact(z,quality);
    const speed=Math.hypot(...p.velocity);
    let floor;

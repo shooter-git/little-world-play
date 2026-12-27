@@ -3,7 +3,7 @@ import {installPanelGestures} from './panel-gestures.mjs';
 
 export function createInput({target,canvas,joystick,jumpButton,actionButton,glideButton,runButton,cameraButton,onCameraToggle=()=>{},onGlideChange=()=>{},onAction,onMenu,onJournal,onBackpack=()=>{},onMap,onLook}){
  const keys=new Set(),bindings=[],stick={x:0,y:0,id:null,touchId:null},look={id:null,x:0,y:0};
- let queuedUntil=0;
+ let queuedUntil=0,travel='',armed=false;
  let blocked=true,keepFlightWhileBlocked=false,lookEnabled=false,jumpPending=false,glide=false,running=false,latched=null,reframe=true;
  const pointers=new Map(),buttonPointers=new Map(),held=new Set();
  const hasTouch=(touches,id)=>{for(let i=0;i<touches.length;i++)if(touches[i].identifier===id)return true;return false;};
@@ -15,8 +15,8 @@ export function createInput({target,canvas,joystick,jumpButton,actionButton,glid
  for(const surface of [canvas,joystick,jumpButton,actionButton,glideButton,runButton,cameraButton]){
   for(const event of ['contextmenu','selectstart'])bind(surface,event,e=>e.preventDefault());
  }
- const clear=(preserveFlight=false)=>{for(const [id,button]of buttonPointers){button.setAttribute('data-held','false');try{button.releasePointerCapture?.(id);}catch{}}buttonPointers.clear();held.clear();for(const [el,id]of [[canvas,look.id],[joystick,stick.id]]){if(id!==null){try{el?.releasePointerCapture?.(id);}catch{}}}for(const id of pointers.keys()){try{canvas.releasePointerCapture?.(id);}catch{}}pointers.clear();look.id=null;stick.id=null;stick.touchId=null;running=false;if(preserveFlight!==true)setGlide(false);runButton?.setAttribute('aria-pressed','false');keys.clear();jumpButton?.setAttribute('data-key-held','false');actionButton?.setAttribute('data-key-held','false');stick.x=stick.y=0;queuedUntil=0;jumpPending=false;latched=null;reframe=true;if(joystick)joystick.style.setProperty('--stick-transform','translate(0px,0px)');};
- const syncKeys=()=>{jumpButton?.setAttribute('data-key-held',String(keys.has('Space')));actionButton?.setAttribute('data-key-held',String(keys.has('KeyE')));runButton?.setAttribute('aria-pressed',String(running||keys.has('ShiftLeft')||keys.has('ShiftRight')));};
+ const clear=(preserveFlight=false)=>{for(const [id,button]of buttonPointers){button.setAttribute('data-held','false');try{button.releasePointerCapture?.(id);}catch{}}buttonPointers.clear();held.clear();for(const [el,id]of [[canvas,look.id],[joystick,stick.id]]){if(id!==null){try{el?.releasePointerCapture?.(id);}catch{}}}for(const id of pointers.keys()){try{canvas.releasePointerCapture?.(id);}catch{}}pointers.clear();look.id=null;stick.id=null;stick.touchId=null;armed=false;running=false;if(preserveFlight!==true)setGlide(false);runButton?.setAttribute('aria-pressed','false');keys.clear();jumpButton?.setAttribute('data-key-held','false');actionButton?.setAttribute('data-key-held','false');stick.x=stick.y=0;queuedUntil=0;jumpPending=false;latched=null;reframe=true;if(joystick)joystick.style.setProperty('--stick-transform','translate(0px,0px)');};
+ const syncKeys=()=>{jumpButton?.setAttribute('data-key-held',String(keys.has('Space')));actionButton?.setAttribute('data-key-held',String(keys.has('KeyE')));runButton?.setAttribute('aria-pressed',String((travel?armed:running)||keys.has('ShiftLeft')||keys.has('ShiftRight')));};
  const editable=e=>['INPUT','TEXTAREA','SELECT'].includes(e.target?.tagName);
  bind(target,'keydown',e=>{
   if(editable(e)||e.target?.isContentEditable||e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey)return;
@@ -99,7 +99,7 @@ export function createInput({target,canvas,joystick,jumpButton,actionButton,glid
   bind(button,'pointerdown',e=>{if(blocked||e.pointerType==='mouse'&&e.button!==0)return;e.preventDefault();if(held.has(button))return;
    if(Number.isFinite(e.pointerId)){buttonPointers.set(e.pointerId,button);held.add(button);touchId=null;try{button.setPointerCapture?.(e.pointerId);}catch{}button.setAttribute('data-held','true');}activate();
   });
-  const release=e=>{if(buttonPointers.get(e.pointerId)!==button)return;buttonPointers.delete(e.pointerId);held.delete(button);touchId=null;button.setAttribute('data-held','false');try{button.releasePointerCapture?.(e.pointerId);}catch{}};
+  const release=e=>{if(buttonPointers.get(e.pointerId)!==button)return;buttonPointers.delete(e.pointerId);held.delete(button);if(button===runButton){armed=false;syncKeys();}touchId=null;button.setAttribute('data-held','false');try{button.releasePointerCapture?.(e.pointerId);}catch{}};
   for(const event of ['pointerup','pointercancel','lostpointercapture'])bind(button,event,release);
   for(const event of ['pointerup','pointercancel'])bind(target,event,release,true);
   for(const event of ['touchend','touchcancel'])bind(target,event,e=>{if(held.has(button)&&e.touches&&(!e.touches.length||touchId!==null&&!hasTouch(e.touches,touchId)))for(const [id,b]of buttonPointers)if(b===button)release({pointerId:id});},{capture:true,passive:true});
@@ -110,14 +110,31 @@ export function createInput({target,canvas,joystick,jumpButton,actionButton,glid
  actionButtonBinding(jumpButton,()=>{jumpPending=true;});
  actionButtonBinding(actionButton,onAction);
  actionButtonBinding(glideButton,()=>setGlide(!glide));
- actionButtonBinding(runButton,()=>{running=!running;syncKeys();});
+ actionButtonBinding(runButton,()=>{
+  // Hold a sheet or brake while steering with the other hand. Assistive
+  // activation without a pointer uses a toggle, cleared on any transition.
+  if(travel)armed=held.has(runButton)||!armed;
+  else running=!running;
+  syncKeys();
+ });
  return {
   sample(normal,forward,walker=null){
    if(blocked)return {moveX:0,moveY:0,forward,jump:false,glide:keepFlightWhileBlocked&&glide,sprint:false};
+   const mode=walker?.mode==='sail'||walker?.mode==='glide'?walker.mode:'';
+   if(mode!==travel){
+    travel=mode;running=armed=false;syncKeys();
+   }
    // Ignore radial thumb noise entirely; outside the dead zone keep full analog angles/speed.
    const stickActive=Math.hypot(stick.x,stick.y)>.08;
    let x=(stickActive?stick.x:0)+(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0),y=(stickActive?stick.y:0)+(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0);
-   const length=Math.hypot(x,y);if(length>1){x/=length;y/=length;}
+   const trim=travel&&(armed||keys.has('ShiftLeft')||keys.has('ShiftRight'));
+   if(trim){
+    x=Math.min(1,Math.max(-1,x));
+    // Preserve the full steering axis. Deliberate opposite pitch overrides.
+    const direction=travel==='sail'?1:-1;
+    y=y*direction<-.18?Math.min(1,Math.max(-1,y)):direction;
+   }
+   const length=Math.hypot(x,y);if(!trim&&length>1){x/=length;y/=length;}
    // Keep one camera reference for the entire touch gesture, including center pauses.
    // Otherwise camera-follow turns can become fresh steering on every tiny movement.
    if(length>.04||stick.id!==null){if(!latched||reframe)latched=[...forward];latched=normalize(sub(latched,scale(normal,dot(latched,normal))));}else latched=null;
@@ -125,7 +142,8 @@ export function createInput({target,canvas,joystick,jumpButton,actionButton,glid
    // A second tap just before the boots land belongs to the next
    // stride. Send one normal jump pulse on contact. No replay of a
    // held key or stored command across a wing, swim, ship or menu.
-   let jump=jumpPending;jumpPending=false;
+   // A brake press arriving one tick after touchdown must not jump again.
+   let jump=jumpPending&&!(walker?.mode==='glide'&&walker.flight?.gear===1);jumpPending=false;
    const landing=walker&&walker.mode==='jump'&&!glide&&walker.flight?.phase==='idle'
      &&walker.flight.reason!=='cancelled'&&dot(walker.velocity,normal)<0;
    if(landing&&jump){
@@ -135,7 +153,7 @@ export function createInput({target,canvas,joystick,jumpButton,actionButton,glid
       &&(walker.mode==='walk'||walker.mode==='run'))jump=true;
     queuedUntil=0;
    }
-   return{moveX:x,moveY:y,forward:latched||forward,jump,glide,vertical:(keys.has('Space')||held.has(jumpButton)?1:0)-(keys.has('KeyG')||held.has(glideButton)?1:0),sprint:keys.has('ShiftLeft')||keys.has('ShiftRight')||running};
+   return{moveX:x,moveY:y,forward:latched||forward,jump,glide,vertical:(keys.has('Space')||held.has(jumpButton)?1:0)-(keys.has('KeyG')||held.has(glideButton)?1:0),sprint:!travel&&(keys.has('ShiftLeft')||keys.has('ShiftRight')||running)};
   },finishGlide(){if(!glide)return false;setGlide(false);return true;},bindActionButton:actionButtonBinding,setBlocked(value,allowLook=false,preserveFlight=false){const nextLook=!value||allowLook;if(value!==blocked||nextLook!==lookEnabled){clear(preserveFlight||keepFlightWhileBlocked);}keepFlightWhileBlocked=value&&preserveFlight;blocked=value;lookEnabled=nextLook;},clear,dispose(){clear();bindings.forEach(f=>f());},get blocked(){return blocked;}
  };
 }

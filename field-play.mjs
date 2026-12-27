@@ -1,0 +1,879 @@
+import {benchState,pumpAction,pumpPull,pumpView} from './bellows.mjs';
+import {terrace,prepareSight,sightCamera,pan,slide,geometry} from './swallow.mjs';
+import {glassState,prepareGlass,linkGlass,indexRim,pressGlass,moveRim} from './starglass.mjs';
+import {chimeMode,prepareChime,moveChime,setChime} from './chime.mjs';
+import {prepareReef,beatAt,pull,isReef,pose,frameRig} from './nacre.mjs';
+import {sheet,paper,stroke,charcoalStatus} from './charcoal.mjs';
+import {step,millLayout,grasp,crank} from './rain-mill.mjs';
+// Field instruments share the simulation's existing action dispatcher. The source
+// buttons remain the network capability list, never a second copy of puzzle state.
+import * as T from './vendor/three.module.min.js';
+import {tangentBasis} from './world-data.mjs';
+import {departureSites} from './departure.mjs';
+import {liftFeedback} from './departure-lift-feedback.mjs';
+import {prepareGust,gustView,moveGust,gustAction} from './gust.mjs';
+import {haulReading} from './haul-feedback.mjs';
+import {balance} from './copperbend.mjs';
+import {sessionCrown,prepareCrown,crownPick,crownMotion,displayCrown,strikeCrown} from './sounders.mjs';
+import {setCrown} from './swift-mount.mjs';
+import {drawField} from './field-art.mjs';
+
+export const ready=new Promise((resolve,reject)=>{
+ const link=document.createElement('link');
+ link.rel='stylesheet';link.href=new URL('./field-play.css',import.meta.url);
+ link.onload=resolve;link.onerror=reject;document.head.append(link);
+});
+const clamp=(n,a,b)=>Math.max(a,Math.min(n,b));
+const words=e=>(e?.getAttribute('aria-label')||e?.textContent||'').trim().replace(/\s+/g,' ');
+const set=(e,t)=>{if(e.textContent!==t)e.textContent=t};
+const labels={balance:'Level',housing:'Sight base',foot:'Footing',line:'Haul line',trim:'Trim',brace:'Bracing',mount:'Mount',intake:'Intake',intakeClosed:'Isolation',return:'Return',seal:'Seal',drain:'Drain',reserve:'Reserve',collector:'Collector',yaw:'Nose trim',damping:'Damping',jet:'Jets',latch:'Latch'};
+const short={ 'work:cool':'Run pump','work:air':'Test seal','work:lift':'Raise bell','work:load':'Lift cabin','work:steer':'Test load','work:pack':'Load harness','work:float':'Take line',stop:'Pause',board:'Board Wayfarer','fit-cooler':'Fit condenser','recorder:crown':'Insert record','recorder:lamp':'Tilt lamp',confirm:'Record match',baseline:'Send original',change:'Send change',sight:'Fit sight',unlock:'Unlock',record:'Record',observe:'Observe'};
+const text=(node)=>short[keyOf(node)]||words(node);
+function keyOf(b){
+ const d=b.dataset;
+ return d.departure||d.heights?.split(':')[1]||d.investigation?.split(':')[1]||d.observatory?.slice(d.observatory.indexOf(':')+1)||d.coastal?.split(':')[1]||Object.entries(d)[0]?.join(':')||'';
+}
+
+export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,surveyView,takeSurvey,refreshSurvey,practice=false}){
+ const body=panel.querySelector('#panel-content'),one=s=>body.querySelector(s),all=s=>[...body.querySelectorAll(s)];
+ const root=document.createElement('section');
+ root.id='instrument';root.setAttribute('aria-label','Field controls');
+ root.innerHTML=`<div class="head"><button class="back" aria-label="Return">←</button><div class="region"></div><div class="name"></div><div class="hint"></div><button class="help" aria-label="Instructions and alternate controls">?</button></div>
+ <div class="glass"><canvas aria-hidden="true"></canvas><div class="keys"></div></div>
+ <div class="read" role="status"></div><div class="commands"></div>
+ <div class="guide" hidden></div>`;
+ const el=s=>root.querySelector(s),canvas=el('canvas'),keys=el('.keys'),guide=el('.guide'),commands=el('.commands');
+ const abort=new AbortController(),listen=(node,type,cb)=>node.addEventListener(type,cb,{signal:abort.signal});
+ const reef=isReef(site);
+ const sight=site==='ridge-survey'?terrace(read().world,surveyView||{angle:170,reference:'ridge'}):null;
+ const crown=site==='northlight-secret'?sessionCrown(read().world):null;
+ const glass=site==='sunstone-secret'?glassState():null;
+ const chime=chimeMode(site),ram={peg:Math.max(0,read().heights?.sent??0),wait:0,replyAt:0};
+ if(chime)root.dataset.chime='';
+ let mount,voice,track=1,signalKey=null,started=-Infinity;
+ function silence(){voice?.stop();voice=null;started=-Infinity}
+ function soundSignal(m,harbour=false){
+  silence();
+  if(!m.signal&&!harbour)return;
+  track=harbour?0:1;
+  const key=harbour?'harbour-pulse':m.mode==='well'?'reef-response':m.matched?'harbour-pulse':m.signal[1]===3?'reef-pulse-wide':'reef-pulse-close';
+  started=performance.now();
+  voice=hear?.(key);
+ }
+ const waitingForDoor=site==='whisperfall-inlet'&&!read().investigation.opened;
+ let openedAt=null,curtain=null;
+ const page=site==='whisperfall-panel'?paper():null;
+ let releaseAt=null;
+ const openedJet={released:true};
+ const fitted=()=>releaseAt!==null&&(reduced.matches||performance.now()-releaseAt>880);
+ function unclip(){
+  if(!state?.gust?.complete||releaseAt!==null)return;
+  releaseAt=performance.now();dirty=true;cue('departure-fit');
+ }
+ let wind=0,lastPaint=0,raf,dirty=true,next=0,state,gesture,mode='',listKey='',commandIndex=0,flash=0,optical=false,notice='',until=0,prev='',activeDial=0,art={},width=0,height=0;
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ const millAxis=new T.Vector3(),lens=new T.PerspectiveCamera(43,1,.05,1300),v=new T.Vector3(),normal=new T.Vector3(),x=new T.Vector3(),z=new T.Vector3(),anchor=new T.Vector3();
+ const source=()=>all('button').filter(b=>!b.matches('[data-do=resume],.yard-strip'));
+ const by=k=>source().find(b=>keyOf(b)===k);
+ function fire(k){
+  const b=by(k);
+  if(!b&&crown&&mode==='crown'&&state.stage==='point'&&/^aim=\d{1,3}$/.test(k)){
+   // One command per release, never a stream of pointer positions.
+   aimCrown?.(k);dirty=true;return;
+  }
+  if(!b||b.disabled)return;
+  if(sight){until=0;if(k.startsWith('survey'))cue('heights-mechanism')}
+  if(reef&&k.startsWith('coastListen')&&state.signal){soundSignal(state);return}
+  if(k.startsWith('obsLens'))optical=true;
+  if(k.startsWith('obsFrame')||k.startsWith('obsPlate')||k.startsWith('register=')||k.startsWith('compare='))optical=false;
+  if(k.startsWith('set:')&&b.getAttribute('aria-pressed')==='true')return;
+  if(glass&&k.startsWith('obsPlate:'))cue('observatory-fit');
+  if(state?.gust||state?.pump)cue(k.startsWith('work:')?'departure-rig':k==='fit-cooler'?'departure-fit':'heights-mechanism');
+  else if(!sight&&!glass&&!crown&&!reef&&kind!=='investigation'&&!k.startsWith('coastListen'))cue('reef-vane');
+  flash=performance.now();
+  b.click();dirty=true;
+ }
+ function guideOpen(open){
+  gesture=null;guide.hidden=!open;if(open){
+   silence();
+   if(mode==='survey')refreshSurvey?.();
+   if(crown?.voice){crown.voice.stop();crown.voice=null}
+  }
+  for(const n of root.children)if(n!==guide)n.inert=open;
+  if(!open){el('.help').focus({preventScroll:true});return}
+  const back=document.createElement('button');back.textContent='← Return to the instrument';back.onclick=()=>guideOpen(false);
+  guide.replaceChildren(back);
+  const seen=new Set();
+  for(const n of all('h3,p,summary,button,figcaption,[data-level],.scope-sequence,.bell-message,.pulse-track,.departure-beats')){
+   if(n.matches('[data-do=resume],.yard-strip')||n.closest('button')!==null&&!n.matches('button'))continue;
+   let label=words(n);if(!label||seen.has(label)&&!n.matches('button'))continue;
+   seen.add(label);
+   if(n.matches('button')){
+    const k=keyOf(n),btn=document.createElement('button');
+    if(page&&k==='record'){
+     label='Assisted rubbing · copy the whole sheet';
+     btn.disabled=!state.lit;
+    }
+    if(chime&&mode==='ram'&&(state.busy||state.block||k==='change'&&!state.baseline))btn.disabled=true;
+    if(reef&&k==='record'&&state.block&&!state.saved)btn.disabled=true;
+    if(k.startsWith('set:')&&!label.includes('·'))label=labels[k.split(/[:=]/)[1]]+' · '+label;
+    btn.textContent=(n.getAttribute('aria-pressed')==='true'?'✓ ':'')+label;btn.disabled=btn.disabled||n.disabled;
+    btn.onclick=()=>{guideOpen(false);fire(k)};
+    guide.append(btn);
+   }else{const p=document.createElement('p');p.textContent=label;guide.append(p)}
+  }
+  back.focus({preventScroll:true});guide.scrollTop=0;
+ }
+ el('.back').onclick=exit;el('.help').onclick=()=>guideOpen(true);
+ function describe(){
+  const s=read(),d=s.departure,o=s.observatory,h=s.heights,c=s.coastal,msg=words(one('p.instrument-feedback'));
+  const allKeys=source(),actions=new Map(allKeys.map(n=>[keyOf(n),n]));
+  function has(k){return actions.has(k)}
+  const selected=b=>b?.getAttribute('aria-pressed')==='true';
+  const m={site,kind,mode:'touch',title:panel.querySelector('#panel-title').textContent,region:({investigation:'Whisperfall',coastal:site.startsWith('reef')?'Tideglass':'Saltbound',heights:site.startsWith('mountain')?'Ember Heights':'Copperwind',observatory:'Sky archive',telescope:'Night watch',departure:'Wayfarer'})[kind],
+    hint:words(one('p:not(.instrument-feedback,.eyebrow)')),status:'',dials:[],tabs:[],actions:[],traces:[],sources:actions};
+  const take=(test)=>[...actions].filter(([k,b])=>test(k,b)).map(([k])=>k);
+  function tab(prefix){m.tabs=take(k=>k.startsWith(prefix))}
+  function dial(name,items,value,caption=labels[name]){
+   const steps=items.map(k=>actions.get(k));
+   m.dials.push({name,caption,items,value:value??Math.max(0,steps.findIndex(selected)),names:steps.map(b=>words(b).split(' · ').at(-1))});
+  }
+  if(!chime)for(const fig of all('.coast-pulse,.departure-trace')){
+   const line=fig.querySelector('.pulse-track,.departure-beats');
+   m.traces.push({label:words(fig.querySelector('figcaption')).split(' · ')[0],hits:[...line.children].map((p,i)=>p.matches('.hit,.beat')?i:-1).filter(i=>i>=0),length:line.children.length});
+  }
+  if(kind==='rigging'){
+   const stage=s.chapterOne.sailStage;m.region='Shellsong';m.mode='rig';m.stage=stage;
+   m.actions=has('rig:'+stage)?['rig:'+stage]:['exit'];
+   m.hint=stage===0?'Draw the fin up into the slot.':stage===1?'Pull the halyard down to raise the sail.':m.hint;
+   m.status=stage===0?'Fin  ·  1 / 2':stage===1?'Sail  ·  2 / 2':'Ready to launch';
+  }else if(kind==='departure'){
+   const crew=d.crew[id],work=crew?.working;
+   const settings=take(k=>k.startsWith('set:'));
+   const names=[...new Set(settings.map(k=>k.split(/[:=]/)[1]))];
+   for(const name of names){
+    const items=settings.filter(k=>k.startsWith('set:'+name+'='));
+    dial(name,items,d.bench[name],site==='departure-tidal'?({return:'Release',seal:'Sling'})[name]:name==='return'&&has('work:air')?'Flow':undefined);
+   }
+   m.title=words(one('h3'))||m.title;
+   if(crew?.active){
+    m.mode='flight';m.screen=one('.departure-course-chart');
+    m.hint=words(one('.departure-flight-readings'))||m.hint;
+    m.status=words(one('.departure-chart-reading'));
+    m.actions=take(k=>k!=='journal'&&k!=='stop');
+    if(!m.screen)m.actions.splice(has('flight:launch')?1:0,0,'exit');
+    else if(m.actions.length>2)m.actions.push('exit');
+   }else if(has('work:lift')){
+    m.mode='lift';m.title='The counterweight';m.lift=liftFeedback(d,id);tab('pad:');
+    m.hint=m.lift.detail;m.status=m.lift.title+'  ·  '+m.lift.load+'% up  ·  '+m.lift.hold+'% steady';
+   }else if(has('recorder:lamp')||has('recorder:crown')){
+    m.mode='paper';m.lamp=has('recorder:lamp');m.actions=[m.lamp?'recorder:lamp':'recorder:crown'];
+    m.hint=m.lamp?'Sweep your light along the two strips.':'Slide the Crown record into the empty guide.';
+   }else if(names.includes('brace')){
+    m.mode='truss';tab('arrangement:');m.title='Balance the cabin';
+    const a=balance(d);m.hint=a.hint;m.status='Load test  ·  '+a.progress+'%';m.tilt=a.tilt;
+   }else if(has('work:cool')||has('work:air')){
+    m.mode=has('work:air')?'air':'cool';m.running=work===m.mode;
+   }else if(site==='departure-ridge'&&d.flags.includes('coast')){
+    prepareGust(m,s,id,releaseAt!==null);
+   }else if(site==='departure-tidal'&&names.length){
+    const a=haulReading(d,id);m.mode='haul';tab('route:');m.hint=a.hint;m.status=a.level+' · '+a.trend+'   '+d.machine.float.toFixed(1)+' m';
+   }else{
+    m.mode='dock';m.hint=words(one('[data-ridge-hint],.instrument-feedback'))||m.hint;
+    if(has('fit-cooler'))m.mode='socket';
+    m.actions=take(k=>!['journal','stop'].includes(k));
+    if(has('board')&&d.flags.includes('air-proof')&&!d.flags.includes('coast')){
+     m.title='Independent air proved';m.hint='The reserve held. Board Wayfarer for the coast test.';
+    }
+    if(has('work:form'))m.hint='Lower the lever until the copper reaches the stop. Seat each bend.';
+    if(has('course:outer')){m.mode='course';m.hint='Take the wide approach for room to correct, or brake early on the direct route.';m.actions=m.actions.filter(k=>!k.startsWith('course:'));m.course=d.course}
+    if(has('work:roll'))m.hint='Push forward to roll. Steer sideways to align the cradle with the tracks.';
+   }
+   if(m.dials.length){
+    m.actions=take((k,b)=>!b.disabled&&(k.startsWith('work:')&&k!=='work:'+work||k==='stop'&&work||k==='do:hold-lift'));
+    if(work&&has('work:'+work))m.actions=m.actions.filter(k=>k==='stop'||k==='do:hold-lift');
+   }
+   if(!m.actions.length&&!names.length&&m.mode==='dock')m.actions=['exit'];
+   if(has('work:form')||has('work:roll'))m.actions=m.actions.filter(k=>k!=='assist'||!has('rib'));
+   if(m.mode==='dock'&&site==='departure-yard'&&has('board')&&!has('fit-cooler')&&!one('h3')&&!d.flags.includes('air-proof'))m.title='Wayfarer';
+  }else if(kind==='telescope'){
+   m.mode='scope';tab(has('scopeMode:bodies')&&one('#celestial-lens')?'scopeBody:':'skyPattern:');
+   m.screen=one('#celestial-lens');m.stars=all('.sky-star');m.hint=words(one('.scope-clue'));m.status=words(one('#scope-status,.scope-empty'));
+   m.actions=take((k,b)=>k.startsWith('scopeMode:')&&!selected(b)||/^(scopeCentre|skyZoom|locatePlanet|track|tool)/.test(k));
+   m.actions.sort((a,b)=>Number(b.startsWith('tool:'))-Number(a.startsWith('tool:')));
+  }else if(crown&&o?.eira){
+   prepareCrown(m,o,crown,performance.now(),hear);
+  }else if(glass&&o?.safa&&(has('mount')||one('#observation-chart'))){
+   m.screen=one('#observation-chart');
+   if(optical){
+    const lensCanvas=one('#observation-lens');
+    if(words(one('#observation-lens-status'))!=='Choose a view.')glass.optic=lensCanvas;
+    if(glass.optic)m.screen=glass.optic;
+    else optical=false;
+   }
+   m.optical=optical;
+   prepareGlass(m,o,glass,one('#observation-chart'),performance.now());
+  }else if(site==='ridge-survey'&&one('#survey-lens')&&h.balance===1&&h.housing===2){
+   m.mode='survey';tab('surveyReference:');prepareSight(m,h,sight);
+  }else if(sight){
+   m.mode='level';
+   if(h.lock)for(const k of ['balance','housing'])dial(k,take(x=>x.startsWith(k+'=')),h[k]);
+   prepareSight(m,h,sight);
+  }else if(chime){
+   if(chime!=='ram')dial('direction',take((k,b)=>b.matches('[data-heights]')),undefined,'');
+   prepareChime(m,h,ram,performance.now(),s.time);
+  }else if(site==='whisperfall-inlet'||reef&&site!=='reef-well'){
+   m.mode=reef?'vane':'water';
+   const items=take((k,b)=>b.matches('[data-coastal],[data-investigation],[data-heights]'));
+   dial('direction',items,m.mode==='water'?s.investigation.inlet:undefined,'');
+   m.status=m.dials[0].names[m.dials[0].value];
+   m.actions=take(k=>k.startsWith('coastListen:'));
+   if(m.mode==='water'){
+    const q=s.investigation;m.practice=practice;m.position=q.inlet;
+    m.title='The inlet wheel';m.hint='Turn the wheel to a brass stop.';
+    m.status=msg.startsWith('The return paddle needs')?msg:q.opened?'The water has cleared the door.':q.outlet?'The return is latched. Find the overflow.':
+     ['Settling pool · Water covers the door.','Side ledge · Follow it to the other wheel.','Overflow · The return is still shut.'][q.inlet];
+   }
+   if(waitingForDoor&&s.investigation.opened){
+    openedAt??=performance.now();
+    if(performance.now()-openedAt>=350||reduced.matches){
+     m.mode='door';m.dials=[];m.title='Behind the falls';
+     m.hint='A spiral marks the passage.';m.status='Take your tide lantern into the alcove.';
+     m.actions=['exit'];m.practice=practice;
+     const elapsed=(performance.now()-openedAt-350)/1330;
+     const f=reduced.matches?1:clamp(elapsed,0,1);
+     m.gate=f*f*(3-2*f);
+    }
+   }
+   if(reef)prepareReef(m,c,s.players[id]);
+  }else{
+   m.actions=take(k=>!k.startsWith('silt:'));
+   if(has('raise')){
+    m.mode='winch';m.raised=c.winch;m.wind=wind;
+    m.hint=c.winch?'The ratchet holds. Follow the current to the float well.':'Wind the handle clockwise to lift the barrier.';
+   }
+   if(site==='whisperfall-panel'){
+    m.mode='rubbing';m.sheet=page;m.lit=!!s.players[id]?.lanternOn&&s.investigation.opened;
+    m.copied=s.investigation.rubbing;m.title='The sheltered inlet';
+    if(m.copied&&!page.ready){page.ready=true;page.dirty=true}
+    m.hint=m.copied?'Rowan’s three stones mark the crossing.':!s.investigation.opened?'The water still covers the panel.':!m.lit?'Light your tide lantern beside the panel.':page.ready?'The charcoal caught the whole route.':'Rub across the paper to lift the hidden lines.';
+    m.status=m.copied?'Saved in your journal · Show Nori the route.':m.lit?charcoalStatus(page):'';
+    m.actions=m.copied&&has('evidence:route')?['evidence:route']:m.copied||!m.lit?['exit']:page.ready?['record']:[];
+   }
+   if(site==='whisperfall-outlet'){
+    const q=s.investigation;
+    m.mode='sluice';m.practice=practice;m.position=q.outlet;
+    m.title='The return wheel';m.locked=!q.outlet&&q.inlet!==1;
+    m.hint=q.outlet?'The return paddle has caught.':m.locked?'The float is too low to turn the wheel.':'Turn the wheel to the second brass stop.';
+    m.status=q.opened?'The door is clear.':q.outlet?'Send the inlet into the overflow.':m.locked?'Feed the side pool at the inlet.':'The side pool is lifting the float.';
+    m.actions=[];
+   }
+   if(['ridge-bridge','ridge-screen','salt-float'].includes(site)){
+    m.mode='release';m.up=site==='salt-float'||site==='ridge-screen';
+    m.done=site==='salt-float'?c.float:site==='ridge-screen'?h.screen:site==='ridge-bridge'?h.bridge:s.investigation.outlet;
+    if(!m.done)m.status=m.up?'Lift the catch ↑':'Pull the latch ↓';
+   }
+   if(site==='ridge-nest'||site==='reef-ravine-observation')m.mode='watch';
+   if(take(k=>k.startsWith('reference=')).length){
+    m.mode='reference';m.actions=take(k=>k.startsWith('reference='));
+    m.hint=words(all('p').find(p=>p.textContent.includes('recorded mountain')));
+   }
+   if(site==='reef-well')prepareReef(m,c,s.players[id]);
+  }
+  if(!chime&&!m.gust&&!m.actions.length&&!m.dials.length&&!['crown','chart','rubbing','sluice','well'].includes(m.mode))m.actions=['exit'];
+  if(['socket','air','cool'].includes(m.mode))benchState(m,d,id);
+  if(msg&&prev!==msg&&(prev||flash)){notice=msg;until=performance.now()+3900}
+  prev=msg;
+  if(!m.hint)m.hint=msg;
+  if(optical&&m.mode!=='chart')optical=false;
+  return m;
+ }
+
+ function act(k){
+  if(k==='release-jet'||k==='unlock-jet')return unclip();
+  if(sight&&k==='shutter'){
+   if(mode!=='survey')return;
+   const {reference,angle}=sight.view;
+   if(read().heights[reference])return;
+   if(Math.abs((sight.aim[reference]-angle+540)%360-180)>7){
+    notice='Keep turning until the ring shines green.';until=performance.now()+1750;dirty=true;return;
+   }
+   takeSurvey?.(reference+'='+angle);return;
+  }
+  if(reef&&(k==='replay'||k==='harbour')){soundSignal(state,k==='harbour');return}
+  if(k==='exit')return exit(k);
+  if(k==='return'&&mode==='sluice'&&(state.position||state.locked))return;
+  if(k==='chart'){optical=false;dirty=true;return}
+  if(k==='left'||k==='right')return turn(k==='right'?1:-1);
+  if(k==='cycle'){const a=state.tabs;fire(a[(a.findIndex(t=>by(t)?.getAttribute('aria-pressed')==='true')+1)%a.length]);return}
+  fire(k);
+ }
+ function title(k){if(k==='release-jet')return 'Release the catch';if(k==='exit'&&state.exitName)return state.exitName;if(sight){if(k==='shutter')return 'Record view';if(k==='cycle')return 'Other landmark';if(k==='sight')return 'Look through';if(k==='unlock')return 'Pull pin'}
+  return k==='obsLens:archive'?'Look closer':k.startsWith('obsFrame:')?'Try '+text(state.sources.get(k)).toLowerCase():k==='exit'&&mode==='door'?'Back to the falls':k==='record'&&page?'Keep the rubbing':k==='exit'?(state.mode==='flight'?'Take controls':'Return'):k==='chart'?'Compare plates':k==='left'?'Turn left':k==='right'?'Turn right':k==='cycle'?'Next setting':state.sources.has(k)?text(state.sources.get(k)):k}
+ function button(k,label=title(k)){
+  const b=document.createElement('button');b.type='button';b.textContent=label;
+  b.dataset.play=k;b.disabled=!!by(k)?.disabled;b.onclick=()=>act(k);return b;
+ }
+ function wheel(items,tab){
+  const track=document.createElement('div');track.className='wheel';
+  const i=tab?Math.max(0,items.findIndex(k=>by(k)?.getAttribute('aria-pressed')==='true')):commandIndex;
+  function shift(delta){
+   const n=(i+delta+items.length)%items.length;
+   if(tab)act(items[n]);else{commandIndex=n;dirty=true}
+  }
+  const l=button('previous','‹'),r=button('next','›'),current=button(tab?'cycle':items[i],title(items[i]));
+  l.setAttribute('aria-label','Previous '+(tab?'setting':'action'));r.setAttribute('aria-label','Next '+(tab?'setting':'action'));
+  l.onclick=()=>shift(-1);r.onclick=()=>shift(1);current.className='current';
+  if(!tab){current.classList.add('trigger');current.textContent='›  '+current.textContent}
+  track.append(l,current,r);return track;
+ }
+ function controls(m){
+  const key=m.mode+'|'+Number(!!m.matched)+'|'+[...m.tabs,...m.actions].map(k=>k+title(k)+by(k)?.getAttribute('aria-pressed')+by(k)?.disabled).join('|')+'|'+commandIndex;
+  if(key===listKey)return;
+  const focused=commands.contains(document.activeElement)?document.activeElement.dataset.play:null;
+  listKey=key;commands.replaceChildren();
+  if(m.tabs.length)commands.append(wheel(m.tabs,true));
+  const a=m.actions;
+  if(a.length>2){
+   if(commandIndex>=a.length)commandIndex=0;
+   commands.append(wheel(a,false));
+  }else a.forEach((k,i)=>{const b=button(k);if(k.startsWith('surveyAssist'))b.textContent='Centre';if(k==='shutter')b.disabled=!m.matched;if(k.startsWith('ridge=')||k.startsWith('notch='))b.textContent=b.textContent.includes('recorded')?'Recorded':'Record';if(!i)b.className='trigger';commands.append(b)});
+  if(focused)([...commands.querySelectorAll('button')].find(b=>b.dataset.play===focused)||commands.querySelector('button'))?.focus({preventScroll:true});
+ }
+ function change(i,n){
+  const d=state.dials[i];if(!d)return;
+  activeDial=i;
+  n=clamp(Math.round(n),0,d.items.length-1);
+  if(n!==d.value)fire(d.items[n]);
+ }
+ function turn(dir){
+  if(mode==='ram')setPeg(+(dir>0));
+  else if(mode==='survey'){until=0;sight.view.angle=(360+sight.view.angle+dir*4)%360;dirty=true}
+  else if(mode==='crown')trigger(state.stage==='quiet'?'slide':dir>0?'right':'left');
+  else if(mode==='sluice'&&dir>0)act('return');
+  else if(mode==='scope')fire('skyPan:'+(dir>0?'right':'left'));
+  else if(mode==='chart'){
+   if(state.required){indexRim(state,Math.round(glass.angle/30)*30+30*dir,fire,performance.now());dirty=true}
+   else if(state.view==='blink'&&!state.optical)fire('obsPlate:'+Number(dir>0));
+  }
+  else if(state.dials.length)change(activeDial,state.dials[activeDial].value+dir);
+ }
+ function frame(t){
+  if(!root.isConnected||!panel.open)return;
+  if(!guide.hidden||!dirty&&t-lastPaint<31){raf=requestAnimationFrame(frame);return}
+  lastPaint=t;
+  if(dirty||t>=next){
+   const fresh=describe();
+   if(mode!==fresh.mode){until=0;activeDial=commandIndex=0;art={};gesture=null;mode=fresh.mode;root.dataset.scene=mode;root.toggleAttribute('data-pump',!!fresh.pump||!!fresh.gust);root.toggleAttribute('data-night',mode==='scope');}
+   if(fresh.gust){
+    const a=fresh.gust;
+    if(a.key!==state?.gust?.key){gesture=null;art.started=t}
+    if(a.job===state?.gust?.job){
+     a.points=state.gust.points;a.scale=state.gust.scale;a.lean=state.gust.lean;
+    }
+    a.assist=t-art.started>4700||read().departure.crew[id]?.assist;
+    if(a.assist&&a.direct)fresh.hint=a.direct;
+   }
+   if(fresh.pump){
+    if(state?.pump?.key!==fresh.pump.key){
+     gesture=null;art.started=t;
+    }
+    fresh.pump.assist=t-art.started>5300||read().departure.crew[id]?.assist;
+    if(fresh.running&&fresh.pump.fault&&!fresh.pump.assist)fresh.hint=fresh.pump.clue;
+   }
+   if(gesture&&sight&&gesture.epoch!==fresh.epoch)gesture=null;
+   if(gesture&&mode==='crown'&&gesture.stage!==fresh.stage)gesture=null;
+   if(gesture&&glass&&(gesture.epoch!==glass.key||fresh.complete!==state?.complete||fresh.required!==state?.required||fresh.plate!==state?.plate))gesture=null;
+   if(fresh.chime&&gesture&&(fresh.busy||fresh.dials[0]&&gesture.origin!==fresh.dials[0].value))gesture=null;
+   if(mode==='chart'&&fresh.optical&&gesture)gesture=null;
+   if(fresh.reef){
+    const key=fresh.signal?.join()||'';
+    if(key!==signalKey){
+     if(signalKey!==null)soundSignal(fresh);
+     signalKey=key;
+    }
+    if((fresh.saved||fresh.block)&&gesture?.k==='record')gesture=null;
+    if(gesture&&fresh.dials[0]&&fresh.dials[0].value!==gesture.origin)gesture=null;
+   }
+   state=fresh;dirty=false;next=t+150;
+   set(el('.name'),state.title);set(el('.region'),state.region);set(el('.hint'),state.hint);
+   const alert=(!state.pump&&!state.gust||notice.startsWith('Move beside'))&&(!chime||/^(Move beside|Show Rook|Show Jun|Share the reef)/.test(notice))&&(!reef||/^(Move beside|Pause beside|Silt visibility|Normal silt|Dive beside|Share the coastal)/.test(notice))&&until>t&&notice&&(!state.dials.length||['level','phase','switch','tension','vane','water','gallery','intake'].includes(mode))&&!['paper','water','sluice','rubbing'].includes(mode)&&(!sight||/^(Keep turning|Move beside|Free the)/.test(notice))&&
+    (mode!=='chart'||notice.startsWith('Move beside'))&&
+    (mode!=='crown'||notice.startsWith('Move beside'))&&
+    (!['flight','dock'].includes(mode)||notice.length<125);
+   set(el('.read'),alert?notice:state.status);
+   controls(state);
+  }
+  if(mode==='door'&&state.gate<1){
+   const f=clamp((t-openedAt-350)/1330,0,1);
+   state.gate=f*f*(3-2*f);
+  }
+  const w=keys.clientWidth,h=keys.clientHeight;
+  if(w&&h){
+   if(width!==w||height!==h){
+    width=w;height=h;
+    const r=Math.min(devicePixelRatio,1.6,1450/Math.max(w,h));
+    canvas.width=Math.round(w*r);canvas.height=Math.round(h*r);
+    canvas.getContext('2d').setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
+   }
+   if(state.pump)state.hardware=!!mount;
+   if(mode==='crown'){
+    state.hardware=!!mount;
+    displayCrown(state,w,h,gesture,t,reduced.matches,cue);
+   }
+   if(chime)state.mount=mount;
+   if(mode==='chart')state.mount=mount||{x:w/2,y:h/2-.083*Math.min(w/2.16,h/2.36,375),fallback:true};
+   if(reef){state.mount=mount;state.track=track;state.listen=beatAt(voice?.elapsed()??t-started)}
+   const targets=drawField(canvas.getContext('2d'),state,w,h,reduced.matches?0:t,art,gesture,reduced.matches?2:(t-flash)/600);
+   // Native focusable controls share the exact same hit zones as the art.
+   const wanted=new Set();
+   for(const {k,x,y,w,h,label} of targets){
+    wanted.add(k);
+    let b=[...keys.children].find(b=>b.dataset.play===k);
+    if(!b){
+     b=button(k,'');b.setAttribute('data-pointer-release','');keys.append(b);
+     b.onclick=ev=>{if(ev.detail===0)trigger(k)};
+    }
+    const name=label||title(k);
+    if(b.getAttribute('aria-label')!==name)b.setAttribute('aria-label',name);
+    const layout=`left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
+    if(b.layout!==layout){b.style.cssText=layout;b.layout=layout}
+   }
+   for(const b of [...keys.children])if(!wanted.has(b.dataset.play))b.remove();
+  }
+  raf=requestAnimationFrame(frame);
+ }
+ function setPeg(n){
+  if(state.busy||state.block||!state.baseline)return;
+  if(ram.peg!==n){ram.peg=n;dirty=true;cue('heights-mechanism')}
+ }
+ function trigger(k,g){
+  if(k==='unlock-jet')return unclip();
+  if(state.gust){
+   const current=describe();
+   if(state.gust.key!==current.gust?.key)return;
+   const action=gustAction(current.gust,k,g);
+   if(action)fire(action);
+   return;
+  }
+  if(state.pump){
+   const current=describe();
+   if(current.pump?.key!==state.pump.key)return;
+   const action=pumpAction(state,k,g);
+   if(action)fire(action);
+   return;
+  }
+
+  if(mode==='level'&&k==='spindle'){change(1,(state.h.housing+1)%3);return}
+  if(mode==='crown'){strikeCrown(state,k,fire,cue,performance.now());dirty=true;return}
+  if(mode==='chart'){
+   if(k==='rim'||k==='reverse'||k==='trail'||state.seen&&k===glass.moving)cue('observatory-fit');
+   pressGlass(state,k,fire,performance.now());dirty=true;return;
+  }
+  if(chime){
+   if(k==='strike'||k==='mallet'){
+    if(!state.busy&&!state.block)fire(ram.peg?'change':'baseline');
+    return;
+   }
+   if(k==='peg'){setPeg(1-ram.peg);return}
+   if(k==='weight'||k==='comb'||k==='dial/0'&&mode==='windlass'){
+    const f=state.dials[0].value;
+    change(0,f===2?1:f+1);return;
+   }
+   if(k==='step/0/'+state.dials[0]?.value&&mode==='linkage'){change(0,1-state.dials[0].value);return}
+  }
+  const [op,i,n]=k.split('/');
+  if(op==='counterweight')change(0,1-state.dials[0].value);
+  else if(op==='crank'){if(mode==='sluice')act('return');else change(0,(state.position+1)%3)}
+  else if(op==='step'&&reef&&!state.harbour&&state.dials[0].value===+n)change(0,1-Number(n));
+  else if(op==='step')change(+i,+n);
+  else if(op==='dial'){const a=state.dials[i];change(+i,(a.value+1)%a.items.length)}
+  else if(op==='slide')turn((state.filter??state.dials[0]?.value)===2?-1:1);
+  else if(op==='bearing')turn(1);
+  else if(op!=='pan')act(k);
+ }
+ function point(e){
+  const r=keys.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};
+ }
+ listen(keys,'pointerdown',e=>{
+  if(!e.isPrimary||e.button!==0||gesture)return;
+  const k=e.target.closest('button')?.dataset.play||'pan';
+  const [,i]=k.split('/'),p=point(e);
+  gesture={k,id:e.pointerId,x:p.x,y:p.y,sx:p.x,sy:p.y,origin:state.dials[i||0]?.value||0,prev:p.x,py:p.y,moved:false};
+  if(state.gust){
+   if(k==='unlock-jet'){gesture.origin=0;keys.setPointerCapture(e.pointerId);e.preventDefault();return;}
+   if(k==='pan'||state.gust.walk){gesture=null;return}
+   gesture.origin=state.gust.b[k==='otherJet'?'jet':k];
+  }
+  if(sight)gesture.epoch=state.epoch;
+  if(mode==='crown'){
+   gesture.stage=state.stage;
+   gesture.k=crownPick(state,p,k);
+   if(state.stage==='point'&&k==='pan')gesture.k='none';
+  }
+  if(mode==='chart'){
+   if(state.optical){gesture=null;return}
+   gesture.epoch=glass.key;
+   if(state.required){
+    gesture.k=k==='reverse'?'reverse':'rim';gesture.start=glass.angle;
+    gesture.pivot=Math.atan2(p.y-state.mount.y,p.x-state.mount.x)*180/Math.PI;
+   }
+  }
+  if(chime){
+   if(!mount||k==='pan'){gesture=null;return}
+   if(mode==='ram')gesture.origin=ram.peg;
+   if(mode!=='ram'||k==='peg')gesture.f=gesture.origin;
+  }
+  if(reef){
+   if(!mount){gesture=null;return}
+   if(k==='pan'){
+    const {x,y,ppm}=mount;
+    const d=Math.hypot(p.x-x,p.y-y)/ppm;
+    if(mode!=='vane'||d>.54){gesture=null;return}
+    gesture.k='dial/0';
+   }
+   if(k!=='harbour'&&k!=='replay')gesture.f=gesture.origin;
+   if(k==='record'){gesture.freeX=0;gesture.freeY=-.53}
+  }
+  if(mode==='water'||mode==='sluice'){
+   if(k==='pan'){gesture=null;return}
+   Object.assign(gesture,grasp(p,millLayout(width,height),state.position),{origin:state.position});
+  }
+  keys.setPointerCapture(e.pointerId);e.preventDefault();
+ });
+ listen(keys,'pointermove',e=>{
+  const g=gesture;if(!g||g.id!==e.pointerId)return;
+  const p=point(e);g.x=p.x;g.y=p.y;
+  const dx=p.x-g.sx,dy=p.y-g.sy;
+  if(Math.hypot(dx,dy)<7&&!g.moved)return;
+  g.moved=true;
+  if(state.gust){moveGust(state.gust,g);return}
+  if(state.pump){pumpPull(g,state,width,height);return}
+  if(mode==='level'){
+   const {x,y,ppm}=geometry(width,height);
+   if(g.k.startsWith('step/0'))g.level=clamp((p.x-x)/(.257*ppm),-1,1);
+   if(g.k==='unlock')g.pin=clamp(dx/ppm,0,.22);
+   if(g.k.startsWith('step/1')||g.k==='spindle')g.needle=clamp(Math.atan2(x-p.x,y-p.y),0,Math.PI*2/3);
+   return;
+  }
+  if(mode==='crown'){crownMotion(state,g,p);return}
+  if(mode==='chart'&&state.required){moveRim(g,p,state);return}
+  if(chime){moveChime(gesture,p,state);return}
+  if(reef){if(g.k!=='replay'&&g.k!=='harbour')pull(g,p,state);return}
+  if(mode==='rubbing'){
+   if(state.lit&&!page.ready){
+    const distance=Math.hypot(p.x-g.prev,p.y-g.py);
+    const box=sheet(width,height);
+    if(stroke(page,{x:g.prev,y:g.py},p,box))dirty=true;
+    if(distance>1&&Math.abs(p.x-width/2)<box.width*.45&&Math.abs(p.y-height/2)<box.height*.435)
+     scratch?.(Math.min(1,distance/Math.max(1,e.timeStamp-(g.when??e.timeStamp-16))));
+    g.when=e.timeStamp;
+   }
+   g.prev=p.x;g.py=p.y;
+  }else if(mode==='water'||mode==='sluice'){
+   if(!state.locked&&!(mode==='sluice'&&state.position))crank(g,p,millLayout(width,height),mode==='water'?2:1);
+  }else if(mode==='winch'){
+   const angle=Math.atan2(p.x-width/2,height/2-p.y),old=Math.atan2(g.prev-width/2,height/2-g.py);
+   wind=state.wind=clamp(wind+Math.atan2(Math.sin(angle-old),Math.cos(angle-old))/(Math.PI*2),0,1);
+   g.prev=p.x;g.py=p.y;
+  }else if(mode==='scope'){
+   const ax=p.x-g.prev,ay=p.y-g.py;
+   if(Math.max(Math.abs(ax),Math.abs(ay))>18){
+    fire('skyPan:'+(Math.abs(ax)>Math.abs(ay)?ax>0?'left':'right':ay>0?'up':'down'));g.prev=p.x;g.py=p.y;
+   }
+  }else if(mode==='survey'){
+   until=0;pan(sight.view,p.x-g.prev,geometry(width,height).f);
+   g.prev=p.x;dirty=true;
+  }
+ });
+ listen(keys,'pointerup',e=>{
+  const g=gesture;if(!g||g.id!==e.pointerId)return;
+  gesture=null;
+  const p=point(e),dx=p.x-g.sx,dy=p.y-g.sy;
+  if(state.gust){
+   if(Math.hypot(dx,dy)>=7){g.moved=true;g.x=p.x;g.y=p.y;moveGust(state.gust,g)}
+   trigger(g.k,g);return;
+  }
+  const [op,i]=g.k.split('/');
+  if(state.pump){
+   if(Math.hypot(dx,dy)>=7){g.moved=true;g.x=p.x;g.y=p.y;pumpPull(g,state,width,height)}
+   trigger(g.k,g);return;
+  }
+  if(mode==='survey'&&Math.abs(dx)>6&&!g.moved)g.moved=true;
+  if(mode==='survey'&&g.moved){until=0;pan(sight.view,p.x-g.prev,geometry(width,height).f);dirty=true;return}
+  if(mode==='level'&&g.moved){
+   if(g.k==='unlock'){if(dx>20&&Math.abs(dy)<65)fire('unlock');return}
+   const n=slide(g,p,geometry(width,height));
+   if(n!==undefined)change(i==='0'?0:1,n);
+   return;
+  }
+  if(chime&&state.dials.length&&g.origin!==state.dials[0].value)return;
+  if(chime&&g.moved){
+   moveChime(g,p,state);
+   if(g.k==='peg')setPeg(Math.round(g.f));
+   else if(g.k==='mallet'){if(dx<-mount.ppm*.29)trigger('strike')}
+   else if(g.k==='strike'){if(Math.hypot(dx,dy)<mount.ppm*.43)trigger('strike')}
+   else change(0,g.f);
+   return;
+  }
+  if(reef&&g.moved){
+   if(g.k==='harbour'||g.k==='replay')return;
+   pull(g,p,state);
+   if(mode==='well'){if(g.f&&g.k==='record'&&!state.saved&&!state.block)act('record')}
+   else change(0,g.f);
+   return;
+  }
+  if(mode==='paper'&&Math.abs(dx)>28){act(state.actions[0]);return}
+  if(mode==='winch'&&g.moved){if(wind>.8)act('raise');return}
+  if(mode==='rubbing')return;
+  if((mode==='water'||mode==='sluice')&&g.moved){
+   const n=Math.round(g.position);
+   if(mode==='water')change(0,n);
+   else if(n)act('return');
+   return;
+  }
+  if(mode==='release'&&g.moved){if((state.up?-dy:dy)>35)act(state.actions[0]);return}
+  if(mode==='rig'&&g.moved){if((state.stage?dy:-dy)>45)act(state.actions[0]);return}
+  if(!g.moved){trigger(g.k);return}
+  if(mode==='survey'||mode==='scope')return;
+  if(mode==='chart'){
+   if(state.required){moveRim(g,p,state);indexRim(state,glass.angle,fire,performance.now());dirty=true}
+   else if(linkGlass(g,p,state,fire))dirty=true;
+   else if(state.view==='blink'&&Math.abs(dx)>20)trigger('obsPlate:'+Number(dx<0));
+   return;
+  }
+  if(mode==='crown'){
+   // Reject abandoned presses. The fork and the pearl rail are draggable.
+   if(state.stage!=='quiet'&&state.stage!=='point'&&Math.hypot(dx,dy)>Math.max(24,state.dial.r*.22))return;
+   crownMotion(state,g,p);
+   strikeCrown(state,g.k,fire,cue,performance.now(),g);dirty=true;return;
+  }
+  if(op==='step'||op==='dial'||state.dials.length===1){
+   const index=+i||0,n=state.dials[index].items.length;
+   const movement=Math.abs(dy)>Math.abs(dx)?-dy:dx;
+   change(index,g.origin+Math.sign(movement)*Math.max(1,Math.round(Math.abs(movement)/(n===5?23:55))));
+  }else if(op!=='pan'&&Math.hypot(dx,dy)<85)trigger(g.k);
+ });
+ function cancel(ev){if(ev?.pointerId!=null&&gesture&&ev.pointerId!==gesture.id)return;if(glass&&gesture?.epoch===glass.key&&gesture.start!==undefined)glass.angle=gesture.start;gesture=null}
+ for(const ev of ['lostpointercapture','pointercancel'])listen(keys,ev,cancel);
+ listen(window,'blur',()=>{cancel();silence()});
+ listen(window,'resize',cancel);
+ listen(root,'keydown',e=>{
+  if(e.key==='Escape'&&!guide.hidden){e.preventDefault();e.stopPropagation();guideOpen(false);return}
+  if(!guide.hidden)return;
+  if(e.key==='?'||e.key==='h')guideOpen(true);
+  else if(state.pump&&e.key==='e'&&!e.repeat)trigger(keys.contains(document.activeElement)?document.activeElement.dataset.play:state.pump.fit?'fit-cooler':'turbine');
+  else if(state.gust&&e.key==='e'&&!e.repeat&&!state.gust.walk)trigger(keys.contains(document.activeElement)?document.activeElement.dataset.play:'rotor');
+  else if((state.pump||state.gust)&&e.key.startsWith('Arrow')){
+   const parts=Array.from(keys.children),n=parts.indexOf(document.activeElement);
+   parts[n<0?0:(n+parts.length+(['ArrowLeft','ArrowUp'].includes(e.key)?-1:1))%parts.length]?.focus();
+  }
+  else if(['ArrowLeft','ArrowRight','a','d'].includes(e.key)){
+   const dial=document.activeElement.dataset.play?.match(/^(?:dial|step)\/(\d)/);if(dial)activeDial=+dial[1];
+   turn(['ArrowLeft','a'].includes(e.key)?-1:1);
+  }else if(['ArrowUp','ArrowDown'].includes(e.key)){
+   const dir=e.key==='ArrowUp'?-1:1;
+   if(mode==='windlass')turn(-dir);
+   else if(mode==='intake'||mode==='gallery')change(0,Number((mode==='intake')===(dir<0)));
+   else if(state.dials.length){activeDial=(activeDial+dir+state.dials.length)%state.dials.length;keys.querySelector('[data-play="dial/'+activeDial+'"]')?.focus()}
+   else if(mode==='scope')fire('skyPan:'+(dir<0?'up':'down'));
+  }else if(e.key==='e'&&!e.repeat&&mode==='crown'){
+   const k={wave:'plate=reef',quiet:'slide',ridge:'plate=ridge',strike:'plate=response',listen:'replay'}[state.stage];
+   if(state.stage==='saved')exit();
+   else if(k&&state.view===state.stage)trigger(k);
+  }else if(e.key==='e'&&!e.repeat&&chime)trigger(mode==='ram'?'strike':'dial/0');
+  else if(e.key==='e'&&!e.repeat)act(state.actions[commandIndex]||'');
+  else return;
+  e.preventDefault();e.stopPropagation();
+ });
+ const observer=new MutationObserver(records=>{
+  if(records.some(r=>r.addedNodes.length&&r.addedNodes[0].nodeType===1))dirty=true;
+ });
+ observer.observe(body,{subtree:true,childList:true});
+ panel.append(root);panel.dataset.field='play';
+ frame(performance.now());el('.back').focus({preventScroll:true});
+ const place=(kind==='departure'?departureSites(read().world):read().world.pois).find(p=>p.id===site);
+ const vec=(out,offset)=>out.copy(anchor).addScaledVector(x,offset[0]).addScaledVector(normal,offset[1]).addScaledVector(z,offset[2]);
+ if(place){
+  const basis=tangentBasis(place.normal);
+  anchor.fromArray(place.position);normal.fromArray(place.normal);x.fromArray(basis.right);z.fromArray(basis.forward).negate();
+  if(kind==='departure')anchor.addScaledVector(normal,-.165);
+ }
+ return {
+  get atMill(){return kind==='investigation'},
+  get atReef(){return reef&&site},
+  get atChime(){return chime&&site},
+  get atGlass(){return (mode==='chart'||mode==='crown')&&site},
+  get atSurvey(){return mode==='level'||mode==='survey'},
+  get atPump(){return !!state?.pump},
+  get atGust(){return !!state?.gust},
+  get gustGesture(){return state?.gust&&(releaseAt===null?gesture:openedJet)},
+  get wearingJet(){return !!state?.gust&&fitted()},
+  view(camera,mill,stations,chimes,comparator,receiver,stand,pump,gust,actor){
+   if(state?.gust){
+    if(!width||!height)return;
+    if(fitted()&&actor?.departureWearables?.jet.visible){
+     const box=keys.getBoundingClientRect(),W=innerWidth,H=innerHeight;
+     actor.root.updateWorldMatrix(true,false);
+     lens.position.set(.61,1.58,-2.42).applyMatrix4(actor.root.matrixWorld);
+     lens.up.set(0,1,0).transformDirection(actor.root.matrixWorld);
+     lens.lookAt(millAxis.set(0,1.17,-.24).applyMatrix4(actor.root.matrixWorld));
+     lens.fov=2*Math.atan(H/(4.5*Math.min(box.width/1.92,box.height/2.42)))*180/Math.PI;
+     lens.near=.24;lens.far=22;
+     lens.setViewOffset(W,H,(W-box.width)*.5-box.left,(H-box.height)*.5-box.top,W,H);
+     lens.updateMatrixWorld();return lens;
+    }
+    const frame=gustView(gust,lens,state,gesture,keys.getBoundingClientRect(),innerWidth,innerHeight);
+    if(!frame)state.gust.points=null;
+    return frame;
+   }
+   if(state?.pump){
+    mount=pump;
+    if(!pump||!width||!height)return;
+    return pumpView(pump,lens,state,gesture,keys.getBoundingClientRect(),innerWidth,innerHeight,reduced.matches?0:performance.now());
+   }
+   if(lens.near>1){lens.near=.05;lens.far=1300;lens.fov=43;lens.clearViewOffset()}
+
+   if(sight&&width&&height){
+    if(!stand)return;
+    if(gesture&&mode==='level'){
+     const controls=stand.controls;
+     if(gesture.level!=null)controls['level-bubble'].position.x=.257*gesture.level;
+     if(gesture.pin!=null)controls['transit-lock'].position.x=controls['transit-lock'].userData.rest.x+gesture.pin;
+     if(gesture.needle!=null)controls.housing.rotation.z=gesture.needle;
+    }
+    return sightCamera(lens,place,normal,x,z,v,state,keys.getBoundingClientRect(),innerWidth,innerHeight);
+   }
+   if(mode==='crown'&&width&&height){
+    if(!receiver){mount=null;return}
+    const {root:base}=receiver;
+    mount=state.dial;
+    base.updateWorldMatrix(true,false);
+    const box=keys.getBoundingClientRect(),range=3.05;
+    setCrown(receiver,state.o,state.angle,state.shift,['plate=reef','plate=ridge','plate=response'].indexOf(gesture?.k));
+    receiver.fork.visible=state.stage==='point'||state.stage==='strike';
+    receiver.bell.visible=!receiver.fork.visible&&!receiver.comb.visible;
+    anchor.copy(receiver.sea.position);anchor.z+=.009;anchor.applyMatrix4(base.matrixWorld);
+    lens.up.setFromMatrixColumn(base.matrixWorld,1);
+    lens.position.copy(anchor).addScaledVector(z.setFromMatrixColumn(base.matrixWorld,2),range);
+    lens.lookAt(anchor);
+    const fov=360/Math.PI*Math.atan(innerHeight/(2*range*mount.r));
+    const ox=innerWidth*.5-box.left-mount.x,oy=innerHeight*.5-box.top-mount.y;
+    if(fov!==lens.fov||lens.view?.offsetX!==ox||lens.view.offsetY!==oy||lens.view.fullWidth!==innerWidth||lens.view.fullHeight!==innerHeight){
+     lens.fov=fov;lens.setViewOffset(innerWidth,innerHeight,ox,oy,innerWidth,innerHeight);
+    }
+    return lens;
+   }
+   if(mode==='chart'&&width&&height){
+    if(!comparator){mount=null;return}
+    const {root:table,wheel,first,second}=comparator;
+    table.updateWorldMatrix(true,false);
+    const box=keys.getBoundingClientRect();
+    const ppm=Math.min(width/2.16,height/2.36,375);
+    const range=2.86;
+    mount??={};
+    mount.x=width*.5;mount.y=height*.5-.083*ppm;mount.ppm=ppm;
+    wheel.rotation.z=-glass.angle*Math.PI/180;
+    first.position.z=state.plate===0?.095:.13;second.position.z=state.plate===1?.095:.13;
+    anchor.set(0,2.246,.111).applyMatrix4(table.matrixWorld);
+    lens.up.setFromMatrixColumn(table.matrixWorld,1);
+    lens.position.copy(anchor).addScaledVector(z.setFromMatrixColumn(table.matrixWorld,2),range);
+    lens.lookAt(anchor);
+    const fov=360/Math.PI*Math.atan(innerHeight/(2*range*ppm));
+    const ox=innerWidth*.5-box.left-mount.x,oy=innerHeight*.5-box.top-mount.y;
+    if(fov!==lens.fov||lens.view?.offsetX!==ox||lens.view.offsetY!==oy||lens.view.fullWidth!==innerWidth||lens.view.fullHeight!==innerHeight){
+     lens.fov=fov;lens.setViewOffset(innerWidth,innerHeight,ox,oy,innerWidth,innerHeight);
+    }
+    return lens;
+   }
+   if(chime&&width&&height){
+    const hardware=chimes?.get(site);
+    if(hardware){
+     hardware.root.updateWorldMatrix(true,false);
+     mount=frameRig(hardware,lens,keys.getBoundingClientRect(),width,height);
+     setChime(hardware,read().heights,gesture,state,performance.now(),reduced.matches);
+     return lens;
+    }
+    mount=null;
+   }
+   if(reef&&width&&height){
+    const hardware=stations?.get(site);
+    if(hardware){
+     hardware.root.updateWorldMatrix(true,false);
+     mount=frameRig(hardware,lens,keys.getBoundingClientRect(),width,height);
+     pose(hardware,read().coastal,gesture,reduced.matches?-1:state.listen,track,performance.now(),reduced.matches);
+     return lens;
+    }
+    mount=null;
+   }
+   if(mill?.visible&&waitingForDoor&&read().investigation.opened){
+    // A local cutaway only. The shared gate is already open, including
+    // for a companion at the threshold. Restore the real state on exit.
+    curtain=mill.getObjectByName('whisperfall-water-door')?.material.uniforms.opening;
+    if(curtain)curtain.value=mode==='door'?state.gate:0;
+    if(mode==='door'){
+     lens.up.setFromMatrixColumn(mill.matrix,1);
+     lens.position.set(-.18,1.56,1.55).applyMatrix4(mill.matrix);
+     lens.lookAt(v.set(0,1.61,6.85).applyMatrix4(mill.matrix));
+     const fov=360/Math.PI*Math.atan(.57/Math.min(.92,camera.aspect));
+     if(lens.view?.enabled||lens.fov!==fov||lens.aspect!==camera.aspect){
+      lens.fov=fov;lens.aspect=camera.aspect;lens.clearViewOffset();
+     }
+     return lens;
+    }
+   }
+   if(mill&&(mode==='water'||mode==='sluice')&&width&&height){
+    const wheel=mill.getObjectByName(mode==='water'?'inlet-wheel':'outlet-wheel');
+    if(wheel&&mill.visible){
+     const box=keys.getBoundingClientRect(),d=millLayout(width,height);
+     // Frame the pin plane rather than the axle foot. The world mesh moves
+     // locally during drag. The shared water state changes only on release.
+     if(gesture?.moved)wheel.rotation.z=gesture.position*step;
+     v.copy(wheel.position);v.z-=.31;v.applyMatrix4(mill.matrix);
+     // A long portrait camera arm would pass through the stream bank.
+     const distance=2.48;
+     const fov=360/Math.PI*Math.atan(1.025*innerHeight/(2*d.r*distance));
+     const changed=lens.fov!==fov;
+     lens.fov=fov;
+     lens.up.setFromMatrixColumn(mill.matrix,1);
+     lens.position.copy(v).addScaledVector(millAxis.setFromMatrixColumn(mill.matrix,2),-distance);
+     lens.lookAt(v);
+     const ox=innerWidth*.5-box.left-d.x,oy=innerHeight*.5-box.top-d.y;
+     if(changed||lens.aspect!==camera.aspect||!lens.view||lens.view.offsetX!==ox||lens.view.offsetY!==oy||lens.view.fullHeight!==innerHeight)
+      lens.setViewOffset(innerWidth,innerHeight,ox,oy,innerWidth,innerHeight);
+     return lens;
+    }
+   }
+   if(mode==='rubbing'&&mill?.visible){
+    const route=mill.getObjectByName('route');
+    if(route){
+     v.copy(route.position).applyMatrix4(mill.matrix);
+     lens.up.setFromMatrixColumn(mill.matrix,1);
+     lens.position.copy(v).addScaledVector(millAxis.setFromMatrixColumn(mill.matrix,2),-2.05);
+     lens.lookAt(v);
+     const fov=360/Math.PI*Math.atan(1.58/Math.min(1.35,camera.aspect)/2.05);
+     if(lens.fov!==fov||lens.aspect!==camera.aspect){
+      lens.fov=fov;lens.aspect=camera.aspect;lens.updateProjectionMatrix();
+     }
+     return lens;
+    }
+   }
+   if(!place||mode==='flight'||read().departure?.crew[id]?.active)return;
+   const d=read().departure,u=d.machine;
+   const landscape=innerHeight<=545&&innerWidth>innerHeight;
+   const at=mode==='lift'?[0,4.7,0]:mode==='wind'?[0,2.65,-3]:mode==='pack'?[1.5,2.4,-3]:mode==='haul'?[u.cargoX,u.float+.65,u.cargoZ]:
+    mode==='truss'?[3,2,0]:site==='departure-yard'?[3,2.4,0]:[0,.9,0];
+   const span=mode==='lift'?3.7:mode==='haul'?6.5:mode==='pack'?2.4:mode==='dock'||mode==='truss'?6.3:4;
+   const close=site.startsWith('mountain-')||site.startsWith('reef-');
+   const range=close?2.7:Math.max(span,span*.69/camera.aspect);
+   const offset=state.dials.length&&!landscape?-.13*range:0;
+   vec(lens.position,[at[0]+range*.16,at[1]+range*(close?.7:.25),at[2]+range]);
+   if(mode==='lift'){vec(lens.position,[.18,4.55,landscape?7:4.9]);at[1]=landscape?3.5:4.6}
+   if(mode==='rig')vec(lens.position,[1,3.6,5]);
+   lens.up.copy(normal);lens.lookAt(vec(v,[at[0],at[1]+offset,at[2]]));
+   if(lens.aspect!==camera.aspect||!lens.view||lens.view.offsetX!==(landscape?177:0))
+    lens.setViewOffset(1000*camera.aspect,1000,landscape?177:0,0,1000*camera.aspect,1000);return lens;
+  },
+  dispose(){crown?.voice?.stop();silence();if(curtain)curtain.value=Number(read()?.investigation?.opened??true);abort.abort();observer.disconnect();cancelAnimationFrame(raf);root.remove();canvas.width=canvas.height=1}
+ };
+}

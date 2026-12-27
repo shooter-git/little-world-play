@@ -99,3 +99,13 @@ html,body{height:var(--view-height);min-height:var(--view-height);padding:0;over
 #hud .touch-actions button{box-shadow:inset 0 1px 2px #ffeabc42,inset 0 0 0 3px #0d2c2e42,0 4px 9px #021a2026}
 #hud #joystick{background:radial-gradient(circle,#0b313847 40%,#e9ce8a42 41%,#09273069 43% 62%,#efcf8645 63%,#122f3280 65%);border-color:#edcb8e9e}
 #hud #joystick span{background:radial-gradient(circle at 34% 20%,#fff4cd,#d1b37abf 68%,#ad865b9e);box-shadow:inset 0 0 0 3px #3b341933,0 2px 6px #031a1f69}
+
+#hud[data-burn] .compass{display:none}
+#first-burn{position:absolute;z-index:5;pointer-events:none;display:flex;align-items:center;gap:10px;left:50%;transform:translateX(-50%);top:calc(var(--safe-top) + 76px);width:max-content;max-width:calc(100% - 28px);padding:9px 12px;background:#102937ee;color:#fff5d4;border:1px solid #dec18a8c;border-radius:15px;box-shadow:0 3px 9px #05182740;line-height:1.35;font-size:14px}
+#first-burn span{display:block;color:#c8e6df;font-size:12px}
+#first-burn i{display:block;transform-origin:left;width:100%;height:4px;margin-top:5px;border-radius:4px;background:linear-gradient(90deg,#72dace,#ffdb7c)}
+#hop-command{pointer-events:auto;touch-action:manipulation;color:#182933;background:#ffdc8d;padding:8px 13px;border-radius:12px;min-height:44px;font-weight:700}
+#hop-command:active{background:#7ee9ce}
+@media(min-width:760px),(orientation:landscape){#first-burn{top:calc(var(--safe-top) + 8px);max-width:58vw}}
+
+#panel[data-field="loading"]{opacity:0}#panel[data-field]::backdrop{background:none;backdrop-filter:none;-webkit-backdrop-filter:none}

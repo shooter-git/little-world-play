@@ -1,7 +1,7 @@
 // A bounded optical pass through the same celestial meshes/materials as the world.
 // One existing WebGL context; 256-square target; no terrain, wildlife, shadow maps or second world.
 import * as THREE from './vendor/three.module.min.js';
-import {celestialPosition,BODY_BY_ID} from './celestial-model.mjs';
+import {celestialPosition,archiveCelestialPosition,BODY_BY_ID} from './celestial-model.mjs';
 import {sampleSunlight} from './environment.mjs';
 export function createCelestialLens(renderer,objects,detail){
  const scene=new THREE.Scene();scene.background=new THREE.Color('#060f20');const camera=new THREE.PerspectiveCamera(30,1,.05,10000),clones=new Map();
@@ -10,8 +10,8 @@ export function createCelestialLens(renderer,objects,detail){
  const sun=new THREE.DirectionalLight('#fff0ce',3.4),ambient=new THREE.AmbientLight('#a3bdd0',.25);scene.add(sun,sun.target,ambient);
  const target=new THREE.WebGLRenderTarget(256,256,{depthBuffer:true});target.texture.colorSpace=THREE.SRGBColorSpace;
  const pixels=new Uint8Array(256*256*4),flipped=new Uint8ClampedArray(pixels.length);let last=null,disposed=false;
- return {render(canvas,view,observer,time){if(disposed||!canvas)return;const key=JSON.stringify([view.bodyId,view.tracking?null:view.centre,view.zoom,observer,Math.floor(time*2)]);if(last?.canvas===canvas&&last.key===key)return;last={canvas,key};
-  for(const [id,obj]of clones){obj.position.fromArray(celestialPosition(id,time));obj.visible=true;}
+ return {render(canvas,view,observer,time){if(disposed||!canvas)return;const key=JSON.stringify([view.bodyId,!!view.archived,view.tracking?null:view.centre,view.zoom,observer,Math.floor(time*2)]);if(last?.canvas===canvas&&last.key===key)return;last={canvas,key};
+  for(const [id,obj]of clones){obj.position.fromArray((view.archived?archiveCelestialPosition:celestialPosition)(id,time));obj.visible=true;}
   const sunlight=sampleSunlight(time).sunDirection;sun.position.fromArray(observer.map((v,i)=>v+sunlight[i]*100));sun.target.position.fromArray(observer);
   camera.position.fromArray(observer);camera.up.set(0,1,0);camera.lookAt(...observer.map((v,i)=>v+view.centre[i]));camera.fov=2*Math.atan(1/(2.5*view.zoom))*180/Math.PI;camera.updateProjectionMatrix();
   const previous=renderer.getRenderTarget(),shadows=renderer.shadowMap.enabled;try{renderer.shadowMap.enabled=false;renderer.setRenderTarget(target);renderer.render(scene,camera);renderer.readRenderTargetPixels(target,0,0,256,256,pixels);}finally{renderer.setRenderTarget(previous);renderer.shadowMap.enabled=shadows;}

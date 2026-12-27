@@ -1,4 +1,4 @@
-import {meadowBeds,meadowContacts,brushContact} from './meadow.mjs';
+import {orchardVerge,meadowBeds,meadowContacts,brushContact} from './meadow.mjs';
 import * as THREE from './vendor/three.module.min.js';
 import {chips} from './ember-chips.mjs';
 import {WORLD_RADIUS,BIOMES,biomeAt,sampleSurface,tangentBasis} from './world-data.mjs';
@@ -141,9 +141,11 @@ export function createGroundCover(scene,world,foliageAtlas=null,ground=null,flow
    }
   }
  }
+ const vergeHeight=orchardVerge(world,ground);
  const root=new THREE.Vector3();
  const place=ground?sample=>{
   const m=ground.matrix(sample.normal,sample.yaw,sample.scale,['scoria','sand','snow'].includes(sample.type)?bounds.get(sample.type):null,true,.02);
+  if(sample.region==='clover')vergeHeight?.(m);
   if(sample.region==='fernwood'&&beds){
    // Keep every planted root and yaw. Across the banks the runners
    // spread sideways, with patches of shorter growth between the ferns.
@@ -180,10 +182,19 @@ export function createGroundCover(scene,world,foliageAtlas=null,ground=null,flow
   for(let row=0;row<2;row++){const result=pending.work.next();if(result.done){ready=result.value;anchor=pending.center;pending=null;break;}}
   if(!ready)return;samples=ready;rebuild(position);
  }
+ let pads=[];
+ function setPads(next){
+  pads=next;
+  if(anchor)rebuild(uniforms.coverViewer.value);
+ }
  function rebuild(viewer=anchor){counts={};triangles=0;beds?.clear();
   if(verge)verge.count=0;
   for(const mesh of meshes.values())mesh.count=0;
-  for(const sample of samples){
+  sampleLoop:for(const sample of samples){
+   for(const pad of pads){
+    const [x,y,z]=sample.position;
+    if((x-pad.x)**2+(y-pad.y)**2+(z-pad.z)**2<2.68**2)continue sampleLoop;
+   }
    const local=beds&&sample.region==='fernwood';
    const keep=local?(.39+.61*density):density;
    if(hash(Math.round(sample.normal[0]*1e6),Math.round(sample.normal[2]*1e6),0x52719)>keep)continue;const mesh=meshes.get(sample.type);
@@ -221,7 +232,7 @@ export function createGroundCover(scene,world,foliageAtlas=null,ground=null,flow
  }
  function prepare(position){uniforms.coverHero.value.copy(position);uniforms.coverViewer.value.copy(position);anchor=position.clone();pending=null;samples=coverSamples(world,position.clone().normalize().toArray(),place,!!beds);rebuild();}
  function setDensity(value){const next=Number.isFinite(value)?Math.max(.2,Math.min(1,value)):1;if(next===density)return;density=next;rebuild(uniforms.coverViewer.value);}
- return {group,update,prepare,setDensity,setBlooms,meshes,stats(){
+ return {group,update,prepare,setPads,setDensity,setBlooms,meshes,stats(){
   const herbs=beds?.stats(),all={...counts,...herbs?.counts};
   return {instances:Object.values(all).reduce((a,b)=>a+b,0),density,triangles:triangles+(herbs?.triangles||0),counts:all,
    drawCalls:(herbs?.calls||0)+(verge?.count?1:0)+[...meshes.values()].filter(m=>m.count>0).length};

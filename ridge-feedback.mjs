@@ -26,7 +26,7 @@ export function ridgeReading(sim,id){
  if(!hint)hint=!running?'Start the test to put the rig under load.':ready?'Hold steady for three seconds.':'The nose is settling. Keep this trim.';
  const progress=ready?Math.min(100,Math.floor(d.machine.proof*100/3)):0;
  const label=name+(done&&!pack?' · recorded':ready?' · '+Math.floor(progress/10)*10+'%':'');
- return {label,hint,pack,job,running,busy,progress,next,got};
+ return {label,hint,pack,job,running,busy,progress,next,got,side,target,done};
 }
 export function ridgeContext(sim,id,context){
  if(context&&context.id!=='departure-ridge')return context;

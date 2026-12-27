@@ -1,3 +1,26 @@
+import {atHollow,CALL_IN,HELLO,RIDGE} from './departure.mjs';
+export function shoreAction(d,p){
+ const o=d.observations;
+ if(!o||!atHollow(p))return null;
+ if(!o.bail)return 'inspect-shore';
+ if(o.ridgeLit||o.signalAge!=null)return null;
+ return o.firstFlash?'shutter:second':'shutter:first';
+}
+export const shutterLabel=k=>k==='inspect-shore'?'Set down the Tide Lantern':k==='shutter:first'?'Flash the shutter':'Flash once more';
+export function shoreStep(d,p){
+ const o=d.observations||{};
+ if(d.flags.includes('complete'))return '';
+ if(o.signalAge!=null&&!o.ridgeLit)return 'Watch the ridge for three heartbeats';
+ if(o.bail&&!o.ridgeLit)return atHollow(p)?shutterLabel(shoreAction(d,p)):'Return to the lamp seat';
+ if(!o.bail&&atHollow(p))return 'Set down the Tide Lantern';
+ if(!p.records?.includes('aster-walk-tested'))return 'Walk a few paces';
+ if(!p.records.includes('aster-jump-tested'))return 'Try a small jump';
+ if(!p.records.includes('aster-marker-placed'))return 'Plant the return marker in instruments';
+ if(!p.records.includes('aster-personal-thrust-tested'))return 'Unfold Trailjet and hold thrust';
+ if(!p.records.includes('aster-brake-tested'))return 'Brake while crossing the cleft';
+ if(!o.bail)return 'Look for the lamp seat by the arch';
+ return '';
+}
 import {environment,excursionStatus,surfaceFrame} from './departure-flight.mjs';
 import {departureHud,courseStatus} from './departure-navigation.mjs';
 import {nextFlightStation} from './departure-missions.mjs';
@@ -32,10 +55,16 @@ function testStep(c,p,e,nav,test){
   if(test===3&&!(c.coastDistance>80))return 'Fly beyond 80 m of travel';
  }else if(test===5){
   if(peak<=120)return 'Climb above 120 m';
-  if(!c.changed){
+  if(c.reference&&!c.changed&&c.callSeconds!=null){
+   const t=c.callSeconds;
+   if(t<CALL_IN[0])return 'Harbour call  ·  0   2   5   7';
+   if(t<CALL_IN[4])return 'Listening  ·  '+'◆ '.repeat(CALL_IN.filter(x=>x<=t).length);
+   return t<HELLO[0]?'Five beats  ·  Listen…':t<HELLO[1]?'Short':'Short, short';
+  }
+  if(c.callSeconds==null||!c.changed){
    if(e.altitude<110)return 'Climb to 110 m altitude';
    if(!(c.quiet>=1))return 'Coast without braking for a second';
-   return c.reference?'Send changed pulse in instruments':'Send reference in instruments';
+   return 'Send the harbour reference in instruments';
   }
  }else if(test===6){
   if(peak<=180)return 'Climb above 180 m';
@@ -49,6 +78,13 @@ export function pilotGuidance(d,id){
  const nav=departureHud(d,id),p=d.flight.players[id],c=d.crew[id],e=environment(p.position);
  const hold=maneuver=>({...nav,hold:true,maneuver});
  if(p.mode==='excursion'){
+  if(p.world==='aster'&&d.flags.includes('arrival')){
+   const action=shoreAction(d,p),age=d.observations?.signalAge;
+   if(action)return hold(shutterLabel(action));
+   if(age!=null)return hold(age<RIDGE[0]?'Wait  ·  '+'♥ '.repeat(Math.floor(age)+1):age<RIDGE[1]?'A light on the ridge':'Short, short');
+   const step=shoreStep(d,p);
+   if(step&&p.air>30)return {...nav,maneuver:step};
+  }
   if(excursionStatus(p).canBoard)return hold('Open instruments to board');
   if(nav.range<3.5)return hold('Slow below 4 m/s to board');
   const maneuver=p.air<=30?'Low air · Return to cabin':p.packFolded?'Pack folded · Open instruments to unfold':p.pack<=0?'Pack empty · Return on foot':'Cabin bearing · '+Math.ceil(nav.range)+' m';

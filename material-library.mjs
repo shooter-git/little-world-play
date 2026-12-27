@@ -1,4 +1,9 @@
+import {GUST} from './gust-art.mjs';
+import {BELLOWS} from './bellows-art.mjs';
+import {FIRSTFIRE} from './firstfire-art.mjs';
+import {COPPERBEND} from './copperbend-art.mjs';
 import {PELAGIC} from './pelagic-art.mjs';
+import {BELL} from './bell-art.mjs';
 import {RIDGELINE} from './ridgeline-art.mjs';
 import {TIDEWORKS} from './tideworks-art.mjs';
 import {WAYFARER} from './wayfarer-art.mjs';
@@ -128,7 +133,8 @@ export function artLoader(loader){
     const base=url.slice(0,url.lastIndexOf('/')+1);
     const file=url.slice(url.lastIndexOf('/')+1);
     if(file==='living-deep-reef-v4.task')return await loadSculpt(loader,base,PELAGIC);
-    const vessel=WAYFARER[file]||TIDEWORKS[file]||RIDGELINE[file];
+    if(file==='bellows.task')return await loadSculpt(loader,base,BELLOWS);
+    const vessel=file==='gust.task'?GUST:WAYFARER[file]||TIDEWORKS[file]||RIDGELINE[file]||BELL[file]||COPPERBEND[file]||FIRSTFIRE[file];
     if(vessel)return await loadSculpt(loader,base,vessel,WAYFARER.wash);
     const garden=/\/(landmarks|crowns)\.task$/.exec(url);
     if(url.endsWith('/actor-kit.task')||url.endsWith('/horizons.task')){

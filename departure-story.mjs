@@ -4,119 +4,116 @@ export const DEPARTURE_STORY=[
     "id": "C3-01",
     "title": "A shore to build from",
     "investigation": {
-      "question": "Why does this unused yard belong to the trail we have followed?",
-      "encounter": "While bringing the gantry recorder back into service, the player slots in the already-earned Crown record. Its short sequence matches a worn trial strip fixed beside the old lift controls. An adjustable lamp reveals a plan beneath a lifted drafting flap: a small sealed cabin facing an open horizon, not a labelled map of Rowan’s entire journey. This discovery happens at the apparatus the player is already repairing.",
-      "earned": "The last few marks on the lift strip match the ones from Signal Crown. Under the flap I found a drawing of a little sealed cabin. Its window faces the open sky.",
-      "unknown": "Who drew it? I can’t tell whether anyone ever flew it.",
-      "next": "Make the old test equipment useful, build a limited craft and see whether a view above the headland improves the receiving direction.",
-      "journal": "The same uneven beat appears here. What could we hear above the headland?"
+      "question": "Who ran this hoist after Rowan vanished?",
+      "encounter": "The Crown strip matches the hoist log for 20 Rainmoot. The flap lifts over an old Builder hull plan.",
+      "earned": "Someone ran this hoist on 20 Rainmoot—the day after Rowan vanished from the orrery. Under the blueprint flap sits an old Builder design for a sealed cabin that can ride out of Aven’s air. Rook has the spare drive core, Mira has resin-fibre seals, and Iona knows the old flooded yards. If Rowan found a way up there, we’re going to build one too.",
+      "unknown": "The strip has a date, but no signature.",
+      "next": "The yard is awake. Refit the sealed hull and take a first clean reading above the ridge.",
+      "journal": "The yard is awake. Refit the sealed hull and take a first clean reading above the ridge."
     },
     "dialogue": {
       "speaker": "Rook",
-      "text": "That strip has the same hitch at the end. Someone was listening here before us. Let’s see what they could hear.",
-      "delivery": "A short contextual exchange during work or after a safe return; optional to replay. The final journal line is written text, not a newly voiced explorer."
+      "text": "Hold on. That’s the morning after Rowan left Eira at Northlight. Someone came down here, woke this recorder, and pulled an empty hull out of the lower rack. There’s a spare ceramic drive core still crated in the back bay. We don’t have to build the whole journey today—let’s see if the frame holds and whether the first hop comes back in one piece."
     }
   },
   {
     "id": "C3-02",
     "title": "First fire, first hop",
     "investigation": {
-      "question": "Is the strange return coming from our equipment, or from beyond it?",
-      "encounter": "The first restrained firing is wonderfully noisy: clamps tremble, dust lifts and the recorder becomes unreadable. Then comes the small joy of clearing the roof and seeing the sea spread out. During the low hop, a brief idle-thrust coast quiets the trace and its uneven tail becomes recognisable again. The observation can be obtained on an early safe landing or a recovery flight; no one must overheat the ship to receive it.",
-      "earned": "As soon as I cut the drive, I could hear the uneven beat again. I’d spent the whole climb drowning it out.",
-      "unknown": "Could the cliff be throwing the sound back at us?",
-      "next": "The temporary cooler cannot sustain the longer coastal flight needed to compare reception. The condenser is now a way to pursue a question the player has witnessed.",
-      "journal": "When the engine quietened, the old beat returned. Try it beyond the headland."
+      "question": "Can we hold a quiet bearing before the drive overheats?",
+      "encounter": "Kill the drive on the first hop. The bearing clears, but the drive runs hot.",
+      "earned": "The instant I killed thrust at the top of the climb, the receiver cleared. While the engine burns, we’re deaf; when we coast, the signal locks sharp—pulling out beyond the headland. One hop proved she flies. Now we keep her cool long enough to climb.",
+      "unknown": "The drive ran hot even on that short climb.",
+      "next": "Recover the Builder condenser from the Flooded Works below the coast.",
+      "journal": "Recover the Builder condenser from the Flooded Works below the coast."
     },
     "dialogue": {
       "speaker": "Rook",
-      "text": "Above the roof on the first proper try. I may have to stop calling it a bench.",
-      "delivery": "A short contextual exchange during work or after a safe return; optional to replay. The final journal line is written text, not a newly voiced explorer."
+      "text": "Cleared the ridge on the first live fire. Suppose I’ll have to stop calling it a workbench. Only problem is that drive ran hot in ten seconds flat—if you want to push past the coast, you’re going to need a proper cooling loop. Talk to Iona. The old flooded sub-yard below Shell Cove still has a Builder condenser sitting on the bottom."
     }
   },
   {
     "id": "C3-03",
     "title": "Water for the journey",
     "investigation": {
-      "question": "Was the hidden coast only a shortcut, or part of someone’s preparations?",
-      "encounter": "Inside the flooded works, the haul rail and a moved lamp bracket show how an awkward load could pass through the open service exit. The player can use that route to bring out the condenser or devise the broader alternative. Beside the rail, an old closed-air test diagram links a cabin outlet to a portable reserve. It makes the wearable idea intelligible without placing a ready-made magical suit in a chest. After fitting the cooler, the coastal flight carries the recorder around the headland; the direction changes with the viewpoint in a way the known cliff echo does not.",
-      "earned": "We got the cooling loop running with water from the coast. On the next two quiet passes the bearing moved away from the cliff.",
-      "unknown": "We can carry our own air. What will we find outside the cabin?",
-      "next": "Gain a stable ridge-height observation, compare it with the coastal pass and test a steering system that can hold the craft still enough to listen.",
-      "journal": "The return did not stay with the cliff. A higher, steadier pass could tell us more."
+      "question": "Who cleared a path through the flooded works?",
+      "encounter": "Follow the relocated lamp bracket and the salvage sketch to recover the condenser.",
+      "earned": "Cooling loop held steady all the way past the headland, and Iona’s closed air-mantle is almost ready. The deeper question won’t let go: whoever cleared that flooded doorway was salvaging parts just like us. Was it Rowan—or did Rowan find someone else’s hull already waiting?",
+      "unknown": "We can carry our own air. Whose hand moved the lamp bracket?",
+      "next": "Stabilize the nose against upper-ridge crosswinds and build a thruster pack for thin air.",
+      "journal": "Stabilize the nose against upper-ridge crosswinds and build a thruster pack for thin air."
     },
     "dialogue": {
       "speaker": "Iona",
-      "text": "A familiar mark can tell us where someone worked. It can’t tell us where they went afterwards.",
-      "delivery": "A short contextual exchange during work or after a safe return; optional to replay. The final journal line is written text, not a newly voiced explorer."
+      "text": "Saw your sketch from the vault wall. Smart design—runs closed-circuit off the cabin tank. Remember what I told you about the reef siphon? It’s useless if Aster’s air is thin. This mantle carries your own sky on your back. Someone moved that bracket inside the flooded works to clear a heavy load—recently enough that barnacles haven’t grown over the bolt holes. A mark tells you where someone worked. It still doesn’t tell us how they got past the sky without a yard full of friends."
     }
   },
   {
     "id": "C3-04",
-    "title": "A steadier rocket, a smaller pair of wings",
+    "title": "A steadier hull, a smaller pair of wings",
     "investigation": {
-      "question": "What kind of place are we preparing to visit?",
-      "encounter": "At the high station, a brief settled moment in the handling test lets the player compare an atlas reference with the live view. Aster’s known ocean-world identity gains texture: a bright moving glint, a narrow atmospheric rim and patches of shore revealed across stored views. A simple side-by-side instrument readout shows that its atmospheric response differs from Aven’s. The atlas’s provisional mass/radius model suggests lighter surface gravity; this is an estimate to validate, not something a pretty photograph proves.",
-      "earned": "The wind kept pulling the nose off course. Once it held steady I could make out a break in the coast on Aster. There might be room to land.",
-      "unknown": "How far would a single step carry me there? Would a wing catch enough air?",
-      "next": "Adapt the small steering jets into the Trailjet and qualify the breathing mantle, so a higher flight and an eventual landing have a practical return plan.",
-      "journal": "A shore, a thinner sky, perhaps a lighter step. Build for the differences we can already see."
+      "question": "Could a wing fly in that thin sky?",
+      "encounter": "Prove the trim under both winds and release the Trailjet catch.",
+      "earned": "Steady nose, clear glass—and for the first time, land on Aster. A dark rocky shore framed by surf, under a skin of air so thin you can barely call it a sky. A glider won’t catch there. And if gravity’s half what it is at home, one careless jump could carry me straight over a cliff.",
+      "unknown": "Jun’s Trailjet brings its own thrust. Can we carry enough air too?",
+      "next": "Run a ground test on the breathing mantle and Trailjet before pushing into the upper air.",
+      "journal": "Run a ground test on the breathing mantle and Trailjet before pushing into the upper air."
     },
     "dialogue": {
       "speaker": "Jun",
-      "text": "The old wing likes this air. If that sky is different, we should take something that makes its own lift.",
-      "delivery": "A short contextual exchange during work or after a safe return; optional to replay. The final journal line is written text, not a newly voiced explorer."
+      "text": "My old canopy loves thick, generous air. If Aster’s sky is half as thin as Safa says, fabric’s just dead weight up there—you’ll need something that makes its own push. Just promise me you won’t burn your eyebrows off on the first hop, all right?"
     }
   },
   {
     "id": "C3-05",
     "title": "Higher than the old wings",
     "investigation": {
-      "question": "Does the record merely repeat the past, or can the connection still respond?",
-      "encounter": "During the upper-air coast, the recorder offers a short test already prepared on the ground: send the reference once, silence the local transmitter, and listen. A late component remains after the local equipment has fallen quiet. A second safe observation uses a different reference interval and records a corresponding change. The player chooses when to run the comparison; there is no beat-matching quiz, narrow timing window or compulsory engine failure. Cabin instruments show what was transmitted and what returned, with visible traces if sound is muted.",
-      "earned": "I changed the gap between the marks. The return changed too. A strip playing over and over couldn’t have done that.",
-      "unknown": "A machine could still be answering. I wish I knew what Rowan heard.",
-      "next": "Use the edge-of-space rehearsal to reduce local interference and compare an independent bearing before committing to Aster.",
-      "journal": "Something changes when we change the question. It could be a machine. We still need to find it."
+      "question": "What happens if we send the harbour call once and wait?",
+      "encounter": "Five beats, three seconds, then two short flashes.",
+      "earned": "Above the air, the signal stopped sounding like a machine. Behind the five-beat relay came two crisp pulses—short, short. Mira recognized it before I could even point. Whatever is waiting on Aster knows the greeting Rowan learned on Mira’s porch.",
+      "unknown": "Who else knows the greeting?",
+      "next": "Run one final staging rehearsal to lock the exact landing zone on Aster.",
+      "journal": "Run one final staging rehearsal to lock the exact landing zone on Aster."
     },
     "dialogue": {
       "speaker": "Safa",
-      "text": "It changed. That’s interesting. Now let’s be careful about what we say it means.",
-      "delivery": "A short contextual exchange during work or after a safe return; optional to replay. The final journal line is written text, not a newly voiced explorer."
+      "text": "Somebody on that shore knows Fernwood’s moth code. Which means we aren’t guessing anymore."
     }
   },
   {
     "id": "C3-06",
     "title": "Choose a departure",
     "investigation": {
-      "question": "Why go to Aster rather than keep testing from home?",
-      "encounter": "The edge-of-space rehearsal adds a clearer receiving direction to the coastal and upper-air records. The atlas can show their overlap near an Aster approach sector without pretending to resolve one exact object from home. The player selects the sheltered coast whose approach and return margin they can justify. At the yard, a simple spread of three earned records makes the conclusion readable: an associated route, a responsive connection and a reachable place to investigate. Eira can discuss it, but the records themselves carry the reasoning.",
-      "earned": "I laid the three bearings together. From the coast, high above the ridge and beyond the air, they all lead to Aster.",
-      "unknown": "What’s on the far side of that horizon?",
-      "next": "Choose to depart in the craft the player has learned to trust, carrying equipment made for the conditions and a tested way back.",
-      "journal": "We know where to continue. To understand the trail, we need to stand on that shore."
+      "question": "Where can we land and still get back?",
+      "encounter": "Choose a course. Seven friends gather at the cradle.",
+      "earned": "The bearing crosses the dark gap in Aster’s coastal shelf. Nori drew a return curve to Aven on the back of her tide card. “Mark the way back as carefully as the way out.” I tucked Mira’s cedar sprig beside Rowan’s pinecone.",
+      "unknown": "I can trace the way home with my thumb.",
+      "next": "Take Wayfarer to Aster. Leave room to brake.",
+      "journal": "Take Wayfarer to Aster. Leave room to brake."
     },
     "dialogue": {
       "speaker": "Eira",
-      "text": "The course can take you to the place. It cannot promise who will be there.",
-      "delivery": "A short contextual exchange during work or after a safe return; optional to replay. The final journal line is written text, not a newly voiced explorer."
+      "text": "The chart can carry you to the shore. Nothing on paper can promise what you’ll find past the surf."
     }
   },
   {
     "id": "C3-07",
     "title": "Another shore ahead",
     "investigation": {
-      "question": "Does the world at the end of the course agree with the story we have pieced together?",
-      "encounter": "Aster’s changing scale, approach light and moving horizon gradually turn a distant mark into a place. After landing, the short Trailjet excursion reaches the raised shore shelf predicted by the approach record. A worked lamp socket sits above the reach of the tide; a repair resembles the one the explorer used at home. The receiving trace strengthens inland rather than stopping at the craft. The familiar shape amid unfamiliar surf is the final intrigue, with room to look around before returning to the lander.",
-      "earned": "Above the tide I found a place for a lamp. I know that little repair from home. The signal gets stronger when I turn inland.",
-      "unknown": "Who mended it, and how long ago? I still can’t place Rowan here.",
-      "next": "End Part One with a completed first expedition and a specific Part Two question: what lies inland along the receiving direction, and who left the practical traces?",
-      "journal": "The signal continues beyond the shore. Someone made room for a lamp here, too."
+      "question": "Did Rowan reach this stone?",
+      "encounter": "Seat the Tide Lantern in the hollow and lift out the fern-stamped bail.",
+      "earned": "Above the tide line, someone cut a flat seat for a lamp—and wedged under the rock lip was the brass bail off Mira’s spare lantern. Rowan didn’t stop at Northlight. They made it all the way to this shore. How they crossed without Wayfarer, I still don’t know—but the receiver is pulling straight inland.",
+      "unknown": "Who is on the ridge?",
+      "next": "Explore the arrival shelf, then return to Wayfarer before the light fails.",
+      "journal": "Explore the arrival shelf, then return to Wayfarer before the light fails."
     },
     "dialogue": {
       "speaker": "Explorer’s journal",
-      "text": "I thought the answer would be a place. Perhaps the place is another question.",
-      "delivery": "A short contextual exchange during work or after a safe return; optional to replay. The final journal line is written text, not a newly voiced explorer."
+      "text": "It wasn’t a machine. Someone inland just answered Mira’s lantern—and they’re waiting for us to come up the ridge."
     }
   }
 ];
+export const DAWNWELL=[["Mira", "Wait. Look at those last two dashes. Short, short."], ["Safa", "That’s not a Builder calibration tone. And an automated relay doesn’t improvise new cadence out of thin air."], ["Mira", "It’s my window moth’s hello. Rowan spent an entire morning in the conservatory learning how to flash it back on their palm."], ["Rook", "You heard it shifting before the needle even settled. Well—looks like Safa finally got her proof."], ["Safa", "Somebody on that shore knows Fernwood’s moth code. Which means we aren’t guessing anymore."]];
+export const FAREWELL=[["Mira", "Bring Rowan home if you find them. If they’re stubborn—tell them the coffee tin is officially empty."], ["Jun", "Remember—thin air, light boots. Don’t try to show off on your first hop."], ["Iona", "Two slow breaths before you crack the hatch. Let the seals tell you they’re holding."], ["Safa", "Don’t jump to conclusions before you measure twice. Write everything down—especially the parts that don’t make sense."], ["Nori", "Shellsong stays burning till your hull touches back down on this pad. Don’t make me waste lamp oil."], ["Eira", "The chart can carry you to the shore. Nothing on paper can promise what you’ll find past the surf."], ["Rook", "She’s sound. Don’t bend my landing struts, kid."]];
+export const FIRST_YARD="So Eira wasn’t exaggerating. Rowan really did point you at the sky. You’re not reaching that on a canvas wing. Come on—there’s an old pre-settlement service yard cut into the canyon below the station. Same builders who dug Iona’s reef channels and my resonator. Folks up here haven’t touched it in fifty years. Before we dream about leaving the ground, let’s see if the old gantry can still lift dead weight without snapping.";
+export const WRIST_TEST="Good. Hate to watch you get stuck halfway out your own door on another planet.";

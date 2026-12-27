@@ -1,13 +1,13 @@
 import {ridgeReading} from './ridge-feedback.mjs';
 import {haulReading} from './haul-feedback.mjs';
-import {liftFeedback,paintLiftFeedback} from './departure-lift-feedback.mjs';
-import {workshopGuidance} from './departure-workshop.mjs';
+import {recorderDesk,wireLamp,bellDesk,paintLiftFeedback} from './departure-lift-feedback.mjs';
+import {balance,frameDesk} from './copperbend.mjs';
 import {ASTER_FIELDWORK,asterFieldTarget} from './departure-fieldwork.mjs';
 import {paintDepartureChart} from './departure-chart.mjs';
 import {departureObjective,flightTestStatus} from './departure-objectives.mjs';
-import {pilotGuidance as departureHud} from './flight-dial.mjs';
+import {pilotGuidance as departureHud,shoreAction,shutterLabel,shoreStep} from './flight-dial.mjs';
 import {departureLead,departureCraft,departureCrew,departureAct} from './departure.mjs';
-import {DEPARTURE_STORY} from './departure-story.mjs';
+import {DEPARTURE_STORY,DAWNWELL,FAREWELL} from './departure-story.mjs';
 import {environment,length,excursionStatus} from './departure-flight.mjs';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const button=(action,label,selected=false)=>`<button data-departure="${esc(action)}"${selected?' aria-pressed="true"':''}>${esc(label)}</button>`;
@@ -37,46 +37,76 @@ function leaf(key,title,art,alt,text,question){
  return `<details class="log-leaf" data-leaf="${key}">
   <summary><img src="${src}-leaf.webp" width="48" height="48" loading="lazy" alt=""><span>${esc(title)}</span></summary>
   <div class="log-sheet"><img src="${src}-record.webp" width="576" height="576" alt="${esc(alt)}" loading="lazy" decoding="async">
-   <div><p>${esc(text)}</p><p>${esc(question)}</p></div>
+   <div><p>${esc(text)}</p>${question?`<p>${esc(question)}</p>`:''}</div>
   </div>
  </details>`;
+}
+function conversation(title,lines){
+ return `<details class="log-leaf"><summary>${title}</summary>${lines.map(([who,line])=>`<p><strong>${esc(who)}</strong> · ${esc(line)}</p>`).join('')}</details>`;
 }
 function flightLog(d,id,f,objective,message){
  const work=d.records.map(i=>{
   const {title,investigation}=DEPARTURE_STORY[i];
-  return leaf(i,title,...flightArt[i],investigation.earned,investigation.unknown);
+  if(i===6&&!d.observations.bail)return leaf(i,title,...flightArt[i],'I found a worked lamp seat above the tide.','Return to the stone hollow with the Tide Lantern.');
+  const tail=i===2&&!d.flags.includes('air-proof')?'If I shut the outside line, will the cabin hold enough air?':i===6&&d.flags.includes('complete')&&d.observations.ridgeLit?DEPARTURE_STORY[6].dialogue.text:investigation.unknown;
+  return leaf(i,title,...flightArt[i],investigation.earned,tail);
  });
  const field=(d.observations.asterField||[]).map(key=>{
   const item=ASTER_FIELDWORK.find(q=>q.id===key);
-  return leaf(item.id,item.name,item.id,shoreArt[item.id],item.text,item.conclusion);
+  return leaf(item.id,item.name,item.id,shoreArt[item.id],item.text);
  });
  const group=(name,items)=>items.length?`<section class="log-section"><h4>${name}</h4>${items.join('')}</section>`:'';
  const links=(objective.target?`<button data-secret="${esc(objective.target)}">Find the next work site ↗</button>`:'')+
   (f?.world==='little-world'?`<button data-secret="craft:${esc(id)}">Find Wayfarer ↗</button>`:'');
  return `<section class="log-heading"><h3>${esc(objective.title)}</h3><p role="status">${esc(message||objective.text)}</p>
   ${links?`<div class="chapter-actions">${links}</div>`:''}</section>`+
-  group('Flight notes',work)+group('On Aster',field)+
+  group('Flight notes',work)+
+  (d.flags.includes('upper')?conversation('The tape at Dawnwell',DAWNWELL):'')+
+  (d.flags.includes('course')?'<details class="log-leaf" data-tide><summary>Nori’s tide card</summary><img loading="lazy" width="800" height="480" style="display:block;width:100%;height:auto" src="./assets/tideline.webp" alt="A dashed line leads back to the lighthouse. Mark the way back as carefully as the way out."></details><button data-do="watch-farewell">Return to the farewell</button>'+conversation('Seven friends at the cradle',FAREWELL):'')+group('On Aster',field)+
   '<button class="primary" data-do="resume">Back to exploring</button>';
 }
 const trace=(title,beats)=>`<figure class="departure-trace"><figcaption>${esc(title)}</figcaption><div class="departure-beats" aria-label="Marks at ${beats.join(', ')}">${Array.from({length:11},(_,i)=>`<span class="${beats.includes(i)?'beat':''}" aria-hidden="true">${beats.includes(i)?'│':'·'}</span>`).join('')}</div></figure>`;
 export function departurePanel(sim,id,site='departure-yard',message=''){return '<div class="departure-panel">'+departureContent(sim,id,site,message)+'</div>';}
 function departureContent(sim,id,site,message){
  const d=sim.departure,c=departureCrew(sim,id),f=departureCraft(sim,id),has=k=>d.flags.includes(k),act=departureAct(d),a=DEPARTURE_STORY[act];
- const objective=departureObjective(d,id);if(site==='departure-yard'&&!has('yard')){if(!message)message='Start the lift test once, then adjust the settings while it runs.';if(c?.working==='lift'&&message==='Adjustment set. Run the load and watch what changes.')message='Adjustment set. The test is still running; watch its response.';}if(site==='departure-yard'&&has('yard')&&c?.working==='lift'&&!d.observations.crownMounted)message='The lift held steady. The yard is ready; the recorder has power again.';let content=`<p class="instrument-feedback" role="status">${esc(message||objective.text)}</p>`;
+ const objective=departureObjective(d,id);if(site==='departure-yard'&&has('yard')&&!d.observations.drawing)message=d.observations.crownMounted?'The Crown record slides into place below the old strip.':'The lift held steady. The recorder has power again.';let content=`<p class="instrument-feedback" role="status">${esc(message||objective.text)}</p>`;
  if(site==='journal')return flightLog(d,id,f,objective,message);
- if(c?.active&&f){const e=environment(f.position),status=excursionStatus(f);return content+`<canvas class="departure-course-chart" width="640" height="330" role="img" aria-label="Course and velocity chart"></canvas><div class="route-key"><span>Bearing</span><span>Motion over 4 seconds</span></div><p class="departure-chart-reading"></p><p>On the dial, gold points toward the bearing and blue shows drift. A ring means there’s no turn to make.</p><div class="departure-test-status">${flightTestStatus(d,id).map(([text,done])=>`<p>${done?'✓':'○'} ${esc(text)}</p>`).join('')}</div>`+`<p class="departure-flight-readings">${esc(e.body.name)} · ${esc(f.mode)} · Height above ground ${Math.max(0,e.clearance).toFixed(0)} m · Speed ${length(f.velocity).toFixed(1)}</p><p class="flight-reserves">${flightReserves(f)}</p>${group(...(f.mode==='landed'?[button('flight:launch','Launch')]:[]),...(f.mode==='flight'?[button('flight:abort','Recover in the sealed cabin'),...(f.stage==='attached'?[button('flight:separate','Release recoverable drive stage')]:[])]:[]))}${!has('course')&&[3,4].includes(c.flightTest)?group(button('bearing:test','Face the next receiving area'))+'<p>The dial follows the curve of Aven. Check your clearance as you fly. Near the station, slow to 32 m/s or less and coast.</p>':''}${has('course')&&f.mode!=='excursion'?group(button('bearing:aster','Face Aster approach'),button('bearing:little-world','Face the way home')):''}${f.mode!=='excursion'?group(button('assist',c.assist?'Stabilisation on':'Enable stabilisation',c.assist),...((c.flightTest>=5||has('course'))?[button('listen:reference','Send reference, then listen'),button('listen:changed','Change interval, then listen')]:[])):''}${c.reference?trace('Reference · received return',[0,2,5,8]):''}${c.changed?trace('Changed interval · received return',[0,3,5,9]):''}${f.mode==='pod'?button('flight:return-to-berth','Finish recovery at the safe berth'):''}${f.mode==='landed'&&(f.world==='aster'||has('pack-rig'))?group(button('flight:leave-cabin',f.world==='aster'?'Begin sealed excursion':'Test Trailjet outside the cabin')):''}${f.mode==='landed'&&f.world==='little-world'?button('leave','Step onto Aven'):''}${f.mode==='excursion'?group(button('flight:jump','Jump'),button('flight:fold-pack',f.packFolded?'Unfold Trailjet':'Fold Trailjet'),button('marker','Place return marker'),button('inspect-shore','Examine the worked shore'),button('flight:board',status.canBoard?'Board the cabin':'Return beside the cabin to board')):''}${f.mode==='excursion'&&f.world==='aster'?group(...ASTER_FIELDWORK.filter(q=>Math.hypot(...asterFieldTarget(q).map((x,i)=>(x-e.up[i])*140))<6).map(q=>button('field:'+q.id,q.name))):''}${f.mode==='excursion'&&f.world==='little-world'?'<p>At the yard, pass through the narrow wooden frame with Trailjet folded. Walk and jump, unfold for a short powered lift, brake, then fold and settle back onto the ground.</p>':''}<p>${f.mode==='excursion'?'Walk with the stick. Unfold Trailjet for thrust; brake to settle your motion. Your air and pack power are separate. Return beside the cabin to board and recharge.':'The drive control provides thrust. Steer with the stick. Brake to reduce motion. A quiet coast makes the recorder useful. High recovery keeps the cabin sealed.'}</p><button class="primary" data-do="resume">Return to the controls</button>`;}
+ if(c?.active&&f?.mode==='landed'&&f.world==='little-world'&&!has('hop')){
+  const proved=has('ground-fire');
+  return `<p class="eyebrow">Wayfarer · ${proved?'First hop':'First fire'}</p>
+  <h3>${proved?'A sound between burns':'Will both engines answer?'}</h3>
+  <p>${proved?'Rise above 12 m. Release thrust and leave the brake alone so the receiver can hear. When you catch the signal, seal the cabin for the ride down.':'The clamps are locked. Hold the rocket button or Space for three seconds. You can stop and start the engines without losing time.'}</p>
+  ${proved?group(button('flight:launch','Arm the first hop')):''}
+  <button class="primary" data-do="resume">${proved?'Back to the controls':'Take the controls'}</button>
+  ${group(button('leave','Step onto Aven'))}`;
+ }
+ if(c?.active&&f){
+  const shutter=shoreAction(d,f),next=f.mode==='excursion'&&f.world==='aster'?shoreStep(d,f):'';
+  if(shutter)content+=button(shutter,shutterLabel(shutter));
+  if(next&&!shutter&&!(message||objective.text).includes(next))content+=`<p>${esc(next)}</p>`;
+  const e=environment(f.position),status=excursionStatus(f);return content+`<canvas class="departure-course-chart" width="640" height="330" role="img" aria-label="Course and velocity chart"></canvas><div class="route-key"><span>Bearing</span><span>Motion over 4 seconds</span></div><p class="departure-chart-reading"></p><p>On the dial, gold points toward the bearing and blue shows drift. A ring means there’s no turn to make.</p><div class="departure-test-status">${flightTestStatus(d,id).map(([text,done])=>`<p>${done?'✓':'○'} ${esc(text)}</p>`).join('')}</div>`+`<p class="departure-flight-readings">${esc(e.body.name)} · ${esc(f.mode)} · Height above ground ${Math.max(0,e.clearance).toFixed(0)} m · Speed ${length(f.velocity).toFixed(1)}</p><p class="flight-reserves">${flightReserves(f)}</p>${group(...(f.mode==='landed'?[button('flight:launch','Launch')]:[]),...(f.mode==='flight'?[button('flight:abort','Recover in the sealed cabin'),...(f.stage==='attached'?[button('flight:separate','Release recoverable drive stage')]:[])]:[]))}${!has('course')&&[3,4].includes(c.flightTest)?group(button('bearing:test','Face the next receiving area'))+'<p>The dial follows the curve of Aven. Check your clearance as you fly. Near the station, slow to 32 m/s or less and coast.</p>':''}${has('course')&&f.mode!=='excursion'?group(button('bearing:aster','Face Aster approach'),button('bearing:little-world','Face the way home')):''}${f.mode!=='excursion'?group(button('assist',c.assist?'Stabilisation on':'Enable stabilisation',c.assist),...(c.flightTest===5&&f.mode==='flight'&&(!c.reference||c.callSeconds==null)?[button('listen:reference','Send the harbour call')]:[])):''}${c.callSeconds!=null?trace('Harbour call · transmitter off',[0,2,5,7]):''}${c.changed&&c.callSeconds!=null?'<p>Five beats. Three seconds of silence. Two short flashes.</p>':''}${f.mode==='pod'?button('flight:return-to-berth','Finish recovery at the safe berth'):''}${f.mode==='landed'&&(f.world==='aster'||has('pack-rig'))?group(button('flight:leave-cabin',f.world==='aster'?'Begin sealed excursion':'Test Trailjet outside the cabin')):''}${f.mode==='landed'&&f.world==='little-world'?button('leave','Step onto Aven'):''}${f.mode==='excursion'?group(button('flight:jump','Jump'),button('flight:fold-pack',f.packFolded?'Unfold Trailjet':'Fold Trailjet'),...(f.world==='aster'?[button('marker','Place return marker')]:[]),button('flight:board',status.canBoard?'Board the cabin':'Return beside the cabin to board')):''}${f.mode==='excursion'&&f.world==='aster'?group(...ASTER_FIELDWORK.filter(q=>Math.hypot(...asterFieldTarget(q).map((x,i)=>(x-e.up[i])*140))<6).map(q=>button('field:'+q.id,q.name))):''}${f.mode==='excursion'&&f.world==='little-world'?'<p>At the yard, pass through the narrow wooden frame with Trailjet folded. Walk and jump, unfold for a short powered lift, brake, then fold and settle back onto the ground.</p>':''}<p>${f.mode==='excursion'?'Walk with the stick. Unfold Trailjet for thrust; brake to settle your motion. Your air and pack power are separate. Return beside the cabin to board and recharge.':'The drive control provides thrust. Steer with the stick. Brake to reduce motion. A quiet coast makes the recorder useful. High recovery keeps the cabin sealed.'}</p><button class="primary" data-do="resume">Return to the controls</button>`;}
  if(site==='departure-ship')content+=`<h3>Wayfarer</h3><p>The craft keeps your last landing position. Board when you are ready.</p>${button('board','Climb into Wayfarer')}`;
  if(site==='departure-yard'){
-  if(!has('yard')){const lift=liftFeedback(d,id);content=content.replace('instrument-feedback','instrument-feedback departure-yard-note');content+=`<h3>Make the yard useful</h3><p>The slip is sheltered but its drain has silted. The terrace catches more wind. Either can carry the craft once its footing and haul line are sound.</p>${group(button('pad:slip','Sheltered slip',d.pad==='slip'),button('pad:terrace','Open terrace',d.pad==='terrace'))}${setting(d,'drain','Drain outlet',undefined,lift.checks.drain)}${setting(d,'foot','Adjustable footing',['Lowest','Low','Level terrace','Level slip','Highest'],lift.checks.foot)}${setting(d,'line','Haul-line balance',undefined,lift.checks.line)}<section class="departure-lift-feedback" data-lift-feedback aria-label="Lift test"><div role="status" aria-live="polite" aria-atomic="true"><h4 data-lift-title>${lift.title}</h4><p data-lift-detail>${lift.detail}</p></div><dl class="departure-lift-meters"><div><dt>Weight raised</dt><dd data-lift-load>${lift.load}%</dd></div><div><dt>Steady hold</dt><dd data-lift-hold>${lift.hold}%</dd></div></dl></section><button data-departure="work:lift"${lift.running?' disabled':''}>${lift.running?'Lift test running':'Lift the test weight'}</button><p class="departure-lift-help">${lift.running?'The test keeps running as you adjust it. Use Pause equipment below to stop.':'Start the test once. Watch the checks; you can adjust the controls while it runs.'}</p>`;}
-  else if(!d.observations.drawing)content+=`<h3>A strip beside the lift</h3><p>The recorder has power again. Your Crown record fits its brass guide. A stiff paper flap conceals part of the drawing.</p>${group(button('recorder:crown','Seat the Crown record'),button('recorder:lamp','Tilt the drafting lamp'))}`;
-  else if(!d.workshop.formed)content+=`<h3>Form the cabin ribs</h3><p>The reusable jig carries a chalk profile. Bend the stock at its three marked positions. Close the panel to operate the lever. The template stop keeps the bend true; release the lever before seating it. Offcuts stay in the stock rack.</p><p>${esc(workshopGuidance(d.workshop,'form'))}</p>${group(button('work:form','Operate the forming lever'),button('rib','Seat this bend'),button('assist',c?.assist?'Handling assistance on':'Enable handling assistance',c?.assist))}`;
-  else if(d.workshop.hoisted&&!has('frame'))content+=`<h3>Give the long load room</h3><p>The balanced frame is on the yard’s powered cradle. Use its remote tiller to steer it around the workshop and posts, then straighten it over the two brass launch marks. Push the stick forward to roll, sideways to steer, and pull back to reverse. The whole load must clear the turn.</p>${button('work:roll','Guide the loaded cradle')}`;
-  else if(!has('frame'))content+=`<h3>Give the cabin a frame</h3><p>Fit the diagonal braces, choose a mount arrangement, then balance the suspended load. The movement of the frame shows whether its load is supported.</p>${group(button('arrangement:balanced','Centred cabin',d.arrangement==='balanced'),button('arrangement:supplies','Room for supplies',d.arrangement==='supplies'))}${setting(d,'brace','Frame bracing',['Open bay','One brace','Cross brace','Twin brace','Full bracing'])}${setting(d,'mount','Drive mount position',['Unfitted','Low cradle','Mid cradle','High cradle','Top cradle'])}${setting(d,'trim','Suspension trim')}${button('work:load','Hoist and check the load')}`;
+  if(!has('yard'))return bellDesk(d,id)+group(button('journal','Read the flight journal'),'<button data-do="resume">Back to exploring</button>');
+  else if(!d.observations.drawing)return content+recorderDesk(d)+group(button('journal','Read the flight journal'),'<button data-do="resume">Back to exploring</button>');
+  else if(!has('frame')){
+   const w=d.workshop;
+   const crew=Object.keys(d.crew).some(k=>k!==id&&['form','load','roll'].includes(d.crew[k].working));
+   const leave=group(...(c?.working&&c.working!=='load'?[button('stop','Pause equipment')]:[]),button('journal','Flight journal'),'<button data-do="resume">Back to exploring</button>');
+   if(crew)return '<p class="instrument-feedback">A crewmate has the controls. Take over only when they are ready.</p>'+button('work:'+(w.hoisted?'roll':w.formed?'load':'form'),'Take the controls')+leave;
+   if(!w.formed)return `<div class="bell-drawing"><img src="./assets/wayfarer-cabin-record.webp" alt="A small cabin with a round window and two boosters"><p>A window facing the open sky. No name, no destination. Only the curve of a cabin to follow.</p></div><h3>Form the cabin ribs</h3><p>Pull the lever down or hold Space until the copper meets the stop. Seat each bend with Seat or E. Pull back to ease it out.</p>${group(button('work:form','Operate the forming lever'),w.bends[w.jaw]>0?button('rib','Seat this bend'):'',button('assist',c?.assist?'Handling assistance on':'Enable handling assistance',c?.assist))}${message?content:''}${leave}`;
+   if(w.hoisted)return `<img class="cart-plate" src="./assets/yard-stock.webp" alt="Wayfarer’s ribs strapped to the cradle"><h3>Bring her to the rails</h3><p>Push forward to roll. Steer sideways to turn in place. Line the wheels up with the brass tracks. Pull back to reverse.</p>${button('work:roll','Guide the loaded cradle')}${leave}`;
+   return frameDesk(d,id,button)+leave;
+  }
   if(has('condenser')&&!has('cooler'))content+=button('fit-cooler','Fit the recovered condenser');
   if(has('cooler')&&!has('air-bench'))content+=`<h3>Trace the circulation</h3><p>The loop should carry heat away and return freely. A leak at the loose joint interrupts the circulation.</p>${setting(d,'intake','Cooling intake')}${setting(d,'return','Return line')}${setting(d,'seal','Joint seal',['Loose','Leaking','Seated','Sealed','Sealed and checked'])}${button('work:cool','Run the cooling load')}`;
   if(has('air-bench')&&!has('air-proof'))content+=`<h3>Prove independent air</h3><p>Seal the joint, establish flow and close the outside intake. The reserve must hold with the intake isolated.</p>${setting(d,'seal','Joint seal')}${setting(d,'return','Regulator flow')}${setting(d,'intakeClosed','Outside intake',['Open','Mostly open','Half closed','Isolated','Isolated and checked'])}${button('work:air','Run the sealed-circuit test')}`;
-  if(has('frame'))content+=group(button('board','Climb into Wayfarer'),button('recall','Recover landed craft to yard'),button('stop','Pause the bench'));
-  if(has('rehearsal'))content+=`<h3>Choose your departure</h3>${trace('Coastal pass · beyond the local cliff',[0,2,5,8])}${trace('Upper air · a changed response',[0,3,5,9])}<p>The edge-of-space bearing agrees with these independent records. It points to a shore, not to a person.</p><p>The independent records overlap near an Aster shore. The wider approach leaves more correction room; the direct route asks for earlier braking. Both keep a way home.</p>${group(button('course:outer','Wide outer approach'),button('course:direct','Direct approach'))}`;
+  if(has('frame')){
+   const recover=f?.world==='little-world'&&f.mode==='landed'&&f.homeBerth?button('recall','Recover landed craft to yard'):'';
+   if(!has('ground-fire'))return `<div class="bell-drawing"><img src="./assets/wayfarer-cabin-record.webp" alt="Wayfarer’s cabin"><p>The curve on the page is a cabin now. Time to hear her engines.</p></div><h3>First fire</h3><p>${esc(objective.text)}</p>${group(button('board','Climb into Wayfarer'),recover)}${group(button('journal','Flight journal'),'<button data-do="resume">Back to exploring</button>')}`;
+   content+=group(button('board','Climb into Wayfarer'),recover);
+  }
+  if(has('rehearsal'))content+=`<h3>Choose your departure</h3><p>The coastal trace, ridge sighting and orbital bearing cross in one narrow bay on Aster. The signal comes from beyond the cliffs.</p><p>Arc wide for room to line up or head straight for the gap and brake early. Both courses keep a way home.</p>${group(button('course:outer','Wide outer approach'),button('course:direct','Direct approach'))}`;
  }
  if(site==='departure-tidal'&&has('hop')){
   if(has('condenser'))content=`<h3>Condenser recovered</h3><p>${esc(objective.text)}</p>`;
@@ -127,6 +157,14 @@ function flightReserves(f){
 export function paintDepartureReadings(root,sim,id){
  const d=sim.departure,m=d.machine;
  paintLiftFeedback(root,d,id);
+ const load=root.querySelector('[data-proof]');
+ if(load){
+  const {progress,tilt,hint}=balance(d);
+  setText(load,progress+'%');setText(root.querySelector('[data-level]'),hint);
+  const cart=root.querySelector('.truss img');
+  cart.style.transform='translateY('+(-progress*.09)+'%) rotate('+tilt.toFixed(1)+'deg)';
+ }
+ wireLamp(root);
  const bar=root.querySelector('.ridge-strip i');
  if(bar){
   const r=ridgeReading(sim,id);

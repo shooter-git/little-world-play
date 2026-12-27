@@ -253,3 +253,10 @@ body:has(#launch:not([hidden])) .world-label-layer,body.modal .world-label-layer
  #panel .ridge-gauge{position:sticky;top:0;z-index:3;box-shadow:0 6px 12px #041c2144}
  #panel-content:has(.ridge-gauge){scroll-padding-top:165px}
 }
+
+.touch-actions #run-touch:is([data-travel=Trim],[data-travel=Flare]){padding:0}
+#run-touch:is([data-travel=Trim],[data-travel=Flare]) .control-icon{display:none}
+#run-touch:is([data-travel=Trim],[data-travel=Flare]) .button-label{display:block;font:700 13px system-ui;letter-spacing:-.025em}
+#jump-touch[data-brake]{padding:0}
+#jump-touch[data-brake] .control-icon{display:none}
+#jump-touch[data-brake] .button-label{display:block;font:700 13px system-ui;letter-spacing:-.025em}

@@ -11,7 +11,7 @@ export function sailSwell(n,time){
 // stay on the mast, foot, battens and leech. The pennant flies independently.
 export function dressRig(mesh){
  const geometry=mesh.geometry,p=geometry.attributes.position;
- const dp=[];
+ const dp=[],pull=[];
  const flying=mesh.name==='sunskate'||mesh.name==='sunskate-far';
  const count=p.count;
  for(let i=0;i<count;i++){
@@ -21,21 +21,28 @@ export function dressRig(mesh){
    // The two free hems twist apart. Pin the wrapped top of the mast.
    const twist=y>3.18+.058*Math.sin(Math.min(1,(.025-z)/.89)*6.8)?.032:-.032;
    dp.push((.142+twist)*weight,.071*weight,0);
+   pull.push(.34*weight,.044*weight,.067*weight*weight);
   }else{
    const v=Math.min(1,Math.max(0,(y-.42)/2.78));
    const width=.041+1.69*(1-v)**.76;
    const u=Math.max(0,Math.min(1,(.24-.20*(y-1.3)/1.95-z)/width));
    dp.push(.054*Math.sin(u*Math.PI)*Math.sin(4*Math.PI*v),0,0);
+   pull.push(-.135*Math.sin(u*Math.PI)*Math.sin(v*Math.PI),0,0);
   }
  }
- geometry.morphAttributes.position=[new Float32BufferAttribute(dp,3)];
+ geometry.morphAttributes.position=[new Float32BufferAttribute(dp,3),new Float32BufferAttribute(pull,3)];
  geometry.morphTargetsRelative=true;
  geometry.computeBoundingSphere();
  mesh.updateMorphTargets();
 }
 
-export function setRig(b,small,time,effort,quiet){
+export function setRig(b,small,time,effort,quiet,bank=0){
  b.frame.visible=b.sail.visible=!small;b.far.visible=b.cloth.visible=small;
+ const rail=Math.min(1,Math.max(-1,bank/.35));
+ // Billow away from the rider. Let the free end of the pennant stream
+ // to the outside of the turn while the wrapped edge stays on the mast.
+ (small?b.cloth:b.sail).morphTargetInfluences[1]=effort*(.32+.68*Math.abs(rail));
+ (small?b.far:b.frame).morphTargetInfluences[1]=effort*rail;
  const wind=quiet?0:Math.sin(time*2.3)*.65+Math.cos(time*3.11)*.35;
  (small?b.cloth:b.sail).morphTargetInfluences[0]=wind*(.34+.66*effort);
  (small?b.far:b.frame).morphTargetInfluences[0]=quiet?0:Math.sin(time*5.32)*.8+.2*wind;
@@ -43,7 +50,7 @@ export function setRig(b,small,time,effort,quiet){
 
 // One draw per sailing board. Store where the keel crossed the water
 // at fixed intervals in metres so the trail doesn't turn with the mast.
-const spacing=.19, capacity=42,sections=32,flakes=22;
+const spacing=.19, capacity=42,sections=32,flakes=22,burst=54;
 const here=new Vector3(),point=new Vector3(),across=new Vector3(),inverse=new Quaternion();
 export function createWake(){
  const geometry=new BufferGeometry(),indices=[],colors=[];
@@ -54,7 +61,7 @@ export function createWake(){
    if(i<sections)indices.push(j,j+1,j+3,j+3,j+1,j+4,j+1,j+2,j+4,j+4,j+2,j+5);
   }
  }
- for(let i=0;i<flakes*2;i++){
+ for(let i=0;i<flakes*2+burst;i++){
   const j=colors.length/4;
   colors.push(.61,.88,1,0, .88,1,1,.99, 1,1,.89,.94, .55,.92,1,0);
   indices.push(j,j+1,j+2,j+2,j+3,j);
@@ -66,7 +73,7 @@ export function createWake(){
  material.forceSinglePass=true;
  const wake=new Mesh(geometry,material);
  wake.renderOrder=3;wake.frustumCulled=false;wake.name='Sunskate wake';
- wake.userData.track={count:0,first:0,time:0,travel:0,points:Array.from({length:capacity},()=>new Vector3())};
+ wake.userData.track={count:0,first:0,time:0,travel:0,air:false,impact:-1,contact:new Vector3(),attitude:new Quaternion(),points:Array.from({length:capacity},()=>new Vector3())};
  return wake;
 }
 
@@ -96,10 +103,47 @@ function slice(t,distance,root,lead){
  across.subVectors(b,a).applyQuaternion(inverse);
  across.set(-across.z,0,across.x).normalize();
 }
+const drop=new Vector3(),edge=new Vector3(),liftAxis=new Vector3(),back=new Quaternion();
+const basicCount=sections*4*12+flakes*12;
+function splash(t,root,p,c,j,time){
+ // Launch a fan from the point of impact in the touchdown frame. It stays
+ // behind on the sea even if the board is already carving the other way.
+ const elapsed=time-t.impact;
+ back.multiplyQuaternions(inverse,t.attitude);
+ liftAxis.set(0,1,0).applyQuaternion(back);
+ for(let i=0;i<burst;i++){
+  const sign=i%2?1:-1,seed=(i*.61803399)%1;
+  const u=Math.min(1,elapsed/(.22+.27*seed));
+  const arc=4*u*(1-u),size=t.power*(.023+.054*seed)*arc;
+  const side=sign*(.34+u*(.6+1.18*((i*.413)%1)));
+  const aft=.72-1.72*((i*.297)%1)+u*(1+2*seed);
+  drop.set(side,0,aft).applyQuaternion(t.attitude).add(t.contact);
+  const sea=OCEAN_RADIUS+waveHeight(drop.toArray(worldPoint),time);
+  drop.setLength(sea+.02+arc*t.power*(.18+.63*seed)).sub(root.position).applyQuaternion(inverse);
+  edge.set(sign*.78,(1-2*u)*1.36,.67).applyQuaternion(back).multiplyScalar(size);
+  const x=drop.x,y=drop.y,z=drop.z;
+  p.setXYZ(j++,x-edge.x,y-edge.y,z-edge.z);
+  p.setXYZ(j++,x-liftAxis.x*size,y-liftAxis.y*size,z-liftAxis.z*size);
+  p.setXYZ(j++,x+edge.x*1.6,y+edge.y*1.6,z+edge.z*1.6);
+  p.setXYZ(j++,x+liftAxis.x*size,y+liftAxis.y*size,z+liftAxis.z*size);
+  c.setW(j-3,1-u*u);c.setW(j-2,1-u*u);
+ }
+}
 export function trail(b,s,time,quiet,day=1){
  const {wake,track,root}=b;
  wake.visible=s.active&&s.speed>1&&s.hop<.08;
- if(!wake.visible){track.count=0;return;}
+ if(!wake.visible){
+  track.count=0;track.impact=-1;
+  track.air=!!(s.active&&s.hop>=.08&&s.speed>1&&!quiet);
+  if(track.air){track.contact.copy(root.position);track.time=time;}
+  return;
+ }
+ if(track.air&&!quiet&&time>=track.time&&time-track.time<.25&&track.contact.distanceToSquared(root.position)<16){
+  track.contact.copy(root.position);track.attitude.copy(root.quaternion);
+  track.impact=time;track.power=Math.min(1,s.speed/12);
+ }
+ track.air=false;
+ if(quiet||track.impact>time||time-track.impact>.49||track.contact.distanceToSquared(root.position)>100)track.impact=-1;
  remember(track,root.position,time);
  inverse.copy(root.quaternion).invert();
  const lead=root.position.distanceTo(track.points[track.first]);
@@ -135,15 +179,18 @@ export function trail(b,s,time,quiet,day=1){
  // follows a short arc and both ends taper back into the water.
  for(let i=0;i<flakes*2;i++){
   const side=i%2?1:-1,seed=i*.61803399,u=(seed+stamp*.36)%1;
-  const spray=quiet?0:speed*(1+side*(s.bank||0)*1.5);
-  const arc=4*u*(1-u),size=arc*spray*(.023+.027*Math.sin(i*74.31)**2);
+  const spray=quiet?0:speed*(1-side*(s.bank||0)*2.27);
+  const arc=4*u*(1-u),size=arc*spray*(.029+.033*Math.sin(i*74.31)**2);
   const x=side*(.435+u*(.36+.24*Math.sin(i*5.17)));
   const z=.45-(seed%1)*1.23-u*1.34;
-  const y=b.model.position.y+.068+arc*spray*(.065+.114*Math.cos(i*1.84)**2);
+  const y=b.model.position.y+.068+arc*spray*(.084+.143*Math.cos(i*1.84)**2);
   p.setXYZ(j++,x,y-size,z+size*1.7);
   p.setXYZ(j++,x+side*size,y+size*.26,z);
   p.setXYZ(j++,x,y+size,z);
   p.setXYZ(j++,x-side*size,y,z-size*2);
  }
+ const falling=track.impact>=0;
+ if(falling)splash(track,root,p,c,j,time);
+ wake.geometry.setDrawRange(0,basicCount+(falling?burst*6:0));
  p.needsUpdate=c.needsUpdate=true;
 }

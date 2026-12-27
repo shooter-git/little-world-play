@@ -1,4 +1,5 @@
-import {addPlayer,setInput,interact,equipTransport,returnHome,travel} from './simulation.mjs';
+import {interactOnce as interact} from './reef-command.mjs';
+import {addPlayer,setInput,equipTransport,returnHome,travel} from './simulation.mjs';
 import {rosterIdentities} from './explorer-profile.mjs';
 
 // Keep the explorer ID stable across reloads, including in the ship's crew.

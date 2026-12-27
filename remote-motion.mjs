@@ -29,7 +29,7 @@ function path(a,b,t,seconds){
  });
 }
 function snapshot(p){
- return {...p,position:p.position.slice(),velocity:p.velocity.slice(),heading:p.heading.slice(),normal:p.normal?.slice()};
+ return {...p,...(p.sail?{sail:{...p.sail}}:{}),position:p.position.slice(),velocity:p.velocity.slice(),heading:p.heading.slice(),normal:p.normal?.slice()};
 }
 export function createRemoteMotion({flight=false}={}){
  let samples=[],clock=null,epoch='',interval=.2,jitter=0,latency=.3;
@@ -47,14 +47,25 @@ export function createRemoteMotion({flight=false}={}){
     samples.push({time:stamp.time,player:snapshot(player)});if(samples.length>16)samples.shift();}
    // Bound coasting through stalled connections and gently rebuild the buffer.
    const lag=samples.at(-1).time-clock,rate=lag<Math.max(.055,latency-.20)?.85:lag>latency+.08?1.08:1;
-   clock=Math.min(samples.at(-1).time+.15,clock+Math.max(0,Math.min(.1,dt))*rate);
+   // Never coast past an airborne board sample. Otherwise a missing packet
+   // can make the next frame drop through part of the descent in one tick.
+   const newest=samples.at(-1),coast=!flight&&newest.player.sail?.hop>0?0:.15;
+   clock=Math.min(newest.time+coast,clock+Math.max(0,Math.min(.1,dt))*rate);
    while(samples.length>2&&samples[1].time<clock-latency)samples.shift();
    const first=samples[0],latest=samples.at(-1);
    if(clock<=first.time)return first.player;
    for(let i=1;i<samples.length;i++)if(samples[i].time>=clock){
     const a=samples[i-1],b=samples[i],t=(clock-a.time)/(b.time-a.time),position=path(a.player,b.player,t,b.time-a.time),normal=unit(position);
     const heading=steer(a.player.heading,b.player.heading,t,flight?null:normal);
-    return {...a.player,position,normal,heading,velocity:mix(a.player.velocity,b.player.velocity,t)};
+    const shown={...a.player,position,normal,heading,velocity:mix(a.player.velocity,b.player.velocity,t)};
+    // A hop is shorter than four server packets. Interpolate the rail and
+    // body together. Never round a paused snapshot into a second landing.
+    if(!flight&&a.player.sail?.active&&b.player.sail?.active){
+     const u=a.player.sail,v=b.player.sail,s=shown.sail={...u};
+     s.hop=u.hop+(v.hop-u.hop)*t;s.lift=u.lift+(v.lift-u.lift)*t;
+     s.bank=u.bank+(v.bank-u.bank)*t;s.speed=u.speed+(v.speed-u.speed)*t;
+    }
+    return shown;
    }
    // A late packet can coast briefly, but a lost connection cannot move an avatar forever.
    const ahead=Math.min(.15,Math.max(0,clock-latest.time)),weight=ahead>.149999?0:1-ahead/.15;

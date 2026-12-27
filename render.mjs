@@ -1,3 +1,9 @@
+import {campTime} from './campsite.mjs';
+import {WIND_LANDING} from './sailboard.mjs';
+import {spillCanopy} from './canopy-landing.mjs';
+import {createVisits} from './window-flight.mjs';
+import {prepareSights} from './iris-rig.mjs';
+import {prepareNets} from './reef-rig.mjs';
 import {cabinFraming} from './cabin-framing.mjs';
 import {fitInstrument,readInstrument} from './azimuth.mjs';
 import {fitSun,readSun} from './dawnwell.mjs';
@@ -6,6 +12,7 @@ import {fitCoffer,openCoffer} from './burl.mjs';
 import {dressWaystone,turnWaystone,waystoneCamera,waystoneArrival} from './meridian.mjs';
 import {keeperCamera} from './keeper-camera.mjs';
 import {furnishCottage,cottageCamera} from './hearth.mjs';
+import {followTips,forgetTips} from './slipstream.mjs';
 import {wingCameraOffset} from './flight-motion.mjs';
 import {loadLoom} from './fairweek.mjs';
 import {loadMeadow,paintPath,meadowContacts} from './meadow.mjs';
@@ -29,7 +36,7 @@ import {createLivingScene} from './living-render.mjs';
 import {landscapeLocal,HIGH_MOUNTAIN} from './living-landscape.mjs';
 import {createTerrainContact} from './terrain-contact.mjs';
 import {createObservatoryScene} from './observatory-render.mjs';
-import {createHeightsScene,createSurveyLens} from './heights-render.mjs';
+import {createHeightsScene} from './heights-render.mjs';
 import {createCoastalScene} from './coastal-render.mjs';
 import {millCamera} from './mill-camera.mjs';
 import {createWhisperfallScene} from './whisperfall-render.mjs';
@@ -58,7 +65,8 @@ import {trailSign} from './trail-sign.mjs';
 import {loadNursery,plantBed,isDewBed,tend} from './dew-seeds.mjs';
 import {loadOptics,welcomeObserver,updatePost,createObservationPost,observationAnimal,updateObservationFocus} from './observation-markers.mjs';
 import {createMarine} from './marine.mjs';
-import {createOcean,waveHeight,setOceanLanterns} from './ocean.mjs';
+import {prepareMoorings} from './mooring.mjs';
+import {createOcean,setOceanLanterns} from './ocean.mjs';
 import {createGroundCover} from './ground-cover.mjs';
 import {createSky,lightingFor} from './sky.mjs';
 import {bindWildlife,wildlifeFinish} from './wildlife-skin.mjs';
@@ -386,19 +394,19 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
  const marine=createMarine(scene,kit,world,ground),airCurrents=createAirCurrentVisual(scene,glow),floating=[];
  const observatoryScene=createObservatoryScene(scene,world,loader,secretsAtlas,ground,group=>renderer.compileAsync(group,camera,scene));
  const departureScene=createDepartureScene(scene,world,loader,group=>renderer.compileAsync(group,camera,scene),decor);
- const heightsScene=createHeightsScene(scene,world,loader,secretsAtlas,group=>renderer.compileAsync(group,camera,scene));let surveyLens=null;const renderSurveyLens=(canvas,view)=>{surveyLens??=createSurveyLens(renderer,scene,world);earth.restore();sight.update(camera,null,false);return surveyLens.render(canvas,view);};
+ const heightsScene=createHeightsScene(scene,world,loader,secretsAtlas,group=>renderer.compileAsync(group,camera,scene));
  const livingScene=createLivingScene(scene,world,loader,ground,secretsAtlas,group=>renderer.compileAsync(group,camera,scene),undefined,decor);
  const coastalScene=createCoastalScene(scene,world,loader,secretsAtlas,group=>renderer.compileAsync(group,camera,scene),ground);const whisperScene=createWhisperfallScene(scene,world,loader,secretsAtlas,kit,group=>renderer.compileAsync(group,camera,scene));const chapterVisual=createChapterVisual(scene,kit,world,glow);const secretsScene=createSecretsScene(scene,kit,world,secretsAtlas,glow,wardrobe.scene.userData.tailor,orbits.aster);const architecture=[...secretsScene.architecture,chapterVisual.arch,whisperScene.cameraShell,heightsScene.cameraShell,livingScene.cameraShell],staticObjects=[],workbenches=[],markers=[],reactive=[],actors=new Map(),displayedPlayers=new Map(),wildlife=new Map();
  const vBench=new THREE.Vector3();
  const fernwoodSky=V(BIOMES[0].normal);
- function place(kind,p,scale=1){const obj=isDewBed(p)?plantBed(nursery,p,wardrobe.scene.userData.tailor):p.kind==='observation'&&!p.waterFeature?createObservationPost(kit):makeModel(kit,p.kind==='npc'?'npc-'+p.region:kind);obj.matrix.copy(matrixAt(p.normal,p.position,p.yaw||0,isDewBed(p)?1:(p.scale||1)*scale));obj.matrixAutoUpdate=false;scene.add(obj);return obj;}
+ function place(kind,p,scale=1){const obj=isDewBed(p)?plantBed(nursery,p,wardrobe.scene.userData.tailor):p.kind==='observation'&&!p.waterFeature?createObservationPost(kit):makeModel(kit,p.kind==='npc'?'npc-'+p.region:kind);obj.matrix.copy(matrixAt(p.normal,p.position,p.yaw||0,isDewBed(p)?1:(p.scale||1)*scale));obj.matrixAutoUpdate=false;scene.add(obj);if(p.kind==='npc')obj.updateMatrixWorld(true);return obj;}
  for(const poi of world.pois){if(poi.kind==='departure'||poi.kind==='landscape'||poi.kind==='heights'||poi.kind==='coastal'||poi.kind==='investigation'||poi.id==='fernwood-secret')continue;const kind=resolveModel(poi);
   const obj=poi.kind==='secret'?new THREE.Group():place(kind,poi);
   if(poi.kind==='secret'&&!['sunstone','northlight'].includes(poi.region)){
    obj.matrixAutoUpdate=false;scene.add(obj);
   }
-  if(poi.kind==='board-work')workbenches.push(obj);if(poi.waterFeature)floating.push({obj,poi});if(isDewBed(poi)){reactive.push({poi,obj,bed:true,origin:V(poi.position)});}else if(['landmark','shrine','resource','cache'].includes(poi.kind)){const part=findReactivePart(obj,kind);if(part){const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:glow,color:poi.region==='ember'?'#ffc092':poi.region==='northlight'?'#9ce9ff':'#a7f5e0',transparent:true,opacity:.42,depthWrite:false,blending:THREE.AdditiveBlending}));halo.position.copy(part.position).add(new THREE.Vector3(0,.3,0));halo.scale.setScalar(4);if(kind==='mirror')halo.material.opacity=.12;part.parent.add(halo);reactive.push({poi,obj,part,rest:part.position.clone(),rotation:part.rotation.clone(),partScale:part.scale.clone(),halo});}else if(kind==='flower'||kind==='resource-flower'){reactive.push({poi,obj,growth:true,base:obj.matrix.clone()});}}const details=obj.children.filter(o=>o.name.includes('-details-'));for(const detail of details){detail.castShadow=false;detail.visible=false;}staticObjects.push({obj,details,garden:['valve','lens','mirror'].includes(kind)?fitInstrument(obj,kind,kit.userData.azimuth):kind==='pavilion'?fitSun(obj,kit.userData.dawnwell,sight):kind==='orrery'?fitOrrery(obj,gltf.scene.userData.garden):kind==='chest'?fitCoffer(obj,kit.userData.burl):kind==='shrine'?dressWaystone(obj,poi,kit.userData.crests):kind==='conservatory'?gardenDistance(obj):kind==='cottage'?furnishCottage(obj,poi,kit.userData.hearth,kit.userData.print,kit.userData.crests):null,position:V(poi.position),distance:poi.kind==='landmark'?230:115,poi});if(poi.kind==='landmark'||poi.kind==='building'||['pavilion','shrine','lighthouse'].includes(kind))architecture.push(obj);
-  if(poi.kind==='landmark'||poi.kind==='shrine'||poi.kind==='npc'||poi.kind==='resource'||poi.kind==='observation'||poi.kind==='secret'||poi.kind==='specimen'||['board-work','channel-marker','coast-watch','flight-trail'].includes(poi.kind)){const sprite=label(poi.kind==='observation'?(poi.waterFeature?'Reef fish lookout':`${BIOMES.find(b=>b.id===poi.region).animal.replace(/^./,c=>c.toUpperCase())} lookout`):poi.kind==='board-work'?'Sailboard workbench':poi.name,poi.kind==='board-work'?'COASTAL WORKBENCH':poi.kind==='specimen'?'FIELD SPECIMEN':poi.kind==='secret'?(['sunstone-secret','northlight-secret'].includes(poi.id)?'FIELD INSTRUMENT':'ROWAN’S ECHO'):poi.kind==='observation'?(poi.waterFeature?'REEF BUOY':'BINOCULAR POST'):poi.kind==='npc'?'REGIONAL GUIDE':poi.kind==='shrine'?'WAYSTONE':poi.kind==='resource'?'RESTORATION SITE':'REGIONAL LANDMARK');sprite.position.copy(V(poi.position)).addScaledVector(V(poi.normal),poi.kind==='landmark'?11:4);scene.add(sprite);const ring=trailSign(poi,ground);scene.add(ring);markers.push({poi,sprite,ring,obj});}
+  if(poi.kind==='board-work')workbenches.push(obj);if(poi.waterFeature)floating.push({obj,poi});if(isDewBed(poi)){reactive.push({poi,obj,bed:true,origin:V(poi.position)});}else if(['landmark','shrine','resource','cache'].includes(poi.kind)){const part=findReactivePart(obj,kind);if(part){const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:glow,color:poi.region==='ember'?'#ffc092':poi.region==='northlight'?'#9ce9ff':'#a7f5e0',transparent:true,opacity:.42,depthWrite:false,blending:THREE.AdditiveBlending}));halo.position.copy(part.position).add(new THREE.Vector3(0,.3,0));halo.scale.setScalar(4);if(kind==='mirror')halo.material.opacity=.12;part.parent.add(halo);reactive.push({poi,obj,part,rest:part.position.clone(),rotation:part.rotation.clone(),partScale:part.scale.clone(),halo});}else if(poi.region!=='clover'&&(kind==='flower'||kind==='resource-flower')){reactive.push({poi,obj,growth:true,base:obj.matrix.clone()});}}const details=obj.children.filter(o=>o.name.includes('-details-'));for(const detail of details){detail.castShadow=false;detail.visible=false;}staticObjects.push({obj,details,garden:['valve','lens','mirror'].includes(kind)?fitInstrument(obj,kind,kit.userData.azimuth):kind==='pavilion'?fitSun(obj,kit.userData.dawnwell,sight):kind==='orrery'?fitOrrery(obj,gltf.scene.userData.garden):kind==='chest'?fitCoffer(obj,kit.userData.burl):kind==='shrine'?dressWaystone(obj,poi,kit.userData.crests):kind==='conservatory'?gardenDistance(obj):kind==='cottage'?furnishCottage(obj,poi,kit.userData.hearth,kit.userData.print,kit.userData.crests):null,position:V(poi.position),distance:poi.kind==='landmark'?230:115,poi});if(poi.kind==='landmark'||poi.kind==='building'||['pavilion','shrine','lighthouse'].includes(kind))architecture.push(obj);
+  if(poi.kind==='landmark'||poi.kind==='shrine'||poi.kind==='npc'||poi.kind==='resource'||poi.kind==='observation'||poi.kind==='secret'||poi.kind==='specimen'||['board-work','channel-marker','coast-watch','flight-trail'].includes(poi.kind)){const sprite=label(poi.kind==='observation'?(poi.waterFeature?'Reef fish lookout':`${BIOMES.find(b=>b.id===poi.region).animal.replace(/^./,c=>c.toUpperCase())} lookout`):poi.kind==='board-work'?'Sailboard workbench':poi.name,poi.kind==='board-work'?'COASTAL WORKBENCH':poi.kind==='specimen'?'FIELD SPECIMEN':poi.kind==='secret'?(['sunstone-secret','northlight-secret'].includes(poi.id)?'FIELD INSTRUMENT':'ROWAN’S RECORD'):poi.kind==='observation'?(poi.waterFeature?'REEF BUOY':'BINOCULAR POST'):poi.kind==='npc'?'REGIONAL GUIDE':poi.kind==='shrine'?'WAYSTONE':poi.kind==='resource'?'RESTORATION SITE':'REGIONAL LANDMARK');sprite.position.copy(V(poi.position)).addScaledVector(V(poi.normal),poi.kind==='landmark'?11:4);scene.add(sprite);const ring=trailSign(poi,ground);scene.add(ring);markers.push({poi,sprite,ring,obj});}
  }
  // Quest buildings use authored world descriptors and the matching shared collision manifest.
  for(const region of ['shell','tideglass']){const site=world.marine.find(r=>r.region===region);if(site){const n=offsetNormal(site.normal,-7,-4);if(sampleSurface(n)<-1.5){const p={normal:n,position:n.map(x=>x*(WORLD_RADIUS-.3)),yaw:1,scale:.7},obj=place('boat',p);floating.push({obj,poi:p});staticObjects.push({obj,position:V(p.position),distance:110});}}}
@@ -411,7 +419,7 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
  const weatherPositions=new Float32Array(210*3),weatherGeo=new THREE.BufferGeometry();weatherGeo.setAttribute('position',new THREE.BufferAttribute(weatherPositions,3));const weatherMat=new THREE.PointsMaterial({color:'#e5f5ff',size:.095,transparent:true,opacity:.65,depthWrite:false,map:glow});const weather=new THREE.Points(weatherGeo,weatherMat);weather.frustumCulled=false;scene.add(weather);
  const refreshHabitat=habitatStream(scatter,WORLD_RADIUS),lastView=new THREE.Quaternion(),lastLodPosition=new THREE.Vector3();
  const remoteMotion=new Map(),indigo=new THREE.Color('#6474a8'),lilac=new THREE.Color('#efbbb0'),golden=new THREE.Color('#ffb777'),midday=new THREE.Color('#fff2d9'),teal=new THREE.Color('#286986'),clear=new THREE.Color('#b6dfee');
- let fovSpeed=0,wingOffset=0,framingGuide=false;
+ let railView=0,fovSpeed=0,wingOffset=0,framingGuide=false;
  const landedAtDial=waystoneArrival(world.pois,PLAYER_HEIGHT),clearDial=waystoneCamera(world.pois),frameDoor=cottageCamera(architecture),frameKeeper=keeperCamera(world.pois),frameMill=millCamera(whisperScene.group.matrix);
  const orbitTurn=new THREE.Vector3(),sightPoint=new THREE.Vector3(),sightNormal=new THREE.Vector3(),sightArray=[0,0,0],sightTargets=[],sightHits=[];
  // The open court uses the canopy cutaway when a column crosses the
@@ -452,8 +460,91 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
   }catch(error){parts?.dispose();retryHavens=visualTime+30;console.warn('Landmark detail unavailable',error);}
   finally{loadingHavens=false;}
  }
+ const cedarSite=staticObjects.find(i=>i.poi?.id==='fernwood-cache');
+ let snag,cedarPending,retryCedar=0;
+ async function streamCedar(){
+  cedarPending=true;
+  let model;
+  try{
+   const {cedar}=await import('./cedar.mjs');
+   if(disposed)return;
+   model=await cedar(cedarSite,loader);
+   if(!disposed)await renderer.compileAsync(model.art,camera,scene);
+   if(disposed)model.dispose();else{model.install();snag=model;}
+  }catch(e){model?.dispose();retryCedar=visualTime+15;console.warn('Cedar unavailable',e)}
+  finally{cedarPending=false}
+ }
+ const plots=staticObjects.filter(i=>i.poi?.kind==='resource'&&i.poi.region==='clover');
+ let fields,loadingFields=false,retryFields=0;
+ async function streamFields(){
+  loadingFields=true;
+  let model;
+  try{
+   const {terraces,addWicket}=await import('./sheaf.mjs');
+   if(disposed)return;
+   model=await terraces(plots,loader);
+   if(!disposed)await renderer.compileAsync(model.art,camera,scene);
+   if(disposed)model.dispose();else{
+    model.install();fields=model;
+    const jun=world.npcs.find(n=>n.id==='clover-npc');
+    if(jun)void import('./oat.mjs').then(m=>disposed?null:m.outfit({loader,kit,ground,material:fields.stone,
+     root:staticObjects.find(a=>a.poi===jun||a.poi?.id===jun.id).obj})).then(stage=>{
+      if(stage){if(disposed)stage.dispose();else fields.orchard=stage}
+     }).catch(e=>console.warn('Jun’s fitting unavailable',e));
+    if(jun)void addWicket(fields,loader,jun,ground,scene,a=>renderer.compileAsync(a,camera,scene),()=>disposed)
+     .catch(e=>console.warn('Orchard gate unavailable',e));
+   }
+  }catch(e){model?.dispose();retryFields=visualTime+10;console.warn('Terraces unavailable',e)}
+  finally{loadingFields=false}
+ }
+ const cliff=staticObjects.find(item=>item.poi?.kind==='flight-trail');
+ const meadowCamp=V(positionAt(WIND_LANDING));
+ let kindling,loadingKindling=false,retryKindling=0;
+ async function streamKindling(){
+  loadingKindling=true;
+  let stage;
+  try{
+   const {loadKindling}=await import('./kindling.mjs');
+   if(disposed)return;
+   stage=await loadKindling(loader,ground,groundCover);
+   if(!disposed)await renderer.compileAsync(stage.art,camera,scene);
+   if(disposed){stage.dispose();return}
+   kindling=stage;fitStone();scene.add(stage.art);
+  }catch(e){
+   stage?.dispose();retryKindling=visualTime+12;
+   console.warn('Tent unavailable',e);
+  }finally{loadingKindling=false}
+ }
+ let letters,loadingLetters=false,retryLetters=0;
+ async function streamLetters(){
+  loadingLetters=true;
+  let stage;
+  try{
+   const {loadLetters}=await import('./wind-letters.mjs');
+   if(disposed)return;
+   stage=await loadLetters(loader,ground,cliff.poi);
+   if(!disposed)await renderer.compileAsync(stage.art,camera,scene);
+   if(disposed){stage.dispose();return}
+   letters=stage;scene.add(stage.art);
+  }catch(e){
+   stage?.dispose();retryLetters=visualTime+12;
+   console.warn('Wind ribbon kit unavailable',e);
+  }finally{loadingLetters=false}
+ }
  const mill=staticObjects.find(item=>item.poi?.id==='clover-landmark');
- let pendingMill=false,retryMill=0;
+ let pendingMill=false,retryMill=0,hopper,loadingHopper=false,retryHopper=0;
+ async function streamHopper(){
+  loadingHopper=true;
+  let model;
+  try{
+   const {loadHopper}=await import('./hopper.mjs');
+   if(disposed)return;
+   model=await loadHopper(mill.obj,loader,kit);
+   if(!disposed)await renderer.compileAsync(model.art,camera,scene);
+   if(disposed)model.dispose();else{model.install();hopper=model}
+  }catch(e){model?.dispose();retryHopper=visualTime+15;console.warn('Hopper unavailable',e)}
+  finally{loadingHopper=false}
+ }
  async function streamMill(){
   pendingMill=true;
   let kit;
@@ -486,6 +577,10 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
   }catch(error){retryFirebell=visualTime+30;console.warn('Ember scree unavailable',error)}
   finally{pendingFirebell=false;}
  }
+ const sights=prepareSights(staticObjects,loader,glow);
+ const visits=createVisits(staticObjects,scene,loader,glow,kit);const offstage=[];
+ const nets=prepareNets(staticObjects,ground,loader,glow);
+ const updateMoorings=prepareMoorings(floating,scene,kit,ground);
  const buoys=floating.filter(item=>item.poi.kind==='channel-marker');
  const narrows=[chapterVisual.arch.position,...buoys.map(item=>V(item.poi.position))];
  let marl,loadingMarl=false,retryMarl=0;
@@ -529,7 +624,7 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
  function fitStone(){
   const coast=strand?.stoneLift,slab=road?.lift,seal=echo?.lift;
   ground.diveLift=seal;
-  ground.stoneLift=point=>Math.max(coast?.(point)||0,slab?.(point)||0,seal?.(point)||0);
+  ground.stoneLift=point=>Math.max(coast?.(point)||0,slab?.(point)||0,seal?.(point)||0,kindling?.lift(point)||0);
  }
  async function streamRoad(){
   roadPending=true;
@@ -566,6 +661,7 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
    foam=wet;scene.add(...wet.list);
   }catch(e){console.warn('Water spray unavailable',e)}
  }
+ let testOrbit=null;
  const frameCabin=cabinFraming(camera);
  function resize(){const r=canvas.getBoundingClientRect(),w=Math.max(1,r.width),h=Math.max(1,r.height);applyGraphicsProfile({renderer,scene,sun,groundCover},quality.profile,{dpr:window.devicePixelRatio||1,width:w,height:h});const size=renderer.getSize?.(new THREE.Vector2());if(!size||size.x!==w||size.y!==h)renderer.setSize(w,h,false);frameCabin.resize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}resize();
  // In this Three WebGL build the shadow pass and next colour pass
@@ -580,7 +676,23 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
   if(shadowRefreshed&&!refresh)renderer.info.render.frame++;
   shadowRefreshed=refresh;
  };
+ let farewell;
+ async function stageFarewell(turn){
+  const {createShot}=await import('./cradle.mjs');
+  if(turn.closed||disposed)return;
+  const shot=await createShot({kit,loader,aster:orbits.aster,knock:turn.knock});
+  if(turn.closed||disposed){shot.dispose();return}
+  farewell?.dispose();
+  const release=shot.dispose;
+  farewell=turn.shot=shot;
+  shot.dispose=()=>{if(farewell===shot){turn.shot=farewell=null;release()}};
+ }
  function update(sim,localId,dt,options={}){
+  const reel=options.cradle;
+  if(reel?.shot&&!disposed&&!reel.closed){
+   reel.shot.draw(renderer,camera.aspect,Math.max(0,Math.min(.08,dt)),reel.i-1,options.reducedMotion,reel.full);
+   initialized=false;return;
+  }
   const capture=options.performanceCapture,workStart=capture?performance.now():0;
   if(disposed)return;if(graphicsFailure)throw graphicsFailure;dt=clamp(Number.isFinite(dt)?dt:0,0,.08);visualTime+=dt;lastSnapshot=sim;lastLocalId=localId;const players=Object.fromEntries(Object.entries(sim.players).map(([id,p])=>[id,departureDisplayPlayer(sim,id,p)]).filter(([,p])=>p));for(const id of remoteMotion.keys())if(!players[id])remoteMotion.delete(id);if(sim._networkSnapshot)for(const [id,p]of Object.entries(players))if(id!==localId){if(!remoteMotion.has(id))remoteMotion.set(id,createRemoteMotion());players[id]=remoteMotion.get(id).update(p,sim._networkSnapshot,dt);}const local=players[localId]||Object.values(players)[0];if(!local)return;
   for(const [id,p] of Object.entries(players)){const target=V(p.position);let shown=displayedPlayers.get(id);if(!shown){shown={position:target.clone(),teleported:true};displayedPlayers.set(id,shown);}else{const gap=shown.position.distanceToSquared(target);shown.teleported=gap>625||(gap>9&&p.grounded&&landedAtDial(target));if(shown.teleported)shown.position.copy(target);else if(id!==localId&&sim._networkSnapshot)shown.position.copy(target);else shown.position.lerp(target,1-Math.exp(-dt*(id===localId?18:10)));}
@@ -597,13 +709,24 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
   lastGroundForward.copy(forward);
   const diving=!!(local.diving||local.mode==='dive'),waterCeiling=WORLD_RADIUS+WATER_LEVEL-.45;
   const work=sim.departure?.crew[localId]?.working;
-  const desiredOffset=options.follow&&local.mode==='glide'&&!options.map&&!work?
+  // Portrait framing needs a head start. The wing can be wider than
+  // the view by the time the two camera springs have caught up.
+  const launching=local.flight?.phase==='launch';
+  const settling=actors.get(localId)?.layTime;
+  const desiredOffset=options.follow&&(settling>0&&settling<.82||local.mode==='glide'||launching)&&!options.map&&!work?
    wingCameraOffset(camera.aspect,local.flight?.gear||0,distance):0;
   wingOffset+=(desiredOffset-wingOffset)*(1-Math.exp(-dt*(desiredOffset>wingOffset?6:3.5)));
   if(wingOffset<.0001)wingOffset=0;
   frameCabin.update(local.departureCabin&&!options.map,true);
   const orbitRange=local.departureCabin?Math.max(17,distance):distance+(diving||work?0:wingOffset);
   const target=pos.clone().addScaledVector(up,diving?.58:1.03);if(['form','roll'].includes(work)){const site=departureSites(world)[0],b=tangentBasis(site.normal),w=sim.departure.workshop;target.copy(V(site.position)).addScaledVector(V(b.right),work==='form'?-5:w.cradle.x).addScaledVector(V(b.forward),work==='form'?0:-w.cradle.z).addScaledVector(V(site.normal),work==='form'?1.6:1.3);}if(diving&&target.length()>waterCeiling-.2)target.setLength(waterCeiling-.2);const orbitPitch=diving?diveOrbitPitch(pitch,target.length(),waterCeiling):pitch,wanted=target.clone().addScaledVector(forward,-orbitRange*Math.cos(orbitPitch)).addScaledVector(up,orbitRange*Math.sin(orbitPitch));
+  // Over the windward rail, keep the bow in sight and the print visible.
+  // Free orbit, maps and cutaways always have exclusive control.
+  const riding=options.follow&&!options.map&&!work&&!options.reducedMotion&&!options.reel&&!local.departureCabin;
+  if(!riding||!initialized)railView=0;
+  const offset=riding&&local.mode==='sail'?.40+.13*local.sail.bank:0;
+  railView+=(offset-railView)*(1-Math.exp(-dt*5));
+  if(railView>.0001)wanted.sub(target).applyAxisAngle(up,-railView).add(target);
   const onFoot=local.mode==='walk'||local.mode==='run'||local.mode==='idle';
   const normalView=!work&&!options.map&&!diving&&!options.reducedMotion&&mapBlend<.01&&(onFoot||local.mode==='jump');
   framingGuide=frameKeeper(target,wanted,up,forward,pitch,orbitRange,dt,normalView&&onFoot&&local.grounded,!initialized||!normalView,options.follow?null:yaw);
@@ -631,9 +754,23 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
    cameraPosition.addScaledVector(travelStep,.88);
   }
   const blend=1-Math.exp(-dt*8);mapBlend+=(Number(!!options.map)-mapBlend)*(1-Math.exp(-dt*5));const mapYaw=Number.isFinite(options.mapYaw)?options.mapYaw:0,mapPitch=clamp(Number.isFinite(options.mapPitch)?options.mapPitch:.25,-1.45,1.45),globe=new THREE.Vector3(Math.sin(mapYaw)*Math.cos(mapPitch),Math.sin(mapPitch),Math.cos(mapYaw)*Math.cos(mapPitch)).multiplyScalar(clampMapDistance(options.mapDistance));const finalTarget=target.clone().lerp(new THREE.Vector3(),mapBlend),finalPosition=wanted.clone().lerp(globe,mapBlend);
-  if(!initialized){cameraPosition.copy(finalPosition);cameraTarget.copy(finalTarget);initialized=true;}else{cameraPosition.lerp(finalPosition,blend);cameraTarget.lerp(finalTarget,blend);}const cn=cameraPosition.clone().normalize(),minimum=cameraFloorRadius(cn.toArray(),local.diving||local.mode==='dive');if(cameraPosition.length()<minimum)cameraPosition.copy(cn).multiplyScalar(minimum);if(mapBlend<.1){const finalRay=cameraPosition.clone().sub(cameraTarget);const finalRange=finalRay.length();finalRay.normalize();raycaster.set(cameraTarget,finalRay);raycaster.far=clearDial(cameraTarget,finalRay,finalRange);if(raycaster.far<finalRange)cameraPosition.copy(cameraTarget).addScaledVector(finalRay,raycaster.far);const obstruction=raycaster.intersectObjects(solidFaces,false)[0];if(obstruction)cameraPosition.copy(cameraTarget).addScaledVector(finalRay.normalize(),Math.max(.8,obstruction.distance-.4));}if(diving&&mapBlend<.1){if(cameraTarget.length()>waterCeiling-.2)cameraTarget.setLength(waterCeiling-.2);cameraPosition.fromArray(clipCameraToWater(cameraPosition.toArray(),cameraTarget.toArray(),waterCeiling));}camera.position.copy(cameraPosition);camera.up.copy(up).lerp(UP,mapBlend).normalize();camera.lookAt(cameraTarget);
+  if(!initialized){cameraPosition.copy(finalPosition);cameraTarget.copy(finalTarget);initialized=true;}else{cameraPosition.lerp(finalPosition,blend);cameraTarget.lerp(finalTarget,blend);}const cn=cameraPosition.clone().normalize(),minimum=cameraFloorRadius(cn.toArray(),local.diving||local.mode==='dive');if(cameraPosition.length()<minimum)cameraPosition.copy(cn).multiplyScalar(minimum);if(mapBlend<.1){const finalRay=cameraPosition.clone().sub(cameraTarget);const finalRange=finalRay.length();finalRay.normalize();raycaster.set(cameraTarget,finalRay);raycaster.far=clearDial(cameraTarget,finalRay,finalRange);if(raycaster.far<finalRange)cameraPosition.copy(cameraTarget).addScaledVector(finalRay,raycaster.far);const obstruction=raycaster.intersectObjects(solidFaces,false)[0];if(obstruction)cameraPosition.copy(cameraTarget).addScaledVector(finalRay.normalize(),Math.max(.8,obstruction.distance-.4));}if(diving&&mapBlend<.1){if(cameraTarget.length()>waterCeiling-.2)cameraTarget.setLength(waterCeiling-.2);cameraPosition.fromArray(clipCameraToWater(cameraPosition.toArray(),cameraTarget.toArray(),waterCeiling));}// Match the fleet transform exactly through the steep vertical climb.
+  const craft=local.departureCabin&&sim.departure.flight.players[localId];
+  if(craft&&!options.map&&!options.reel&&(!sim.departure.flags.includes('hop')||sim.departure.crew[localId]?.flightTest===2||craft.mode==='pod')){
+   const pod=craft.mode==='pod'?1:0;
+   testOrbit??={yaw,pitch,wide:pod};
+   testOrbit.wide+=(pod-testOrbit.wide)*(options.reducedMotion?1:1-Math.exp(-dt*7));
+   const wide=testOrbit.wide,range=Math.max(10,6.8/camera.aspect)*(1+.72*wide)*clamp(distance/14,.88,1.5);
+   const angle=clamp(.125+pitch-testOrbit.pitch+.13*wide,.05,1.12);
+   direction.set(.28,0,1).normalize().applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP,up)).applyAxisAngle(up,yaw-testOrbit.yaw);
+   cameraTarget.fromArray(craft.position).addScaledVector(up,.35+wide*2.95);
+   cameraPosition.copy(cameraTarget).addScaledVector(direction,range*Math.cos(angle)).addScaledVector(up,range*Math.sin(angle));
+   cn.copy(cameraPosition).normalize();
+   cameraPosition.setLength(Math.max(cameraPosition.length(),cameraFloorRadius(cn.toArray(),false)));
+  }else testOrbit=null;
+  camera.position.copy(cameraPosition);camera.up.copy(up).lerp(UP,mapBlend).normalize();camera.lookAt(cameraTarget);
   mapMarkers.visible=mapBlend>.65;if(mapMarkers.visible)for(const marker of mapMarkers.children){marker.visible=V(marker.userData.normal).dot(camera.position.clone().normalize())>.1;marker.userData.worldLabel.unlocked=sim.unlocked.includes(marker.userData.worldLabel.waystoneId);}
-  const time=Number.isFinite(sim.time)?sim.time:visualTime,environment=sampleEnvironment(biomeAt(up.toArray()).id,time,up.toArray()),sunDir=V(environment.sunDirection),localDay=environment.daylight,light=lightingFor(environment,mapBlend);sun.position.copy(pos).addScaledVector(sunDir,100);sun.target.position.copy(pos);sun.intensity=light.sun;setShadowQuality(sun,quality.profile.shadows&&mapBlend<.35&&light.sun>=.02);ambient.intensity=light.ambient;ambient.position.copy(up).lerp(UP,mapBlend);moonFill.position.copy(pos).addScaledVector(sunDir,-120);moonFill.target.position.copy(pos);moonFill.intensity=light.moon;sunDisc.position.fromArray(celestialPosition('home-sun',time));sunCore.position.copy(sunDisc.position);moon.position.fromArray(celestialPosition('pale-moon',time));stars.material.opacity=light.stars;scene.background.set('#081323').lerp(new THREE.Color('#c2dfe1'),localDay*(1-mapBlend));scene.background.lerp(new THREE.Color('#798d99'),environment.cloudiness*localDay*.32*(1-mapBlend));if(terrain.material.userData.shader){const u=terrain.material.userData.shader.uniforms;u.hazeColor.value.copy(scene.background);u.tidalTime.value=visualTime;u.tidalLight.value=localDay;}scene.fog??=new THREE.FogExp2('#779daf',.002);scene.fog.color.copy(scene.background);scene.fog.density=(.0045+environment.cloudiness*.003)*Math.max(0,1-(camera.position.length()-WORLD_RADIUS)/160);renderer.toneMappingExposure=light.exposure;oceanUniforms.time.value=time;oceanUniforms.sunDirection.value.copy(sunDir);oceanUniforms.daylight.value=localDay;sky.update(camera,sunDir,environment.cloudiness,time,quality.profile.id);if(!coverPrepared){groundCover.prepare(pos);coverPrepared=true;}
+  const time=Number.isFinite(sim.time)?sim.time:visualTime,environment=sampleEnvironment(biomeAt(up.toArray()).id,sim.players?campTime(sim,localId):time,up.toArray()),sunDir=V(environment.sunDirection),localDay=environment.daylight,light=lightingFor(environment,mapBlend);sun.position.copy(pos).addScaledVector(sunDir,100);sun.target.position.copy(pos);sun.intensity=light.sun;setShadowQuality(sun,quality.profile.shadows&&mapBlend<.35&&light.sun>=.02);ambient.intensity=light.ambient;ambient.position.copy(up).lerp(UP,mapBlend);moonFill.position.copy(pos).addScaledVector(sunDir,-120);moonFill.target.position.copy(pos);moonFill.intensity=light.moon;sunDisc.position.fromArray(celestialPosition('home-sun',time));sunCore.position.copy(sunDisc.position);moon.position.fromArray(celestialPosition('pale-moon',time));stars.material.opacity=light.stars;scene.background.set('#081323').lerp(new THREE.Color('#c2dfe1'),localDay*(1-mapBlend));scene.background.lerp(new THREE.Color('#798d99'),environment.cloudiness*localDay*.32*(1-mapBlend));if(terrain.material.userData.shader){const u=terrain.material.userData.shader.uniforms;u.hazeColor.value.copy(scene.background);u.tidalTime.value=visualTime;u.tidalLight.value=localDay;}scene.fog??=new THREE.FogExp2('#779daf',.002);scene.fog.color.copy(scene.background);scene.fog.density=(.0045+environment.cloudiness*.003)*Math.max(0,1-(camera.position.length()-WORLD_RADIUS)/160);renderer.toneMappingExposure=light.exposure;oceanUniforms.time.value=time;oceanUniforms.sunDirection.value.copy(sunDir);oceanUniforms.daylight.value=localDay;sky.update(camera,sunDir,environment.cloudiness,time,quality.profile.id);if(!coverPrepared){groundCover.prepare(pos);coverPrepared=true;}
   if(!strand&&!bankPending&&localId!=='preview'&&mapBlend<.1&&visualTime>=retryBank&&
    (Math.abs(pos.length()-WORLD_RADIUS)<2.45||
     (lodTimer>.23&&Math.abs(pos.length()-WORLD_RADIUS)<8&&
@@ -641,7 +778,17 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
   if(!havensReady&&!loadingHavens&&localId!=='preview'&&mapBlend<.1&&visualTime>=retryHavens){
    for(const site of havens)if(pos.distanceToSquared(site.position)<76*76){void streamHavens();break;}
   }
+  if(cedarSite&&!snag&&!cedarPending&&localId!=='preview'&&mapBlend<.1&&visualTime>=retryCedar&&pos.distanceToSquared(cedarSite.position)<27*27)void streamCedar();
+  if(!fields&&!loadingFields&&localId!=='preview'&&mapBlend<.1&&visualTime>=retryFields&&plots.some(i=>pos.distanceToSquared(i.position)<58*58))void streamFields();
+  if(cliff&&!letters&&!loadingLetters&&localId!=='preview'&&mapBlend<.1&&visualTime>=retryLetters&&
+     pos.distanceToSquared(cliff.position)<(sim.quests.clover===4?158:59)**2)void streamLetters();
+  options.letters=letters;options.kindling=kindling;
+  if(!kindling&&!loadingKindling&&localId!=='preview'&&mapBlend<.1&&visualTime>=retryKindling&&
+     ((sim.quests.clover===4&&pos.distanceToSquared(meadowCamp)<125**2)||Object.values(players).some(p=>p.camp)))void streamKindling();
+  options.terraces=fields??(retryFields>visualTime?false:null);
   if(mill&&!mill.garden&&!pendingMill&&localId!=='preview'&&mapBlend<.1&&visualTime>=retryMill&&pos.distanceToSquared(mill.position)<75*75)void streamMill();
+  if(mill?.garden&&!hopper&&!loadingHopper&&mapBlend<.1&&visualTime>=retryHopper&&pos.distanceToSquared(mill.position)<23*23)void streamHopper();
+  options.hopper=hopper??(Math.max(retryMill,retryHopper)>visualTime?false:null);
   if(terrace){
    if(firebell)firebell.update(camera.position.distanceToSquared(terrace.position),mapBlend,visualTime,options.reducedMotion,environment.wind);
    else if(!pendingFirebell&&localId!=='preview'&&mapBlend<.1&&visualTime>=retryFirebell&&pos.distanceToSquared(terrace.position)<78*78)void streamFirebell();
@@ -683,7 +830,7 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
     const shadow=new THREE.Mesh(new THREE.PlaneGeometry(1.75,1.75),new THREE.MeshBasicMaterial({
      map:glow,color:0x09111b,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1
     }));
-    actor.shadow=shadow;scene.add(shadow);installExplorerRoll(actor);installFlightVisual(actor);if(id!==localId)installPartySkin(actor,wardrobe.scene);scene.add(actor.nameplate);actors.set(id,actor);}const ap=displayedPlayers.get(id)?.position.clone()||V(p.position),an=p.mode==='sail'?V(p.normal):ap.clone().normalize(),heading=Array.isArray(p.heading)?V(p.heading).projectOnPlane(an).normalize():forward.clone();if(heading.lengthSq()<.1)heading.copy(forward);const right=new THREE.Vector3().crossVectors(an,heading).normalize();actor.root.position.copy(ap).addScaledVector(an,-PLAYER_HEIGHT);placeWader(actor,ground,an.toArray(),p.mode,dt,displayedPlayers.get(id)?.teleported);const facing=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(right,an,heading));if(p.mode==='swim'||p.mode==='dive')facing.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),p.mode==='swim'?SURFACE_SWIM_PITCH:1.05));if(actor.fresh||p.mode==='sail'||displayedPlayers.get(id)?.teleported)actor.root.quaternion.copy(facing);else actor.root.quaternion.slerp(facing,1-Math.exp(-dt*(id===localId?18:10)));actor.fresh=false;const speed=Array.isArray(p.velocity)?V(p.velocity).projectOnPlane(an).length():ap.distanceTo(actor.last)/Math.max(dt,.016);if(id!==localId)updatePartySkin(actor,ap.distanceTo(pos),quality.profile.id,camera.position.distanceTo(ap));const clearance=ap.length()-WORLD_RADIUS-PLAYER_HEIGHT-Math.max(sampleSurface(p.normal),WATER_LEVEL),flightVisual=updateFlightVisual(actor,{mode:p.mode,clearance,gear:p.flight?.gear||0,speed,verticalVelocity:V(p.velocity||[0,0,0]).dot(an),normal:an.toArray(),heading:heading.toArray(),wind:environment.wind,energy:p.flight?.energy??1,reducedMotion:options.reducedMotion,teleported:displayedPlayers.get(id)?.teleported},dt);animateExplorer(actor,visualTime,speed,p.mode,dt,p.flight?.gear||0,p.flight?.energy??1,{ground,sail:p.sail,reducedMotion:options.reducedMotion,phase:actor.phase,wind:environment.wind,crosswind:departureScene.crosswind(ap,right),headwind:-departureScene.crosswind(ap,heading),heading:p.heading,normal:p.normal,flightSway:flightVisual.legSway,propSpeed:flightVisual.propSpeed,verticalVelocity:V(p.velocity||[0,0,0]).dot(an),jumpAge:Math.max(0,sim.time-(p.jumpAt||0)),clearance,onLandingRoll:id===localId?onLandingRoll:undefined,lanternOn:p.lanternOn,flightCancelled:p.flight?.reason==='cancelled',teleported:displayedPlayers.get(id)?.teleported});applyExplorerRoll(actor);actor.root.position.addScaledVector(an,actor.bodyOffset||0);placeSurfaceSwimmer(actor,an.toArray(),p.mode,time,dt);actor.swimmerContact.update(ground,an.toArray(),p.mode==='dive',dt,p.lanternOn);if(p.mode==='sail'){placeSailRider(actor,p,time,options.reducedMotion);actor.root.position.addScaledVector(an,sailSwell(p.normal,time));}const contact=strokeContact(actor,p.mode,speed,p.lanternOn,time,displayedPlayers.get(id)?.teleported);
+    actor.shadow=shadow;scene.add(shadow);installExplorerRoll(actor);installFlightVisual(actor);if(id!==localId)installPartySkin(actor,wardrobe.scene);scene.add(actor.nameplate);actors.set(id,actor);}const ap=displayedPlayers.get(id)?.position.clone()||V(p.position),an=p.mode==='sail'?V(p.normal):ap.clone().normalize(),heading=Array.isArray(p.heading)?V(p.heading).projectOnPlane(an).normalize():forward.clone();if(heading.lengthSq()<.1)heading.copy(forward);const right=new THREE.Vector3().crossVectors(an,heading).normalize();actor.root.position.copy(ap).addScaledVector(an,-PLAYER_HEIGHT);placeWader(actor,ground,an.toArray(),p.mode,dt,displayedPlayers.get(id)?.teleported);const facing=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(right,an,heading));if(p.mode==='swim'||p.mode==='dive')facing.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),p.mode==='swim'?SURFACE_SWIM_PITCH:1.05));if(actor.fresh||p.mode==='sail'||displayedPlayers.get(id)?.teleported)actor.root.quaternion.copy(facing);else actor.root.quaternion.slerp(facing,1-Math.exp(-dt*(id===localId?18:10)));actor.fresh=false;const speed=Array.isArray(p.velocity)?V(p.velocity).projectOnPlane(an).length():ap.distanceTo(actor.last)/Math.max(dt,.016);if(id!==localId)updatePartySkin(actor,ap.distanceTo(pos),quality.profile.id,camera.position.distanceTo(ap));const clearance=ap.length()-WORLD_RADIUS-PLAYER_HEIGHT-Math.max(sampleSurface(p.normal),WATER_LEVEL),flightVisual=updateFlightVisual(actor,{mode:p.mode,clearance,gear:p.flight?.gear||0,speed,verticalVelocity:V(p.velocity||[0,0,0]).dot(an),normal:an.toArray(),heading:heading.toArray(),wind:environment.wind,energy:p.flight?.energy??1,reducedMotion:options.reducedMotion,teleported:displayedPlayers.get(id)?.teleported},dt);animateExplorer(actor,visualTime,speed,p.mode,dt,p.flight?.gear||0,p.flight?.energy??1,{ground,braking:p.flight?.braking,sail:p.sail,reducedMotion:options.reducedMotion,phase:actor.phase,wind:environment.wind,crosswind:departureScene.crosswind(ap,right),headwind:-departureScene.crosswind(ap,heading),heading:p.heading,normal:p.normal,flightSway:flightVisual.legSway,propSpeed:flightVisual.propSpeed,verticalVelocity:V(p.velocity||[0,0,0]).dot(an),jumpAge:Math.max(0,sim.time-(p.jumpAt||0)),clearance,onLandingRoll:id===localId?onLandingRoll:undefined,lanternOn:p.lanternOn,flightCancelled:p.flight?.reason==='cancelled',teleported:displayedPlayers.get(id)?.teleported});applyExplorerRoll(actor);actor.root.position.addScaledVector(an,actor.bodyOffset||0);if(actor.layTime)spillCanopy(actor,ground);placeSurfaceSwimmer(actor,an.toArray(),p.mode,time,dt);actor.swimmerContact.update(ground,an.toArray(),p.mode==='dive',dt,p.lanternOn);if(p.mode==='sail'){placeSailRider(actor,p,time,options.reducedMotion);actor.root.position.addScaledVector(an,sailSwell(p.normal,time));}const contact=strokeContact(actor,p.mode,speed,p.lanternOn,time,displayedPlayers.get(id)?.teleported);
    if(contact>=0&&id===localId)onStroke(p,time,speed);
    if(id===localId&&id!=='preview'){
     const side=bootPlant(actor,speed,time,mapBlend>.1||displayedPlayers.get(id)?.teleported);
@@ -696,7 +843,14 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
    }
    if((p.mode==='swim'||actor.wading>.025)&&!streamingFoam&&localId!=='preview')void streamFoam();
    actor.overlap=id!==localId&&overlapsExplorer(ap.distanceToSquared(pos),actor.overlap);
-   actor.last.copy(ap);const identity=options.identities?.find(p=>p.id===id);if(identity){actor.nameplate.userData.worldLabel.text=`${identity.symbol} ${identity.label}`;actor.nameplate.userData.worldLabel.color=identity.color;}actor.nameplate.userData.worldLabel.playerId=id;actor.nameplate.userData.worldLabel.trackable=id!==localId&&!!identity;actor.nameplate.userData.worldLabel.compact=mapBlend>.65;actor.nameplate.userData.worldLabel.symbol=identity?.symbol||'◆';actor.nameplate.userData.worldLabel.priority=identity?2:0;actor.nameplate.position.copy(ap).addScaledVector(an,2.1);if(mapBlend>.65)actor.nameplate.position.copy(an).multiplyScalar(WORLD_RADIUS+16);actor.nameplate.visible=mapBlend>.65?an.dot(camera.position.clone().normalize())>.15:(!actor.overlap&&id!==localId&&ap.distanceTo(pos)<55&&mapBlend<.3);departureWearables.update(actor,p,dt,options.reducedMotion);
+   actor.last.copy(ap);const identity=options.identities?.find(p=>p.id===id);if(identity){actor.nameplate.userData.worldLabel.text=`${identity.symbol} ${identity.label}`;actor.nameplate.userData.worldLabel.color=identity.color;}actor.nameplate.userData.worldLabel.playerId=id;actor.nameplate.userData.worldLabel.trackable=id!==localId&&!!identity;actor.nameplate.userData.worldLabel.compact=mapBlend>.65;actor.nameplate.userData.worldLabel.symbol=identity?.symbol||'◆';actor.nameplate.userData.worldLabel.priority=identity?2:0;actor.nameplate.position.copy(ap).addScaledVector(an,2.1);if(mapBlend>.65)actor.nameplate.position.copy(an).multiplyScalar(WORLD_RADIUS+16);actor.nameplate.visible=mapBlend>.65?an.dot(camera.position.clone().normalize())>.15:(!actor.overlap&&id!==localId&&ap.distanceTo(pos)<55&&mapBlend<.3);const fitting=id===localId&&options.field?.wearingJet;
+   departureWearables.update(actor,fitting?{departurePack:true,departureAir:false,departureFolded:false}:p,dt,options.reducedMotion);
+   if(actor.departureWearables){
+    const rig=actor.departureWearables;
+    if(fitting&&!rig.fittedAt)rig.fittedAt=performance.now();
+    rig.jet.position.y=1.04-(actor.rig?.chest?1.02:0)+(fitting&&!options.reducedMotion?.24*Math.max(0,1-(performance.now()-rig.fittedAt)/480)**2:0);
+    if(!fitting)rig.fittedAt=null;
+   }
    const shadow=actor.shadow;
    shadow.visible=!actor.overlap&&mapBlend<.2&&!p.departureCabin&&['walk','run','jump','idle'].includes(p.mode);
    if(shadow.visible){
@@ -715,7 +869,11 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
      for(const part of actor.shadowParts)part.castShadow=casts;
     }
    }
-   actor.root.visible=!actor.overlap&&!p.departureCabin&&(mapBlend<.95||id===localId);}
+   actor.root.visible=!actor.overlap&&!p.departureCabin&&(mapBlend<.95||id===localId);
+   if(actor.flightMotion.active||actor.draft)followTips(actor,scene,camera,dt,localDay,
+    options.reducedMotion||diving||mapBlend>.05||!!options.reel||displayedPlayers.get(id)?.teleported||
+    (id!==localId&&(actor.partySuit?.low.visible||quality.profile.id==='performance')));
+  }
   traces?.update(pos,visualTime,localDay,mapBlend>.1||diving,options.reducedMotion,quality.profile.id==='performance',environment.wind);
   foam?.update(actors,camera.position,time,localDay,mapBlend>.1||diving,options.reducedMotion,quality.profile.id==='performance');
   // Frame the corrected swimmer, not the buried point used by movement physics.
@@ -728,7 +886,7 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
    const n=camera.position.clone().normalize(),floor=Math.max(Math.hypot(...ground.sample(n.toArray()).position)+.65,diving?-Infinity:cameraFloorRadius(n.toArray(),false));if(camera.position.length()<floor)camera.position.setLength(floor);
    if(diving)camera.position.fromArray(clipCameraToWater(camera.position.toArray(),focus.toArray(),waterCeiling));camera.lookAt(focus);
   }
-  for(const [id,a] of actors)if(!players[id]){scene.remove(a.root,a.nameplate,a.shadow);a.shadow.material.dispose();a.shadow.geometry.dispose();departureWearables.detach(a);disposeFlightVisual(a);disposeExplorerSkin(a);a.nameplate.material.map.dispose();a.nameplate.material.dispose();for(const m of a.customMaterials)m.dispose();actors.delete(id);displayedPlayers.delete(id);}
+  for(const [id,a] of actors)if(!players[id]){scene.remove(a.root,a.nameplate,a.shadow);a.shadow.material.dispose();a.shadow.geometry.dispose();departureWearables.detach(a);forgetTips(a);disposeFlightVisual(a);disposeExplorerSkin(a);a.nameplate.material.map.dispose();a.nameplate.material.dispose();for(const m of a.customMaterials)m.dispose();actors.delete(id);displayedPlayers.delete(id);}
   const animalPoses=sampleAnimals(sim);
   for(const [id,a] of wildlife){const state=animalPoses[id];if(state)updateWildlifeActor(a,state,dt,visualTime+(a.descriptor.phase||0),pos,mapBlend,ground,displayedPlayers.get(state.focus)?.position,options.reducedMotion);}
   contacts.wildlife(wildlife,pos,options.reducedMotion);
@@ -748,6 +906,9 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
  }
 }
 item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.details||[])detail.visible=distance<(quality.profile.id==='performance'?16:28)&&mapBlend<.3;}for(const m of markers){const dist=V(m.poi.position).distanceTo(pos);m.sprite.visible=dist<(m.poi.id==='fernwood-flora-observation'?4.5:18)&&mapBlend<.3;m.ring.visible=dist<24&&mapBlend<.5;}}
+  hopper?.set(dt,sim.quests.clover,pos.distanceToSquared(mill.position),options.reel,options.reducedMotion);
+  fields?.gate?.set(pos,displayedPlayers,visualTime,dt,options.reducedMotion,options.map||options.reel?null:options.knock);
+  fields?.set(sim.workProgress,dt,visualTime,pos,options.reel,options.reducedMotion);
   mist?.update(pos,visualTime,options.reducedMotion);
   for(const r of reactive){
    if(r.bed)tend(r.obj,sim.workProgress[r.poi.id].phase,visualTime,dt,options.reducedMotion,pos.distanceTo(r.origin));
@@ -761,7 +922,8 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
    }
    sprite.userData.lookout=sprite.visible?observation:null;
   }
-  for(const item of staticObjects)if(item.poi?.kind==='npc'&&item.obj.visible&&updateGuideDetail(item.obj,item.position.distanceTo(pos)*(quality.profile.id==='performance'?1.65:1)))animateGuide(item.obj,visualTime,pos,dt,options.reducedMotion);
+  if(localId!=='preview')visits.opening(sim.quests.fernwood,actors,options,pos);
+  for(const item of staticObjects)if(item.poi?.kind==='npc'&&item.obj.visible&&updateGuideDetail(item.obj,item.position.distanceTo(pos)*(quality.profile.id==='performance'?1.65:1)))animateGuide(item.obj,visualTime,pos,dt,options.reducedMotion,options.reel?.id===item.poi.id);
   for(const m of markers){if(m.poi.kind==='secret'&&!sim.completed&&!sim.secrets?.echoes.includes(m.poi.region)){m.sprite.visible=m.ring.visible=false;continue;}if(m.poi.kind==='observation'){const selected=observation?.id===m.poi.id;if(!m.poi.waterFeature)welcomeObserver(m.obj,selected,dt,options.reducedMotion);m.sprite.visible=V(m.poi.position).distanceTo(pos)<18&&mapBlend<.2;m.ring.visible=selected&&mapBlend<.2;m.ring.material.color.set('#ffe2a2');m.ring.material.opacity=.85;continue;}m.ring.material.opacity=options.reducedMotion?.64:.64+Math.sin(visualTime*1.6)*.09;const restored=sim.restored?.includes?.(m.poi.id)||sim.landmarks?.[m.poi.id]?.restored||sim.quests?.[m.poi.region]>=3;const work=sim.workProgress?.[m.poi.id];m.ring.material.color.set(restored||work?.complete?'#85ffd0':m.poi.kind==='npc'?'#ffe2a2':'#9bf2d4');if(work?.complete)m.ring.material.opacity=.8;}
   const region=biomeAt(up.toArray()).id;weather.visible=!diving&&environment.intensity>.035&&mapBlend<.1;
   if(weather.visible){weatherMat.color.set(environment.color);weatherMat.size=environment.size;weatherMat.opacity=(environment.particle==='mist'?.12:.55)*environment.intensity;const weatherCount=Math.max(1,Math.floor(210*environment.intensity*quality.profile.weatherDensity));weatherGeo.setDrawRange(0,weatherCount);const basis=tangentBasis(up.toArray()),right=V(basis.right),front=V(basis.forward);for(let i=0;i<weatherCount;i++){const phase=i*1.618,xx=(((i*17.31+time*environment.wind*1.5)%32)+32)%32-16,zz=((i*11.91)%32)-16,yy=((i*4.1-time*environment.fall)%20+20)%20;const x=xx+Math.sin(time*.6+phase)*.6,j=i*3;
@@ -771,16 +933,82 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
   aurora.visible=(region==='northlight'||mapBlend>.5)&&localDay<.5;aurora.material.uniforms.time.value=time;aurora.material.uniforms.strength.value=(1-localDay)*(1-environment.cloudiness*.45);
 
   const route=typeof options.routeTarget==='string'?world.pois.find(p=>p.id===options.routeTarget):options.routeTarget;const routeKey=route?`${route.id||'point'}:${(route.position||route.normal).map(v=>Math.round(v*(route.position?1/3:1000))).join(',')}:${Math.round(pos.x/3)}:${Math.round(pos.z/3)}`:'';if(routeKey!==lastRoute){lastRoute=routeKey;if(route){const destination=V(route.normal||route.position).normalize(),points=[],arc=new THREE.Quaternion().setFromUnitVectors(up,destination);for(let i=0;i<=64;i++){const n=up.clone().applyQuaternion(new THREE.Quaternion().slerp(arc,i/64)).normalize();points.push(n.multiplyScalar(WORLD_RADIUS+Math.max(WATER_LEVEL,sampleSurface(n.toArray()))+.35));}routeGeometry.setFromPoints(points);routeLine.computeLineDistances();}routeLine.visible=!!route;}
-  airCurrents.update(pos,time,mapBlend,quality.profile,options.reducedMotion);marine.update(pos,time,mapBlend,Object.values(players));for(const {obj,poi}of floating){const surface=V(poi.normal).multiplyScalar(WORLD_RADIUS),height=waveHeight(surface.toArray(),time);obj.matrix.copy(matrixAt(poi.normal,V(poi.position).addScaledVector(V(poi.normal),height).toArray(),poi.yaw||0,poi.scale||1));obj.matrix.multiply(new THREE.Matrix4().makeRotationZ(options.reducedMotion?0:Math.sin(time*.8+surface.x)*.025));}
-  for(const model of workbenches)updateSailboardWorkbench(model,sim,vBench.setFromMatrixPosition(model.matrix).distanceTo(pos));chapterVisual.update(sim,actors,pos,time,mapBlend,options.reducedMotion,camera.position,localDay);departureScene.update(sim,players[localId],time,options.reducedMotion);whisperScene.update(sim,pos,time,mapBlend,options.reducedMotion,localId!=='preview',players[localId]?.lanternOn,dt,players[localId]?.mode==='glide');observatoryScene.update(sim,sim.players[localId],time,mapBlend,localId!=='preview');heightsScene.update(sim,sim.players[localId],time,mapBlend,options.reducedMotion,localId!=='preview');livingScene.update(sim,sim.players[localId],time,mapBlend,options.reducedMotion,localId!=='preview',quality.profile.id);coastalScene.update(sim,sim.players[localId],time,mapBlend,options.reducedMotion,localId!=='preview');const depths=secretsScene.update(sim,localId,camera,mapBlend,time,actors,quality.profile,options.reducedMotion);setOceanLanterns(oceanUniforms,depths.lanterns);const underwater=depths.underwater&&mapBlend<.2;sunDisc.visible=sunCore.visible=moon.visible=!underwater;if(underwater){const deep=smooth(5,43,WORLD_RADIUS-camera.position.length());scene.background.set('#05283d').lerp(new THREE.Color('#078891'),localDay).lerp(new THREE.Color('#061d3a'),deep*.88);scene.fog.color.copy(scene.background);scene.fog.density=.032+deep*.014;if(terrain.material.userData.shader)terrain.material.userData.shader.uniforms.hazeColor.value.copy(scene.background);sky.dome.visible=false;sky.clouds.visible=false;stars.visible=false;}else{sky.dome.visible=true;sky.clouds.visible=true;stars.visible=true;}for(const marker of markers){const d=marker.sprite.position.distanceTo(camera.position);if(marker.sprite.visible&&d<4)marker.sprite.visible=false;marker.sprite.scale.set(4.8,1.2,1).multiplyScalar(clamp(d/20,.3,1));}const visibleLabels=markers.filter(m=>m.sprite.visible).sort((a,b)=>a.sprite.position.distanceTo(pos)-b.sprite.position.distanceTo(pos));for(const marker of visibleLabels.slice(2))marker.sprite.visible=false;if(capture)capture.phase('sceneUpdate',performance.now()-workStart);const renderStart=capture?performance.now():0;earth.update(camera);renderer.render(scene,camera);if(capture)capture.phase('renderSubmission',performance.now()-renderStart);const labelsStart=capture?performance.now():0;worldLabels.update(scene,camera);if(capture)capture.phase('labels',performance.now()-labelsStart);if(graphicsFailure)throw graphicsFailure;
+  airCurrents.update(pos,time,mapBlend,quality.profile,options.reducedMotion);marine.update(pos,time,mapBlend,Object.values(players),options.reducedMotion,quality.profile.id,nets.open);updateMoorings(pos,time,options.reducedMotion,environment.wind,mapBlend,quality.profile.id,localDay);
+  for(const model of workbenches)updateSailboardWorkbench(model,sim,vBench.setFromMatrixPosition(model.matrix).distanceTo(pos));chapterVisual.update(sim,actors,pos,time,mapBlend,options.reducedMotion,camera.position,localDay,players);departureScene.update(sim,players[localId],time,options.reducedMotion,options.field?.gustGesture);whisperScene.update(sim,pos,time,mapBlend,options.reducedMotion,localId!=='preview',players[localId]?.lanternOn,dt,players[localId]?.mode==='glide');observatoryScene.update(sim,sim.players[localId],time,mapBlend,localId!=='preview');heightsScene.update(sim,sim.players[localId],time,mapBlend,options.reducedMotion,localId!=='preview',options.field?.atChime);livingScene.update(sim,sim.players[localId],time,mapBlend,options.reducedMotion,localId!=='preview',quality.profile.id);coastalScene.update(sim,sim.players[localId],time,mapBlend,options.reducedMotion,localId!=='preview',!options.map&&!options.reel&&options.field?.atReef);const depths=secretsScene.update(sim,localId,camera,mapBlend,time,actors,quality.profile,options.reducedMotion,!!options.field?.atReef,!!kindling);setOceanLanterns(oceanUniforms,depths.lanterns);const underwater=depths.underwater&&mapBlend<.2;sunDisc.visible=sunCore.visible=moon.visible=!underwater;if(underwater){const deep=smooth(5,43,WORLD_RADIUS-camera.position.length());scene.background.set('#05283d').lerp(new THREE.Color('#078891'),localDay).lerp(new THREE.Color('#061d3a'),deep*.88);scene.fog.color.copy(scene.background);scene.fog.density=.032+deep*.014;if(terrain.material.userData.shader)terrain.material.userData.shader.uniforms.hazeColor.value.copy(scene.background);sky.dome.visible=false;sky.clouds.visible=false;stars.visible=false;}else{sky.dome.visible=true;sky.clouds.visible=true;stars.visible=true;}for(const marker of markers){const d=marker.sprite.position.distanceTo(camera.position);if(marker.sprite.visible&&d<4)marker.sprite.visible=false;marker.sprite.scale.set(4.8,1.2,1).multiplyScalar(clamp(d/20,.3,1));}nets.update(pos,sim,localId,options,camera,dt,visualTime,quality.profile.id,localDay);
+  sights.update(pos,sim,localId,options,camera,visualTime,quality.profile.id,localDay,mapBlend);
+  if(options.reel?.keeper||options.reel?.basin||options.reel?.sheaf)ambient.intensity=Math.max(ambient.intensity,1.95);
+  visits.update(options.reel,camera,options.reducedMotion,visualTime);
+  fields?.orchard?.draw(options.reel,camera,options.reducedMotion,dt,sim.quests.clover,visualTime,options.knock,actors.get(localId));
+  if(kindling?.set(sim,pos,camera,visualTime,options.reducedMotion,mapBlend,localDay,options.reel?.tent))fitStone();
+  if(letters){
+   cliff.obj.visible=false;
+   letters.set(sim,pos,camera.position,visualTime,options.reducedMotion,quality.profile.id,mapBlend,options.reel,options.knock);
+   if(options.reel?.windLetter)letters.camera(camera);
+  }
+  if(options.reel?.hopper){ambient.intensity=Math.max(2.32,ambient.intensity);hopper.camera(options.reel,camera,options.reducedMotion,actors.get(localId))}
+  if(options.reel?.sheaf)fields.frame(options.reel,camera,options.reducedMotion);
+  const workLens=!options.reel&&!options.map&&(options.field?.view(camera,whisperScene.group,coastalScene.stations,heightsScene.chimes,observatoryScene.glass,observatoryScene.crown,heightsScene.survey,departureScene.pump,departureScene.gust,actors.get(localId))||options.workbench&&departureScene.workshopView(options.workbench,sim.departure.workshop,camera.aspect));
+  if(workLens)ambient.intensity=Math.max(ambient.intensity,2.12);
+  if(workLens&&(options.field?.atMill||options.field?.atReef||options.field?.atChime||options.field?.atSurvey||options.field?.atPump||options.field?.atGust||options.field?.atGlass)){
+   // The local lantern borrows the existing fill. Restore sky lighting
+   // on the next world frame, even when the player skips the cutaway.
+   ambient.color.set('#ffecd2');ambient.groundColor.set('#a8baca');
+   ambient.intensity=2.45;
+   moonFill.target.position.copy(workLens.position).addScaledVector(up,-1.15);
+   workLens.getWorldDirection(vBench);
+   moonFill.target.position.addScaledVector(vBench,2.7);
+   moonFill.position.copy(workLens.position).addScaledVector(up,.65);
+   moonFill.color.set('#ffd893');moonFill.intensity=2.85;
+   if(options.field?.atGust){
+    ambient.color.set('#fff0da');ambient.groundColor.set('#90afcd');
+    ambient.intensity=1.54;moonFill.color.set('#ffe3b7');moonFill.intensity=1.57-.71*localDay;
+   }
+   if(options.field?.atSurvey){
+    ambient.color.set('#fff5e2');ambient.groundColor.set('#96c7db');
+    ambient.intensity=1.91;moonFill.color.set('#ffe9c4');moonFill.intensity=1.86-.82*localDay;
+   }
+   if(options.field?.atReef){
+    ambient.color.set('#fff1dc');ambient.groundColor.set('#afdcfa');ambient.intensity=2.38;
+    moonFill.color.set('#fff4d7');moonFill.intensity=2.42;
+    scene.fog.density=.088;
+   }
+  }else moonFill.color.set('#93bdff');
+  if((options.reel||workLens)&&actors.has(localId)){
+   if(options.reel?.basin||options.reel?.sheaf||options.reel?.hopper||options.reel?.windLetter||options.reel?.tent)for(const other of actors.values())if(other.root.position.distanceToSquared(pos)<36){
+    other.root.visible=false;
+    if(options.reel.hopper||options.reel.windLetter||options.reel.tent)other.shadow.visible=other.nameplate.visible=false;
+   }
+   const actor=actors.get(localId);
+   actor.root.visible=!options.reel?.tent&&!!(options.field?.wearingJet&&actor.departureWearables?.jet.visible);
+  }
+  for(const m of markers){
+   if(options.reel||workLens)m.sprite.visible=m.ring.visible=false;
+   else if(m.poi.model==='reef-net')m.ring.visible=false;
+  }
+  const visibleLabels=markers.filter(m=>m.sprite.visible).sort((a,b)=>a.sprite.position.distanceTo(pos)-b.sprite.position.distanceTo(pos));for(const marker of visibleLabels.slice(2))marker.sprite.visible=false;if(capture)capture.phase('sceneUpdate',performance.now()-workStart);const renderStart=capture?performance.now():0;earth.update(workLens||camera);
+  // The folded book scene has its own cast. Cull the distant village and
+  // ocean only for this draw, even when entering or leaving between LOD ticks.
+  if(options.reel?.returnBook&&options.reel.inkReady&&options.reel.mode==='talk'){
+   if(ocean.visible){offstage.push(ocean);ocean.visible=false;}
+   for(const item of staticObjects)if(item.obj.visible&&item.position.distanceToSquared(camera.position)>18*18){
+    offstage.push(item.obj);item.obj.visible=false;
+   }
+   for(const other of actors.values())if(other.root.visible){
+    offstage.push(other.root);other.root.visible=false;
+   }
+  }
+  try{renderer.render(scene,workLens||camera);}finally{
+   while(offstage.length)offstage.pop().visible=true;
+  }
+  if(capture)capture.phase('renderSubmission',performance.now()-renderStart);const labelsStart=capture?performance.now():0;worldLabels.update(scene,workLens||camera);if(capture)capture.phase('labels',performance.now()-labelsStart);if(graphicsFailure)throw graphicsFailure;
  }
  let celestialLens=null;const celestialObjects={'home-sun':sunCore,'pale-moon':moon,'ringed-world':farPlanet,'aster':secretsScene.celestial.aster};
  function releaseCelestialLens(){celestialLens?.dispose();celestialLens=null;}
  function renderCelestialLens(canvas,view,observer,time){celestialLens??=createCelestialLens(renderer,celestialObjects,orbits.close);return celestialLens.render(canvas,view,observer,time);}
  function getForward(normal,steering=false){const n=V(normal).normalize(),actual=mapBlend<.2&&!(steering&&framingGuide)?cameraTarget.clone().sub(cameraPosition).projectOnPlane(n):lastGroundForward.clone().projectOnPlane(n);return (actual.lengthSq()>1e-6?actual.normalize():lastGroundForward.clone().projectOnPlane(n).normalize()).toArray();}
  function getOrbitYaw(){const n=previousUp.clone().normalize(),base=transportForward.clone().projectOnPlane(n).normalize(),facing=lastGroundForward.clone().projectOnPlane(n).normalize();return Math.atan2(n.dot(new THREE.Vector3().crossVectors(base,facing)),base.dot(facing));}
- function dispose(){if(disposed)return;disposed=true;mist?.dispose();strand?.dispose();road?.dispose();marl?.dispose();firebell?.dispose();echo?.dispose();traces?.dispose();foam?.dispose();water.uniforms.wash?.value?.dispose();sky.dispose();orbits.dispose();terrain.geometry.dispose();departureWearables.dispose();secretsScene.dispose();departureScene.dispose();livingScene.dispose();observatoryScene.dispose();heightsScene.dispose();surveyLens?.dispose();coastalScene.dispose();whisperScene.dispose();chapterVisual.dispose();celestialLens?.dispose();stopTransformTracking();worldLabels.dispose();canvas.removeEventListener('webglcontextlost',onContextLost);const geometries=new Set(),materials=new Set(),textures=new Set([kit.userData.crests,kit.userData.citrus,kit.userData.print,kit.userData.hearth,loom,meadow?.sheet,meadow?.trail,terrain.material.userData.route,canopy,wildflowers,atlas,glow,actorAtlas,structureAtlas,coverAtlas,fieldAtlas,foliageAtlas,moonMap,secretsAtlas,terrain.material.userData.shader?.uniforms.trailMask.value].filter(Boolean));scene.traverse(o=>{if(o.customDepthMaterial)materials.add(o.customDepthMaterial);if(o.isInstancedMesh)o.dispose();if(o.isSkinnedMesh)o.skeleton.dispose();if(o.geometry)geometries.add(o.geometry);if(o.userData.gate){geometries.add(o.userData.gate.near);geometries.add(o.userData.gate.far);}for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[]){materials.add(m);for(const value of Object.values(m))if(value?.isTexture)textures.add(value);}});for(const t of textures)t.dispose();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();renderer.dispose();}
- return {update,resize,dispose,renderSurveyLens,renderCelestialLens,releaseCelestialLens,celestialLensStats:()=>celestialLens?.stats()||null,celestialState:()=>Object.fromEntries(Object.entries(celestialObjects).map(([id,o])=>[id,{position:o.position.toArray(),radius:BODY_BY_ID[id].radius}])),getForward,getOrbitYaw,sampleQuality:(seconds,options)=>quality.sample(seconds,options),setQuality:mode=>quality.setMode(mode),getQuality:()=>quality.status(),resetQuality:()=>quality.reset(),getCameraState:()=>({position:camera.position.toArray(),target:cameraTarget.toArray(),forward:lastGroundForward.toArray()}),stats:()=>({memory:{...renderer.info.memory},programs:renderer.info.programs?.length??null,quality:quality.status(),pixelRatio:renderer.getPixelRatio(),drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,scatter:scatter.countByKind,visibleHabitatTriangles:scatter.triangles,groundCover:groundCover.stats(),marine:marine.stats(),observatory:observatoryScene.stats(),heights:heightsScene.stats(),living:livingScene.stats(),departure:departureScene.stats(),coast:coastalScene.stats(),whisperfall:whisperScene.stats()})};
+ function dispose(){if(disposed)return;disposed=true;kindling?.dispose();letters?.dispose();hopper?.dispose();fields?.orchard?.dispose();fields?.gate?.dispose();fields?.dispose();snag?.dispose();farewell?.dispose();nets.dispose();sights.dispose();visits.dispose();mist?.dispose();strand?.dispose();road?.dispose();marl?.dispose();firebell?.dispose();echo?.dispose();traces?.dispose();foam?.dispose();water.uniforms.wash?.value?.dispose();sky.dispose();orbits.dispose();terrain.geometry.dispose();departureWearables.dispose();secretsScene.dispose();departureScene.dispose();livingScene.dispose();observatoryScene.dispose();heightsScene.dispose();coastalScene.dispose();whisperScene.dispose();chapterVisual.dispose();celestialLens?.dispose();stopTransformTracking();worldLabels.dispose();canvas.removeEventListener('webglcontextlost',onContextLost);const geometries=new Set(),materials=new Set(),textures=new Set([kit.userData.crests,kit.userData.citrus,kit.userData.print,kit.userData.hearth,loom,meadow?.sheet,meadow?.trail,terrain.material.userData.route,canopy,wildflowers,atlas,glow,actorAtlas,structureAtlas,coverAtlas,fieldAtlas,foliageAtlas,moonMap,secretsAtlas,terrain.material.userData.shader?.uniforms.trailMask.value].filter(Boolean));scene.traverse(o=>{if(o.customDepthMaterial)materials.add(o.customDepthMaterial);if(o.isInstancedMesh)o.dispose();if(o.isSkinnedMesh)o.skeleton.dispose();if(o.geometry)geometries.add(o.geometry);if(o.userData.gate){geometries.add(o.userData.gate.near);geometries.add(o.userData.gate.far);}for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[]){materials.add(m);for(const value of Object.values(m))if(value?.isTexture)textures.add(value);}});for(const t of textures)t.dispose();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();renderer.dispose();}
+ return {stageFarewell,update,resize,dispose,renderCelestialLens,releaseCelestialLens,celestialLensStats:()=>celestialLens?.stats()||null,celestialState:()=>Object.fromEntries(Object.entries(celestialObjects).map(([id,o])=>[id,{position:o.position.toArray(),radius:BODY_BY_ID[id].radius}])),getForward,getOrbitYaw,sampleQuality:(seconds,options)=>quality.sample(seconds,options),setQuality:mode=>quality.setMode(mode),getQuality:()=>quality.status(),resetQuality:()=>quality.reset(),getCameraState:()=>({position:camera.position.toArray(),target:cameraTarget.toArray(),forward:lastGroundForward.toArray()}),stats:()=>({memory:{...renderer.info.memory},programs:renderer.info.programs?.length??null,quality:quality.status(),pixelRatio:renderer.getPixelRatio(),drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,scatter:scatter.countByKind,visibleHabitatTriangles:scatter.triangles,groundCover:groundCover.stats(),marine:marine.stats(),observatory:observatoryScene.stats(),heights:heightsScene.stats(),living:livingScene.stats(),departure:departureScene.stats(),coast:coastalScene.stats(),whisperfall:whisperScene.stats()})};
 }
 
 export function fitSignal(root,region,base){
@@ -810,5 +1038,17 @@ function illuminate(r,lit,t,reduced,wind){
  }else if(lit&&!reduced&&part.name==='beacon_lens')part.rotation.y+=t*.55;
 }
 export function findReactivePart(obj,kind){return obj.getObjectByName('orrery-motion')||obj.getObjectByName('weather-cups')||obj.getObjectByName('tide-beacon-light')||obj.getObjectByName('windmill-rotor')||obj.getObjectByName('mirror-panel')||obj.getObjectByName('valve-wheel')||obj.getObjectByName('lens-ring')||obj.getObjectByName('reef-net-weave')||obj.getObjectByName('objective_lens')||obj.getObjectByName('beacon_lens')||obj.getObjectByName('equatorial_rim')||obj.getObjectByName('arched_lid')||(kind==='conservatory'?obj.getObjectByName('planted_tree'):null);}
+export function millTurn(now,start){
+ if(start===undefined)return now*.7;
+ const t=now-start-1.08;
+ if(t<=0)return 0;
+ // A tooth takes up the slack. The wind then drives a smooth acceleration.
+ const push=Math.max(0,t-.16);
+ const travel=push<1.3?.35*push*push/1.3:.7*(push-.65);
+ return travel-.027*Math.sin(23*t)*Math.exp(-6*t);
+}
 const growthVector=new THREE.Vector3();
-export function updateReactive(r,sim,visualTime,reduced=false,wind=.5){const work=sim.workProgress?.[r.poi.id],awake=sim.restored?.includes(r.poi.id)||sim.unlocked?.includes(r.poi.id)||work?.complete;if(r.growth){const growth=1+(work?.phase||0)*.16;if(growth!==r.lastGrowth){r.obj.matrix.copy(r.base).scale(growthVector.setScalar(growth));r.obj.matrixWorldNeedsUpdate=true;r.lastGrowth=growth;}return;}r.halo.visible=!!awake;r.part.position.copy(r.rest);r.part.rotation.copy(r.rotation);if(r.part.signal){illuminate(r,awake,visualTime,reduced,wind);return;}if(r.part.indicator)readInstrument(r.part,work);if(r.part.sundial){readSun(r,sim,awake,visualTime,reduced);}else if(r.part.coffer){openCoffer(r,work,sim.collected,visualTime,reduced);}else if(r.part.meridian){turnWaystone(r,awake,visualTime,reduced);}else if(r.part.name==='orrery-motion'){if(r.part.luminous)r.part.luminous.value=awake?1:0;if(awake)r.part.rotation.y+=visualTime*.08;}else if(r.part.name==='weather-cups'){if(awake)r.part.rotation.y+=visualTime*1.4;}else if(r.part.name==='tide-beacon-light'){r.halo.material.opacity=.28+Math.sin(visualTime*1.4)*.10;}else if(r.part.name==='planted_tree'){r.part.scale.copy(r.partScale).multiplyScalar(awake?1.18:1);}else if(r.part.name==='arched_lid'){if(work?.phase>0||sim.collected?.includes(r.poi.id)){r.part.position.y+=.5;r.part.rotation.x-=.7;}}else if(r.part.name==='reef-net-weave'){r.part.visible=!awake;}else if(r.part.name==='windmill-rotor'){const turn=awake&&!reduced?visualTime*.7:0;r.part.rotation.z+=turn;if(r.part.millGear)r.part.millGear.rotation.z=-2*turn;}else if(r.part.name==='valve-wheel'){r.part.rotation.z+=(work?.setting||0)*Math.PI*.33;}else if(r.part.name==='mirror-panel'||r.part.name==='lens-ring'){r.part.rotation.y+=(work?.setting||0)*Math.PI*.5;}else{r.part.rotation.y+=(work?.setting||0)*Math.PI*.5;if(awake){r.part.rotation.y+=visualTime*.55;r.part.position.y+=Math.sin(visualTime*1.2)*.12;r.halo.material.opacity=.28+Math.sin(visualTime*1.4)*.10;}}}
+export function updateReactive(r,sim,visualTime,reduced=false,wind=.5){const work=sim.workProgress?.[r.poi.id],awake=sim.restored?.includes(r.poi.id)||sim.unlocked?.includes(r.poi.id)||work?.complete;if(r.growth){const growth=1+(work?.phase||0)*.16;if(growth!==r.lastGrowth){r.obj.matrix.copy(r.base).scale(growthVector.setScalar(growth));r.obj.matrixWorldNeedsUpdate=true;r.lastGrowth=growth;}return;}r.halo.visible=!!awake;r.part.position.copy(r.rest);r.part.rotation.copy(r.rotation);if(r.part.signal){illuminate(r,awake,visualTime,reduced,wind);return;}if(r.part.indicator)readInstrument(r.part,work);if(r.part.sundial){readSun(r,sim,awake,visualTime,reduced);}else if(r.part.coffer){openCoffer(r,work,sim.collected,visualTime,reduced);}else if(r.part.meridian){turnWaystone(r,awake,visualTime,reduced);}else if(r.part.name==='orrery-motion'){if(r.part.luminous)r.part.luminous.value=awake?1:0;if(awake)r.part.rotation.y+=visualTime*.08;}else if(r.part.name==='weather-cups'){if(awake)r.part.rotation.y+=visualTime*1.4;}else if(r.part.name==='tide-beacon-light'){r.halo.material.opacity=.28+Math.sin(visualTime*1.4)*.10;}else if(r.part.name==='planted_tree'){r.part.scale.copy(r.partScale).multiplyScalar(awake?1.18:1);}else if(r.part.name==='arched_lid'){if(work?.phase>0||sim.collected?.includes(r.poi.id)){r.part.position.y+=.5;r.part.rotation.x-=.7;}}else if(r.part.name==='reef-net-weave'){if(r.part.haul)r.halo.visible=false;else r.part.visible=!awake;}else if(r.part.name==='windmill-rotor'){// A restored save is already turning. A live unlock starts from the resting angle.
+ if(!awake){r.stoppedAt=visualTime;r.spinStart=undefined}
+ else if(r.spinStart===undefined)r.spinStart=r.stoppedAt;
+ const turn=awake&&!reduced?millTurn(visualTime,r.spinStart):0;r.part.rotation.z+=turn;if(r.part.millGear)r.part.millGear.rotation.z=-2*turn;}else if(r.part.name==='valve-wheel'){r.part.rotation.z+=(work?.setting||0)*Math.PI*.33;}else if(r.part.name==='mirror-panel'||r.part.name==='lens-ring'){r.part.rotation.y+=(work?.setting||0)*Math.PI*.5;}else{r.part.rotation.y+=(work?.setting||0)*Math.PI*.5;if(awake){r.part.rotation.y+=visualTime*.55;r.part.position.y+=Math.sin(visualTime*1.2)*.12;r.halo.material.opacity=.28+Math.sin(visualTime*1.4)*.10;}}}

@@ -21,7 +21,8 @@ export async function loadSaltwake(loader,assets){
  for(const root of [shore,receiver])root.traverse(mesh=>{
   if(!mesh.isMesh)return;
   // The shelf and lamp share a glTF material in the archive.
-  if(mesh.name==='saltwake-far')mesh.material=mesh.material.clone();
+  if(mesh.name==='tide-case'||mesh.name==='tide-glass')mesh.visible=false;
+  if(mesh.name==='saltwake-far'||mesh.name==='tide-glass')mesh.material=mesh.material.clone();
   const apron=mesh.name==='court'||mesh.name==='saltwake-far';
   mesh.material.map=map;
   mesh.material.roughness=mesh.name==='mending' ? .49 : .84;

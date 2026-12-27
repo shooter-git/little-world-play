@@ -9,13 +9,13 @@ function chapter(number,title,message,art,seal,description,continueTool){
 }
 export const CHAPTER_MILESTONES=Object.freeze({
  'seven-lights':chapter('One','A little home everywhere',
-  'All seven lights are shining. In every place you visited, someone knows your name.',
+  'All seven lights are burning. Across Aven, seven people are finally asking the same question.',
   'homecoming','hearth','Lanterns glow among the trees in the restored Heartwood Conservatory.'),
  'rowans-trail':chapter('Two','Another dawn',
-  'The stars held still. Over the ridge, a single light moved. You found Aster.',
+  'Every star held still. Over the ridge, one world answered back. You found Aster.',
   'another-dawn','north','The Northlight Orrery shines under the aurora. A single light hangs over the peaks.','journal'),
  'another-shore':chapter('Three','Another shore ahead',
-  'On Aster, someone made a place for a lamp above the tide. The signal leads inland.',
+  'On Aster, you found Mira’s brass bail above the tide—and someone inland just answered your light.',
   'another-shore','shore','A brass lantern shines beside the turquoise seam of a stone arch on Aster.')
 });
 export function chapterMilestoneMarkup(chapter,still=false,replay=false){

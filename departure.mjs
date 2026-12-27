@@ -7,7 +7,7 @@ import {shoreLocal} from './departure-obstacles.mjs';
 import {courseStatus} from './departure-navigation.mjs';
 import {DEPARTURE_COLLIDERS} from './departure-colliders.mjs';
 import {DEPARTURE_SITES} from './departure-layout.mjs';
-import {DEPARTURE_STORY} from './departure-story.mjs';
+import {DEPARTURE_STORY,DAWNWELL,FAREWELL,FIRST_YARD,WRIST_TEST} from './departure-story.mjs';
 import {newFlightSession,join,step,command,restore,environment,length,gravityAt,EXPLORER_CLEARANCE} from './departure-flight.mjs';
 import {BIOMES,offsetNormal,positionAt,tangentBasis,normalize,add,scale,sub,dot,cross,WORLD_RADIUS} from './world-data.mjs';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -48,15 +48,22 @@ export function departureAction(sim,id,target){
   if(!(atYard||tidal&&atTide||ridge&&atRidge)||c.active)return result('Make this adjustment beside its workbench.',false);
   d.bench[key]=value;d.machine.proof=0;return result('Adjustment set. Run the load and watch what changes.');
  }
- if(action==='recorder'&&atYard&&has(d,'yard')){if(arg==='crown'){d.observations.crownMounted=true;return result('The Crown record is seated beside the worn trial strip. Tilt the drafting lamp to compare their marks.');}if(arg==='lamp'&&d.observations.crownMounted){d.observations.drawing=true;evidence(d,0);return result('The uneven tail matches. Beneath the flap is a sealed cabin facing an open horizon. There is no name on the drawing.');}}
+ if(action==='recorder'&&atYard&&has(d,'yard')){if(arg==='crown'){d.observations.crownMounted=true;return result('The Crown record is seated beside the worn trial strip. Tilt the drafting lamp to compare their marks.');}if(arg==='lamp'&&d.observations.crownMounted){d.observations.drawing=true;evidence(d,0);return result('20 Rainmoot. The last stroke matches the Crown. Someone ran this hoist after Rowan vanished. A Builder hull plan lies under the flap.');}}
  if(action==='work'){
   if(c.active||!(atYard||atTide||atRidge))return result('Stand beside the equipment to operate it.',false);
+  // Each proof measures uninterrupted time on this rig with this operator.
+  if(c.working!==arg)d.machine.proof=0;
   for(const other of Object.values(d.crew))other.working=null;
   d.begun=true;c.working=['lift','form','roll','load','float','cool','air','steer','pack'].includes(arg)?arg:null;return c.working?{...result(arg==='float'?'The haul line is yours. Swim beside the load and guide it through the passage.':'The test is running. You can adjust it while watching the response.'),resume:['float','form','roll'].includes(arg)}:result('Choose a test.',false);
  }
  if(action==='rib'&&atYard&&d.observations.drawing){const ok=checkRib(d.workshop,c.assist);if(d.workshop.formed)c.working=null;return result(ok?(d.workshop.formed?'The three bends follow the cabin profile. The reusable jig has formed the frame stock. Brace and mount it before the hoist test.':'Bend seated. Feed the stock to the next marked bend.'):'The stock does not yet follow the template. Bend further, or ease the lever back.',ok);}
  if(action==='stop'){c.working=null;return result('Test paused; your adjustments are retained.');}
- if(action==='fit-cooler'&&atYard&&has(d,'condenser')){earn(d,'cooler');return result('The recovered condenser is fitted. Open the return, close the bypass and trace the circulation.');}
+ if(action==='fit-cooler'&&atYard&&has(d,'condenser')){
+  if(!has(d,'cooler')){
+   // The bladder controls and the newly fitted coolant loop use different valves.
+   d.bench.intake=d.bench.return=d.bench.seal=d.machine.proof=0;
+  }
+  earn(d,'cooler');return result('The recovered condenser is fitted. Open the return, close the bypass and trace the circulation.');}
  if(action==='recall'&&atYard&&!c.active&&f?.world==='little-world'&&f.mode==='landed'&&f.homeBerth){f.position=[...f.homeBerth];f.checkpoint={world:'little-world',position:[...f.position]};f.heading=normalize(f.position);f.velocity=[0,0,0];return result('Wayfarer is recovered to its service berth. Your flight records and fitted equipment are retained.');}
  if(action==='board'&&has(d,'frame')&&!c.active){
   const existing=d.flight.players[id];
@@ -74,8 +81,11 @@ export function departureAction(sim,id,target){
   if(arg==='leave-cabin'&&f.world!=='little-world'&&!has(d,'air-proof'))return result('Prove the breathing mantle before the sealed excursion.',false);
   if(arg==='commission-prototype-equipment')return result('Equipment must pass its own tests.',false);
   if(!['launch','abort','separate','board','leave-cabin','bailout','return-to-berth','jump','fold-pack'].includes(arg))return result('Unknown flight action.',false);
-  const beforeMode=f.mode,ok=command(d.flight,id,arg);if(ok&&beforeMode!=='landed'&&f.mode==='landed')recordLanding(d,c,f);if(ok&&arg==='launch'){c.flightTest=!has(d,'hop')?2:!has(d,'coast')?3:!has(d,'ridge')?4:!has(d,'upper')?5:!has(d,'rehearsal')?6:7;c.lowTrace=false;c.stationRecords=[];c.reference=c.changed=0;c.restart=false;c.coastTime=0;c.courseTurn=0;c.startHeading=[...f.heading];}
-  if(ok&&arg==='board'&&f.world==='aster'&&has(d,'shore')&&f.records.includes('aster-excursion-returned'))earn(d,'complete');return result(ok?f.lastMessage:'That action is outside the current safe envelope.',ok,arg==='separate'?'departure-stage':'departure-fit');
+  const beforeMode=f.mode,ok=command(d.flight,id,arg);if(ok&&beforeMode!=='landed'&&f.mode==='landed')recordLanding(d,c,f);
+  // Recovery can restock the cabin, but only a walk back and a real boarding finish the chapter.
+  if(ok&&arg==='board'&&beforeMode==='excursion'&&f.world==='aster'&&d.observations.ridgeLit&&f.records.includes('aster-excursion-returned'))earn(d,'complete');
+  if(ok&&arg==='launch'){c.flightTest=!has(d,'hop')?2:!has(d,'coast')?3:!has(d,'ridge')?4:!has(d,'upper')?5:!has(d,'rehearsal')?6:7;c.lowTrace=false;c.stationRecords=[];c.reference=c.changed=0;delete c.callSeconds;c.restart=false;c.coastTime=0;c.courseTurn=0;c.startHeading=[...f.heading];}
+  return result(ok?f.lastMessage:'That action is outside the current safe envelope.',ok,arg==='separate'?'departure-stage':'departure-fit');
  }
  if(action==='bearing'&&arg==='test'&&c.active&&f){const nav=missionNavigation(c,f,environment(f.position));if(!nav)return result('Both views are recorded. Return safely to keep the flight report.',false);if(nav.hold&&!nav.climb)return result(nav.maneuver);
   f.heading=nav.direction;
@@ -83,19 +93,35 @@ export function departureAction(sim,id,target){
  if(action==='bearing'&&c.active&&f&&['aster','little-world'].includes(arg)){c.destination=arg;f.heading=courseStatus(f,arg).direction;return result('Facing the course bearing. Thrust and braking remain under your control.');}
  if(action==='listen'&&c.active&&f?.mode==='flight'){
   const e=environment(f.position);if(c.quiet<1||e.clearance<12)return result('Climb clear of the yard, then coast with the drive quiet before recording.',false);
-  if(arg==='reference'&&e.altitude<110){c.lowTrace=true;return result('With the drive quiet, the uneven tail returns. The receiver keeps the trace for comparison after landing.',true,'departure-reference');}
-  if(arg==='reference'){c.reference=1;return result('Reference sent, local transmitter quiet. A late component remains on the receiving trace.',true,'departure-reference');}
-  if(arg==='changed'&&c.reference){c.changed=1;return result('The late component changed with the interval. It could still be an automatic instrument.',true,'departure-changed');}
+  if(arg!=='reference')return result('Use the original harbour call once. Leave the transmitter dark to listen.',false);
+  if(c.flightTest!==5){
+   if(c.flightTest!==2&&c.flightTest!==3)return result('Use the dial to follow this flight test.',false);
+   c.lowTrace=true;return result('Cutting the drive clears the bearing. Watch the heat on the way down.',true,'departure-reference');
+  }
+  if(c.reference&&c.callSeconds!=null)return result('The transmitter is dark. Let the tape run.',false);
+  if(c.peak<=120||e.altitude<110)return result('Climb above 120 m and coast in the upper air.',false);
+  c.reference=1;c.changed=0;c.callSeconds=0;
+  return {...result('Four beats sent. Watch the tape.',true,null),resume:true};
  }
- if(action==='course'&&atYard&&has(d,'rehearsal')&&['outer','direct'].includes(arg)){d.course=arg;for(const craft of Object.values(d.flight.players))craft.approach=arg;earn(d,'course');evidence(d,5);return result('The coastal, upper-air and independent bearings overlap near Aster. Your chosen course is saved; depart when you are ready.');}
+  if(action==='course'&&atYard&&has(d,'rehearsal')&&['outer','direct'].includes(arg)){d.course=arg;for(const craft of Object.values(d.flight.players))craft.approach=arg;earn(d,'course');evidence(d,5);return result('The coastal, upper-air and independent bearings overlap near Aster. Your chosen course is saved; depart when you are ready.');}
  if(action==='marker'&&c.active&&f?.world==='aster'&&f.mode==='excursion'){const env=environment(f.position);if(env.clearance>1.2)return result('Settle on the shore before planting the return marker.',false);d.marker=add(env.body.centre,scale(env.up,env.body.radius+departureGround('aster',env.up)));c.marker=[...d.marker];if(!f.records.includes('aster-marker-placed'))f.records.push('aster-marker-placed');return result('Return marker planted. The cabin bearing remains on your display.');}
  if(action==='field'&&c.active&&f?.world==='aster'&&f.mode==='excursion'){
   const item=ASTER_FIELDWORK.find(q=>q.id===arg);if(!item)return result('Unknown field observation.',false);const env=environment(f.position),n=asterFieldTarget(item);if(length(sub(env.up,n))*140>5)return result('Move closer to the feature to make this comparison.',false);
-  d.observations.asterField??=[];if(!d.observations.asterField.includes(arg))d.observations.asterField.push(arg);return result(item.text+' '+item.conclusion,true,'departure-reference');
+  d.observations.asterField??=[];if(!d.observations.asterField.includes(arg))d.observations.asterField.push(arg);return result(item.text,true,'departure-reference');
  }
- if(action==='inspect-shore'&&has(d,'arrival')&&c.active&&f?.world==='aster'&&f.mode==='excursion'){
-  const local=shoreLocal(f.position);if(Math.hypot(local[0]+4,local[2]+2)>3)return result('Follow the receiving direction beyond the tidal cleft to the raised shelf.',false);
-  earn(d,'shore');evidence(d,6);return result('A worked lamp socket, above the tide. The repair resembles the one at home. The receiving trace continues inland; its maker remains unknown.');
+ if((action==='inspect-shore'||action==='shutter')&&has(d,'arrival')&&c.active&&f?.world==='aster'&&f.mode==='excursion'){
+  if(!atHollow(f))return result('Follow the receiving direction beyond the tidal cleft to the raised shelf.',false);
+  const o=d.observations;
+  if(action==='inspect-shore'){
+   if(!o.bail){o.bail=true;earn(d,'shore');evidence(d,6);}
+   return {...result('Your Tide Lantern fits. Under the lip, a fern stamped into a brass bail. Mira’s spare lamp. Rowan stood here.'),resume:true};
+  }
+  if(!o.bail||o.ridgeLit||o.signalAge!=null)return result('The shutter is still.',false);
+  // Distinct actions prevent a retried packet or a rapid double click from sending both flashes.
+  if(arg==='first'&&!o.firstFlash)o.firstFlash=true;
+  else if(arg==='second'&&o.firstFlash)o.signalAge=0;
+  else return result('Wait for the shutter to open.',false);
+  return {...result(arg==='first'?'Short.':'Short, short.',true,'departure-fit'),resume:true};
  }
  return result('This is not ready yet. Your journal keeps the next useful step.',false);
 }
@@ -103,12 +129,33 @@ function recordLanding(d,c,f){
   if(c.flightTest===2&&c.peak>12&&has(d,'ground-fire')&&c.lowTrace){earn(d,'hop');evidence(d,1);}
   if(c.flightTest===3&&c.stationRecords?.length===2&&c.lowTrace&&c.courseTurn>.45&&c.coastTime>1&&c.peak>45&&c.coastDistance>80&&has(d,'cooler')&&has(d,'air-bench')){earn(d,'coast');evidence(d,2);}
   if(c.flightTest===4&&c.stationRecords?.length===2&&c.courseTurn>.6&&c.peak>80&&has(d,'guidance')&&has(d,'pack-rig')){earn(d,'ridge');evidence(d,3);}
-  if(c.flightTest===5&&c.peak>120&&has(d,'ridge')&&has(d,'air-proof')&&has(d,'pack-proof')&&c.reference&&c.changed){earn(d,'upper');evidence(d,4);}
+  if(c.flightTest===5&&c.callSeconds>=CALL_END&&c.peak>120&&has(d,'ridge')&&has(d,'air-proof')&&has(d,'pack-proof')&&c.reference&&c.changed){earn(d,'upper');evidence(d,4);}
   if(c.flightTest===6&&c.restart&&c.coastTime>2&&c.peak>180&&has(d,'upper')&&f.records.includes('stage-separated'))earn(d,'rehearsal');
   if(f.world==='aster'&&has(d,'course'))earn(d,'arrival');
-  if(f.world==='aster'&&has(d,'shore')&&f.records.includes('aster-excursion-returned'))earn(d,'complete');
+
   c.peak=0;c.coastDistance=0;
  }
+// One clock per ship for the tape. A single shared clock for the ridge, even with four explorers.
+export const CALL_OUT=[0,.5,1.25,1.75],CALL_IN=[2.5,3,3.75,4.25,4.75];
+export const HELLO=[CALL_IN[4]+3,CALL_IN[4]+3.45],CALL_END=HELLO[1]+.25;
+export const highPulses=[...CALL_OUT,...CALL_IN,...HELLO];
+export const RIDGE=[3,3.45,3.9];
+export function atHollow(f){
+ if(f?.world!=='aster'||f.mode!=='excursion')return false;
+ const [x,y,z]=shoreLocal(f.position);
+ return Math.abs(y-1)<2.5&&Math.hypot(x+4,z+2)<=3;
+}
+export function tickRidge(d,dt){
+ const o=d?.observations;
+ if(o?.signalAge==null)return;
+ o.signalAge+=dt;
+ if(o.signalAge>=RIDGE[2]){o.ridgeLit=true;delete o.signalAge;}
+}
+export function tickCall(c,dt){
+ if(c.flightTest!==5||c.changed||!c.reference||c.callSeconds==null)return;
+ c.callSeconds=Math.min(CALL_END,c.callSeconds+dt);
+ if(c.callSeconds>=CALL_END)c.changed=1;
+}
 export function departureTick(sim,p,input,dt){
  const d=sim.departure,c=d?.crew[p.id];if(!c)return false;
  if(c.working){
@@ -119,8 +166,8 @@ export function departureTick(sim,p,input,dt){
   if(operation==='load'&&atYard&&has(d,'yard')&&d.observations.drawing&&d.workshop.formed){m.sway+=(Math.abs(b.trim-2)*.45+(b.brace<2?.6:0)-m.sway)*dt;pass=b.brace>=2&&b.mount>=1&&Math.abs(b.trim-2)<=.5&&m.sway<.15;if(pass&&m.proof>2)d.workshop.hoisted=true;}
   if(['form','roll'].includes(operation)&&atYard&&d.observations.drawing){workshopStep(d.workshop,operation,input,dt,c.assist);if(d.workshop.rolled){earn(d,'frame');c.working=null;}return true;}
   if(operation==='float'&&atTide&&has(d,'hop')){m.float=clamp(m.float+(b.intake-b.return)*dt*.16,0,4);pass=m.float>1.3&&m.float<2.7&&b.seal>=2;if(pass){const site=departureSites(sim.world)[1],basis=tangentBasis(site.normal),delta=sub(p.position,site.position),x=dot(delta,basis.right),z=-dot(delta,basis.forward),distance=Math.hypot(x-m.cargoX,z-m.cargoZ);if(distance<5&&Math.hypot(input.moveX,input.moveY)>.1){moveCargo(m,d.route,x,z,dt);}}if(cargoExit(d.route,m.cargoX,m.cargoZ)){m.cargo=1;earn(d,'condenser');c.working=null;}}
-  if(operation==='cool'&&atYard&&has(d,'cooler')){const circulation=b.intake>=2&&b.return>=3&&b.seal>=2;m.temperature+=(circulation?22-m.temperature:70-m.temperature)*dt*.2;pass=circulation&&m.temperature<30;if(pass&&m.proof>3)earn(d,'air-bench');}
-  if(operation==='air'&&atYard&&has(d,'air-bench')){m.pressure+=(b.seal>=3&&b.return>=2?1-m.pressure:-m.pressure)*dt*.5;pass=b.intakeClosed>=3&&m.pressure>.85;if(pass&&m.proof>3)earn(d,'air-proof');}
+  if(operation==='cool'&&atYard&&has(d,'cooler')){const circulation=b.intake>=2&&b.return>=3&&b.seal>=2;m.temperature+=(circulation?22-m.temperature:70-m.temperature)*dt*.2;pass=circulation&&m.temperature<30;if(pass&&m.proof>3){earn(d,'air-bench');c.working=null;}}
+  if(operation==='air'&&atYard&&has(d,'air-bench')){m.pressure+=(b.seal>=3&&b.return>=2?1-m.pressure:-m.pressure)*dt*.5;pass=b.intakeClosed>=3&&m.pressure>.85;if(pass&&m.proof>3){earn(d,'air-proof');c.working=null;}}
   if(operation==='steer'&&atRidge&&has(d,'coast')){
    const site=departureSites(sim.world)[2],x=dot(sub(p.position,site.position),tangentBasis(site.normal).right),exposure=x<-6?'lee':x>6?'windward':null,target=exposure==='lee'?1:exposure==='windward'?3:2,balance=Math.abs(b.collector-2)+Math.abs(b.yaw-target);
    m.sway+=(balance*.4-m.sway)*dt*(.5+b.damping*.25);pass=balance===0&&b.reserve>=2&&b.damping>=2&&m.sway<.1;
@@ -130,6 +177,7 @@ export function departureTick(sim,p,input,dt){
   m.proof=pass?m.proof+dt:0;
  }
  if(!c.active)return false;if(!c.viewReady)return true;const f=d.flight.players[p.id];if(!f){c.active=false;return false;}
+ if(f.mode==='flight')tickCall(c,dt);
  const e=environment(f.position),forward=normalize(input.forward||f.heading),basis=tangentBasis(e.up,Math.abs(dot(e.up,forward))<.95?forward:tangentBasis(e.up).forward);
  const throttle=Math.max(0,input.vertical||0),brake=!!input.sprint;
  let heading=[...f.heading];
@@ -175,6 +223,11 @@ export function validDeparture(d){try{
  for(const c of Object.values(d.crew))if(c.stationRecords!==undefined&&(!Array.isArray(c.stationRecords)||new Set(c.stationRecords).size!==c.stationRecords.length||c.stationRecords.some(id=>!flightStations(c.flightTest).some(q=>q.id===id))))return false;
  if(Object.keys(d.flight.players).some(id=>!d.crew[id])||Object.keys(d.flight.players).length&&!has(d,'frame'))return false;
  if(!d.observations||typeof d.observations!=='object'||Array.isArray(d.observations))return false;if(d.observations.asterField!==undefined&&(!Array.isArray(d.observations.asterField)||new Set(d.observations.asterField).size!==d.observations.asterField.length||d.observations.asterField.some(id=>!ASTER_FIELDWORK.some(q=>q.id===id))))return false;
+ const o=d.observations;
+ for(const k of ['bail','firstFlash','ridgeLit'])if(k in o&&o[k]!==true)return false;
+ if(o.bail&&!has(d,'shore')||o.firstFlash&&!o.bail||o.ridgeLit&&!o.firstFlash)return false;
+ if('signalAge' in o&&(!o.firstFlash||o.ridgeLit||!finite(o.signalAge)||o.signalAge<0||o.signalAge>=RIDGE[2]))return false;
+ for(const c of Object.values(d.crew))if('callSeconds' in c&&(!finite(c.callSeconds)||c.callSeconds<0||c.callSeconds>CALL_END||!c.reference||c.flightTest!==5||!!c.changed!==(c.callSeconds===CALL_END)))return false;
  if(d.marker!==null&&(!Array.isArray(d.marker)||d.marker.length!==3||!d.marker.every(finite)))return false;return true;
  }catch{return false;}}
 
@@ -188,7 +241,19 @@ export function departureCollision(sim,oldNormal,nextNormal,height,clearance=.48
  }return nextNormal;
 }
 
-export function departureNpc(sim,poi){if(!sim.departure?.begun||!sim.observatory?.reported)return null;const name=String(poi.name||'').toLowerCase(),d=sim.departure;const record=[...d.records].reverse().map(i=>DEPARTURE_STORY[i]).find(a=>name.includes(a.dialogue.speaker.toLowerCase()));if(record)return record.dialogue.text;if(name.includes('rook'))return 'The old service yard below Ember Heights has room to work. Let the lift show us what it can carry before we build anything that needs to leave the ground.';return null;}
+export function departureNpc(sim,poi){
+ const d=sim.departure;
+ if(!d?.begun||!sim.observatory?.reported)return null;
+ const matches=name=>String(poi.name||'').toLowerCase().includes(name.toLowerCase());
+ if(has(d,'course'))return FAREWELL.find(([name])=>matches(name))?.[1]||null;
+ if(has(d,'upper')){
+  const lines=DAWNWELL.filter(([name])=>matches(name));
+  if(lines.length)return lines.map(l=>l[1]).join(' ');
+ }
+ if(has(d,'ridge')&&matches('Rook'))return WRIST_TEST;
+ const record=[...d.records].reverse().map(i=>DEPARTURE_STORY[i]).find(a=>matches(a.dialogue.speaker));
+ return record?.dialogue.text||(matches('Rook')?FIRST_YARD:null);
+}
 
 function yardLocal(sim,position){const site=departureSites(sim.world)[0],b=tangentBasis(site.normal),delta=sub(position,site.position);return [dot(delta,b.right),dot(delta,site.normal),-dot(delta,b.forward)];}
 function gateBlocked(sim,position,folded){if(!sim.departure.flags.includes('pack-rig'))return false;const [x,y,z]=yardLocal(sim,position),radius=folded?.35:.65;if(y-EXPLORER_CLEARANCE>2.55||y+.8<0)return false;if(Math.abs(z+6)>.5+radius)return false;return [-.66,.66].some(dx=>Math.abs(x-4-dx)<.17+radius)||y+.8>2.25&&Math.abs(x-4)<.85+radius;}

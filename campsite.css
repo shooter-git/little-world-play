@@ -1,1 +1,13 @@
 .campsite-actions{display:grid;gap:12px;margin-top:22px}.campsite-actions button{min-height:48px;text-align:left}.rest-invitation{position:fixed;z-index:55;left:50%;top:48%;transform:translate(-50%,-50%);width:min(340px,calc(100vw - 32px));padding:15px 18px;border:1px solid #dcca9060;border-radius:16px;background:#102c2fed;color:#f0eddc;box-shadow:0 8px 28px #00101540;pointer-events:auto}.rest-invitation[hidden],.rest-invitation [hidden]{display:none!important}.rest-invitation p{margin:0 0 10px;font-size:14px;line-height:1.5}.rest-invitation>div{display:flex;gap:10px;flex-wrap:wrap}.rest-invitation button{min-height:44px;padding:8px 14px;border-radius:12px;border:1px solid #dcca9060;background:#244440;color:#f0eddc;font:inherit;font-size:13px}.rest-invitation button:focus-visible{outline:2px solid #a8dbe4;outline-offset:3px}.camp-time-transition{position:fixed;inset:0;background:#0b2026;z-index:90;pointer-events:none;animation:camp-time-fade 1.3s ease-out forwards}@keyframes camp-time-fade{from{opacity:.65}to{opacity:0}}@media(prefers-reduced-motion:reduce){.camp-time-transition{display:none}}
+
+#reef-winch.camp-fire[open]{align-items:center;justify-content:space-between}
+#reef-winch.camp-fire::backdrop{background:linear-gradient(#210c0ada,transparent 36% 59%,#24100af5)}
+#reef-winch.camp-fire header{text-align:center;font:clamp(24px,4.5vmin,40px)/1.15 Georgia,serif;text-shadow:0 2px 6px #210b05;margin-top:3vh}
+#reef-winch.camp-fire small{display:block;font:15px/1.4 system-ui;margin-top:6px;color:#ffe0ad}
+#reef-winch.camp-fire div{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:680px}
+#reef-winch.camp-fire span{flex-basis:100%;text-align:center;letter-spacing:.15em;text-transform:uppercase;font-size:11px;font-weight:650;color:#ffe1ac;text-shadow:0 1px 4px #240603;margin-bottom:4px}
+#reef-winch.camp-fire button{border-radius:30px;padding:0 clamp(14px,2.6vw,26px);font-size:16px;color:#fff6df;background:#462821e8;border:1px solid #ecb579}
+#reef-winch.camp-fire button:nth-child(-n+4){background:#f7d698;color:#472819}
+#reef-winch.camp-fire button:active{transform:translateY(2px);filter:brightness(.84)}
+@media(max-width:560px){#reef-winch.camp-fire div{max-width:320px}}
+@media(max-height:540px){#reef-winch.camp-fire header{margin-top:0}#reef-winch.camp-fire small{display:none}#reef-winch.camp-fire div{gap:6px}#reef-winch.camp-fire button{padding:0 12px}}

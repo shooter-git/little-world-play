@@ -24,6 +24,11 @@ function tile(item){return `<article class="inventory-cell"><button class="inven
 function detail(item,sim,id,back){
  const p=sim.players[id]||{};
  let description=item.description,action='';if(item.id==='sailboard'&&sim.chapterOne?.sailStage===2)description='Borrowed from Nori. Secure both channel markers to earn it permanently. '+description;
+ if(item.id==='pinecone'&&sim.quests?.fernwood){
+  const d=sim.departure;
+  description='I found this dry pinecone in the corner pocket of Rowan’s pack.'+(d?.flags?.includes('course')?(d.flags.includes('complete')&&d.observations?.ridgeLit?' I rested Mira’s cedar sprig in the crease of my journal.':' Mira’s fresh cedar sprig is tucked beside it.'):'');
+ }
+ if(item.id==='trailwing'&&sim.quests?.fernwood&&!sim.wingTier)description+=' The left spar is damaged. Mira said to let Jun check the stitching before I try a high drop.';
  if(item.category==='keepsake')description='A keepsake from Rowan’s hidden trail. Pitch your foldaway campsite to display it.';
  if(item.category==='transport')action=`<button data-equip="${item.active?'none':item.id}" aria-pressed="${item.active}">${item.active?'Stow wing':'Equip wing'}</button>`;
  else if(item.owned&&item.category==='tool')action=`<button data-tool="${item.id}" ${['lantern','charm','camp','sailboard'].includes(item.id)?`aria-pressed="${item.active}"`:''}>${item.id==='sailboard'?(item.active?'Pack away':'Launch board'):item.id==='lantern'?(item.active?'Extinguish':'Light lantern'):item.id==='camp'?(item.active?'Pack camp':'Pitch camp'):item.id==='charm'?(item.active?'Rise to surface':p.surfacing?'Resume diving':'Dive'):item.verb}</button>${item.id==='camp'&&p.camp?'<button data-rest="night">Wait for night · shared world</button><button data-rest="morning">Wait for morning · shared world</button>':''}`;
@@ -67,4 +72,4 @@ export function backpackMarkup(sim,id,owner=false,selectedId=null,feedback='',po
 }
 
 // Only visible inventory state: no position, clock or animation churn.
-export function backpackStateKey(sim,id){return JSON.stringify(inventoryItems(sim,id).map(i=>[i.id,i.active,i.parked,i.quantity]));}
+export function backpackStateKey(sim,id){return JSON.stringify([sim.quests?.fernwood,sim.departure?.flags?.length,inventoryItems(sim,id).map(i=>[i.id,i.active,i.parked,i.quantity])]);}

@@ -2,8 +2,8 @@ import {WINGS} from './wing-upgrades.mjs';
 import {add,sub,scale,dot,cross,length,normalize} from './world-data.mjs';
 export const FLIGHT={runup:.55,runSpeed:18.5,runAcceleration:34,jumpSpeed:15,deployDelay:.24,cruise:18,sink:2.8,turn:1.25,cooldown:.8};
 export const newFlight=()=>({phase:'idle',elapsed:0,cooldown:0,held:false,reason:'',gear:0,energy:1});
-export function validFlight(f){return f&&(f.gear===undefined||Number.isInteger(f.gear)&&f.gear>=0&&f.gear<=2)&&(f.energy===undefined||Number.isFinite(f.energy)&&f.energy>=0&&f.energy<=1)&&['idle','runup','launch','glide'].includes(f.phase)&&Number.isFinite(f.elapsed)&&f.elapsed>=0&&f.elapsed<1e6&&Number.isFinite(f.cooldown)&&f.cooldown>=0&&f.cooldown<=1&&typeof f.held==='boolean'&&['','clearance','water','landed','cancelled'].includes(f.reason);}
-export function endFlight(p,reason){p.flight.phase='idle';p.flight.elapsed=0;p.flight.cooldown=FLIGHT.cooldown;p.flight.reason=reason;}
+export function validFlight(f){return f&&(f.braking===undefined||typeof f.braking==='boolean')&&(f.gear===undefined||Number.isInteger(f.gear)&&f.gear>=0&&f.gear<=2)&&(f.energy===undefined||Number.isFinite(f.energy)&&f.energy>=0&&f.energy<=1)&&['idle','runup','launch','glide'].includes(f.phase)&&Number.isFinite(f.elapsed)&&f.elapsed>=0&&f.elapsed<1e6&&Number.isFinite(f.cooldown)&&f.cooldown>=0&&f.cooldown<=1&&typeof f.held==='boolean'&&['','clearance','water','landed','cancelled'].includes(f.reason);}
+export function endFlight(p,reason){if(p.flight.braking)delete p.flight.braking;p.flight.phase='idle';p.flight.elapsed=0;p.flight.cooldown=FLIGHT.cooldown;p.flight.reason=reason;}
 export function prepareFlight(p,input,up,direction,underwater,dt,clearRunway,tier=0){
  const f=p.flight||=newFlight();f.energy??=1;f.gear??=0;if(p.grounded)f.energy=Math.min(1,f.energy+dt/12);f.cooldown=Math.max(0,f.cooldown-dt);const pressed=!!input.glide&&!f.held;f.held=!!input.glide;let jump=false;
  if(!input.glide&&f.phase!=='idle')endFlight(p,'cancelled');

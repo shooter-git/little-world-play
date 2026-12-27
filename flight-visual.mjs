@@ -1,6 +1,20 @@
 import {Group,Matrix4,Vector3,RingGeometry,MeshBasicMaterial,Mesh,DoubleSide,DynamicDrawUsage} from './vendor/three.module.min.js';
 import {createFlightMotion,updateFlightMotion} from './flight-motion.mjs';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+// The explorer looks down +Z. The pilot's left, seen from behind, is +X.
+// Everything inboard of the outer stay is rigid. Bend the last bay as
+// a cantilever and carry its stitches, bindings and telltale with it.
+const tip=x=>clamp((x-2.175)/.725,0,1);
+const bow=u=>u*u*(1.5-.5*u);
+function springTip(a,ribbons){
+ const indices=[],rest=[],weight=[];
+ for(let i=0;i<a.count;i++){
+  const u=tip(a.getX(i));
+  if(!u||ribbons.some(r=>i>=r.rows[0].index&&i<r.rows[0].index+r.count*2))continue;
+  indices.push(i);rest.push(a.getY(i));weight.push(bow(u));
+ }
+ return {indices:new Uint16Array(indices),rest:new Float32Array(rest),weight:new Float32Array(weight),bend:0};
+}
 export function installFlightVisual(actor){
  const pivot=new Group();pivot.name='explorer-flight-pivot';pivot.position.y=1.3;
  const children=[...actor.root.children];actor.root.add(pivot);for(const child of children){pivot.add(child);child.position.y-=1.3;}
@@ -53,7 +67,7 @@ export function installFlightVisual(actor){
     ribbons.push({sign,rows,count,columns,normal,rootX:a.getX(centre),rootY:a.getY(centre),
      range:{start:start*3,count:6*count}});
    }
-   actor.bridles.push({frame,a,links,ribbons,pose:frame.quaternion.clone(),scale:-1,stretch:1});
+   actor.bridles.push({frame,a,links,ribbons,spring:springTip(a,ribbons),pose:frame.quaternion.clone(),scale:-1,stretch:1});
   }
  }
  if(actor.paraglider?.getObjectByName('Canopywing-silk')){
@@ -114,7 +128,7 @@ export function installFlightVisual(actor){
    }
    geometry.attributes.position.setUsage(DynamicDrawUsage);geometry.computeBoundingSphere();geometry.boundingSphere.radius+=.8;mesh.geometry=geometry;
    const normal=geometry.attributes.normal;
-   const flex=kind==='canopy'&&!!normal;
+   const flex=(kind==='canopy'||actor.wingDetails)&&!!normal;
    if(flex)normal.setUsage(DynamicDrawUsage);
    const track=actor.canopyRig?.folds.find(f=>f.mesh===mesh);
    if(track)track.bent=attribute.array.slice();
@@ -137,7 +151,8 @@ export function attachTrailwing(actor){
  for(const band of actor.bridles){
   const {frame,a,links,pose}=band;
   if(!frame.visible)continue;
-  const stream=band.ribbons.length&&band.motionTime!==actor.silkTime;
+  const spring=band.spring,bend=actor.sparBend||0,flex=spring.bend!==bend;
+  const stream=band.ribbons.length&&(band.motionTime!==actor.silkTime||flex);
   if(actor.deployment>=.54&&!stream&&band.stretch===chest.scale.y&&Math.abs(band.scale-actor.deployment)<1e-6&&1-Math.abs(pose.dot(chest.quaternion))<1e-11)continue;
   pose.copy(chest.quaternion);band.scale=actor.deployment;band.stretch=chest.scale.y;
   // The spar closes against the moving bedroll after the chord collapses.
@@ -148,6 +163,10 @@ export function attachTrailwing(actor){
    wing.position.z+=(seat.z-.006-wing.position.z)*pocket*pocket*(3-2*pocket);
   }
   a.clearUpdateRanges();
+  if(flex){
+   spring.bend=bend;
+   for(let j=0;j<spring.indices.length;j++)a.setY(spring.indices[j],spring.rest[j]+bend*spring.weight[j]);
+  }
   if(band.ribbons.length){
    const normal=band.ribbons[0].normal;
    normal.clearUpdateRanges();
@@ -167,6 +186,8 @@ export function attachTrailwing(actor){
    }
    for(const r of ranges)a.updateRanges.push(r);
   }
+  // Bindings are split across the frame. Use one upload while they move.
+  if(flex)a.clearUpdateRanges();
   a.needsUpdate=true;
  }
 }
@@ -175,7 +196,7 @@ export function attachTrailwing(actor){
 function streamSilk(r,a,actor){
  const {sign,columns,count,rows,normal}=r,flight=actor.flightMotion;
  const air=actor.silkAir||0,t=actor.silkTime||0;
- let x=r.rootX,y=r.rootY,z=rows[0].restZ;
+ let x=r.rootX,y=r.rootY+(actor.sparBend||0)*bow(tip(r.rootX)),z=rows[0].restZ;
  for(let j=0;j<rows.length;j++){
   const row=rows[j],u=(rows[0].restZ-row.restZ)/.95;
   const phase=t*11.8-10*u+sign*.89;
@@ -212,7 +233,11 @@ export function updateFlightVisual(actor,input,dt){
  // the pilot alone, even if the air controls are pulled again mid-fold.
  const pivot=actor.flightPivot,wasFlying=actor.flightMotion.active;
  const pitch=pivot.rotation.x,bank=pivot.rotation.z;
+ const launch=actor.wingDetails&&(input.gear??0)===0&&!wasFlying&&!input.teleported&&!input.reducedMotion&&actor.poseMode==='jump';
  const s=updateFlightMotion(actor.flightMotion,input,dt);
+ if(!s.active||s.gear!==0||input.reducedMotion||input.teleported){
+  actor.sparStart=undefined;actor.sparBend=0;
+ }else if(launch)actor.sparStart=s.time;
  pivot.rotation.set(s.pitch,0,s.bank);
  if(actor.rollMount&&(actor.coastPitch||actor.coastBank||wasFlying&&input.mode==='jump')){
   const falling=input.mode==='jump';
@@ -257,10 +282,14 @@ export function updateFlightVisual(actor,input,dt){
   actor.flightDeformed=false;return s;
  }
  const interval=actor.distantWing?1/15:1/30;
- if(actor.flightTick<interval&&!input.teleported&&actor.lastWing===s.gear)return s;
+ if(wasFlying&&actor.flightTick<interval&&!input.teleported&&actor.lastWing===s.gear&&(s.gear!==0||actor.silkQuiet===!!input.reducedMotion))return s;
  actor.lastWing=s.gear;actor.flightTick%=interval;
  const air=clamp((input.speed||0)/18,0,1.4),flutter=input.reducedMotion?0:(.005+.012*clamp(input.wind||0,0,1))*air;
  if(s.gear===0){
+  // Cloth takes the load just after the spars clear the hat. One
+  // overtravel and a smaller recoil, then the stays hold the edge level.
+  const age=actor.sparStart===undefined?0:s.time-actor.sparStart-.09;
+  actor.sparBend=age>0&&age<.60?.39*Math.min(air,1)*Math.sin(age*5*Math.PI)*Math.exp(-6.1*age):0;
   actor.silkQuiet=!!input.reducedMotion;
   actor.silkAir=Math.min(1,air*(.88+.12*clamp(input.wind||0,0,1)));
   actor.silkTime=s.time;
@@ -269,13 +298,17 @@ export function updateFlightVisual(actor,input,dt){
   const {mesh,kind,rest,fromWing,point,wave,originalNormals}=surface;
   const {position,normal}=mesh.geometry.attributes;
   const sail=kind==='sail';
-  if(!mesh.visible||sail!==(s.gear===0)||(!flutter&&(sail||!s.sway))){fold(surface);continue;}
+  if(!mesh.visible||sail!==(s.gear===0)||(!flutter&&(sail?!actor.sparBend:!s.sway))){fold(surface);continue;}
   const time=s.time*(sail?7.5:4.3);
   const c=flutter*Math.cos(time),d=flutter*Math.sin(time);
   for(let i=0;i<position.count;i++){
    const j=3*i,x=rest[j],y=rest[j+1],z=rest[j+2];
    point.set(x,y,z);
-   if(!sail){
+   if(sail&&originalNormals){
+    const u=tip(x),slope=actor.sparBend*1.5*u*(2-u)/.725;
+    point.y+=actor.sparBend*bow(u);
+    normal.setX(i,originalNormals[j]-slope*originalNormals[j+1]);
+   }else if(!sail){
     // The canopy can sway by at most .11 radians. Rotate the authored
     // normals by the same bend and leave stitched seams undisturbed.
     const angle=s.sway*wave[j+2],a2=angle*angle;

@@ -9,7 +9,7 @@ export function journalRegions(sim){
 export function echoTrails(sim){
  const found=sim.secrets?.echoes||[];
  if(!chapterOneComplete(sim))return CHAPTER_ONE_ORDER.filter(id=>found.includes(id));
- if(sim.investigation)return CHAPTER_ONE_ORDER.filter(id=>found.includes(id)||(!['fernwood','shell','tideglass'].includes(id)&&(sim.discovered||[]).includes(id+'-secret')));
+ if(sim.investigation&&!sim.investigation.legacyFinale)return ['fernwood','shell','tideglass','clover','ember','sunstone','northlight'].filter(id=>found.includes(id)||(!['fernwood','shell','tideglass'].includes(id)&&(sim.discovered||[]).includes(id+'-secret')));
  const next=CHAPTER_ONE_ORDER.find(id=>!found.includes(id));
  return CHAPTER_ONE_ORDER.filter(id=>found.includes(id)||id===next||(sim.discovered||[]).includes(id+'-secret'));
 }

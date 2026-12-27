@@ -234,6 +234,21 @@ export function animateWildlife(actor,time,distance,speed,mode,dt=1/60,ground){
  const glance=actor.attention||0;
  const lids=actor.coat?.morphTargetInfluences;
  if(lids)lids[0]=actor.quiet||mode==='flee'||!actor.coat.geometry.morphAttributes.position?0:eyeBeat(time,kind);
+ // The first ear hears the boot. The second turns independently before
+ // the muzzle clears the grass. Keep all three in the renderer, off the wire.
+ let rise=0,nibble=0,run=0;
+ if(rabbit){
+  const reset=actor.fresh||actor.prick===undefined;
+  const target=mode==='watch'||mode==='follow'?1:0;
+  const speed=mode==='flee'?7:target?2.4:1.9;
+  const last=actor.prick||0;
+  const t=actor.prick=reset?target:last+THREE.MathUtils.clamp(target-last,-dt*speed,dt*speed);
+  if(reset||target&&last===0)actor.firstEar=glance?Math.sign(glance):Math.cos(actor.descriptor.phase||0)>0?1:-1;
+  rise=THREE.MathUtils.smoothstep(t,.35,.98);
+  const sprint=mode==='flee'?1:0;
+  run=actor.bolt=reset?sprint:sprint+((actor.bolt||0)-sprint)*Math.exp(-dt*12);
+  nibble=(1-rise)*(1-run)*(1-amount);
+ }
  const hop=rabbit?Math.max(0,stride)**2*amount:0;
  if(rabbit){
   if(actor.display)actor.root.position.copy(actor.display);
@@ -311,9 +326,28 @@ export function animateWildlife(actor,time,distance,speed,mode,dt=1/60,ground){
     }
     if(penguin)node.position.x+=stride*.035*amount;
     if(paddling)node.rotation.x-=.17;
-    if(rabbit)node.position.z+=.006*Math.sin(time*14.6);
+    if(rabbit){
+     const sniff=actor.quiet?0:Math.sin(time*21)*Math.max(0,Math.sin(time*4.2));
+     const chew=actor.quiet?0:Math.sin(time*8.4)*.5+.5;
+     node.rotation.x=joint.rest.x+.57*nibble+.075*chew*nibble+rise*((actor.incline||0)-.041)
+      +.105*run+.072*amount*Math.cos(phase+.42)-.026*sniff;
+     node.rotation.y*=.43+.57*rise;
+     node.rotation.z*=.36;
+     node.position.y=joint.origin.y-.096*nibble+.043*rise-.018*run+.004*sniff;
+     node.position.z=joint.origin.z+.086*nibble-.012*rise+.007*sniff+.032*amount;
+    }
     break;
    case 'ear':{
+    if(rabbit){
+     const early=side===actor.firstEar;
+     const lift=THREE.MathUtils.smoothstep(actor.prick,early?0:.22,early?.43:.72);
+     const tick=actor.quiet?0:Math.max(0,Math.cos(time*2.17+side*1.43))**21;
+     // Counter the head pitch or both ears swing through the forehead.
+     node.rotation.x+=-.57*nibble-.71*(1-lift)-.41*run-.18*hop+.21*tick+.06*side;
+     node.rotation.y+=(actor.earTurn||0)*.57+side*(.33*(1-lift)+.34*tick);
+     node.rotation.z-=side*(.38*(1-lift)+.13*tick-.11*lift);
+     break;
+    }
     // Swivel the nearer ear forward and let the far one trail the head.
     if(attending)node.rotation.y+=actor.earTurn*(side*glance>0?.32:-.46);
     const flick=Math.pow(Math.max(0,Math.sin(time*2.34+side*.62)),12);
@@ -324,6 +358,7 @@ export function animateWildlife(actor,time,distance,speed,mode,dt=1/60,ground){
    case 'tail':
     node.rotation.y+=Math.sin(time*(fox?2.53:1.72))*(fox?.24:.13)+Math.sin(phase-.8)*amount*.13;
     node.rotation.x+=Math.sin(time*1.78)*.08+.18*alert-.15*amount;
+    if(rabbit)node.rotation.x+=.51*run+.19*hop;
     if(brace)node.rotation.x+=brace*(.1+.3*Math.max(0,-hillUp.z));
   }
  }
@@ -401,6 +436,7 @@ export function updateWildlifeActor(actor,state,dt,time,viewer,mapBlend,ground,f
  }
  // The far coat shares these joints. Keep support on steep rock across the LOD switch.
  listen(actor,focus,state.mode,dt,teleported,reduced);
+ if(teleported&&kind==='rabbit')actor.prick=undefined;
  const brace=kind==='fox'&&slope.dot(normal)<.976;
  animateWildlife(actor,time,distance,Math.min(SPECIES[kind].flee,speed),state.mode,dt,
   ground?.radiusAt&&(brace||actor.display.distanceToSquared(viewer)<18*18)?ground:null);

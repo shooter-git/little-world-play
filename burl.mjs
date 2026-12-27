@@ -27,6 +27,7 @@ export function openCoffer(r,work,collected,time,reduced){
  const c=r.part.coffer;
  const open=work?work.phase>0||work.complete:collected?.includes(r.poi.id);
  const target=open?1:0;
+ c.reveal?.(!!open,time,reduced,c.value===null);
  if(c.to!==target){
   c.from=c.value??target;
   c.to=target;

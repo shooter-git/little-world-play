@@ -23,14 +23,14 @@ function currentTrail(sim,id){
  if(sim.observatory?.reported)return `<section class="chapter journal-current"><span class="eyebrow">Chapter 2 complete</span><h3>Another dawn</h3><p>Your investigation has led to Aster. The next journey begins with a way to reach it.</p><p>Return to your expedition to continue the journey. Your sky records are kept below.</p><div class="chapter-actions"><button data-milestone="rowans-trail">Remember the journey</button><button data-observatory-notes>Read the sky records</button></div></section>`;
  const active=sim.coastal?.reported?!sim.heights?.reported?heightsJournal(sim):observatoryJournal(sim):investigationJournal(sim);
  if(active)return active.replace('chapter investigation-notes','chapter investigation-notes journal-current').replace(/<span class="eyebrow">.*?<\/span>/,'<span class="eyebrow">Your current trail · Chapter 2</span>');
- return `<section class="chapter journal-current"><span class="eyebrow">Your current trail · Chapter 2</span><h3>A moment to look around</h3><p>You’ve followed this journey as far as it goes for now. Rook’s conversation and your findings are kept in Past adventures. There’s time to explore, revisit friends, or add a discovery to these pages.</p></section>`;
+ return `<section class="chapter journal-current"><span class="eyebrow">Your current trail · Chapter 2</span><h3>The trail so far</h3><p>Check your latest record in Past adventures for the next lead.</p></section>`;
 }
 function keepsake(sim,id){
  if(!earnedCard(sim,id))return '';
  const chapter=CHAPTER_MILESTONES[id];
  return `<button class="journal-keepsake" data-memory="${id}"><img loading="lazy" alt="" width="48" height="48" src="${esc(chapter.seal)}"><span>View chapter card<strong>${esc(chapter.title)}</strong></span></button>`;
 }
-function pastAdventures(sim){const entries=[],one=chapterActivitiesMarkup(sim,'completed')+workshop(sim,'completed');if(chapterOneComplete(sim)||one)entries.push(fold('Chapter 1 · A pack for the road',`${chapterOneComplete(sim)?'<p>You’ve helped the people of all seven regions. Familiar places are listed in People and places below.</p>':''}${keepsake(sim,'seven-lights')}${one}`,chapterOneComplete(sim)?'Completed':'Memories so far'));
+function pastAdventures(sim){const entries=[],cover=sim.quests.fernwood===4?'<p><i>“Leave room on the facing page.”</i> — Rowan, inside the cover</p>':'',one=cover+chapterActivitiesMarkup(sim,'completed')+workshop(sim,'completed');if(chapterOneComplete(sim)||one)entries.push(fold('Chapter 1 · A pack for the road',`${chapterOneComplete(sim)?'<p>You’ve helped the people of all seven regions. Familiar places are listed in People and places below.</p>':''}${keepsake(sim,'seven-lights')}${one}`,chapterOneComplete(sim)?'Completed':'Memories so far'));
  const two=[];if(sim.investigation?.rubbing)two.push(fold('Whisperfall','<p>You found the route beneath the falls and copied Rowan’s panel. The opened route remains available.</p><div class="panel-actions"><button data-evidence="route">Read the route rubbing</button><button data-secret="fernwood-secret">Revisit the falls ↗</button></div>','Completed'));
  if(sim.coastal?.reported)two.push(fold('Coast and Reef',coastalJournal(sim),'Completed'));
  if(sim.heights?.reported)two.push(fold('Heights and Mountain',heightsJournal(sim),'Completed'));

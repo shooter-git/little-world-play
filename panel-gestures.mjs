@@ -26,6 +26,9 @@ export function installPanelGestures(doc){
    // Cancelling touchend suppresses the browser's compatibility click. Deliver
    // one activation ourselves, synchronously, preserving the user's gesture.
    e.preventDefault();
+   // A press-and-hold control already answers on pointerup. Keep the
+   // native click suppressed without synthesising a second activation.
+   if(button.hasAttribute?.('data-pointer-release'))return;
    if(button.isConnected&&scope(button)&&!button.disabled&&button.getAttribute('aria-disabled')!=='true'&&control(doc.elementFromPoint(t.clientX,t.clientY))===button)button.click();
   }else if(repeated&&!start.target?.closest?.('input,textarea,select,[contenteditable=true]'))e.preventDefault();
  });

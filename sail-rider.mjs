@@ -3,7 +3,7 @@ import {WORLD_RADIUS} from './world-data.mjs';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const down=new Vector3(0,-1,0),yaw=new Quaternion().setFromAxisAngle(new Vector3(0,1,0),-Math.PI/2),inverseYaw=yaw.clone().invert();
 // Same deck motion for the vessel and its rider; no independent foot sliding.
-export function sailDeckMotion(s,time,reduced=false){return {roll:s.active?s.bank*.45:reduced?0:Math.sin(time*.8)*.035,pitch:reduced?0:Math.sin(time*2)*.015};}
+export function sailDeckMotion(s,time,reduced=false){const u=clamp((s.hop||0)/.24,0,1);return {roll:s.active?s.bank*.45:reduced?0:Math.sin(time*.8)*.035,pitch:reduced?0:Math.sin(time*2)*.015-(s.active?.035*(s.lift||0)*u*u*(3-2*u):0)};}
 // Reuse the solver frame. Each chain is solved serially and stores
 // quaternions on the actor, never references into these work vectors.
 const dir=new Vector3(),bend=new Vector3(),elbow=new Vector3(),axis=new Vector3();

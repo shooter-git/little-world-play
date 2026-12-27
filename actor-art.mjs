@@ -75,7 +75,7 @@ export function installActorArt(kit,cast,atlas){
 }
 
 // Guides acknowledge a nearby explorer without moving their quest/collision anchor.
-export function animateGuide(root,time,viewer,dt=1/60,reduced=false){
+export function animateGuide(root,time,viewer,dt=1/60,reduced=false,conversing=false){
  const rig=root.userData.guideRig||=(function(){
   const joints={look:0,near:false,wave:0,local:new THREE.Vector3(),phase:Math.max(0,regions.indexOf(root.name.slice(4)))*1.37};
   root.traverse(o=>{if(!o.isMesh&&/-(head|arm-[LR]|elbow-[LR])$/.test(o.name))joints[o.name.match(/-(head|arm-[LR]|elbow-[LR])$/)[1]]=o;});
@@ -104,7 +104,7 @@ export function animateGuide(root,time,viewer,dt=1/60,reduced=false){
   const turn=rig.pivot.rotation;
   const delta=yaw-turn.y;
   let error=Math.atan2(Math.sin(delta),Math.cos(delta));
-  if(!reduced&&distance<10&&Math.hypot(local.x,local.z)>.48){
+  if(!conversing&&!reduced&&distance<10&&Math.hypot(local.x,local.z)>.48){
    const limit=2.35*Math.min(.08,dt);
    const step=Math.sign(error)*Math.min(limit,k*Math.max(0,Math.abs(error)-.32));
    turn.y+=step;
