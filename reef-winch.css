@@ -168,3 +168,13 @@
  .haul-cue button{position:absolute;bottom:max(10px,env(safe-area-inset-bottom));right:max(12px,env(safe-area-inset-right));margin:0}
  .haul-cue:has(button:not([hidden])){align-self:start;width:calc(100% - 110px)}
 }
+
+/* Leave the projected glass and the whole crown clear on a short screen. */
+#reef-winch.wick.opal [data-wick].ashore{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 2vh + 56px)}
+@media(max-height:540px){
+ #reef-winch.opal[open]{justify-content:space-between;align-items:center}
+ #reef-winch.opal::backdrop{background:linear-gradient(#011523de,transparent 25% 70%,#011523e6)}
+ #reef-winch.opal .winch-top{width:100%;padding:0}
+ #reef-winch.opal p{margin-bottom:0}
+ #reef-winch.wick.opal [data-wick].ashore{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 34px);width:max-content;left:auto!important;right:max(16px,env(safe-area-inset-right));transform:none}
+}

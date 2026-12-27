@@ -100,8 +100,13 @@ export function createMarine(scene,kit,world,ground){
     const transform=batch.isTail?tailPose:matrix;batch.mesh.setMatrixAt(visibleFish,transform);batch.mesh.count=visibleFish+1;}visibleFish++;}
   // Stagger two little groups through the gap. The shelf rises steeply
   // behind the net, so the fry rise with it and turn before the rock.
-  if(mapBlend<.2)for(const frame of openNets)for(let i=0;i<7&&visibleFish<32;i++){
-   const lane=i%3,t=(reduced?.46:1)*time*.94-(i<4?i*.54:3.9+(i-4)*.58);
+  // After the last net the two groups follow the same lead. Vary lane,
+  // timing and tail kick while the trailing fish close the open water.
+  const gathered=openNets.gather;
+  if(mapBlend<.2)for(const frame of openNets)for(let i=0;i<(gathered?9:7)&&visibleFish<32;i++){
+   const lane=i%3,run=(reduced?.46:1)*time*.94;
+   const delay=gathered?i*.525+.048*Math.sin(run*.63+i*.7)+(i>3?.37*(1+Math.sin(run*.55)):0):i<4?i*.54:3.9+(i-4)*.58;
+   const t=run-delay;
    const z=-.53+.76*Math.cos(t),dz=-.76*Math.sin(t);
    const x=.071+(.329+.041*lane)*Math.sin(t)+.05*Math.sin(2*t+i);
    const y=.212+.32*z+.091*(lane-1)+.045*Math.sin(t*2.3+i);

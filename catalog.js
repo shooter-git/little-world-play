@@ -1,5 +1,5 @@
 const catalog={
-  "version": "6868676418a8ccad",
+  "version": "47ea4458162f6319",
   "paths": [
     "achievement-audio.mjs",
     "actor-art.mjs",
@@ -211,6 +211,7 @@ const catalog={
     "assets/oat.task",
     "assets/observatory-v1.task",
     "assets/ochre.webp",
+    "assets/opal.task",
     "assets/portraits/explorer.webp",
     "assets/portraits/npc-clover.webp",
     "assets/portraits/npc-ember.webp",
@@ -383,6 +384,7 @@ const catalog={
     "assets/stream/bd0ca0db6c84b6a0.task",
     "assets/stream/be4f81fb7d98c222.task",
     "assets/stream/be5d6eddaa18f574.task",
+    "assets/stream/bee091d2e96e35ee.task",
     "assets/stream/bfb8ff4cada7f5d3.webp",
     "assets/stream/c2dff1b3fe8131d1.task",
     "assets/stream/c33160cf0c4455cb.task",
@@ -752,6 +754,8 @@ const catalog={
     "observatory-view.mjs",
     "observatory.mjs",
     "ocean.mjs",
+    "opal-art.mjs",
+    "opal.mjs",
     "orbital-art.mjs",
     "packed-sculpture.mjs",
     "panel-gestures.mjs",

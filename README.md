@@ -24,6 +24,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 ### Solo release history
 
+**1.7.4 · Three pieces of the tide** — Watch for sea glass in the nets. When the shoal gathers, follow the oak boards up to Tideglass Beacon. Tap the pieces, sweep across them or press E to set each one. Follow the light to the tips of the fins.
+
 **1.7.3 · A way through the reef** — Slip both rope loops off the anchor stones, then turn the wheel to raise each net. Ease off when the line goes taut. The catch holds your progress while the rope slackens. Watch for the shoal coming through the gap. Tap, drag or use E. Assist can work the wheel for you.
 
 **1.7.2 · Through the Narrows** — Sail between the limestone stacks on the way to Tideglass. Look for sea stars on the tide line and coral fans below. The Follow camera now keeps the channel ahead of you in view, even on a narrow phone.

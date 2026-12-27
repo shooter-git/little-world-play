@@ -319,6 +319,14 @@ function doInteraction(secondary=false){if(camera.reel||!launched||camera.map||n
    leave(){camera.reel=null;updateBlock();$('world').focus({preventScroll:true});}},sim.workProgress[target].phase);
   updateBlock();return;
  }
+ if(target==='tideglass-landmark'&&sim.quests.tideglass===2&&sim.inventory['Sea glass']>=3&&camera.opal!==false){
+  if(!camera.opal)return toast('Preparing the beacon…');
+  input.clear();
+  camera.reel=camera.opal.open({epoch:sim.epoch,knock:sound.knock,awake:()=>sim.quests.tideglass>=3,quiet:()=>camera.reducedMotion,
+   send:()=>network.action('interact',target),
+   leave(){camera.reel=null;updateBlock();$('world').focus({preventScroll:true});}});
+  updateBlock();return;
+ }
  if(target==='shell-landmark'&&sim.quests.shell===2&&sim.inventory['Pearl shells']>=3&&camera.wick!==false){
   if(!camera.wick)return toast('Preparing the lighthouse hoist…');
   input.clear();
@@ -360,7 +368,7 @@ function doInteraction(secondary=false){if(camera.reel||!launched||camera.map||n
   const epoch=sim.epoch,site=world.pois.find(p=>p.id===target),work=sim.workProgress[target];
   const open=context.instrument?openSight:openWinch;
   camera.reel=open({
-   id:target,name:site.name,site,phase:work.phase,setting:work.setting,
+   id:target,name:site.name,site,phase:work.phase,setting:work.setting,gathered:()=>sim.quests.tideglass>=2,
    cue:name=>sound.cue(name),send:step=>network.action('interact',target+':'+step),
    leave:()=>{camera.reel=null;updateBlock();}
   });

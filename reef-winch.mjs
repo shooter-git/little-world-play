@@ -22,7 +22,7 @@ export function wind(w,dt){
  w.spin=Math.max(0,w.spin-dt);
 }
 
-export function openWinch({id,name,phase,send,leave,cue}){
+export function openWinch({id,name,phase,send,leave,cue,gathered}){
  const w=createWinch(id),d=document.createElement('dialog');
  w.free=[phase>0,phase>0];w.net=true;
  d.id='reef-winch';d.className='bights';d.setAttribute('aria-labelledby','winch-name');
@@ -117,7 +117,7 @@ export function openWinch({id,name,phase,send,leave,cue}){
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();},opts);
  function paint(){
   const waiting=sent||wait>0;
-  const label=done?'The shoal has a way through.':waiting?(phase?'Securing the net…':'The anchors are free…'):
+  const label=done?gathered?.()?'Three pieces of sea glass. Follow the timber path to the beacon.':'Sea glass from the net. The shoal has a way through.':waiting?(phase?'Securing the net…':'The anchors are free…'):
    !phase?(w.free.includes(true)?'Free the other knot.':'Pull either loop off its stone.'):
    w.assist?'The wheel eases with the tide.':w.locked?(w.held?'Let go of the wheel.':'Let the line slacken…'):
    w.tension>.73?'Ease off before the line catches.':w.held?'Lift until the gold mark.':w.progress?'Hold the wheel again.':'Hold the wheel to lift the net.';

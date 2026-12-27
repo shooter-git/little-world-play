@@ -135,7 +135,7 @@ export function prepareNets(objects,ground,loader,glow){
  }
  function update(pos,sim,localId,options,camera,dt,t,tier,day){
   dusk.value=Math.max(0,1-day*3);
-  open.length=0;
+  open.length=0;open.gather=sim.quests.tideglass>=2;
   for(const q of sites){
    const d=pos.distanceToSquared(q.position),active=options.reel?.id===q.id;
    const near=active||d<(tier==='performance'?100:289);
@@ -187,5 +187,5 @@ export function prepareNets(objects,ground,loader,glow){
    if(active)sight(q,options.reel,camera,phase);
   }
  }
- return {open,update,dispose(){disposed=true;for(const geo of owned)geo.dispose();brass.dispose();spray.dispose();}};
+ return {sites,open,update,dispose(){disposed=true;for(const geo of owned)geo.dispose();brass.dispose();spray.dispose();}};
 }

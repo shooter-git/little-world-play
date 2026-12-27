@@ -12,20 +12,30 @@ async function pigment(){
  return paint;
 }
 
-function finish(paint,signal){
+function finish(paint,signal,wave){
  const material=new MeshStandardMaterial({map:paint,vertexColors:true,side:DoubleSide,roughness:.685,metalness:.094});
  material.customProgramCacheKey=()=>'havens-'+!!paint;
  material.onBeforeCompile=s=>{
   s.uniforms.signal=signal;
-  const vary='varying vec2 cell;\n';
-  s.vertexShader=vary+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ncell=uv;');
-  s.fragmentShader='uniform float signal;\n'+vary+s.fragmentShader.replace('#include <map_fragment>',`
+  s.uniforms.tideFront=wave;
+  const vary='varying vec2 cell; varying float tideHeight;\n';
+  s.vertexShader=vary+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ncell=uv;tideHeight=position.y+2.24*step(.5,uv.x)*step(.5,uv.y);');
+  s.fragmentShader='uniform float signal,tideFront;\n'+vary+s.fragmentShader.replace('#include <map_fragment>',`
    #ifdef USE_MAP
     diffuseColor.rgb*=.59+.83*texture2D(map,vMapUv).r;
    #endif
   `).replace('#include <opaque_fragment>',`
    outgoingLight+=diffuseColor.rgb*vec3(.083,.081,.092);
    if(cell.x>.5&&cell.y>.5)outgoingLight+=signal*diffuseColor.rgb;
+   if(tideFront>-2.){
+    float lit=smoothstep(tideHeight-.4,tideHeight+.3,tideFront);
+    if(cell.x>.5&&cell.y>.5)outgoingLight*=.32+.68*lit;
+    else if(cell.y>.5)outgoingLight+=lit*vec3(.04,.21,.17)*diffuseColor.g;
+   }
+   if(tideFront>0.){
+    float crest=1.-smoothstep(.02,.78,abs(tideHeight-tideFront));
+    outgoingLight+=vec3(.44,1.19,.92)*crest*(.38+diffuseColor.g);
+   }
    #include <opaque_fragment>
   `);
  };
@@ -41,7 +51,8 @@ export async function loadHavens(loader,sites){
   const far=[root.getObjectByName(id+'-outer'),root.getObjectByName('crown-'+id),root.getObjectByName(id+'-rotor')];
   const pivot=far[2].parent;
   const near=[art.getObjectByName(id+'-inner'),art.getObjectByName(id+'-detail')];
-  const mat=finish(paint,pivot.signal);
+  const wave=pivot.wave={value:-3};
+  const mat=finish(paint,pivot.signal,wave);
   if(id==='ember'){
    far.push(root.getObjectByName('ember-sock-far'));
    near.push(art.getObjectByName('ember-sock'));
