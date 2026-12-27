@@ -98,15 +98,17 @@ export function createMarine(scene,kit,world,ground){
    tailPose.copy(matrix).multiply(tailBase).multiply(bend.makeRotationY(swing));
    for(const batch of batches){batch.paddle?.setXY(visibleFish,motion.beat,batch.isTail?-effort:effort);
     const transform=batch.isTail?tailPose:matrix;batch.mesh.setMatrixAt(visibleFish,transform);batch.mesh.count=visibleFish+1;}visibleFish++;}
-  // The three fry share the shoal's two batches. Cross the opening on
-  // short independent arcs. Heading follows the derivative, even on turns.
-  for(const frame of openNets)for(let i=0;i<3&&visibleFish<32;i++){
-   const t=(reduced?.41:1)*time*(.71+i*.12)+1.33*i;
-   const width=.41+.083*i;
-   origin.set(width*Math.sin(t),.21+.094*Math.cos(t*1.6+i),-.45+.67*Math.cos(t)).applyMatrix4(frame);
-   forward.set(width*Math.cos(t),-.15*Math.sin(t*1.6+i),-.67*Math.sin(t)).transformDirection(frame);
+  // Stagger two little groups through the gap. The shelf rises steeply
+  // behind the net, so the fry rise with it and turn before the rock.
+  if(mapBlend<.2)for(const frame of openNets)for(let i=0;i<7&&visibleFish<32;i++){
+   const lane=i%3,t=(reduced?.46:1)*time*.94-(i<4?i*.54:3.9+(i-4)*.58);
+   const z=-.53+.76*Math.cos(t),dz=-.76*Math.sin(t);
+   const x=.071+(.329+.041*lane)*Math.sin(t)+.05*Math.sin(2*t+i);
+   const y=.212+.32*z+.091*(lane-1)+.045*Math.sin(t*2.3+i);
+   origin.set(x,y,z).applyMatrix4(frame);
+   forward.set((.329+.041*lane)*Math.cos(t)+.1*Math.cos(2*t+i),.32*dz+.1035*Math.cos(t*2.3+i),dz).transformDirection(frame);
    radial.copy(origin).normalize();right.crossVectors(radial,forward).normalize();up.crossVectors(forward,right);
-   matrix.makeBasis(right,up,forward).scale(dart.setScalar(.37+i*.064)).setPosition(origin);
+   matrix.makeBasis(right,up,forward).scale(dart.setScalar(.31+lane*.049)).setPosition(origin);
    const beat=t*10,effort=reduced?.22:1;
    tailPose.copy(matrix).multiply(tailBase).multiply(bend.makeRotationY(.36*Math.sin(beat)*effort));
    for(const b of batches){

@@ -977,6 +977,13 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
   sights.update(pos,sim,localId,options,camera,visualTime,quality.profile.id,localDay,mapBlend);
   salt?.draw(sim,pos,options,camera,dt,actors.get(localId)?.coat?.material);
   if(options.reel?.bench)options.reel.draw(workbenches[0],kit,camera,options.reducedMotion);
+  if(options.reel?.net){
+   ambient.color.set('#ffefcb');ambient.groundColor.set('#92deda');
+   ambient.intensity=2.08;
+   moonFill.position.copy(camera.position).addScaledVector(up,1);
+   moonFill.target.position.copy(pos).addScaledVector(up,-1.3);
+   moonFill.color.set('#fff0c5');moonFill.intensity=1.23*(1-localDay);
+  }
   if(options.reel?.bench||options.reel?.salt||options.reel?.keeper||options.reel?.basin||options.reel?.sheaf)ambient.intensity=Math.max(ambient.intensity,1.95);
   visits.update(options.reel,camera,options.reducedMotion,visualTime);
   jetty?.draw(options,pos,mapBlend,camera,time,local,localDay,quality.profile.id==='performance');
@@ -1041,9 +1048,9 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
    for(const r of reactive)if(r.poi===lighthouse.poi)r.halo.visible=false;
   }
   if((options.reel||workLens)&&actors.has(localId)){
-   if(giving||options.reel?.bench||options.reel?.wick||options.reel?.salt||options.reel?.basin||options.reel?.sheaf||options.reel?.hopper||options.reel?.windLetter||options.reel?.tent)for(const other of actors.values())if(other.root.position.distanceToSquared(pos)<36){
+   if(giving||options.reel?.net||options.reel?.bench||options.reel?.wick||options.reel?.salt||options.reel?.basin||options.reel?.sheaf||options.reel?.hopper||options.reel?.windLetter||options.reel?.tent)for(const other of actors.values())if(other.root.position.distanceToSquared(pos)<36){
     other.root.visible=false;
-    if(giving||options.reel.bench||options.reel.wick||options.reel.salt||options.reel.hopper||options.reel.windLetter||options.reel.tent)other.shadow.visible=other.nameplate.visible=false;
+    if(giving||options.reel.net||options.reel.bench||options.reel.wick||options.reel.salt||options.reel.hopper||options.reel.windLetter||options.reel.tent)other.shadow.visible=other.nameplate.visible=false;
    }
    const actor=actors.get(localId);
    actor.root.visible=!options.reel?.tent&&!!(options.field?.wearingJet&&actor.departureWearables?.jet.visible);

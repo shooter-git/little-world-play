@@ -24,6 +24,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 ### Solo release history
 
+**1.7.3 · A way through the reef** — Slip both rope loops off the anchor stones, then turn the wheel to raise each net. Ease off when the line goes taut. The catch holds your progress while the rope slackens. Watch for the shoal coming through the gap. Tap, drag or use E. Assist can work the wheel for you.
+
 **1.7.2 · Through the Narrows** — Sail between the limestone stacks on the way to Tideglass. Look for sea stars on the tide line and coral fans below. The Follow camera now keeps the channel ahead of you in view, even on a narrow phone.
 
 **1.7.1 · A breath in the bay** — Catch a wave at speed and listen for the water to go quiet, then watch the spray on landing. After securing both channel markers, pack the board in Shell Cove and close your backpack. Look out over open water for a visitor.

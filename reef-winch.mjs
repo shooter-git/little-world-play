@@ -23,98 +23,138 @@ export function wind(w,dt){
 }
 
 export function openWinch({id,name,phase,send,leave,cue}){
- const w=createWinch(id),dialog=document.createElement('dialog');
- dialog.id='reef-winch';dialog.setAttribute('aria-labelledby','winch-name');
- dialog.innerHTML=`<div class="winch-top"><div><small>Tideglass &nbsp; / &nbsp; Reef rescue</small><h2 id="winch-name"></h2></div>
- <button type="button" aria-label="Leave the winch" data-close>×</button></div>
- <div class="winch-desk"><div class="winch-read"><b role="status"></b><strong></strong></div>
+ const w=createWinch(id),d=document.createElement('dialog');
+ w.free=[phase>0,phase>0];w.net=true;
+ d.id='reef-winch';d.className='bights';d.setAttribute('aria-labelledby','winch-name');
+ d.innerHTML=`<div class="winch-top"><div><small>Tideglass</small><h2 id="winch-name"></h2></div>
+ <button data-close aria-label="Leave the net">×</button></div>
+ <button class="eye" data-left aria-label="Free the left knot"></button>
+ <button class="eye" data-right aria-label="Free the right knot"></button>
+ <button class="eye" data-pull aria-label="Turn the wheel"></button>
+ <div class="haul-cue"><b role="status"></b>
  <div class="winch-line" role="meter" aria-label="Rope tension" aria-valuemin="0" aria-valuemax="100"><i></i></div>
- <div class="winch-tools"><button type="button" data-pull><span aria-hidden="true"></span><b>Hold to haul</b></button><button type="button" data-assist aria-pressed="false">Assist</button></div>
- <p></p></div>`;
- const find=s=>dialog.querySelector(s),pull=find('[data-pull]'),assist=find('[data-assist]'),read=find('[role=status]'),meter=find('[role=meter]'),value=find('strong'),explain=find('p');
+ <button data-assist>Assist</button><button data-back>Back to the reef</button></div>`;
+ const find=s=>d.querySelector(s),pull=find('[data-pull]'),assist=find('[data-assist]'),back=find('[data-back]'),read=find('[role=status]'),meter=find('[role=meter]');
+ const eyes=[find('[data-left]'),find('[data-right]'),pull];
  find('h2').textContent=name;
- let sent=false,elapsed=0,done=false,last=0,pointer=null,key=null,angle=null,closed=false;
- const reset=()=>{w.held=false;w.spin=0;pointer=angle=key=null;};
+ let sent=false,elapsed=0,done=false,last=0,pointer=null,key=null,angle=0,closed=false,wait=0,stroke=0;
+ const hooks=new AbortController(),opts={signal:hooks.signal,capture:true};
+ const reset=()=>{w.held=false;w.spin=stroke=0;pointer=key=null;};
  const set=(el,text)=>{if(el.textContent!==text)el.textContent=text;};
  function close(){
   if(closed)return;
-  closed=true;reset();hooks.abort();dialog.close();dialog.remove();document.body.classList.remove('at-winch');leave();
+  closed=true;reset();hooks.abort();d.close();d.remove();document.body.classList.remove('at-winch');leave();
  }
- const hooks=new AbortController(),opts={signal:hooks.signal,capture:true};
- const layout=()=>{w.side=window.innerHeight<=540;};
- layout();window.addEventListener('resize',layout,opts);
- const release=e=>{if(pointer===e.pointerId)reset();};
- function act(){
-  if(done){close();return;}
-  if(phase!==1||sent)return;
-  w.assist=false;w.held=true;
+ w.pin=(i,x,y)=>{
+  const el=eyes[i];
+  if(el.hidden)return;
+  if(x!==el.x||y!==el.y){
+   el.x=x;el.y=y;el.style.left=100*x+'%';el.style.top=100*y+'%';
+  }
+ };
+ function free(i){
+  if(phase||sent||w.free[i])return;
+  w.free[i]=true;cue('reef-vane');
+  if(w.free[0]&&w.free[1])wait=.38;
+  paint();
+ }
+ function start(){
+  if(sent||phase!==1||w.locked)return;
+  w.assist=false;w.held=true;stroke=0;
+ }
+ function release(){
+  const flick=w.held&&stroke<.16;
+  reset();
+  if(flick)w.spin=.17;
  }
  const bearing=e=>{
-  const box=find('[data-pull] span').getBoundingClientRect();
+  const box=pull.getBoundingClientRect();
   return Math.atan2(e.clientY-box.top-box.height/2,e.clientX-box.left-box.width/2);
  };
+ for(let i=0;i<2;i++){
+  const el=eyes[i];
+  el.onclick=()=>free(i);
+  el.onpointerdown=e=>{
+   if(e.button||pointer!==null)return;
+   pointer=e.pointerId;el.setPointerCapture(pointer);
+   const x=e.clientX,y=e.clientY;
+   el.onpointermove=ev=>{
+    if(pointer!==ev.pointerId||Math.hypot(ev.clientX-x,ev.clientY-y)<16)return;
+    reset();free(i);
+   };
+  };
+ }
  pull.onpointerdown=e=>{
-  if(e.button!==0||pointer!==null||key||phase!==1)return;
+  if(e.button||pointer!==null||key||phase!==1)return;
   e.preventDefault();pointer=e.pointerId;pull.setPointerCapture(pointer);
-  angle=bearing(e);act();
+  angle=bearing(e);start();
  };
  pull.onpointermove=e=>{
-  if(pointer!==e.pointerId)return;
+  if(pointer!==e.pointerId||!w.held)return;
   const a=bearing(e),delta=a-angle;
-  w.spin=Math.min(.32,w.spin+Math.max(0,Math.atan2(Math.sin(delta),Math.cos(delta)))*.105);
+  w.spin=Math.min(.32,w.spin+Math.abs(Math.atan2(Math.sin(delta),Math.cos(delta)))*.105);
   angle=a;
  };
- for(const type of ['pointercancel','pointerup','lostpointercapture'])window.addEventListener(type,release,opts);
- pull.onclick=e=>{
-  if(done)return close();
-  // Switch control and assistive technology can send a click with no pointer.
-  if(!e.detail&&!key&&phase===1&&!sent)w.assist=!w.assist;
- };
- assist.onclick=()=>{reset();w.assist=!w.assist;};
- find('[data-close]').onclick=close;
- dialog.oncancel=e=>{e.preventDefault();close();};
+ window.addEventListener('pointerup',e=>{if(pointer===e.pointerId)release();},opts);
+ for(const type of ['pointercancel','lostpointercapture'])window.addEventListener(type,e=>{if(pointer===e.pointerId)reset();},opts);
+ pull.onclick=e=>{if(!e.detail&&!e.pointerType&&!key&&phase===1&&!sent){reset();w.spin=.23;}};
+ assist.onclick=()=>{reset();w.assist=!w.assist;paint();};
+ find('[data-close]').onclick=back.onclick=close;
+ d.oncancel=e=>{e.preventDefault();close();};
  window.addEventListener('keydown',e=>{
   e.stopPropagation();
   if(e.code==='Escape'){e.preventDefault();close();return;}
-  if(e.code!=='KeyE'&&(e.code!=='Space'||e.target!==pull))return;
+  if(e.code!=='KeyE'&&(e.code!=='Space'||(e.target.closest?.('button')&&e.target!==pull)))return;
   e.preventDefault();
-  if(!e.repeat&&!key&&pointer===null){key=e.code;act();}
+  if(e.repeat||key||pointer!==null||sent)return;
+  if(done)return close();
+  if(!phase)return free(w.free[0]?1:0);
+  key=e.code;start();
  },opts);
- window.addEventListener('keyup',e=>{if(e.code===key){e.preventDefault();reset();}},opts);
- window.addEventListener('blur',()=>{reset();w.assist=false;},opts);
- document.addEventListener('visibilitychange',()=>{if(document.hidden){reset();w.assist=false;}},opts);
- document.body.append(dialog);document.body.classList.add('at-winch');dialog.showModal();pull.focus({preventScroll:true});
+ window.addEventListener('keyup',e=>{if(e.code===key){e.preventDefault();release();}},opts);
+ const pause=()=>{reset();w.assist=false;};
+ window.addEventListener('blur',pause,opts);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();},opts);
  function paint(){
-  const pending=phase===0||sent;
-  const label=done?'A way through the reef':pending?sent?'Securing the line…':'Freeing the anchors…':w.locked?'Ease off the line':w.tension>.73?'Release to ease tension':w.held||w.assist?'Hauling the net':w.progress?'Line held · pull again':'Lift the net';
-  set(read,label);set(value,done?'Clear':Math.floor(w.progress*100)+'%');
-  set(explain,done?'Watch the fish slip through.':pending?'Waiting for the expedition…':w.assist?'The winch eases off for you.':w.locked?'Let go until the rope slackens. Your progress holds.':'Hold to lift. Let go near the gold mark, then pull again.');
-  set(find('[data-pull] b'),done?'Return to the reef':w.assist?'Take over':w.held?'Release to rest':'Hold to haul');
-  pull.setAttribute('aria-disabled',String(!done&&pending));
-  assist.hidden=done;assist.disabled=pending&&!done;assist.setAttribute('aria-pressed',String(w.assist));
-  dialog.dataset.strain=String(w.locked||w.tension>.73);
-  meter.setAttribute('aria-valuenow',Math.round(w.tension*100));
-  meter.firstChild.style.transform='scaleX('+w.tension+')';
-  find('[data-pull] span').style.transform='rotate('+w.progress*620+'deg)';
+  const waiting=sent||wait>0;
+  const label=done?'The shoal has a way through.':waiting?(phase?'Securing the net…':'The anchors are free…'):
+   !phase?(w.free.includes(true)?'Free the other knot.':'Pull either loop off its stone.'):
+   w.assist?'The wheel eases with the tide.':w.locked?(w.held?'Let go of the wheel.':'Let the line slacken…'):
+   w.tension>.73?'Ease off before the line catches.':w.held?'Lift until the gold mark.':w.progress?'Hold the wheel again.':'Hold the wheel to lift the net.';
+  set(read,label);
+  for(let i=0;i<2;i++)eyes[i].hidden=!!phase||w.free[i];
+  pull.hidden=meter.hidden=assist.hidden=phase!==1||waiting;
+  back.hidden=!done;
+  if(!pull.hidden){
+   set(assist,w.assist?'Take over':'Assist');
+   assist.setAttribute('aria-pressed',String(w.assist));
+   d.dataset.strain=String(w.locked||w.tension>.73);
+   meter.setAttribute('aria-valuenow',Math.round(w.tension*100));
+   meter.firstChild.style.transform='scaleX('+w.tension+')';
+  }
  }
  w.tick=(dt,current,valid)=>{
   if(closed)return;
   if(!valid||current==null||current<phase)return close();
-  if(current!==phase){phase=current;elapsed=0;}
-  if(phase===2&&!done){
-   done=true;reset();w.assist=false;w.progress=1;w.tension=0;cue('reef-response');
+  if(current!==phase){
+   pause();phase=current;elapsed=wait=0;sent=false;w.free.fill(true);
+   paint();d.focus({preventScroll:true});
   }
+  if(phase===2&&!done){
+   done=true;pause();w.progress=1;w.tension=0;cue('reef-response');
+  }
+  if(wait>0&&(wait-=dt)<=0){sent=true;send('release');}
   if(phase===1&&!sent){
+   if(w.held)stroke+=dt;
    wind(w,dt);
    const tooth=Math.floor(w.progress*4);
    if(tooth>last&&tooth<4)cue('reef-vane');
    last=tooth;
-   if(w.progress===1){sent=true;elapsed=0;reset();send('wind');}
-  }else if(!done&&(elapsed+=dt)>8)return close();
+   if(w.progress===1){sent=true;elapsed=0;pause();send('wind');}
+  }else if(sent&&(elapsed+=dt)>8)return close();
   paint();
  };
  w.close=close;
- paint();
- if(phase===0)send('release');
+ paint();document.body.append(d);document.body.classList.add('at-winch');d.showModal();d.focus({preventScroll:true});
  return w;
 }
