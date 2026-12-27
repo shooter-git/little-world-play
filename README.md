@@ -24,6 +24,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 ### Solo release history
 
+**1.7.2 · Through the Narrows** — Sail between the limestone stacks on the way to Tideglass. Look for sea stars on the tide line and coral fans below. The Follow camera now keeps the channel ahead of you in view, even on a narrow phone.
+
 **1.7.1 · A breath in the bay** — Catch a wave at speed and listen for the water to go quiet, then watch the spray on landing. After securing both channel markers, pack the board in Shell Cove and close your backpack. Look out over open water for a visitor.
 
 **1.7.0 · When the crossing opens** — Meet Nori on the jetty after lighting Shellsong. Follow the Tide Lantern’s glint out to the bay. Tap or lift the fin and mast on the folding sailboard, then wade in and launch with the hand control or E. Right both leaning markers and return to Nori for a lead on the next stretch of coast.

@@ -12,6 +12,13 @@ export function inputAvailability({launched,panelOpen,confirmOpen,hidden,stale,m
  return {blocked:!!(unavailable||map),allowLook:!!(map&&!unavailable)};
 }
 
+// Reserve the centre of the view for the sailing line. A fixed 23°
+// yaw places a distant target completely off a portrait display.
+export function sailFollowAngle(aspect,bank){
+ const halfWidth=Math.atan(aspect*Math.tan(55*Math.PI/360));
+ return Math.min(.40,.31*halfWidth)*(1+.325*clamp(bank,-.35,.35));
+}
+
 export function groundCameraForward(normal,freeForward,heading,follow){
  const n=normalize(normal),candidate=follow&&Array.isArray(heading)&&heading.every(Number.isFinite)?heading:freeForward;
  const projected=sub(candidate,scale(n,dot(candidate,n)));

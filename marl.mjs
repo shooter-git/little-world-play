@@ -1,6 +1,7 @@
 // Near coastal carvings share the exact pivots and the material of the
 // chapter silhouettes, including when the detailed stream is unavailable.
-import {Vector3,TextureLoader,MirroredRepeatWrapping} from './vendor/three.module.min.js';
+import {OCEAN_RADIUS,waveHeight} from './ocean.mjs';
+import {Mesh,MeshBasicMaterial,DoubleSide,BufferGeometry,Float32BufferAttribute,DynamicDrawUsage,Vector3,TextureLoader,MirroredRepeatWrapping} from './vendor/three.module.min.js';
 import {loadSculpture} from './packed-sculpture.mjs';
 import {MARL,CHALK} from './marl-art.mjs';
 export async function loadMarl(loader){
@@ -16,6 +17,50 @@ export function disposeMarl(kit){
  kit.userData.chalk?.dispose();
  for(const model of kit.children){model.geometry.dispose();model.material.dispose();}
 }
+// Broken white water around both feet. A single strip per side lies on
+// the spherical ocean. Keep it out of the world-wide ocean shader.
+function shorebreak(arch){
+ const n=48,g=new BufferGeometry(),idx=[],rgb=[],phase=[];
+ const p=new Float32BufferAttribute(new Float32Array(n*2*3*3),3).setUsage(DynamicDrawUsage);
+ const origin=new Vector3(),flat=new Vector3(),up=new Vector3(0,1,0).applyQuaternion(arch.quaternion);
+ for(const sign of [-1,1])for(let i=0;i<n;i++){
+  const a=Math.PI*2*i/n,k=phase.length,j=k*3,b=i===n-1?j-3*i:j+3;
+  const x=Math.sin(a),z=Math.cos(a),r=.98+.04*Math.sin(5*a+sign)+.03*Math.cos(7*a);
+  const dx=1.14*Math.sign(x)*Math.abs(x)**.68*r,dz=1.9*Math.sign(z)*Math.abs(z)**.68*r;
+  origin.set(sign*5.5+dx,0,dz).applyQuaternion(arch.quaternion).add(arch.position);
+  flat.copy(origin).setLength(OCEAN_RADIUS).sub(origin);
+  phase.push({x:sign*5.5,dx,dz,a:sign*1.4+a,h:flat.dot(up),xyz:origin.setLength(OCEAN_RADIUS).toArray()});
+  rgb.push(.21,.64,.65,0, .95,1,.95,.66, .5,.97,.94,0);
+  idx.push(j,b,j+1,b,b+1,j+1,j+1,b+1,j+2,b+1,b+2,j+2);
+ }
+ const c=new Float32BufferAttribute(rgb,4).setUsage(DynamicDrawUsage);
+ g.setAttribute('position',p);g.setAttribute('color',c);g.setIndex(idx);
+ const mat=new MeshBasicMaterial({vertexColors:true,transparent:true,side:DoubleSide,depthWrite:false});
+ mat.forceSinglePass=true;
+ const surf=new Mesh(g,mat);
+ surf.name='Limestone swash';surf.renderOrder=3;surf.visible=false;surf.frustumCulled=false;
+ arch.add(surf);
+ return {dispose(){surf.removeFromParent();g.dispose();mat.dispose()},update(eye,d,time,quiet,day){
+  surf.visible=d<34**2&&arch.visible&&eye.lengthSq()>(OCEAN_RADIUS+.1)**2;
+  if(!surf.visible)return;
+  mat.color.setScalar(.095+.905*day);
+  mat.opacity=Math.min(1,(34-Math.sqrt(d))/11);
+  const t=quiet?0:time;
+  for(let i=0;i<phase.length;i++){
+   const {x,dx,dz,a,h,xyz}=phase[i],j=i*3;
+   const peak=.5+.5*Math.cos(5*a+t*2.7+.68*Math.sin(3*a-t));
+   const wash=.5+.5*Math.sin(2*a-1.7*t),foam=.012+.065*peak*wash;
+   const y=h+waveHeight(xyz,time)+.003,r=1+.112*wash+.065*peak;
+   p.setXYZ(j,x+.76*dx,y,.76*dz);
+   p.setXYZ(j+1,x+r*dx,y+foam,r*dz);
+   c.setW(j+1,.14+.67*peak);
+   const tail=r+.02+.25*peak;
+   p.setXYZ(j+2,x+tail*dx,y-.023,tail*dz);
+  }
+  p.needsUpdate=c.needsUpdate=true;
+ }};
+}
+
 export function installMarl(kit,arch,markers){
  const mounts=[{obj:arch},...markers],rows=[];
  for(const {obj,poi} of mounts){
@@ -32,14 +77,15 @@ export function installMarl(kit,arch,markers){
   rows.push({surface,carved:surface===mesh.material?null:mesh.material,origin:poi?new Vector3(...poi.position):obj.position,obj,mesh,near,far,limit:poi?15:39,bit:!poi?0:poi.id.endsWith('1')?1:2});
   obj.userData.marl=true;
  }
+ const foam=shorebreak(arch);
  return {
-  update(eye,tied,time,reduced){
+  update(eye,tied,time,reduced,day=1){
    for(const r of rows){
     const {mesh,obj,bit,near,far}=r;
     const d=eye.distanceToSquared(r.origin),limit=r.limit+(mesh.geometry===near?3:0);
     mesh.geometry=d<limit*limit?near:far;
     if(!bit&&r.carved)mesh.material=mesh.geometry===near?r.carved:r.surface;
-    if(!bit)continue;
+    if(!bit){foam.update(eye,d,time,reduced,day);continue}
     // Draw slack out of the mooring when Nori’s knot is tied.
     const fixed=tied&bit;
     if(fixed&&!r.tied&&r.tied!==undefined)r.drop=time;
@@ -57,7 +103,7 @@ export function installMarl(kit,arch,markers){
   },
   dispose(){
    for(const r of rows){r.mesh.geometry=r.far;r.mesh.material=r.surface;r.carved?.dispose();r.mesh.rotation.set(0,0,0);r.mesh.position.y=0;delete r.obj.userData.marl;}
-   disposeMarl(kit);
+   foam.dispose();disposeMarl(kit);
   }
  };
 }

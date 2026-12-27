@@ -71,7 +71,7 @@ import {createGroundCover} from './ground-cover.mjs';
 import {createSky,lightingFor} from './sky.mjs';
 import {bindWildlife,wildlifeFinish} from './wildlife-skin.mjs';
 import {articulation,updateWildlifeActor} from './wildlife-render.mjs';
-import {clampMapDistance,followBearing,groundCameraForward,clipCameraToWater,diveOrbitPitch} from './camera-controls.mjs';
+import {clampMapDistance,followBearing,sailFollowAngle,groundCameraForward,clipCameraToWater,diveOrbitPitch} from './camera-controls.mjs';
 import {sampleEnvironment} from './environment.mjs';
 import * as THREE from './vendor/three.module.min.js';
 import {GLTFLoader} from './vendor/GLTFLoader.mjs';
@@ -728,9 +728,15 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
   // Free orbit, maps and cutaways always have exclusive control.
   const riding=options.follow&&!options.map&&!work&&!options.reducedMotion&&!options.reel&&!local.departureCabin;
   if(!riding||!initialized)railView=0;
-  const offset=riding&&local.mode==='sail'?.40+.13*local.sail.bank:0;
+  const offset=riding&&local.mode==='sail'?sailFollowAngle(camera.aspect,local.sail.bank):0;
   railView+=(offset-railView)*(1-Math.exp(-dt*5));
-  if(railView>.0001)wanted.sub(target).applyAxisAngle(up,-railView).add(target);
+  if(railView>.0001){
+   wanted.sub(target).applyAxisAngle(up,-railView).add(target);
+   // Slide the view across the deck instead of turning further away from
+   // the course. Leave room for the sail on a narrow portrait screen.
+   sightPoint.crossVectors(up,forward).multiplyScalar(Math.min(1.18,orbitRange*railView*1.06));
+   wanted.add(sightPoint);target.add(sightPoint);
+  }
   const onFoot=local.mode==='walk'||local.mode==='run'||local.mode==='idle';
   const normalView=!work&&!options.map&&!diving&&!options.reducedMotion&&mapBlend<.01&&(onFoot||local.mode==='jump');
   framingGuide=frameKeeper(target,wanted,up,forward,pitch,orbitRange,dt,normalView&&onFoot&&local.grounded,!initialized||!normalView,options.follow?null:yaw);
@@ -828,7 +834,7 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
    }).catch(e=>{breathWait=visualTime+10;console.warn('Bay wildlife unavailable',e)});
   }
   crescent?.update(sim,local,pos,camera,options,dt,time,localDay);
-  marl?.update(camera.position,sim.chapterOne?.markers||0,time,options.reducedMotion);
+  marl?.update(camera.position,sim.chapterOne?.markers||0,time,options.reducedMotion,localDay);
   if(!echo&&!echoPending&&localId!=='preview'&&mapBlend<.1&&visualTime>=retryEcho)
    for(const q of inscriptions)if(pos.distanceToSquared(q.position)<78*78){void streamEcho();break;}
   echo?.update(pos,quality.profile.id,sim.secrets?.echoes,visualTime,options.reducedMotion);
@@ -975,7 +981,7 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
   visits.update(options.reel,camera,options.reducedMotion,visualTime);
   jetty?.draw(options,pos,mapBlend,camera,time,local,localDay,quality.profile.id==='performance');
   const giving=!!(jetty&&options.reel?.handoff&&options.reel.mode==='talk');
-  if(giving&&options.reel.page===4)marl?.update(camera.position,sim.chapterOne?.markers||0,time,options.reducedMotion);
+  if(giving&&options.reel.page===4)marl?.update(camera.position,sim.chapterOne?.markers||0,time,options.reducedMotion,localDay);
   if((giving&&options.reel.page!==4||options.reel?.bench)&&localDay<.7){
    ambient.intensity=Math.max(ambient.intensity,1.68);
    moonFill.color.set('#ffd492');moonFill.intensity=Math.max(.92,moonFill.intensity);
