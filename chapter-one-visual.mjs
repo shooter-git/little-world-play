@@ -42,7 +42,7 @@ export function createChapterVisual(scene,kit,world,glow){
  const archData=world.structures.find(s=>s.id==='coastal-stone-arch'),arch=kit.getObjectByName('coastal-stone-arch').clone(true);align(arch,archData.normal,archData.position,archData.forward);scene.add(arch);
  const lighthouse=world.pois.find(p=>p.id==='shell-landmark'),beacon=new THREE.Group();align(beacon,lighthouse.normal,positionAt(lighthouse.normal,kit.getObjectByName('beacon_lens')?.position.y??8.85));const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:glow,color:'#ffe1a0',transparent:true,opacity:.8,depthWrite:false,blending:THREE.AdditiveBlending}));halo.scale.set(9,9,1);beacon.add(halo);scene.add(beacon);beacon.updateMatrixWorld(true);
  function boat(id){if(boats.has(id))return boats.get(id);const root=new THREE.Group(),model=boardProto.clone(true),wake=createWake();root.add(model,wake);scene.add(root);const b={root,model,wake,track:wake.userData.track,sail:model.getObjectByName('board-sail'),frame:model.getObjectByName('sunskate'),far:model.getObjectByName('sunskate-far'),cloth:model.getObjectByName('distant-sail')};boats.set(id,b);return b;}
- return {arch,update(sim,actors,local,time,mapBlend,reducedMotion,eye=local,day=1,shown=sim.players){
+ return {arch,beacon,update(sim,actors,local,time,mapBlend,reducedMotion,eye=local,day=1,shown=sim.players){
   for(const [id,p]of Object.entries(shown)){
    const actor=actors?.get(id);
    if(actor)actor.sunskate=null;

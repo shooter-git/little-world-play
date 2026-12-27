@@ -24,6 +24,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 ### Solo release history
 
+**1.6.0 · The light at Shellsong** — Help Nori bring the lighthouse back to life. Pull the saltbound rings on three crates, turn the hoist wheel and follow the cargo up the spiral stair. Open the oil feed and strike a spark to see the light sweep across Shell Cove. On a keyboard, use E to operate each part. Existing expeditions keep their progress.
+
 **1.5.3 · Up for lift** — Push up on the stick or hold W or ↑ for lift. Press down, S or ↓ to dive. Stay on up to run straight ahead after landing, even when the camera is turned. Dive and bank inputs still release on touchdown.
 
 **1.5.2 · A softer landing** — Hold back for lift without turning around on touchdown. Release, recenter or steer in a new direction to move again. On touch, push to the gold rim to sprint or swim faster. Jump, wing and interact stay in reach.

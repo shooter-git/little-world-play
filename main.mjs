@@ -1,7 +1,7 @@
 import {campTime} from './campsite.mjs';
 import {skipTurn,skipHint} from './skip-turn.mjs';
 const skip={};
-import {meetKeeper} from './window-moth.mjs';
+let meetKeeper;
 let openSight,instrumentContext,openWinch;
 import {haulContext} from './haul-feedback.mjs';
 import {paintTelemetry,flightLocation,showFlightControls} from './cockpit.mjs';
@@ -304,11 +304,21 @@ function doInteraction(secondary=false){if(camera.reel||!launched||camera.map||n
   return;
  }
  context=instrumentContext(haulContext(sim,network.id,contextAction(sim,network.id)));if(!context){toast('Move closer to a keeper, work site, or landmark.');return;}if(context.kind==='departure'){showDeparture(context.id,'');return;}const target=secondary?context.secondary?.id:context.id;if(!target)return;
- if(target.startsWith('clover-resource')&&sim.quests.clover===1&&!sim.workProgress[target].complete&&camera.terraces!==false){
-  if(!camera.terraces)return toast('The terrace is loading. Try again in a moment.');
+ const cargo=target.startsWith('shell-resource')&&sim.quests.shell===1;
+ const stage=cargo?camera.salt:camera.terraces;
+ if((cargo||target.startsWith('clover-resource')&&sim.quests.clover===1)&&!sim.workProgress[target].complete&&stage!==false){
+  if(!stage)return toast(cargo?'The cargo is loading. Try again in a moment.':'The terrace is loading. Try again in a moment.');
   input.clear();
-  camera.reel=camera.terraces.open(target,{epoch:sim.epoch,send:step=>network.action('interact',target+':'+step),
+  camera.reel=stage.open(target,{epoch:sim.epoch,knock:sound.knock,send:step=>network.action('interact',target+':'+step),
    leave(){camera.reel=null;updateBlock();$('world').focus({preventScroll:true});}},sim.workProgress[target].phase);
+  updateBlock();return;
+ }
+ if(target==='shell-landmark'&&sim.quests.shell===2&&sim.inventory['Pearl shells']>=3&&camera.wick!==false){
+  if(!camera.wick)return toast('Preparing the lighthouse hoist…');
+  input.clear();
+  camera.reel=camera.wick.open({epoch:sim.epoch,knock:sound.knock,awake:()=>sim.quests.shell>=3,quiet:()=>camera.reducedMotion,
+   send:()=>network.action('interact',target),
+   leave(){camera.reel=null;updateBlock();$('world').focus({preventScroll:true});}});
   updateBlock();return;
  }
  if(target==='clover-landmark'&&sim.quests.clover===2&&sim.inventory.Sungrain>=3&&camera.hopper!==false){
@@ -557,9 +567,9 @@ async function launch(withSound){if(!sceneReady||joining||launched)return;joinin
  }
 if(withSound){sound.mute(false);void sound.unlock().then(()=>sound.load());}else sound.mute(true);$('play').disabled=$('silent-play').disabled=true;$('boot-status').textContent='Opening Aven…';
  try{
-  const [sights,winch]=await Promise.all([import('./iris-play.mjs'),import('./reef-winch.mjs')]);
+  const [sights,winch,keepers]=await Promise.all([import('./iris-play.mjs'),import('./reef-winch.mjs'),import('./window-moth.mjs')]);
   ({openSight,instrumentContext}=sights);
-  openWinch=winch.openWinch;
+  openWinch=winch.openWinch;meetKeeper=keepers.meetKeeper;
   restore();
   flightScenes(sim.departure.flags,true);
   explorerProfile=expedition.explorer?{name:expedition.explorer}:readProfile(preferenceStorage);

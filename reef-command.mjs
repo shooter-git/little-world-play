@@ -26,6 +26,12 @@ export function interactOnce(sim,id,target,nonce){
   if(sim.workProgress[site]?.phase!==phase)return {ok:true,changed:false,kind:'resource',entityId:site};
   return interact(sim,id,site,nonce);
  }
+ const cargo=typeof target==='string'&&/^(shell-resource(?:-[23])?):(unlatch|recover)$/.exec(target);
+ if(cargo){
+  const site=cargo[1];
+  if(sim.workProgress[site]?.phase!==(cargo[2]==='recover'?1:0))return {ok:true,changed:false,kind:'resource',entityId:site};
+  return interact(sim,id,site,nonce);
+ }
  const step=typeof target==='string'&&/^(tideglass-resource(?:-[23])?):(release|wind)$/.exec(target);
  if(step&&sim.workProgress[step[1]]?.phase!==(step[2]==='release'?0:1)){
   return {ok:true,changed:false,kind:'resource',entityId:step[1]};

@@ -22,7 +22,7 @@ test('Solo controls restore all seven landmarks across save and resume',()=>{
   for(const {id,workIndex} of world.resources.filter(p=>p.region===region)){
    if(recipe.target)use(id,':align:'+recipe.target[workIndex]);
    else{
-    const phases={clover:[':sow',':water',':reap'],tideglass:[':release',':wind']}[region]||recipe.phases.map(()=>'');
+    const phases={shell:[':unlatch',':recover'],clover:[':sow',':water',':reap'],tideglass:[':release',':wind']}[region]||recipe.phases.map(()=>'');
     for(const phase of phases){
      assert.ok(use(id,phase).changed,id+phase);
      if(phase)assert.equal(use(id,phase).changed,false);
