@@ -1,3 +1,4 @@
+import {keepsake} from './keepsake.mjs';
 import {campNearby} from './campsite.mjs';
 // NEON 04. Foldaway canvas, stone circle and Rowan's pocket keepsake.
 import * as T from './vendor/three.module.min.js';
@@ -5,6 +6,20 @@ import {WIND_LANDING} from './sailboard.mjs';
 import {offsetNormal,tangentBasis} from './world-data.mjs';
 import {KINDLING} from './kindling-art.mjs';
 import {loadSculpture} from './packed-sculpture.mjs';
+// Dry woody scales on a woven mat. A muted first touch and a lighter tick.
+export function setDown(rate){
+ const out=new Float32Array(Math.ceil(rate*.135));
+ let seed=19,grain=0;
+ for(let i=0;i<out.length;i++){
+  const t=i/rate;
+  seed=(Math.imul(1664525,seed)+1013904223)>>>0;
+  grain+=.21*(seed/2147483648-1-grain);
+  const body=.27*Math.sin(t*1060)*Math.exp(-65*t);
+  const tail=t>.037?.49*Math.exp(-116*(t-.037)):0;
+  out[i]=(body+grain*(.93*Math.exp(-67*t)+tail))*Math.min(1,t*1200);
+ }
+ return out;
+}
 export const CLEARING=offsetNormal(WIND_LANDING,-11,-13);
 const vec=a=>new T.Vector3().fromArray(a);
 function mount(normal,ground){
@@ -30,7 +45,7 @@ export function conform(group,ground,extent){
   return T.MathUtils.lerp(line(at),line(at+n+1),v-j);
  }
  const lamp=height(-.51,.47),pine=height(.343,.831);
- return (mesh,part)=>{
+ const fit=(mesh,part)=>{
   const geom=mesh.geometry=mesh.geometry.clone(),p=geom.attributes.position;
   for(let i=0;i<p.count;i++){
    const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
@@ -43,11 +58,15 @@ export function conform(group,ground,extent){
   geom.computeBoundingSphere();geom.computeBoundingBox();
   return mesh;
  };
+ fit.height=height;return fit;
 }
-export async function loadKindling(loader,ground,cover){
- return kindling(await loadSculpture(loader,KINDLING,'kindling.task'),ground,cover);
+export async function loadKindling(loader,ground,cover,kit){
+ return kindling(await loadSculpture(loader,KINDLING,'kindling.task'),ground,cover,kit);
 }
-export function kindling(model,ground,cover){
+export function kindling(model,ground,cover,kit){
+ let player,started,contact=false;
+ // Existing and rejoined tents are already standing.
+ let first=true;
  let current;
  const art=new T.Group(),ring=mount(CLEARING,ground),camps=new Map(),mats=new Set();
  art.name='Kindling';ring.name='Clover stones';art.add(ring);
@@ -85,7 +104,7 @@ export function kindling(model,ground,cover){
  }
  const stones=make(ring,conform(ring,ground,4.4),'ring',plain);
  const centre=new T.Vector3().setFromMatrixPosition(ring.matrix),local=new T.Vector3();
- function pitch(normal){
+ function pitch(normal,clock){
   const g=mount(normal,ground),fit=conform(g,ground,2.2);
   const shell=make(g,fit,'shell',lit),far=make(g,fit,'shell-hill',plain);
   const contents=['rug','brass','light','cone'].map(k=>make(g,fit,k,k==='light'?glass:lit));
@@ -93,9 +112,27 @@ export function kindling(model,ground,cover){
   shell.castShadow=true;art.add(g);
   const uniforms={cut:{value:0},eye:{value:new T.Vector3()},focus:{value:new T.Vector3()},sweep:{value:0}};
   const canvas=lit.clone();
+  const imprint={value:new T.Vector3(.343,.831,1)};
+  const mat=contents[0].material=lit.clone();
+  mat.onBeforeCompile=s=>{
+   lit.onBeforeCompile(s);
+   s.uniforms.printAt=imprint;
+   s.fragmentShader='uniform vec3 printAt;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+    #include <color_fragment>
+    vec2 f=panel.xz;
+    float spot=(1.-smoothstep(.039,.184,length(f-printAt.xy)))*abs(printAt.z);
+    float knees=1.-smoothstep(.01,.164,length(vec2(abs(f.x-.297)-.178,f.y-.45)));
+    float lamp=1.-smoothstep(.11,.284,length(f-vec2(-.51,.47)));
+    diffuseColor.rgb*=1.-.58*max(max(spot,lamp),knees*step(0.,printAt.z));
+   `);
+  };
   canvas.onBeforeCompile=s=>{lit.onBeforeCompile(s);Object.assign(s.uniforms,uniforms)};
   shell.material=canvas;
-  return {g,at,uniforms,shell,far,contents,normal:vec(normal),inverse:g.matrix.clone().invert()};
+  // Both knees and boot toes follow the plane of the runner.
+  const dx=(fit.height(.46,.23)-fit.height(.134,.23))/.326;
+  const dz=(fit.height(.297,.414)-fit.height(.297,-.057))/.471;
+  const slope=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(-dx,1,-dz).normalize());
+  return {g,at,imprint,pitched:clock,slope,floor:.047+fit.height(.297,.265),pine:.047+fit.height(.343,.831),uniforms,shell,far,contents,normal:vec(normal),inverse:g.matrix.clone().invert()};
  }
  // Feed the boot solver and contact shadow the actual upper triangles.
  // Neither the navigation radius nor the saved position is changed.
@@ -124,18 +161,29 @@ export function kindling(model,ground,cover){
   }
   return h;
  }
- function remove(g){art.remove(g);for(const o of g.children)o.geometry.dispose()}
- function set(sim,pos,camera,clock,quiet,mapBlend,day,tent){
+ function remove(g){if(player?.actor.root.parent===g)player.rest();art.remove(g);for(const o of g.children)o.geometry.dispose()}
+ function set(sim,pos,camera,clock,quiet,mapBlend,day,tent,knock,coat){
   current=sim;
   const room=camps.get(tent);
+  if(!room||started===undefined)contact=false;
   if(room){
+   if(kit){
+    player??=keepsake(kit);
+    started??=clock;
+    const elapsed=clock-started;
+    if(!contact&&(quiet||elapsed>=1.88)){
+     contact=true;
+     if(!quiet)knock?.(setDown,1,'cone-felt');
+    }
+    player.pose(room,elapsed,quiet,coat);
+   }
    const narrow=camera.aspect<.87;
    camera.up.set(0,1,0).transformDirection(room.g.matrix);
-   const range=Math.max(1.31,.81/(camera.aspect*Math.tan(camera.fov*Math.PI/360)));
-   camera.position.set(-.045,.24+range*.2,.69+range).applyMatrix4(room.g.matrix);
-   camera.lookAt(local.set(-.075,narrow?.218:.274,.69).applyMatrix4(room.g.matrix));
+   const range=Math.max(2.23,.82/(camera.aspect*Math.tan(camera.fov*Math.PI/360)));
+   camera.position.set(-.05,room.floor+.52+range*.14,.55+range).applyMatrix4(room.g.matrix);
+   camera.lookAt(local.set(.012,room.floor+(narrow?.54:.55),.55).applyMatrix4(room.g.matrix));
    camera.updateMatrixWorld();
-  }
+  }else if(started!==undefined){player.rest();started=undefined}
   art.visible=mapBlend<.2;
   const shown=ring.visible;
   ring.visible=sim.quests.clover===4&&centre.distanceToSquared(pos)<85**2;
@@ -144,12 +192,12 @@ export function kindling(model,ground,cover){
   let changed=false;
   for(const [id,c]of camps){
    const n=sim.players[id]?.camp;
-   if(!n||!c.normal.equals(local.fromArray(n))){c.shell.material.dispose();remove(c.g);camps.delete(id);changed=true}
+   if(!n||!c.normal.equals(local.fromArray(n))){c.shell.material.dispose();c.contents[0].material.dispose();remove(c.g);camps.delete(id);changed=true}
   }
   for(const id in sim.players){
    const p=sim.players[id];if(!p.camp)continue;
    let c=camps.get(id);
-   if(!c){c=pitch(p.camp);camps.set(id,c);changed=true}
+   if(!c){c=pitch(p.camp,first?-1:clock);camps.set(id,c);changed=true}
    const d=c.at.distanceToSquared(camera.position);
    c.g.visible=c.at.distanceToSquared(pos)<100**2;
    local.copy(pos).applyMatrix4(c.inverse);
@@ -160,15 +208,27 @@ export function kindling(model,ground,cover){
    u.focus.value.copy(local);u.focus.value.y=.94;
    u.cut.value=room?0:(1-T.MathUtils.smoothstep(Math.max(Math.abs(local.x),Math.abs(local.z)),1.7,2.55))*(1-T.MathUtils.smoothstep(local.y,2,3));
 
+   // Keep pegs fixed at the ground while the pole rises, flexes and settles.
+   const elapsed=clock-c.pitched;
+   if(quiet||room||mapBlend>.1||d>19**2)c.pitched=-1;
+   let scale=1;
+   if(c.pitched>=0&&elapsed<.66){
+    scale=.16+.84*T.MathUtils.smoothstep(elapsed,0,.35)
+     +(elapsed>.27?.069*Math.sin((elapsed-.27)*23)*Math.exp(-(elapsed-.27)*9):0);
+   }
+   const shift=c.contents[3].position;
+   c.imprint.value.set(.343+shift.x,.831+shift.z,room===c?1-T.MathUtils.smoothstep(shift.y,0,.2):-1);
+   c.shell.scale.y=scale;
    c.shell.visible=d<19**2;
    c.far.visible=d>=19**2;
-   for(const o of c.contents)o.visible=d<19**2;
+   for(const o of c.contents)o.visible=d<19**2&&(o===c.contents[0]||scale>.74);
   }
+  first=false;
   if(changed)cover?.setPads(Array.from(camps.values(),c=>c.at));
   return changed||shown!==ring.visible;
  }
  function dispose(){
-  art.removeFromParent();remove(ring);for(const c of camps.values()){c.shell.material.dispose();remove(c.g)}camps.clear();
+  player?.dispose();art.removeFromParent();remove(ring);for(const c of camps.values()){c.shell.material.dispose();c.contents[0].material.dispose();remove(c.g)}camps.clear();
   for(const p of model.children)p.geometry.dispose();
   for(const m of mats)m.dispose();
  }
@@ -182,7 +242,7 @@ export function kindling(model,ground,cover){
   let closed=false;
   function close(){
    if(closed)return;
-   closed=true;d.close();d.remove();document.body.classList.remove('at-winch');leave();
+   closed=true;player?.rest();started=undefined;d.close();d.remove();document.body.classList.remove('at-winch');leave();
   }
   function action(label,kind){
    const b=document.createElement('button');b.textContent=label;b.type='button';

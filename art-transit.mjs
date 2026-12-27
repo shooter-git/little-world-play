@@ -56,5 +56,5 @@ export const ART_TRANSIT={
  "wicket.task": "630c9f3b7c2832f9",
  "oat.task": "ebfb9d82633569dc",
  "swallow.task": "86f3f73f5ef60eb8",
- "kindling.task": "79d0933ece643733"
+ "kindling.task": "e19ce01c94f688f3"
 };

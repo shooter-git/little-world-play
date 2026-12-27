@@ -21,7 +21,7 @@ export function stoneHeel(rate,side){
  }
  return samples;
 }
-const FILES={'two-horizons':'./audio/two-horizons.mp3',motor:'./audio/sunspindle-loop.mp3',music:'./audio/little-planet-theme.mp3',wind:'./audio/region-wind.mp3',step:'./audio/step-a.mp3',jump:'./audio/jump.mp3',discover:'./audio/discover.mp3',restore:'./audio/restoration-awakening.mp3',complete:'./audio/complete.mp3','lamp-inland':'./audio/lamp-inland.mp3'};
+const FILES={surf:'./audio/region-waves-soft.mp3','two-horizons':'./audio/two-horizons.mp3',motor:'./audio/sunspindle-loop.mp3',music:'./audio/little-planet-theme.mp3',wind:'./audio/region-wind.mp3',step:'./audio/step-a.mp3',jump:'./audio/jump.mp3',discover:'./audio/discover.mp3',restore:'./audio/restoration-awakening.mp3',complete:'./audio/complete.mp3','lamp-inland':'./audio/lamp-inland.mp3'};
 // A remote receipt can arrive before or after the world snapshot. Match the
 // same recipe used to issue it, including the final site-count suffix.
 const plantingSounds=['dew-loam','dew-shell','dew-bells'];
@@ -234,7 +234,7 @@ export function createAudio(){
   if(!buffers[id])return;
   const effort=Math.min(1,speed/8);
   play(id,'effects',(wet?.14:.17)+effort*.12,false,.91+.13*effort+.05*Math.sin(++stride*2.32),side?.09:-.09);
- },update(player,region,time,sim,tracked=false){
+ },update(player,region,time,sim,tracked=false,atTent=false){
   if(!ctx)return;if(player?.mode==='dive'&&mode!=='dive')for(const voice of sources)if(voice.id.startsWith('swim-stroke-')||voice.id==='water-entry')voice.gain.gain.setTargetAtTime(0,ctx.currentTime,.06);
   // Weather and large area transitions change much slower than foot contacts.
   if(!previousMix||lastRegion!==region||mode!==player?.mode||time<lastMix||time-lastMix>.14){
@@ -254,6 +254,7 @@ export function createAudio(){
   if(extra.underwater)bed('underwater-bed',.9,.25);
   if(extra.grotto&&!extra.underwater)bed('grotto-water',extra.grottoSheltered?.28:.75);
   if(extra.cliff&&!extra.underwater)bed('cliff-wind',extra.ridgeSheltered?.18:.6);
+  if(atTent&&!extra.underwater)bed('surf',.28,1.4);
   if(!extra.underwater)bed(mix.habitat,mix.bedGain*(extra.shelteredCoast?.35:1));
   if(player?.mode==='sail'){
    const s=player.sail,drive=Math.min(1,(s?.speed||0)/15),bank=s?.bank||0,air=s?.hop>.08;

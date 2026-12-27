@@ -24,6 +24,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 ### Solo release history
 
+**1.5.1 · A place by the lamp** — Pitch your tent in the clearing at dusk. Watch the poles rise and the explorer lay Rowan’s pinecone beside the lantern. Listen for the sea beyond the canvas.
+
 **1.5.0 · A sail above the flowers** — Work the reef winch, tend the rows at Clover Fields and take the controls on the flight deck. Hold Space or Brake to flare the wing before landing. At dusk, pitch your tent and look for a trace of Rowan beside the lantern.
 
 **1.4.0 · The reef garden** — Tide anemones fold when you swim close and unfurl when you give them room. Look for gold-tipped branches and amber shelves on the basalt. At the lamp rest, follow the blue strap from the old hook down to the repair.

@@ -506,7 +506,7 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
   try{
    const {loadKindling}=await import('./kindling.mjs');
    if(disposed)return;
-   stage=await loadKindling(loader,ground,groundCover);
+   stage=await loadKindling(loader,ground,groundCover,kit);
    if(!disposed)await renderer.compileAsync(stage.art,camera,scene);
    if(disposed){stage.dispose();return}
    kindling=stage;fitStone();scene.add(stage.art);
@@ -939,7 +939,7 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
   if(options.reel?.keeper||options.reel?.basin||options.reel?.sheaf)ambient.intensity=Math.max(ambient.intensity,1.95);
   visits.update(options.reel,camera,options.reducedMotion,visualTime);
   fields?.orchard?.draw(options.reel,camera,options.reducedMotion,dt,sim.quests.clover,visualTime,options.knock,actors.get(localId));
-  if(kindling?.set(sim,pos,camera,visualTime,options.reducedMotion,mapBlend,localDay,options.reel?.tent))fitStone();
+  if(kindling?.set(sim,pos,camera,visualTime,options.reducedMotion,mapBlend,localDay,options.reel?.tent,options.knock,actors.get(localId)?.coat?.material))fitStone();
   if(letters){
    cliff.obj.visible=false;
    letters.set(sim,pos,camera.position,visualTime,options.reducedMotion,quality.profile.id,mapBlend,options.reel,options.knock);
@@ -972,6 +972,14 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
     moonFill.color.set('#fff4d7');moonFill.intensity=2.42;
     scene.fog.density=.088;
    }
+  }else if(options.reel?.tent){
+   // Borrow the moon fill for a low amber bounce from the lantern.
+   ambient.color.set('#ffebdd');ambient.groundColor.set('#bbadbb');ambient.intensity=1.63;
+   camera.getWorldDirection(vBench);
+   moonFill.target.position.copy(camera.position).addScaledVector(vBench,2);
+   moonFill.position.copy(camera.position).addScaledVector(up,-1.16);
+   vBench.cross(up).normalize();moonFill.position.addScaledVector(vBench,-1.51);
+   moonFill.color.set('#ffbd70');moonFill.intensity=1.97;
   }else moonFill.color.set('#93bdff');
   if((options.reel||workLens)&&actors.has(localId)){
    if(options.reel?.basin||options.reel?.sheaf||options.reel?.hopper||options.reel?.windLetter||options.reel?.tent)for(const other of actors.values())if(other.root.position.distanceToSquared(pos)<36){
