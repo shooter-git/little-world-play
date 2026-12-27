@@ -149,9 +149,17 @@ export function createInput({target,canvas,joystick,jumpButton,actionButton,glid
    const radius=Math.hypot(stick.x,stick.y);
    if(mode!==travel){
     if(travel==='glide'&&!mode&&walker&&!work){
-     for(const code of airborneKeys)keys.delete(code);
-     coasting=!!(wingX||wingY);
-     latched=null;reframe=true;
+     // Carry a forward approach into the next stride along the flight
+     // heading, even with the camera looking back. Drop dive and bank.
+     const land=walker.mode==='walk'||walker.mode==='run';
+     const ahead=land&&wingY>Math.abs(wingX);
+     let stride=ahead;
+     for(const code of airborneKeys){
+      if(land&&(code==='KeyW'||code==='ArrowUp'))stride=true;
+      else keys.delete(code);
+     }
+     coasting=!ahead&&!!(wingX||wingY);
+     latched=stride?walker.heading:null;reframe=!stride;
     }else resetStick();
     airborneKeys.clear();
     travel=mode;running=armed=false;syncKeys();
@@ -176,6 +184,9 @@ export function createInput({target,canvas,joystick,jumpButton,actionButton,glid
     const gain=fast?(Math.min(1,radius/rim)*ratio+(1-ratio)*t)/radius:1/rim;
     x*=gain;y*=gain;
    }
+   // Physical up means lift. Only deployed wings use negative pitch
+   // on the wire. Keep launch, ground, sail and cockpit axes unchanged.
+   if(travel==='glide'&&y)y=-y;
    const trim=travel&&(armed||keys.has('ShiftLeft')||keys.has('ShiftRight'));
    if(trim){
     x=Math.min(1,Math.max(-1,x));

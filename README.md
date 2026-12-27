@@ -24,6 +24,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 ### Solo release history
 
+**1.5.3 · Up for lift** — Push up on the stick or hold W or ↑ for lift. Press down, S or ↓ to dive. Stay on up to run straight ahead after landing, even when the camera is turned. Dive and bank inputs still release on touchdown.
+
 **1.5.2 · A softer landing** — Hold back for lift without turning around on touchdown. Release, recenter or steer in a new direction to move again. On touch, push to the gold rim to sprint or swim faster. Jump, wing and interact stay in reach.
 
 **1.5.1 · A place by the lamp** — Pitch your tent in the clearing at dusk. Watch the poles rise and the explorer lay Rowan’s pinecone beside the lantern. Listen for the sea beyond the canvas.

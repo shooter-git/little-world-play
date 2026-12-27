@@ -11,7 +11,7 @@ export function activityControls(player,{charm=false,wingActive=false,craft}={})
  const move=['WASD / ↑ ↓ ← →',water?'Swim':'Move'];
  if(diving)return [move,['Shift','Swim faster'],['Hold G','Descend'],['Hold Space','Rise'],['Tap G',player.surfacing?'Cancel auto-rise':'Auto-surface'],['E','Interact']];
  if(water)return [move,['Shift','Swim faster'],['Space','Jump out'],...(charm?[['G','Dive · hold to descend']]:[]),['E','Interact']];
- if(player.mode==='glide')return [['A D / ← →','Bank'],['W / ↑','Nose down · speed up'],['S / ↓','Nose up · flare'],['Hold Shift','Flare in a turn'],...(player.flight?.gear===1?[['Hold Space','Brake to land']]:[]),['G','Fold wing'],['E','Interact']];
+ if(player.mode==='glide')return [['A D / ← →','Bank'],['W / ↑','Lift · nose up'],['S / ↓','Dive · nose down'],['Hold Shift','Flare in a turn'],...(player.flight?.gear===1?[['Hold Space','Brake to land']]:[]),['G','Fold wing'],['E','Interact']];
  return [player.mode==='jump'?[move[0],'Air steer']:move,...(player.mode==='jump'?[]:[['Shift','Run'],['Space','Jump']]),['G',wingActive?'Cancel launch / fold':player.equippedTransport==='none'?'Choose flight gear':player.mode==='jump'?'Deploy wing':'Run, jump & fly'],['E','Interact']];
 }
 const legends=new WeakMap();
