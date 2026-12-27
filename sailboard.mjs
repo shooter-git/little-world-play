@@ -58,11 +58,17 @@ export function chapterActivity(sim,p,poi){
  if(poi.kind==='channel-marker'){
   if(c.sailStage<2)return {ok:false,message:'Prepare the folding sailboard at the workbench first.'};if(!p.sail?.active)return {ok:false,message:'Approach aboard the sailboard to secure this channel marker.'};
   p.sail.speed=0;const bit=poi.id.endsWith('1')?1:2;if(c.markers&bit)return {ok:true,changed:false,kind:'activity',message:'This marker is already secure.'};c.markers|=bit;const complete=c.markers===3;if(complete)c.sailStage=3;
-  return {ok:true,changed:true,kind:'activity',cue:complete?'restore':'board-marker',message:complete?"Nori: Not bad. Didn’t even lose a boot. Board’s yours—folds flat to the pack. Iona’s beacon is beyond those little skerries. Follow the coast if you want the long run. Watch your keel over the coral, or she’ll lecture you till dusk. I’ll keep the tower lit.":'The first marker is secure. Carry a little speed toward the other marker; a small wave hop is yours to try.'};
+  return {ok:true,changed:true,kind:'activity',cue:complete?'restore':'board-marker',message:complete?'Both markers are secure. The board is yours. Nori is back at the jetty.':'The first marker is secure. Carry a little speed toward the other marker; a small wave hop is yours to try.'};
  }
  if(poi.kind==='coast-watch'){const changed=!sim.observed.includes(poi.id);if(changed)sim.observed.push(poi.id);return {ok:true,changed,kind:'observation',message:poi.region==='shell'?'A sheltered beach, a curve of sand and another stretch of coast to explore. Recorded in your field journal.':'The clear water reveals fish moving between reef colonies. Iona’s landing is nearby; the reef siphon will let you linger below.'};}
  return null;
 }
 export function activityContext(sim,p,poi){const c=sim.chapterOne||newChapterOne();if(poi.kind==='flight-trail')return {label:'Read Jun’s flight notes',description:'An optional ribbon flight with a broad flower landing.'};if(poi.kind==='board-work')return {label:c.sailStage===0?'Fit the sailboard fin':c.sailStage===1?'Rig the sail':c.sailStage===2?'Review marker errand':'Visit the sailboard workbench',description:c.sailStage<2?'Nori’s optional coastal errand.':c.sailStage<3?`${(c.markers&1?1:0)+(c.markers&2?1:0)}/2 markers secured · borrowed board`:'Board earned · the coast is yours to explore.'};if(poi.kind==='channel-marker')return {label:c.markers&(poi.id.endsWith('1')?1:2)?'Inspect secured marker':'Secure channel marker',description:'Sail close and use the hand control.'};return {label:'Explore this coastal stop',description:poi.description};}
 export function flightLesson(sim,p){const c=sim.chapterOne;if(!c||sim.quests.clover<4||c.landed)return;const next=c.ribbons===0?0:c.ribbons===1?1:c.ribbons===3?2:-1;if(next>=0&&p.mode==='glide'&&near(p.position,WIND_RIBBONS[next].position,9))c.ribbons|=1<<next;if(c.ribbons===7&&p.grounded&&near(p.position,positionAt(WIND_LANDING,1),19))c.landed=true;}
-export function returnGreeting(sim,p){const c=sim.chapterOne;if(!c||c.sailStage!==3||sim.quests.tideglass<4||!sampleSunlight(sim.time,p.normal).night)return null;c.nightReturn=true;return "Nori: Back in one piece. Anything down there worth losing sleep over?";}
+export function returnGreeting(sim,p){
+ const c=sim.chapterOne;
+ if(c?.sailStage===3&&sim.quests.tideglass===0)return "Nori: Not bad. Didn’t even lose a boot. Board’s yours—folds flat to the pack. Iona’s beacon is beyond those little skerries. Follow the coast if you want the long run. Watch your keel over the coral, or she’ll lecture you till dusk. I’ll keep the tower lit.";
+ if(!c||c.sailStage!==3||sim.quests.tideglass<4||!sampleSunlight(sim.time,p.normal).night)return null;
+ c.nightReturn=true;
+ return "Nori: Back in one piece. Anything down there worth losing sleep over?";
+}

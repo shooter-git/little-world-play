@@ -1,3 +1,4 @@
+import {underDeck} from './pier-layout.mjs';
 import {bedBatch,waterColumn} from './vault-garden.mjs';
 import {orchardVerge,meadowContacts,brushContact} from './meadow.mjs';
 import {gateMaterial,selectGate} from './fairweek.mjs';
@@ -333,6 +334,7 @@ export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,
    summer.set(key,{material:blossoms,geometry:meadow.kit.getObjectByName('meadow-'+part+'-bank').geometry,fine:meadow.kit.getObjectByName('meadow-'+part).geometry});
   }
  }
+ const onPier=underDeck(world);
  const zones=[],roots=[],blooms=[],white=new T.Color();
  let column;
  const entrance=gateMaterial(loom,clock,day,hero);
@@ -347,6 +349,7 @@ export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,
   zones.push(zone);
   const lampRest=zone.underwater?vec(landscapePoint(DEEP_REEF,-10,-12)):null;
   function plant(key,n,size,yaw,ratio=1,tint=null,align=false,embed=.056){
+   if(onPier(n))return;
    // Clip only the decorative growth at the repaired strap. Its footprint
    // stays fixed, as do the sequence and draws of neighbouring plants.
    if(lampRest&&vec(n).distanceToSquared(lampRest)<(2.5/WORLD_RADIUS)**2)ratio=Math.min(ratio,.24);

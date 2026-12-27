@@ -58,5 +58,6 @@ export const ART_TRANSIT={
  "swallow.task": "86f3f73f5ef60eb8",
  "kindling.task": "e19ce01c94f688f3",
  "saltbox.task": "fa0cc6fa53c2cf46",
- "wick.task": "8804d91e896c24f1"
+ "wick.task": "8804d91e896c24f1",
+ "jetty.task": "e34b58c31b04d350"
 };

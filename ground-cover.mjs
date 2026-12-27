@@ -1,3 +1,4 @@
+import {underDeck} from './pier-layout.mjs';
 import {orchardVerge,meadowBeds,meadowContacts,brushContact} from './meadow.mjs';
 import * as THREE from './vendor/three.module.min.js';
 import {chips} from './ember-chips.mjs';
@@ -16,6 +17,7 @@ function closeTo(a,b,r){
  return (a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2<(r/WORLD_RADIUS)**2;
 }
 function* collectCover(world,normal,place=null,summer=false){
+ const onPier=underDeck(world);
  const radius=COVER_RADIUS+11,lat=Math.asin(normal[1]),lon=Math.atan2(normal[0],normal[2]),step=1.65/WORLD_RADIUS,centerRow=Math.round((lat+Math.PI/2)/step),rows=Math.ceil(radius/1.65),samples=[];
  const near=world.pois.filter(p=>Math.hypot(...p.normal.map((v,i)=>v-normal[i]))*WORLD_RADIUS<radius+18);
  const obstacles=(world.scenery||[]).filter(p=>Math.hypot(...p.normal.map((v,i)=>v-normal[i]))*WORLD_RADIUS<radius+5);
@@ -26,7 +28,7 @@ function* collectCover(world,normal,place=null,summer=false){
   for(let index=0;index<Math.min(columns,spread*2+1);index++){const c=centerColumn-spread+index;
    const column=((c%columns)+columns)%columns,seed=world.seed,noise=hash(row,column,seed),angle=(column+.65*(hash(row,column,seed+1)-.5))/columns*2*Math.PI-Math.PI,phi=latitude+(noise-.5)*step*.65;
    const n=[Math.sin(angle)*Math.cos(phi),Math.sin(phi),Math.cos(angle)*Math.cos(phi)],distance=Math.hypot(...n.map((x,i)=>x-normal[i]))*WORLD_RADIUS;
-   if(distance>radius)continue;
+   if(distance>radius||onPier(n))continue;
    const h=sampleSurface(n);if(h<.85)continue;
    if(near.some(p=>closeTo(p.normal,n,p.kind==='landmark'?(summer&&p.region==='fernwood'?5.74:11):p.kind==='building'?(summer&&p.region==='fernwood'?5.6:8):p.kind==='resource'?3:2.4)))continue;
    if(obstacles.some(p=>closeTo(p.normal,n,p.radius+.75)))continue;

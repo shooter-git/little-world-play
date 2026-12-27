@@ -1,7 +1,12 @@
 import {campTime} from './campsite.mjs';
 import {skipTurn,skipHint} from './skip-turn.mjs';
 const skip={};
-let meetKeeper;
+let meetKeeper,rig,awaitingRig=false;
+function prepareRig(){
+ if(rig||awaitingRig)return;
+ awaitingRig=true;
+ import('./stepping.mjs').then(m=>rig=m).catch(()=>{awaitingRig=false});
+}
 let openSight,instrumentContext,openWinch;
 import {haulContext} from './haul-feedback.mjs';
 import {paintTelemetry,flightLocation,showFlightControls} from './cockpit.mjs';
@@ -129,7 +134,7 @@ function prepareField(kind){
   }).catch(()=>{if(camera.cradle===shot)leaveField()});
   return;
  }
- const site=({investigation:investigationTarget,coastal:coastalTarget,heights:heightsTarget,observatory:observatoryTarget,departure:departureTarget,telescope:'scope',rigging:'shell-board-workbench'})[kind];
+ const site=({investigation:investigationTarget,coastal:coastalTarget,heights:heightsTarget,observatory:observatoryTarget,departure:departureTarget,telescope:'scope'})[kind];
  const key=site&&site!=='journal'&&site!=='mira-sketch'&&!site.endsWith('-npc')?kind+'/'+site:'';
  if(key===fieldKey&&!camera.cradle)return;
  leaveField();if(!key)return;
@@ -292,9 +297,10 @@ const workshop=workControls($('hud'),{
  seat:()=>network.action('interact','departure:rib'),
  desk(done){if(!network.stale&&!$('panel').open&&!$('confirm-dialog').open)showDeparture('departure-yard',done===true&&sim.departure.workshop.rolled?'The wheels settle between the brass rails. Wayfarer is ready to board.':'')}
 });
-function rigBoard(message=''){
- const stage=sim.chapterOne.sailStage;
- openPanel('Nori’s folding sail','rigging','<p>'+esc(message||'Slide the fin up into the slot beneath the board.')+'</p>'+(stage<2?'<button data-rig="'+stage+'">'+(stage?'Rig the sail':'Seat the fin')+'</button>':'')+'<button data-do="resume">Leave the bench</button>');
+function nearby(){
+ if(!rig&&!awaitingRig&&sim.quests.shell>=3)prepareRig();
+ const a=instrumentContext(haulContext(sim,network.id,contextAction(sim,network.id)));
+ return rig?rig.shoreline(sim,network.id,a):a;
 }
 function doInteraction(secondary=false){if(camera.reel||!launched||camera.map||network.stale||$('panel').open||$('confirm-dialog').open)return;
  if(workshop.act())return;
@@ -303,7 +309,7 @@ function doInteraction(secondary=false){if(camera.reel||!launched||camera.map||n
   if(k&&!secondary)network.action('interact','departure:'+k);else showDeparture();
   return;
  }
- context=instrumentContext(haulContext(sim,network.id,contextAction(sim,network.id)));if(!context){toast('Move closer to a keeper, work site, or landmark.');return;}if(context.kind==='departure'){showDeparture(context.id,'');return;}const target=secondary?context.secondary?.id:context.id;if(!target)return;
+ context=nearby();if(!context){toast('Move closer to a keeper, work site, or landmark.');return;}if(context.kind==='departure'){showDeparture(context.id,'');return;}const target=secondary?context.secondary?.id:context.id;if(!target)return;
  const cargo=target.startsWith('shell-resource')&&sim.quests.shell===1;
  const stage=cargo?camera.salt:camera.terraces;
  if((cargo||target.startsWith('clover-resource')&&sim.quests.clover===1)&&!sim.workProgress[target].complete&&stage!==false){
@@ -335,7 +341,21 @@ function doInteraction(secondary=false){if(camera.reel||!launched||camera.map||n
    leave(){camera.reel=null;updateBlock();$('world').focus({preventScroll:true});}});
   updateBlock();return;
  }
- if(target==='shell-board-workbench'&&sim.quests.shell===4&&sim.chapterOne.sailStage<2){rigBoard();return}
+ if(target==='shell-board-workbench'&&sim.quests.shell===4&&sim.chapterOne.sailStage<2){
+  if(!rig){prepareRig();return toast('Preparing the sailboard…')}
+  input.clear();chat?.close();
+  camera.reel=rig.stepMast({epoch:sim.epoch,quiet:camera.reducedMotion,stage:()=>sim.chapterOne.sailStage,knock:sound.knock,
+   send:step=>network.action('interact',target+':'+step),
+   leave(){
+    const advice=camera.reel?.advice;
+    camera.reel=null;updateBlock();$('world').focus({preventScroll:true});
+    if(sim.chapterOne.sailStage===2){
+     if(!keeperTarget||keeperTarget===target)keeperTarget=sim.chapterOne.markers&1?'shell-channel-2':'shell-channel-1';
+     toast(advice||'Follow the pier into the water. Use the hand control to launch.');
+    }
+   }});
+  updateBlock();return;
+ }
  if(context.instrument||context.kind==='resource'&&target.startsWith('tideglass-resource')&&sim.quests.tideglass===1&&!sim.workProgress[target].complete){
   const epoch=sim.epoch,site=world.pois.find(p=>p.id===target),work=sim.workProgress[target];
   const open=context.instrument?openSight:openWinch;
@@ -352,11 +372,6 @@ $('interact-desktop').onclick=()=>doInteraction();
 $('panel-content').addEventListener('click',async e=>{
  const button=e.target.closest('button');if(!button)return;
  rememberInstrumentTap($('panel'),button);
- if(button.dataset.rig!==undefined){
-  if(Number(button.dataset.rig)!==sim.chapterOne.sailStage)rigBoard();
-  else network.action('interact','shell-board-workbench');
-  return;
- }
  if(button.dataset.do==='hold-lift'){
   const d=sim.departure;
   if(d.crew[network.id]?.working==='float')network.action('interact','departure:set:return='+d.bench.intake);
@@ -508,8 +523,14 @@ function onResult(result){if(result?.kind==='departure'){if(result.silent||panel
   camera.reel=camera.letters.open(sim.epoch,()=>{camera.reel=null;updateBlock();$('world').focus({preventScroll:true})});
   updateBlock();return;
  }
- if(panelMode==='rigging'&&result.entityId==='shell-board-workbench')rigBoard(result.message);
- else toast(result.message);return;
+ if(camera.reel?.bench&&result.entityId==='shell-board-workbench'){
+  if(result.cue==='board-launch')camera.reel.advice=result.message;
+  return;
+ }
+ if(result.changed&&result.entityId?.startsWith('shell-channel-')&&(!keeperTarget||keeperTarget.startsWith('shell-channel-'))){
+  keeperTarget=result.cue==='restore'?(sim.quests.tideglass===0?'shell-npc':null):result.entityId.endsWith('1')?'shell-channel-2':'shell-channel-1';
+ }
+ toast(result.message);return;
  }if(result.ok&&result.kind==='npc'){if(panelMode==='story'&&result.completed)return;const guide=world.pois.find(p=>p.id===result.entityId);if(guide?.kind==='npc'&&result.kind==='npc'&&(!result.completed||completedSeen)&&!camera.reel&&!$('panel').open&&!camera.map){
  input.clear();chat?.close();
  camera.reel=meetKeeper({guide,sim,message:result.message,heardMill:camera.hopper?.heard?.(sim.epoch),cue:k=>sound.cue(k),leave(){camera.reel=null;updateBlock();$('world').focus({preventScroll:true});}});
@@ -567,7 +588,7 @@ async function launch(withSound){if(!sceneReady||joining||launched)return;joinin
  }
 if(withSound){sound.mute(false);void sound.unlock().then(()=>sound.load());}else sound.mute(true);$('play').disabled=$('silent-play').disabled=true;$('boot-status').textContent='Opening Aven…';
  try{
-  const [sights,winch,keepers]=await Promise.all([import('./iris-play.mjs'),import('./reef-winch.mjs'),import('./window-moth.mjs')]);
+  const [sights,winch,keepers]=await Promise.all([import('./iris-play.mjs'),import('./reef-winch.mjs'),import('./cove-talk.mjs')]);
   ({openSight,instrumentContext}=sights);
   openWinch=winch.openWinch;meetKeeper=keepers.meetKeeper;
   restore();
@@ -713,7 +734,7 @@ function updateHud(){
  const packCharge=$('pack-charge');if(packCharge){if(packCharge.value!==energy)packCharge.value=energy;setHudText('pack-charge-label',`${Math.round((p.flight?.energy??1)*100)}%`);}
  if(camera.workbench){$('context').hidden=true;return;}
  $('mini-map').style.visibility='';
- context=instrumentContext(haulContext(sim,network.id,contextAction(sim,network.id)));if($('context').hidden!==!context)$('context').hidden=!context;
+ context=nearby();if($('context').hidden!==!context)$('context').hidden=!context;
  if(context){setHudText('context-title',context.label.replace(/^Explore The /,'Explore the '));setHudText('context-detail',context.id==='tool:sailboard'&&p.sail?.active&&sim.chapterOne.sailStage===3?skipHint(skip):context.kind==='departure'&&context.id!=='departure-tidal'&&context.id!=='departure-ridge'&&context.id===q.targetId?q.title:context.description);setHudAttribute($('action-touch'),'aria-label',context.kind==='npc'?'Talk':'Use');setHudAttribute($('action-touch'),'title',context.kind==='npc'?'Talk':'Use');let second=$('secondary-action');if(context.secondary){if(!second){second=document.createElement('button');second.id='secondary-action';second.className='secondary-action';input.bindActionButton(second,()=>doInteraction(true));$('context').append(second);}if(second.textContent!==context.secondary.label)second.textContent=context.secondary.label;if(second.hidden)second.hidden=false;}else if(second&&!second.hidden)second.hidden=true;}else {setHudAttribute($('action-touch'),'aria-label','Use');setHudAttribute($('action-touch'),'title','Use');}
  let target=resolveWaypoint(world,sim,targetId,network.social.identities());if(!target&&targetId?.startsWith('player:')){keeperTarget=null;targetId=q.targetId;target=resolveWaypoint(world,sim,targetId);toast('That explorer has left. Following your chapter again.');}camera.routeTarget=target||null;if(!target){setHudText('bearing','✦');delete $('bearing').dataset.rotation;$('bearing').style.transform='';setHudText('waypoint-text',q.title);}if(target){const distance=Math.acos(Math.max(-1,Math.min(1,dot(p.normal,target.normal))))*WORLD_RADIUS;setHudText('waypoint-text',`${target.kind==='board-work'?'Sailboard workbench':target.name} · ${Math.round(distance)} m`);const forward=renderer.getForward(p.normal),toward=normalize(sub(target.normal,scale(p.normal,dot(target.normal,p.normal)))),right=cross(forward,p.normal),angle=Math.atan2(dot(toward,right),dot(toward,forward));setHudText('bearing','↑');const rotation=`rotate(${angle.toFixed(4)}rad)`;if($('bearing').dataset.rotation!==rotation){$('bearing').dataset.rotation=rotation;$('bearing').style.transform=rotation;}}
  sound.update(p,b.id,sim.time,sim,!!renderer,!!camera.reel?.tent);restUI.update();discoveries.update();

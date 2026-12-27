@@ -1,3 +1,4 @@
+import {underDeck} from './pier-layout.mjs';
 import {lampAssembly,lampDetail,placeLamp,clipLamp} from './tide-lantern.mjs';
 import {celestialPosition,CHART_STARS} from './celestial-model.mjs';
 import {setShadowQuality} from './graphics-quality.mjs';
@@ -14,11 +15,12 @@ export function createSecretsScene(scene,kit,world,atlas,glowMap=null,paint=null
  const prototype=kit.getObjectByName('echo-stone');if(!prototype)throw Error('Missing secrets asset kit');
  const materials=new Set();kit.traverse(o=>{if(!o.isMesh||!o.material.name.startsWith('secrets-'))return;const m=o.material;if(materials.has(m))return;materials.add(m);if(m.name.includes('glow')||m.name.includes('amber')){m.emissive.set('#59dcca');m.emissiveIntensity=.45;}if(m.name.includes('limestone')||m.name.includes('reef')){const tile=m.name.includes('reef')?[.5,.5]:[0,.5];m.onBeforeCompile=shader=>{shader.uniforms.secretAtlas={value:atlas};shader.vertexShader='varying vec3 secretP;varying vec3 secretN;\n'+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nsecretP=position;secretN=normal;');shader.fragmentShader='uniform sampler2D secretAtlas;varying vec3 secretP;varying vec3 secretN;\n'+shader.fragmentShader;shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>\nvec3 w=pow(abs(normalize(secretN)),vec3(4.));w/=max(w.x+w.y+w.z,.001);vec2 tile=vec2(${tile[0]},${tile[1]});vec3 tex=texture2D(secretAtlas,tile+(.02+fract(secretP.yz*.17)*.96)*.5).rgb*w.x+texture2D(secretAtlas,tile+(.02+fract(secretP.xz*.17)*.96)*.5).rgb*w.y+texture2D(secretAtlas,tile+(.02+fract(secretP.xy*.17)*.96)*.5).rgb*w.z;diffuseColor.rgb=mix(diffuseColor.rgb,tex,.85);`);};m.customProgramCacheKey=()=>`secret-${tile.join('-')}`;}});
  function model(name,normal,position,size=1,yaw=0){const source=kit.getObjectByName(name);if(!source)throw Error('Missing '+name);const obj=source.clone(true);obj.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});obj.matrix.copy(pose(normal,position,yaw,size));obj.matrixAutoUpdate=false;scene.add(obj);const entry={obj,position:V(position)};if(name==='tide-lantern'){entry.lamp=workshop?.attach(obj);lanterns.set(obj,entry);}clones.push(entry);return obj;}
- for(const poi of world.pois.filter(p=>p.kind==='secret'&&['tideglass','shell'].includes(p.region)))for(let i=0;i<24;i++){const n=offsetNormal(poi.normal,Math.sin(i*2.399)*(5+i%6),Math.cos(i*2.399)*(5+i%6));if(poi.region!=='tideglass'&&sampleSurface(n)<.3)continue;const name=poi.region==='tideglass'||i%4===0?'luminous-mushroom':'grotto-fern';const point=positionAt(n);
+ const onPier=underDeck(world);
+ for(const poi of world.pois.filter(p=>p.kind==='secret'&&['tideglass','shell'].includes(p.region)))for(let i=0;i<24;i++){const n=offsetNormal(poi.normal,Math.sin(i*2.399)*(5+i%6),Math.cos(i*2.399)*(5+i%6));if(poi.region!=='tideglass'&&(sampleSurface(n)<.3||onPier(n)))continue;const name=poi.region==='tideglass'||i%4===0?'luminous-mushroom':'grotto-fern';const point=positionAt(n);
   plants.push({name,normal:n,yaw:i,size:.7+(i%3)*.25,position:V(point),base:pose(n,point,i,.7+(i%3)*.25),matrix:new THREE.Matrix4()});
  }
  // Keep the individual sway and the original authored submesh transforms.
- const beds=[],scratch=new THREE.Matrix4();
+ const beds=[],scratch=new THREE.Matrix4(),bedView=new THREE.Frustum(),crown=new THREE.Sphere();
  for(const name of new Set(plants.map(p=>p.name))){
   const group=plants.filter(p=>p.name===name),source=kit.getObjectByName(name);
   source.updateWorldMatrix(true,true);
@@ -54,9 +56,15 @@ export function createSecretsScene(scene,kit,world,atlas,glowMap=null,paint=null
  const reef=world.pois.find(p=>p.id==='tideglass-secret');const chamber=model('waterfall-grotto',reef.normal,positionAt(reef.normal),.6);chamber.traverse(o=>{if(o.isMesh){const original=o.material;o.material=original.clone();o.material.color.set('#748d83');o.material.onBeforeCompile=original.onBeforeCompile;o.material.customProgramCacheKey=original.customProgramCacheKey;}});for(let i=0;i<7;i++){const obj=model(i===0?'reef-ray':'moon-jelly',reef.normal,reef.position,i===0?1:.65);fauna.push({obj,index:i});}
  aster.position.fromArray(celestialPosition('aster',0));scene.add(aster);const stars=[];for(const s of CHART_STARS){const star=new THREE.Mesh(new THREE.SphereGeometry(s.radius,8,6),new THREE.MeshBasicMaterial({color:s.color,fog:false,transparent:true,opacity:1,toneMapped:false}));star.position.fromArray(celestialPosition(s.id,0));scene.add(star);stars.push(star);}
  function update(sim,localId,camera,mapBlend,time,actors=null,graphics={},quiet=false,hideLocal=false,canvasReady=false){const p=sim.players[localId];if(!p)return;const pos=V(p.position),day=sampleSunlight(time,p.normal).daylight;for(const item of clones){item.obj.visible=mapBlend<.4&&item.position.distanceTo(pos)<(item.range||100);if(item.lamp&&!item.carried)lampDetail(item.lamp,camera.position.distanceTo(item.position),true);}
+ // The camera can face out to sea while the entire bank is behind it.
+ const cull=!!camera?.projectionMatrix&&!hideLocal;
+ if(cull)camera.updateMatrixWorld();
+ if(cull)bedView.setFromProjectionMatrix(scratch.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
  for(let i=0;i<plants.length;i++){
   const plant=plants[i];
-  plant.visible=mapBlend<.4&&plant.position.distanceToSquared(pos)<34*34;
+  const range=graphics.id==='performance'&&plant.name==='grotto-fern'?(plant.visible?14:12):34;
+  plant.visible=mapBlend<.4&&plant.position.distanceToSquared(pos)<range*range&&
+    (!cull||bedView.intersectsSphere(crown.set(plant.position,plant.size*1.9)));
   if(plant.visible)plant.matrix.copy(plant.base).multiply(sway.makeRotationZ(quiet?0:Math.sin(time*.8+i)*.025));
  }
  for(const {mesh,group,local} of beds){

@@ -24,6 +24,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 ### Solo release history
 
+**1.7.0 · When the crossing opens** — Meet Nori on the jetty after lighting Shellsong. Follow the Tide Lantern’s glint out to the bay. Tap or lift the fin and mast on the folding sailboard, then wade in and launch with the hand control or E. Right both leaning markers and return to Nori for a lead on the next stretch of coast.
+
 **1.6.0 · The light at Shellsong** — Help Nori bring the lighthouse back to life. Pull the saltbound rings on three crates, turn the hoist wheel and follow the cargo up the spiral stair. Open the oil feed and strike a spark to see the light sweep across Shell Cove. On a keyboard, use E to operate each part. Existing expeditions keep their progress.
 
 **1.5.3 · Up for lift** — Push up on the stick or hold W or ↑ for lift. Press down, S or ↓ to dive. Stay on up to run straight ahead after landing, even when the camera is turned. Dive and bank inputs still release on touchdown.

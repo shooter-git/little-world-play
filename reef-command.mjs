@@ -19,6 +19,13 @@ export function interactOnce(sim,id,target,nonce){
   }
   return interact(sim,id,site,nonce);
  }
+ // Two sailors can lift the same part. Do not let a late fin command
+ // step the mast, even when the sender missed the last snapshot.
+ if(target==='shell-board-workbench:fin'||target==='shell-board-workbench:mast'){
+  const site='shell-board-workbench',phase=target.endsWith(':fin')?0:1;
+  if(sim.chapterOne.sailStage!==phase)return {ok:true,changed:false,kind:'activity',entityId:site};
+  return interact(sim,id,site,nonce);
+ }
  // A second visitor lifting the same gate cannot also harvest the grain.
  const row=typeof target==='string'&&/^(clover-resource(?:-[23])?):(sow|water|reap)$/.exec(target);
  if(row){
