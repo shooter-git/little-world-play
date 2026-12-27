@@ -64,6 +64,12 @@ function tick(sim,dt,localOnly=null) {
   let input=sim._inputs.get(p.id);if(!input||sim.time-input.at>.6)input={moveX:0,moveY:0,forward:p.heading,glide:p.flight?.phase==='glide'||p.flight?.phase==='launch',jump:false,sprint:false,vertical:0}; // A missing packet releases steering, not the deployed wing.
   if(departureTick(sim,p,input,dt))continue;
   if(sailStep(sim,p,input,dt,collision)){for(const poi of sim.world.pois)if(!sim.discovered.includes(poi.id)&&length(sub(p.position,poi.position))<24)sim.discovered.push(poi.id);continue;}
+  // A frame can contain several fixed steps. While the last deployed
+  // packet is still in force after contact, its axes are bank and pitch.
+  if(p.flight?.held&&((input.glide&&p.flight.phase==='idle'&&p.flight.reason==='landed')||
+     (!input.glide&&p.flight.phase==='glide'))){
+   input.moveX=input.moveY=0;input.sprint=false;
+  }
   if(p.scoping&&Math.hypot(input.moveX,input.moveY)>.04)p.scoping=false;const wasGrounded=p.grounded;let jumped=false;
   const up=normalize(p.position);const basis=tangentBasis(up,Math.abs(dot(up,input.forward))>.95?p.heading:input.forward);const inputLength=Math.hypot(input.moveX,input.moveY);const factor=inputLength>1?1/inputLength:1;
   let desiredDirection=add(scale(basis.right,input.moveX*factor),scale(basis.forward,input.moveY*factor));
