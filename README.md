@@ -8,7 +8,7 @@ Start in Fernwood. Restore the seven landmarks of Aven, explore below the reef, 
 
 ## Play
 
-Open the link in a browser with WebGL 2 enabled. On touchscreens, push the left stick gently to walk or to the rim to sprint and drag the view to look around. Tap the compass for your journal. On a keyboard, walk with WASD, hold Shift to run, look by dragging, press E to interact, Space to jump, B for the backpack, M for the map and Escape for the menu.
+Open the link in a browser with WebGL 2 enabled. On touchscreens, push the left stick gently to walk or to the rim to sprint and drag the view to look around. With a wing open, push up for lift and down to dive. On landing, holding up carries you forward. Release a held dive or bank to steer on foot again. Tap the compass for your journal. On a keyboard, walk with WASD, hold Shift to run, use W or ↑ for lift and S or ↓ to dive in flight, look by dragging, press E to interact, Space to jump, B for the backpack, M for the map and Escape for the menu.
 
 ## Install
 
@@ -23,6 +23,8 @@ For offline play, open the expedition menu, choose **Download for offline play**
 The title screen and Settings show the solo version and an eight-character build ID. This identifies the installed code even when offline. The full build ID matches the version in `catalog.js`. To pick up a new build, reconnect and close all game windows before reopening. Keep your site data so your save stays on the device.
 
 ### Solo release history
+
+**1.7.1 · A breath in the bay** — Catch a wave at speed and listen for the water to go quiet, then watch the spray on landing. After securing both channel markers, pack the board in Shell Cove and close your backpack. Look out over open water for a visitor.
 
 **1.7.0 · When the crossing opens** — Meet Nori on the jetty after lighting Shellsong. Follow the Tide Lantern’s glint out to the bay. Tap or lift the fin and mast on the folding sailboard, then wade in and launch with the hand control or E. Right both leaning markers and return to Nori for a lead on the next stretch of coast.
 

@@ -258,7 +258,7 @@ export function createAudio(){
   if(!extra.underwater)bed(mix.habitat,mix.bedGain*(extra.shelteredCoast?.35:1));
   if(player?.mode==='sail'){
    const s=player.sail,drive=Math.min(1,(s?.speed||0)/15),bank=s?.bank||0,air=s?.hop>.08;
-   bed('board-loop',air?.022:drive*(.54+.54*Math.abs(bank)),.08);
+   bed('board-loop',air?0:drive*(.54+.54*Math.abs(bank)),air?.015:.08);
    tune('board-loop',.75+.32*drive+.38*Math.abs(bank));
    if(afloat&&!air&&time>=lastBoardTime&&time-lastBoardTime<.3)play('water-entry','effects',.19+.24*drive,false,1.15+.13*drive,bank*.51);
    afloat=air;lastBoardTime=time;

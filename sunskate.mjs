@@ -108,18 +108,40 @@ const basicCount=sections*4*12+flakes*12;
 function splash(t,root,p,c,j,time){
  // Launch a fan from the point of impact in the touchdown frame. It stays
  // behind on the sea even if the board is already carving the other way.
- const elapsed=time-t.impact;
+ const elapsed=time-t.impact+.012;
  back.multiplyQuaternions(inverse,t.attitude);
  liftAxis.set(0,1,0).applyQuaternion(back);
  for(let i=0;i<burst;i++){
   const sign=i%2?1:-1,seed=(i*.61803399)%1;
+  // Fourteen curling fans stay connected to the water under the
+  // high droplets. Both sheets break from the stern toward the bow.
+  if(i<14){
+   const u=Math.min(1,elapsed/.435),arc=4*u*(1-u)*t.power;
+   for(let corner=0;corner<4;corner++){
+    const top=corner===1||corner===2;
+    const h=((i>>1)+(corner>1?.87:0))/7;
+    const ridge=Math.sin(h*Math.PI),crest=.48+.31*Math.sin(19*h+sign)+.21*Math.sin(42*h);
+    const side=sign*(.435+u*(.29+ridge*.56)+(top?.13+crest*.31:0)*arc);
+    const aft=1.36-2.48*h+u*(1.43-.82*h);
+    drop.set(side,0,aft).applyQuaternion(t.attitude).add(t.contact);
+    const sea=OCEAN_RADIUS+waveHeight(drop.toArray(worldPoint),time);
+    const height=top?arc*ridge*(.18+.5*crest):0;
+    drop.setLength(sea+.022+height).sub(root.position).applyQuaternion(inverse);
+    p.setXYZ(j,drop.x,drop.y,drop.z);
+    const alpha=(1-u*u)*Math.min(1,ridge*3);
+    if(top)c.setXYZW(j,1,1,.94,alpha*(corner===1?.19:.82));
+    else c.setXYZW(j,.36,.93,.96,.45*alpha);
+    j++;
+   }
+   continue;
+  }
   const u=Math.min(1,elapsed/(.22+.27*seed));
-  const arc=4*u*(1-u),size=t.power*(.023+.054*seed)*arc;
+  const arc=4*u*(1-u),size=t.power*(.038+.081*seed)*arc;
   const side=sign*(.34+u*(.6+1.18*((i*.413)%1)));
-  const aft=.72-1.72*((i*.297)%1)+u*(1+2*seed);
+  const aft=1.22-1.82*((i*.297)%1)+u*(1.18+1.52*seed);
   drop.set(side,0,aft).applyQuaternion(t.attitude).add(t.contact);
   const sea=OCEAN_RADIUS+waveHeight(drop.toArray(worldPoint),time);
-  drop.setLength(sea+.02+arc*t.power*(.18+.63*seed)).sub(root.position).applyQuaternion(inverse);
+  drop.setLength(sea+.02+arc*t.power*(.37+.94*seed)).sub(root.position).applyQuaternion(inverse);
   edge.set(sign*.78,(1-2*u)*1.36,.67).applyQuaternion(back).multiplyScalar(size);
   const x=drop.x,y=drop.y,z=drop.z;
   p.setXYZ(j++,x-edge.x,y-edge.y,z-edge.z);

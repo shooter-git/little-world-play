@@ -1,5 +1,5 @@
 const catalog={
-  "version": "55b4a1a141061fe5",
+  "version": "9a32b8583e743a8d",
   "paths": [
     "achievement-audio.mjs",
     "actor-art.mjs",
@@ -40,6 +40,7 @@ const catalog={
     "assets/cover-portrait.webp",
     "assets/cover.png",
     "assets/cradle.task",
+    "assets/crescent.task",
     "assets/crowns.task",
     "assets/cumulus.webp",
     "assets/cuprum.task",
@@ -365,6 +366,7 @@ const catalog={
     "assets/stream/a3ac4251a22b4a08.task",
     "assets/stream/acc5e548b769be7c.task",
     "assets/stream/ad1b945522b31539.task",
+    "assets/stream/af5c0db8784b7007.task",
     "assets/stream/b04409e00b021573.task",
     "assets/stream/b1869363ef091138.webp",
     "assets/stream/b1bcb10ff2c5eba8.task",
@@ -605,6 +607,8 @@ const catalog={
     "cradle-art.mjs",
     "cradle.css",
     "cradle.mjs",
+    "crescent-art.mjs",
+    "crescent.mjs",
     "cuprum-art.mjs",
     "cuprum.mjs",
     "dawnwell.mjs",
