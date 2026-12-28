@@ -3,6 +3,7 @@
 import {checkPublicText} from './public-text.mjs';
 // Tooling-only commits must never move a tag, including on a workflow retry.
 import {execFileSync} from 'node:child_process';
+import {readFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trim();
@@ -18,6 +19,10 @@ export function describe(stamp,catalog,readme,previous,sha){
  const diff=a.findIndex((x,i)=>x!==b[i]);
  if(!versionPattern.test(previous)||!a.every(Number.isSafeInteger)||diff===-1||a[diff]<b[diff])
   throw Error('A new playable catalog needs a higher version than '+previous);
+ return {...playerNotes(version,build,readme),sha,build};
+}
+
+function playerNotes(version,build,readme){
  const lines=readme.split(/\r?\n/).filter(line=>line.startsWith('**'+version+' · '));
  const entry=lines[0]?.match(/^\*\*[\d.]+ · ([^*]+)\*\* — (.+)$/);
  if(lines.length!==1||!entry?.[1].trim()||!entry[2].trim())throw Error('Add one matching Solo release history entry in README.md');
@@ -31,7 +36,23 @@ export function describe(stamp,catalog,readme,previous,sha){
  checkPublicText(entry[1]+' '+entry[2]);
  checkPublicText(title);
  checkPublicText(notes);
- return {tag,title,notes,sha,build};
+ return {tag,title,notes};
+}
+
+// Published text can be changed outside Git, including by enabling
+// automatically generated release notes. Never print unreviewed text.
+export function verifyPublished(releases,readme){
+ if(!releases.some(row=>!row.draft))throw Error('No published notes to review.');
+ for(const {tag_name:tag,name,body,draft} of releases){
+  if(draft)continue;
+  const text=(body??'').replace(/\r\n/g,'\n').trimEnd();
+  const build=text.match(/Solo build `([a-f0-9]{16})`$/)?.[1];
+  if(!build||!tag.startsWith('v')||!versionPattern.test(tag.slice(1)))
+   throw Error('Unexpected public release format. Review the published notes.');
+  const expected=playerNotes(tag.slice(1),build,readme);
+  if(name!==expected.title||text!==expected.notes)
+   throw Error('Review the published title and notes for '+tag+'. They differ from the approved text.');
+ }
 }
 
 // The static site used to live at the repository root. Moving the files
@@ -76,7 +97,11 @@ function publish(item){
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
- const item=plan();
- if(process.argv.includes('--publish'))publish(item);
- else console.log(JSON.stringify(item,null,2));
+ if(process.argv.includes('--audit')){
+  verifyPublished(JSON.parse(readFileSync(0,'utf8')).flat(),readFileSync('README.md','utf8'));
+ }else{
+  const item=plan();
+  if(process.argv.includes('--publish'))publish(item);
+  else console.log(JSON.stringify(item,null,2));
+ }
 }

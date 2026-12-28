@@ -73,4 +73,7 @@ jobs:
       - name: Publish the stamped solo build once
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node tools/release.mjs --publish
+        shell: bash
+        run: |
+          node tools/release.mjs --publish
+          gh api --paginate --slurp 'repos/{owner}/{repo}/releases?per_page=100' | node tools/release.mjs --audit

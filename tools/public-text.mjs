@@ -25,6 +25,13 @@ const words=text=>` ${text.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()} `;
 const protectedNames=[...new Set(names.filter(Boolean).map(words))];
 
 const risks=[
+ // Generic action chains can be a walkthrough even without proper nouns.
+ /\b(?:tapping|pressing|holding|turning|placing|aligning|combining|inserting|matching|moving|lighting|rotating|pulling|pushing) (?:[a-z0-9]+ ){1,5}(?:opens?|activates?|triggers?|frees?|completes?|restores?|starts?|allows?|makes|gives?|lets?|causes?)\b/i,
+ /\b(?:works?|responds?|appears?|accessible|available|visible|enabled|lit|active) (?:only )?(?:when|while|once|if|until|upon|after|before|during) (?:you|the|a|an|both|all|each|every|your)\b/i,
+ /\b(?:red|orange|yellow|green|blue|purple|white|black|violet|gold|silver|amber)(?:\s+(?:then\s+)?(?:red|orange|yellow|green|blue|purple|white|black|violet|gold|silver|amber)){2,}\b/i,
+ /\b(?:[a-z]|[0-9])(?:\s*(?:→|➜|⇒|->|then)\s*(?:[a-z]|[0-9])){2,}\b/i,
+ /\b(?:short|long|high|low)(?:\s+(?:then\s+)?(?:short|long|high|low)){2,}\b/i,
+
  // Describing the result of an action can give it away just as easily
  // as a direct instruction. Keep the public description about the change.
  /\b(?:earn(?:s|ed)?|receive(?:s|d)?|obtain(?:s|ed)?|gain(?:s|ed)?|awarded|granted) (?:a |an |the |your )?[a-z]+\b/i,
@@ -69,7 +76,10 @@ const risks=[
 export function checkPublicText(message){
  // GitHub displays link text in some views and the destination in
  // others. Read both without treating a URL as part of the sentence.
- const decoded=message.replace(/(?:%[0-9a-f]{2})+/gi,chunk=>{
+ const decoded=message.replace(/&#(x[\da-f]+|\d+);/gi,(entity,code)=>{
+  const value=Number(code.replace(/^x/i,'0x'));
+  return value<=0x10ffff?String.fromCodePoint(value):entity;
+ }).replace(/(?:%[0-9a-f]{2})+/gi,chunk=>{
   try{return decodeURIComponent(chunk);}catch{return chunk;}
  });
  const lines=decoded.normalize('NFKC').replace(/[\u200b-\u200d\ufeff*_`~]/g,'')

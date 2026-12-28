@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
-import {checkTarget,describe,plan} from '../tools/release.mjs';
+import {checkTarget,describe,plan,verifyPublished} from '../tools/release.mjs';
 
 const build='1234567890abcdef',sha='a'.repeat(40);
 function sample(version='1.4.0',previous='1.3.0',notes='**'+version+' · Garden** — Dive in.',id=build){
@@ -42,5 +42,17 @@ test('All public history entries are reviewed independently',async()=>{
  for(const note of notes){
   const [,title,body]=note.match(/^\*\*[\d.]+ · ([^*]+)\*\* — (.+)$/);
   checkPublicText(title);checkPublicText(body);
+ }
+});
+
+test('Live release review rejects unexpected edits without repeating them',()=>{
+ const readme='**1.4.0 · Garden** — Dive in.';
+ const {tag,title,notes}=sample();
+ const release={tag_name:tag,name:title,body:notes.replaceAll('\n','\r\n')+'\r\n'};
+ assert.throws(()=>verifyPublished([],readme),/No published/);
+ verifyPublished([{draft:true},release],readme);
+ for(const edit of [{name:'Example'}, {body:'Example\n\n'+notes}, {body:notes+'\nExample'}, {tag_name:'Example'}]){
+  assert.throws(()=>verifyPublished([release,{...release,...edit}],readme),
+   error=>/Review/.test(error.message)&&!error.message.includes('Example'));
  }
 });

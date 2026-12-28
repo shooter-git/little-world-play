@@ -129,3 +129,11 @@ test('Search, sharing and installation previews get the same editorial review',(
  for(const [,,description] of previews)checkPublicText(description);
  checkPublicText(JSON.parse(readFileSync('public/little-world.manifest.json','utf8')).description);
 });
+
+test('Action outcomes and short patterns need editorial review',()=>{
+ for(const message of [
+  'Aligning a placeholder opens another', 'A sample responds only when both examples match',
+  'Mock input red → green → red', 'Mock input A → B → C', 'Mock input long, short, long',
+  'Pre&#115;s the example', 'P&#x72;ess the example',
+ ])assert.throws(()=>checkPublicText(message),/spoilers/);
+});
