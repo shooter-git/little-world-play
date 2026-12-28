@@ -192,3 +192,27 @@
  #reef-winch.canal::backdrop{background:linear-gradient(90deg,transparent 44%,#091d29e6 55%,#091b26)}
  #reef-winch.canal .winch-top,#reef-winch.canal .winch-desk{width:min(44vw,390px)}
 }
+
+/* The wheel is the control. Keep single-step taps and keyboard adjustment
+   available when a circular drag is awkward. */
+#reef-winch.vent::backdrop{background:linear-gradient(#1c1325e0,transparent 24% 57%,#141627eb 83%,#0b1424)}
+#reef-winch.vent .winch-read{justify-content:center;font:normal clamp(18px,4vw,22px)/1.2 Georgia,serif;text-align:center}
+#reef-winch.vent .winch-read b{font-weight:normal}
+#reef-winch.vent .winch-read strong{display:none}
+#reef-winch.vent .winch-desk{padding:3px 10px;max-width:330px}
+#reef-winch.vent .iris-row{margin-bottom:6px}
+#reef-winch.vent .iris-time{margin:9px auto;max-width:180px;height:3px}
+#reef-winch.vent .iris-row button{border-radius:50%;background:#301e23ab;border-color:#e4bf8499;color:#ffe4ae}
+#reef-winch.vent .iris-row button:active{background:#814433}
+#reef-winch.vent .iris-row label{position:relative;display:block;padding:8px 0;font-size:13px}
+#reef-winch.vent .opening{padding:6px}
+#reef-winch.vent input{position:absolute;inset:0;opacity:0;pointer-events:none}
+#reef-winch.vent label:has(:focus-visible){outline:1px solid #ffe4ae;border-radius:6px}
+#reef-winch.vent .winch-tools{justify-content:space-between}
+#reef-winch.vent .winch-tools span{font-size:14px}
+#reef-winch.vent [data-assist]{background:#15192588;border-color:#ecd6b380}
+@media(max-height:540px){
+ #reef-winch.vent::backdrop{background:linear-gradient(90deg,transparent 41%,#131525f2 55%,#101523)}
+ #reef-winch.vent .winch-top,#reef-winch.vent .winch-desk{width:min(46vw,330px);padding:2px 6px}
+ #reef-winch.vent .winch-top small{letter-spacing:.1em}
+}

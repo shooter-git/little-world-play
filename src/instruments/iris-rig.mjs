@@ -33,18 +33,11 @@ export function prepareSights(objects,loader,glow,kit){
   }
   const points=new BufferAttribute(new Float32Array(3*22),3);
   const geo=keep(new BufferGeometry());geo.setAttribute('position',points);
-  q.spark=new Points(geo,q.kind==='valve'?mist:dust);q.spark.frustumCulled=false;group.add(q.spark);
-  if(q.kind==='valve'){
-   place('vents');
-   q.pointer=place('hand',enamel);q.pointer.position.set(0,1.48,.222);
-   q.jaws=place('jaws',enamel);q.jaws.position.set(0,1.48,.212);
-   q.jaws.rotation.z=(1.5-q.goal)*.72;
-  }else{
-   place('orbit');
-   const motif=['lantern','wing','gate'][q.index];
-   q.star=place(motif+'-star',enamel);q.guide=place(motif+'-guide',enamel);
-   q.star.position.set(0,1.1,.112);q.guide.position.set(0,1.1,.092);
-  }
+  q.spark=new Points(geo,dust);q.spark.frustumCulled=false;group.add(q.spark);
+  place('orbit');
+  const motif=['lantern','wing','gate'][q.index];
+  q.star=place(motif+'-star',enamel);q.guide=place(motif+'-guide',enamel);
+  q.star.position.set(0,1.1,.112);q.guide.position.set(0,1.1,.092);
  }
  function request(q){
   if(q.kind==='mirror'){
@@ -56,6 +49,12 @@ export function prepareSights(objects,loader,glow,kit){
    group.traverse(o=>{if(o.isMesh){o.material.dispose();if(dead)o.geometry.dispose();else keep(o.geometry);}});
    return group;
   });
+  if(q.kind==='valve'){
+   q.obj.irisReady=Promise.all([source,import('./draught.mjs')]).then(([kit,m])=>{
+    if(!dead)q.channel=m.fitVent(q,kit,brass,enamel,mist,keep);
+   }).catch(()=>{q.offline=true});
+   return;
+  }
   q.obj.irisReady=source.then(kit=>{if(!dead)attach(q,kit);}).catch(()=>{q.offline=true;});
  }
  function update(pos,sim,id,options,camera,t,tier,day,map){
@@ -103,29 +102,17 @@ export function prepareSights(objects,loader,glow,kit){
    const work=sim.workProgress[q.id],done=work.complete,v=done?q.goal:(active?.value??work.setting);
    const age=options.reducedMotion?0:t;
    const points=q.spark.geometry.attributes.position;
-   q.spark.visible=!!age&&d<100&&(!!active||done||q.kind==='valve');
-   if(q.kind==='valve'){
-    const pressure=done?q.goal:(active?.pressure??v);
-    q.axis.rotation.z=v*Math.PI*.33;
-    q.pointer.rotation.z=(1.5-pressure)*.72;
-    point.set(0,1.48,.26);
-   }else{
-    q.axis.rotation.y=0;
-    q.axis.rotation.z=(v-q.goal)*.79;
-    q.star.rotation.z=q.axis.rotation.z;
-    q.star.scale.setScalar(done?1:active?.zoom??.88);
-    point.set(0,1.1,.15);
-   }
+   q.spark.visible=!!age&&d<100&&(!!active||done);
+   q.axis.rotation.y=0;
+   q.axis.rotation.z=(v-q.goal)*.79;
+   q.star.rotation.z=q.axis.rotation.z;
+   q.star.scale.setScalar(done?1:active?.zoom??.88);
+   point.set(0,1.1,.15);
    if(q.spark.visible){
     for(let i=0;i<points.count;i++){
      const f=(t*.74+.618*i)%1,a=i*2.4+f;
-     if(q.kind==='valve'){
-      const side=i%2===0?1:-1;
-      points.setXYZ(i,.53*side+Math.sin(a)*.12*f,1.78-.052*side+f*(.21+.15*v),-.08+.079*Math.cos(a));
-     }else{
-      const r=.28+.23*f;
-      points.setXYZ(i,point.x+Math.sin(a)*r,point.y+Math.cos(a)*r,point.z+.12*f);
-     }
+     const r=.28+.23*f;
+     points.setXYZ(i,point.x+Math.sin(a)*r,point.y+Math.cos(a)*r,point.z+.12*f);
     }
     points.needsUpdate=true;
    }

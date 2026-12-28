@@ -1,5 +1,5 @@
 const catalog={
-  "version": "f566e9b2a3153fbe",
+  "version": "fb3171868820c3e7",
   "paths": [
     "achievement-audio.mjs",
     "actor-art.mjs",
@@ -345,7 +345,6 @@ const catalog={
     "assets/stream/630c9f3b7c2832f9.task",
     "assets/stream/63bc69c8958c2b4a.task",
     "assets/stream/6790ac90aa92cdb8.task",
-    "assets/stream/6a3d40295a3edae6.task",
     "assets/stream/6bce29bb7850ba57.task",
     "assets/stream/6cf2b3e052fee688.task",
     "assets/stream/6e0085d57036b7f8.webp",
@@ -426,6 +425,7 @@ const catalog={
     "assets/stream/d3b05cbc66fa5e89.task",
     "assets/stream/d446f916581a33fb.task",
     "assets/stream/d5a016c255009161.task",
+    "assets/stream/d634b22a4686013a.task",
     "assets/stream/d72aa9bcf3cbf3c1.task",
     "assets/stream/d9119a525b57a764.task",
     "assets/stream/d9198eca56081f44.task",
@@ -676,6 +676,7 @@ const catalog={
     "discovery-notices.mjs",
     "discovery-ui.mjs",
     "discovery.css",
+    "draught.mjs",
     "drawbreath-art.mjs",
     "drawbreath.mjs",
     "echo-art.mjs",
