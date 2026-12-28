@@ -1007,12 +1007,19 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
   visits.update(options.reel,camera,options.reducedMotion,visualTime);
   pearl?.dress(actors,players,localId,sim.quests.tideglass===4);
   const passing=pearl?.draw(options.reel,camera,options.reducedMotion,sim.quests.tideglass===4,dt);
-  jetty?.draw(options,pos,mapBlend,camera,time,local,localDay,quality.profile.id==='performance');
-  const giving=!!(passing||jetty&&options.reel?.handoff&&options.reel.mode==='talk');
+  const showing=jetty?.draw(options,pos,mapBlend,camera,time,local,localDay,quality.profile.id==='performance');
+  const giving=!!(passing||showing||jetty&&options.reel?.handoff&&options.reel.mode==='talk');
   if(giving&&options.reel.handoff&&options.reel.page===4)marl?.update(camera.position,sim.chapterOne?.markers||0,time,options.reducedMotion,localDay);
   if((giving&&(!options.reel.handoff||options.reel.page!==4)||options.reel?.bench)&&localDay<.7){
    ambient.intensity=Math.max(ambient.intensity,1.68);
    moonFill.color.set('#ffd492');moonFill.intensity=Math.max(.92,moonFill.intensity);
+  }
+  if(showing){
+   ambient.intensity=1.63;
+   ambient.color.set('#ffe2bf');ambient.groundColor.set('#a6a0c5');
+   moonFill.position.copy(camera.position).addScaledVector(up,.48);
+   moonFill.target.position.copy(nori.position).addScaledVector(up,1.12);
+   moonFill.color.set('#ffc37b');moonFill.intensity=1.64;
   }
   if(passing&&localDay<.55){
    // Brass bounce at the waterline. Reuse the moon fill, then let the

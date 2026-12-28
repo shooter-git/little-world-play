@@ -9,9 +9,9 @@ import {OCEAN_RADIUS,waveHeight} from './ocean.mjs';
 import {JETTY} from './jetty-art.mjs';
 import {pierYaw,bend,width} from './pier-layout.mjs';
 export async function loadJetty(loader,site,ground,scene,kit){
- return mountJetty(await loadSculpture(loader,JETTY,'jetty.task'),site,ground,scene,kit);
+ return mountJetty(await loadSculpture(loader,JETTY,'jetty.task'),site,ground,scene,kit,loader);
 }
-export function mountJetty(model,site,ground,scene,kit){
+export function mountJetty(model,site,ground,scene,kit,loader){
  const out=new T.Group(),v=new T.Vector3(),m=out.matrix;
  out.name='Shellsong · supply pier';out.matrixAutoUpdate=false;
  m.copy(site.obj.matrix).multiply(new T.Matrix4().makeRotationY(pierYaw));
@@ -94,8 +94,14 @@ export function mountJetty(model,site,ground,scene,kit){
  const {ledger,rose}=meshes;
  const path=tidePath(m,scene);
  const datum=height(0,0)+.021;
- let stage;
- return {out,meshes,
+ let stage,evening,ready,closed=false,failed=false;
+ function prepare(g,w){
+  ready=import('./tidepage.mjs').then(m=>m.openTidepage(kit,g,loader,out,height)).then(c=>{
+   if(closed)c.dispose();else evening=c;
+  }).catch(()=>{failed=w;ready=null});
+ }
+
+ return {out,meshes,get ready(){return ready},
   lift(point){
    if(point.isVector3)v.copy(point);else v.fromArray(point);
    v.applyMatrix4(back);
@@ -111,8 +117,10 @@ export function mountJetty(model,site,ground,scene,kit){
    path.update(bay?options.reducedMotion?2:w.clock:!w&&local?.lanternOn&&day<.42&&map<.1&&pos.distanceToSquared(path.start)<17**2?2:0,time,bay?w:null,camera);
    if(stage)stage.root.visible=false;
    const d=pos.distanceToSquared(site.position);
+   evening?.hide(d,day);
    out.visible=map<.1&&d<106**2;
    rose.visible=d<38**2;
+
    if(out.visible)for(const row of lod){
     const limit=(compact?9:16)+(row.item.geometry===row.low?0:3);
     row.item.geometry=pos.distanceToSquared(row.center)<limit*limit?row.geo:row.low;
@@ -124,6 +132,12 @@ export function mountJetty(model,site,ground,scene,kit){
    g.pivot.position.y=datum;
    ledger.visible=d<16**2;
    if(!ledger.visible)return;
+   if(loader&&!ready&&(w?.nightAtPier||day<.32&&local?.mode==='walk'&&!w&&failed===false)&&failed!==w)prepare(g,w);
+   if(evening&&w?.nightAtPier&&w.mode==='talk'){
+    ledger.visible=false;
+    evening.pose(w,camera,options.reducedMotion);
+    return true;
+   }
    arm.rotation.set(-.16,.31,-.19);
    elbow.rotation.set(-1.34,.25,.93);
    ledger.position.set(-.156,1.131,.252);
@@ -134,7 +148,7 @@ export function mountJetty(model,site,ground,scene,kit){
    }
   },
   dispose(){
-   path.dispose();stage?.dispose();out.removeFromParent();ledger.removeFromParent();
+   closed=true;evening?.dispose();path.dispose();stage?.dispose();out.removeFromParent();ledger.removeFromParent();
    for(const row of lod){row.item.geometry=row.geo;row.low.dispose()}
    for(const obj of Object.values(meshes))obj.geometry.dispose();
    mat.dispose();

@@ -41,7 +41,7 @@ function edge(open){
  const k=open*10,i=Math.min(9,Math.floor(k));
  return keys[i]+(keys[i+1]-keys[i])*(k-i);
 }
-function hold(actor,book,angle,open){
+export function hold(actor,book,angle,open){
  const rig=actor.rig;
  book.position.set(-.01*(1-open),1.17,.33);
  book.rotation.set(Math.PI*.5-angle,Math.PI,0,'XYZ');

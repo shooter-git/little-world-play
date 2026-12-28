@@ -5,6 +5,11 @@ export const paginate=message=>message.replaceAll('. ','.\n').replace('thumb, th
 export const reefPages=message=>message.replace(/ (?=Folks call|Keep your breath|Just don’t|Go slowly|Rowan swore|I told them|I didn’t)/g,'\n');
 export function meetKeeper(options){
  const {guide,message}=options;
+ if(guide.id==='shell-npc'&&message==='Nori: Back in one piece. Anything down there worth losing sleep over?'){
+  const w=meet(options);
+  w.nightAtPier=true;
+  return w;
+ }
  if(guide.region==='tideglass'&&message===CHAPTER_ONE_STORY.tideglass[0]){
   const w=meet(options);
   w.shallows=true;

@@ -109,6 +109,7 @@ export function meetKeeper({guide,sim,message,cue,leave,heardMill=false}){
   lamp.hidden=find('short').hidden=find('long').hidden=!answer;
   find('stop').hidden=talk&&!end;find('stop').textContent=talk||visit?'Keep exploring':'Back';
   w.pack?.(dialog,page,lines);
+  w.sketch?.(dialog,page,lines);
   if(w.returnBook&&w.inkReady){
    if(lines.length===5){
     lines.push('Leave room on the facing page.','');
