@@ -46,7 +46,7 @@ export function soundscapeFor(region,time,normal){
 }
 export function expansionMix(sim,player){const distance=id=>{const p=sim?.world.pois.find(p=>p.id===id);return p&&player?Math.hypot(...p.position.map((v,i)=>v-player.position[i])):Infinity;};const local=player?.normal&&sim?.world?whisperLocal(sim.world,player.normal):null;return {deepReef:!!player?.normal&&player.mode==='dive'&&landscapeLocal(player.normal,DEEP_REEF).distance<60,highCountry:!!player?.normal&&landscapeLocal(player.normal,HIGH_MOUNTAIN).distance<105&&Math.hypot(...player.position)>275,mountain:distance('mountain-phase')<17,ridgeSheltered:distance('ridge-survey')<15,reefChamber:distance('reef-well')<28&&player?.mode==='dive',shelteredCoast:distance('salt-channel')<28,grottoSheltered:!!local?.near&&Math.abs(local.x)<9&&local.z< -7&&local.z> -21,underwater:player?.mode==='dive',grotto:distance('fernwood-secret')<38,cliff:distance('clover-secret')<50,secrets:!!sim?.completed||(sim?.secrets?.echoes.length||0)>0};}
 const DEPARTURE_AUDIO=['departure-drive','departure-breath','departure-rig','departure-fit','departure-reference','departure-changed','departure-stage','departure-air'];
-const HEIGHTS_AUDIO=[...DEPARTURE_AUDIO,'deep-reef-bed','high-country-bed','mountain-echo-call','observatory-fit','observatory-record','another-dawn','heights-record','heights-mechanism','mountain-send-a','mountain-send-b','mountain-reply-a','mountain-reply-b','mountain-bed'];
+const HEIGHTS_AUDIO=[...DEPARTURE_AUDIO,'assent','deep-reef-bed','high-country-bed','mountain-echo-call','observatory-fit','observatory-record','another-dawn','heights-record','heights-mechanism','mountain-send-a','mountain-send-b','mountain-reply-a','mountain-reply-b','mountain-bed'];
 // Dry friction as charcoal catches on the paper fibres. Short filtered
 // noise grains overlap while the hand moves, with no sustained source.
 export function charcoalGrain(rate){
@@ -231,6 +231,12 @@ export function createAudio(){
     buffers[id].getChannelData(0).set(data);
    }
    return play(id,'effects',.62);
+  }
+  if(id==='assent'){
+   if(!ctx||disposed||ctx.state!=='running'||muted||levels.effects<=0)return;
+   const from=ctx.currentTime;
+   void ensureHeights(id).then(()=>{if(!disposed&&ctx&&ctx.currentTime-from<.48)play(id,'effects',.63)});
+   return;
   }
   if(HEIGHTS_AUDIO.includes(id)){void ensureHeights(id).then(()=>play(id,'effects',.58));return;}if(id==='dive')return;/* Water transitions supply the actual submerge sound once. */play(id,'effects',id==='restore'?.48:id==='step'?.25:.7);},stroke(p,t,speed){
   if(!ctx||waterState.mode!==p.mode||t-waterState.lastTransition<.32||t-waterState.lastStroke<.35)return;

@@ -1155,7 +1155,7 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
     offstage.push(other.root);other.root.visible=false;
    }
   }
-  try{if(inside)renderer.render(wick.room,wick.view);else{renderer.render(scene,workLens||camera);}}finally{
+  try{if(teaching&&options.reel.smith&&options.reel.mode==='talk'&&options.reel.skyline)options.reel.skyline.render(renderer);else if(inside)renderer.render(wick.room,wick.view);else{renderer.render(scene,workLens||camera);}}finally{
    if(camera.near!==nearBeforeLens){camera.near=nearBeforeLens;camera.updateProjectionMatrix()}
    while(offstage.length)offstage.pop().visible=true;
   }

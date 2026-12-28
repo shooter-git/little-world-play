@@ -58,3 +58,5 @@ Volcanic outcrops. Original Blender models, mineral bands, vertex painting and b
 Working hands. Original Blender props, hand poses, particle motion and synthesized mechanical sound effect are covered by the MIT license.
 
 Finer motion. Original Blender models, painted surfaces, animation and synthesized mechanical sound effect are covered by the MIT license.
+
+A change of perspective. Original Blender models, generated landscape artwork, animation and a synthesized nonverbal sound effect are covered by the MIT license.

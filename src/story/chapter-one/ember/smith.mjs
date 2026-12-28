@@ -3,6 +3,7 @@ import * as T from '../../../../vendor/three.module.min.js';
 import {installExplorerSkin,disposeExplorerSkin} from '../../../characters/explorer-skin.mjs';
 import {blink} from '../../../characters/expedition-cast.mjs';
 import {loadSculpture} from '../../../rendering/packed-sculpture.mjs';
+import {outfit,stageFold} from './skyfold.mjs';
 import {SMITH} from './smith-art.mjs';
 const smooth=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
 const pulse=t=>Math.sin(Math.PI*Math.min(1,Math.max(0,t)))**2;
@@ -64,9 +65,11 @@ export async function workshop(obj,loader,keep,dead,kit,glow){
  const asset=await loadSculpture(loader,SMITH,'smith.task');
  asset.traverse(m=>{if(m.isMesh){m.material.dispose();if(dead())m.geometry.dispose();else keep(m.geometry)}});
  if(dead())return;
- return stageWorkshop(obj,asset,kit,keep,glow);
+ const stage=stageWorkshop(obj,asset,kit,keep,glow);
+ if(stage)stage.loaded=outfit(loader,keep,dead).then(value=>{if(value&&!dead())stage.dress(value)}).catch(()=>{});
+ return stage;
 }
-export function stageWorkshop(obj,asset,kit,keep,glow){
+export function stageWorkshop(obj,asset,kit,keep,glow,detail){
  const pivot=obj.getObjectByName('keeper-pivot'),base=new T.Group();
  const right=obj.getObjectByName('trade-ember-elbow-R');
  if(!pivot||!right?.morphTargetInfluences)return;
@@ -76,6 +79,9 @@ export function stageWorkshop(obj,asset,kit,keep,glow){
  for(const m of reader.children)if(/glider|motor/.test(m.name))m.visible=false;
  reader.position.set(1.102,0,.793);reader.rotation.y=-2.03;
  const metal=keep(new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.52,metalness:.19}));
+ let fold;
+ function dress(detail){fold=stageFold(detail,reader,hero.chest,metal,keep)}
+ if(detail)dress(detail);
  const linen=keep(new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:1}));
  const ember=keep(new T.MeshBasicMaterial({vertexColors:true}));
  function prop(name,parent=base,surface=metal){
@@ -128,6 +134,7 @@ export function stageWorkshop(obj,asset,kit,keep,glow){
   reader.visible=!open||page===1;
   const sway=motion*.028*Math.sin(2.1*a);
   if(open){
+   if(page===1&&!w.assented){w.assented=true;w.chime?.('assent')}
    if(!w.clacked){w.clacked=true;if(!page&&t<.28)w.chime?.('vent-clack',pressure)}
    const explain=page===2?smooth(t/.46):page===3?1-smooth(t/.78):0;
    // The outside bevel of the lower jaw reaches the rolled rim at the clack.
@@ -157,7 +164,7 @@ export function stageWorkshop(obj,asset,kit,keep,glow){
    cloth.rotation.set(1.05,.1,.4*sweep);
    g.right[0]=.47*(1-release)+.8*drop;
    g.left[0]=.92;
-   const glance=page===2?smooth(t/.45):0;
+   const glance=page===2?smooth(t/.45):page===3?1-smooth(t/.51):0;
    g.head.rotation.set(.52-.31*look-.21*arc-.19*glance+sway,.16+.73*look+.22*glance,.064*look-.19*glance);
   }
   const face=g.face.morphTargetInfluences,eyes=g.eyes.morphTargetInfluences;
@@ -165,7 +172,8 @@ export function stageWorkshop(obj,asset,kit,keep,glow){
   eyes[0]=-.49+.95*look+.24*arc;
   if(!page)eyes[1]=Math.max(eyes[1],pulse((t-.32)/.18));
   if(reader.visible){
-   hero.head.rotation.set(open?.06+.31*answer:.18+.28*look-.36*arc+.04*turn,-.07,.053);
+   const horizon=!open&&page===5?smooth(t/1.18):0;
+   hero.head.rotation.set(open?.06+.31*answer:.18+.28*look-.36*arc+.04*turn-.387*horizon,-.07-.37*horizon,.053-.066*horizon);
    hero.wrap?.(hero.head.rotation.x);
    blink(hero.eyes,a,.1,reduced);
    hero.chest.rotation.x=.034+.053*catchDip;
@@ -188,6 +196,8 @@ export function stageWorkshop(obj,asset,kit,keep,glow){
    cell.quaternion.copy(up).slerp(gripQ,flight).multiply(spin.setFromAxisAngle(axis,Math.PI*2*flight));
    ember.color.setScalar(1.18+.22*Math.sin(a*5));
   }
+  w.aspect=camera.aspect;
+  w.skyline=fold?.pose(w,day,reduced);
   const side=w.side,k=Math.tan(camera.fov*Math.PI/360),aspect=camera.aspect;
   function frame(x,y,z,yaw,pitch,width,min){
    const span=Math.max(min,width/(aspect*(side?.51:1))),offset=side?span*aspect*.45:0;
@@ -198,10 +208,11 @@ export function stageWorkshop(obj,asset,kit,keep,glow){
    camera.lookAt(target.applyMatrix4(m));camera.updateMatrixWorld(true);
   }
   if(open&&page!==1)frame(-.05,1.31,.23,-.2,.15,.79,.78);
-  else if(!open&&page===4)frame(.76,1.295,.36,-.94,.32,.23,.29);
+  else if(!open&&page===4)frame(.809,1.301,.388,-.74,.29,.211,.255);
+  else if(!open&&page===2&&fold)frame(1.33,1.36,.901,1.43,.096,.62,.58);
   else if(!open&&page===2)frame(.61,1.46,.31,-.53,.13,.97,.67);
   else frame(.52,1.38,.34,-.28,.132,1.09,.81);
   return true;
  }
- return {draw,base,dispose(){base.removeFromParent();key.removeFromParent();cloth.removeFromParent();hand.dispose();disposeExplorerSkin(actor)}};
+ return {draw,base,dress,dispose(){base.removeFromParent();key.removeFromParent();cloth.removeFromParent();hand.dispose();disposeExplorerSkin(actor)}};
 }
