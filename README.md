@@ -24,6 +24,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 ### Solo release history
 
+**1.7.12 · Light across the canal** — In Sunstone, sweep each mirror’s beam across the irrigation channel. Tap a carved sun or drag to aim, wait for the light to settle and press the brass lever.
+
 **1.7.11 · Quiet Landing** — Find the leaning palms by the sea arch. At the Saltbound tide gate, wind the brass wheel clockwise or tap it to raise the barrier. Follow the current to the float well.
 
 **1.7.10 · Ink on the tide** — Once both beacons are restored and the sailboard is yours, visit Nori at night. Choose **Show the sketch** to turn the wet pages toward the light.

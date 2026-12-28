@@ -178,3 +178,17 @@
  #reef-winch.opal p{margin-bottom:0}
  #reef-winch.wick.opal [data-wick].ashore{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 34px);width:max-content;left:auto!important;right:max(16px,env(safe-area-inset-right));transform:none}
 }
+
+/* Leave the mirror, wheel and far bank clear of the sighting controls. */
+#reef-winch.canal::backdrop{background:linear-gradient(#0a2232de,transparent 24%,transparent 64%,#071927ec 82%,#091b26)}
+#reef-winch.canal .winch-desk{padding:6px 9px 2px}
+#reef-winch.canal .iris-row{margin-bottom:5px}
+#reef-winch.canal .iris-row label{font-size:0}
+#reef-winch.canal .iris-time{margin:8px 0}
+#reef-winch.canal .winch-read{font-size:14px;line-height:1.26}
+#reef-winch.canal .winch-tools span{font-size:14px}
+#reef-winch.canal .iris-row button{border-radius:50%}
+@media(max-height:540px){
+ #reef-winch.canal::backdrop{background:linear-gradient(90deg,transparent 44%,#091d29e6 55%,#091b26)}
+ #reef-winch.canal .winch-top,#reef-winch.canal .winch-desk{width:min(44vw,390px)}
+}

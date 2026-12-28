@@ -1,35 +1,20 @@
-import {Group,Vector3,MeshStandardMaterial,MeshBasicMaterial,DoubleSide,Mesh,CylinderGeometry,SphereGeometry,Points,PointsMaterial,BufferGeometry,BufferAttribute,AdditiveBlending} from './vendor/three.module.min.js';
+import {Group,Vector3,MeshStandardMaterial,MeshBasicMaterial,DoubleSide,Mesh,Points,PointsMaterial,BufferGeometry,BufferAttribute} from './vendor/three.module.min.js';
 import {loadSculpture} from './packed-sculpture.mjs';
 import {IRIS} from './iris-art.mjs';
 import {WORK_RECIPES} from './world-data.mjs';
 const axes={mirror:'mirror-panel',lens:'lens-ring',valve:'valve-wheel'};
-const up=new Vector3(0,1,0),point=new Vector3(),tip=new Vector3();
+const point=new Vector3();
 
-function flower(i,v){
- const a=(i-1.5)*.386;
- return v.set(.928*Math.sin(a),1.03+.928*Math.cos(a),.181);
-}
-function beam(mesh,from,to){
- mesh.position.copy(from).lerp(to,.5);
- mesh.scale.y=from.distanceTo(to);
- mesh.quaternion.setFromUnitVectors(up,to.sub(from).normalize());
-}
-
-// One deferred kit for the nine work sites. Helpers are attached to the same
-// tangent frame as their original instrument. The world collision stays put.
+// Stream only the kit belonging to the nearby instrument. Collisions and
+// shared progress still belong to the original work site.
 export function prepareSights(objects,loader,glow){
  const rigs=[],owned=new Set();
  function keep(asset){owned.add(asset);return asset;}
  const brass=keep(new MeshStandardMaterial({vertexColors:true,side:DoubleSide,metalness:.15,roughness:.58}));
  const enamel=keep(new MeshBasicMaterial({vertexColors:true,side:DoubleSide}));
- const amber=keep(new MeshBasicMaterial({color:0xfff792}));
- const mint=keep(new MeshBasicMaterial({color:0x58fbea}));
- const glass=keep(new MeshBasicMaterial({color:0xffb134,transparent:true,opacity:.31,depthWrite:false,blending:AdditiveBlending}));
- const shaft=keep(new CylinderGeometry(1,1,1,7));
- const bead=keep(new SphereGeometry(1,10,6));
  const dust=keep(new PointsMaterial({size:.116,map:glow,transparent:true,color:0xffefbc,opacity:.86,depthWrite:false}));
  const mist=keep(new PointsMaterial({size:.23,map:glow,transparent:true,color:0xc0faff,opacity:.63,depthWrite:false}));
- let source,dead=false;
+ let source,canal,dead=false;
  for(const {obj,position,poi} of objects){
   if(!Object.hasOwn(axes,poi?.model))continue;
   const axis=obj.getObjectByName(axes[poi.model]);
@@ -45,16 +30,7 @@ export function prepareSights(objects,loader,glow){
   const points=new BufferAttribute(new Float32Array(3*22),3);
   const geo=keep(new BufferGeometry());geo.setAttribute('position',points);
   q.spark=new Points(geo,q.kind==='valve'?mist:dust);q.spark.frustumCulled=false;group.add(q.spark);
-  if(q.kind==='mirror'){
-   place('garden',enamel);
-   q.ray=place(shaft,amber);q.ray.scale.set(.008,1,.008);
-   q.aura=place(shaft,glass);q.aura.scale.set(.031,1,.031);
-   q.gems=[];
-   for(let i=0;i<4;i++){
-    const gem=place(bead,mint);flower(i,gem.position);gem.scale.setScalar(.041);q.gems.push(gem);
-   }
-   q.sun=place(bead,amber);
-  }else if(q.kind==='valve'){
+  if(q.kind==='valve'){
    place('vents');
    q.pointer=place('hand',enamel);q.pointer.position.set(0,1.48,.222);
    q.jaws=place('jaws',enamel);q.jaws.position.set(0,1.48,.212);
@@ -67,6 +43,11 @@ export function prepareSights(objects,loader,glow){
   }
  }
  function request(q){
+  if(q.kind==='mirror'){
+   canal??=import('./sunrun.mjs').then(m=>m.cutChannel(loader,keep,()=>dead,glow));
+   q.obj.irisReady=q.obj.rillReady=canal.then(create=>{if(!dead)q.channel=create(q)}).catch(()=>{q.offline=true});
+   return;
+  }
   source??=loadSculpture(loader,IRIS,'iris.task').then(group=>{
    group.traverse(o=>{if(o.isMesh){o.material.dispose();if(dead)o.geometry.dispose();else keep(o.geometry);}});
    return group;
@@ -78,7 +59,11 @@ export function prepareSights(objects,loader,glow){
   const focus=options.reel;
   for(const q of rigs){
    const active=focus?.id===q.id?focus:null,d=q.position.distanceToSquared(pos);
-   if(!q.obj.irisReady&&id!=='preview'&&(active||d<33*33))request(q);
+   if(!q.obj.irisReady&&id!=='preview'&&(active||d<(q.kind==='mirror'?46:33)**2))request(q);
+   if(q.channel){
+    if(active||q.obj.visible)q.channel(active,sim.workProgress[q.id],camera,d,options.reducedMotion?0:t,day,map,tier==='performance');
+    continue;
+   }
    if(active){
     active.offline=q.offline;
     const side=active.side,tan=Math.tan(camera.fov*Math.PI/360);
@@ -95,20 +80,7 @@ export function prepareSights(objects,loader,glow){
    const age=options.reducedMotion?0:t;
    const points=q.spark.geometry.attributes.position;
    q.spark.visible=!!age&&d<100&&(!!active||done||q.kind==='valve');
-   if(q.kind==='mirror'){
-    const aim=done?q.goal:active?.aim??q.goal;
-    q.axis.rotation.y=(v-1.5)*.236;
-    const from=point.set(0,1.14,.132);
-    beam(q.ray,from,flower(v,tip));beam(q.aura,from,flower(v,tip));
-    flower(v,q.sun.position);q.sun.scale.setScalar(.057);
-    for(let i=0;i<4;i++){
-     const gem=q.gems[i];
-     gem.visible=done||i===aim||!!(active?.lit&(1<<i));
-     gem.material=i===aim&&!done?mint:amber;
-     gem.scale.setScalar(i===aim&&!done?.063+.009*Math.sin(age*4):.043);
-    }
-    flower(aim,point);
-   }else if(q.kind==='valve'){
+   if(q.kind==='valve'){
     const pressure=done?q.goal:(active?.pressure??v);
     q.axis.rotation.z=v*Math.PI*.33;
     q.pointer.rotation.z=(1.5-pressure)*.72;
@@ -127,7 +99,7 @@ export function prepareSights(objects,loader,glow){
       const side=i%2===0?1:-1;
       points.setXYZ(i,.53*side+Math.sin(a)*.12*f,1.78-.052*side+f*(.21+.15*v),-.08+.079*Math.cos(a));
      }else{
-      const r=q.kind==='lens'?.28+.23*f:.05+.11*f;
+      const r=.28+.23*f;
       points.setXYZ(i,point.x+Math.sin(a)*r,point.y+Math.cos(a)*r,point.z+.12*f);
      }
     }
