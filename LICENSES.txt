@@ -66,3 +66,5 @@ A personal touch. Original Blender models, hand poses, interactive effects and s
 In the air. Original motion effects, sound synthesis and equipment artwork are covered by the MIT license.
 
 In fine detail. Original Blender sculpture, vertex painting, motion and synthesized effects are covered by the MIT license.
+
+A closer reading. Original Blender models, synthesized paper effects and artwork created using OpenAI image generation are covered by the MIT license.

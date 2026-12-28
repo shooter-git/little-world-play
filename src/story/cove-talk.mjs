@@ -5,6 +5,12 @@ export const paginate=message=>message.replaceAll('. ','.\n').replace('thumb, th
 export const reefPages=message=>message.replace(/ (?=Folks call|Keep your breath|Just don’t|Go slowly|Rowan swore|I told them|I didn’t)/g,'\n');
 export function meetKeeper(options){
  const {guide,message}=options;
+ if(guide.region==='northlight'&&CHAPTER_ONE_STORY.northlight.includes(message)){
+  const w=meet(options);
+  w.vellum=message===CHAPTER_ONE_STORY.northlight[0]?'first':'return';
+  w.chime=options.cue;
+  return w;
+ }
  if(options.fitting&&guide.region==='ember'){
   const w=meet(options);
   w.smith='fit';

@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.27 · A closer reading** — New hand gestures, original illustrations and soft paper sounds bring more expression to conversations. The camera gives small details room on narrow screens.
+
 **1.7.26 · In fine detail** — Rebuilt equipment responds to your touch with smoother motion, clearer markings and new sound effects. Compact controls leave more room for the view.
 
 **1.7.25 · Offline play** — Offline setup retries interrupted downloads and lets you try again if the browser takes too long to prepare storage. Shared links keep story details private.
