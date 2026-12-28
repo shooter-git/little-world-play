@@ -52,3 +52,16 @@ export function followBearing(turn,previous,wanted,up,range,dt){
  const sign=c<-.99999?1:Math.sign(sin)||1;
  wanted.copy(previous).applyAxisAngle(up,sign*maxStep);
 }
+
+// The explorer swims head first. The standing pivot trails the mouth by
+// 1.5 m. Frame the stroke halfway to the face without steering the camera
+// or changing the requested orbit distance in a following view.
+export function frameSwimmer(target,side,up,forward,player,aspect,diving){
+ if(!diving&&player.mode!=='swim')return;
+ const h=player.heading;
+ if(!Array.isArray(h)||h.length!==3||!h.every(Number.isFinite))return;
+ side.crossVectors(up,forward);
+ const across=side.x*h[0]+side.y*h[1]+side.z*h[2];
+ const amount=.58+.24*clamp((1-aspect)/.48,0,1);
+ target.addScaledVector(side,amount*across).addScaledVector(up,diving?-.48:-.68);
+}

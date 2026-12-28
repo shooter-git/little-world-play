@@ -66,7 +66,7 @@ export function createMarine(scene,kit,world,ground){
  const nearby=[];
  let closeFish=false;
  const dart=new THREE.Vector3();
- function update(position,time,mapBlend,players=[],reduced=false,quality='balanced',openNets=[]){
+ function update(position,time,mapBlend,players=[],reduced=false,quality='balanced',openNets=[],plume=null){
   clock.value=time;amount.value=reduced?0:1;
   nearby.length=visibleFish=0;
   let min=Infinity;
@@ -86,7 +86,10 @@ export function createMarine(scene,kit,world,ground){
   closeFish=min<(closeFish?18*18:15*15);
   for(const {mesh} of batches){mesh.count=0;choose(mesh,closeFish);}
   if(!nearby.length&&!openNets.length){for(const state of swimmers.values())state.time=state.flapAt=null;return;}
-  for(const reef of nearby)for(let index=0;index<4&&visibleFish<32;index++){const home=sampleReefFish(reef.site,index,time),key=reef.site.id+':'+index;let motion=swimmers.get(key);if(!motion){motion=createMarineMotion(home);swimmers.set(key,motion);}const state=stepMarineMotion(motion,home,time,players);
+  for(const reef of nearby)for(let index=0;index<4&&visibleFish<32;index++){const home=sampleReefFish(reef.site,index,time),key=reef.site.id+':'+index;let motion=swimmers.get(key);if(!motion){motion=createMarineMotion(home);swimmers.set(key,motion);}// Curious fish pass across the edge of the plume in loose lanes.
+   // Their own acceleration and turn limits still drive every stroke.
+   const interest=plume?.pass(reef,index,time,motion,home,players);
+   const state=stepMarineMotion(motion,home,time,players,'fish',interest);
    radial.fromArray(state.normal);forward.fromArray(state.heading);
    right.crossVectors(radial,forward).normalize();up.crossVectors(forward,right).normalize();
    matrix.makeBasis(right,up,forward).scale(size.setScalar(.65+(index%3)*.12)).setPosition(origin.fromArray(state.position));

@@ -1,5 +1,5 @@
 const catalog={
-  "version": "bf3a3b193a6a9113",
+  "version": "6561396e815bf28a",
   "paths": [
     "achievement-audio.mjs",
     "actor-art.mjs",
@@ -46,6 +46,7 @@ const catalog={
     "assets/cumulus.webp",
     "assets/cuprum.task",
     "assets/diary.task",
+    "assets/drawbreath.task",
     "assets/drive-plume.task",
     "assets/expedition.task",
     "assets/field-records/alpine-study.webp",
@@ -392,6 +393,7 @@ const catalog={
     "assets/stream/bfb8ff4cada7f5d3.webp",
     "assets/stream/c2dff1b3fe8131d1.task",
     "assets/stream/c33160cf0c4455cb.task",
+    "assets/stream/c349775645180f49.task",
     "assets/stream/c5a8957ed32a9ade.task",
     "assets/stream/c8a68a9f6a8d7e47.task",
     "assets/stream/c9b1188ab3eafb24.task",
@@ -648,6 +650,8 @@ const catalog={
     "discovery-notices.mjs",
     "discovery-ui.mjs",
     "discovery.css",
+    "drawbreath-art.mjs",
+    "drawbreath.mjs",
     "echo-art.mjs",
     "echo.mjs",
     "ember-chips.mjs",

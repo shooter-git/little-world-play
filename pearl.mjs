@@ -2,6 +2,7 @@
 import * as T from './vendor/three.module.min.js';
 import {loadSculpture} from './packed-sculpture.mjs';
 import {loadRail} from './cowrie.mjs';
+import {makeBreath} from './drawbreath.mjs';
 import {PEARL} from './pearl-art.mjs';
 import {installExplorerSkin,disposeExplorerSkin} from './explorer-skin.mjs';
 import {blink} from './expedition-cast.mjs';
@@ -54,7 +55,7 @@ export function mountPearl(kit,site,ground,shell,loader){
 
  const tab=shell.parent?.getObjectByName('tide-tab'),pin=shell.parent?.getObjectByName('reef-pin');
  if(!tab||!pin)throw Error('Missing siphon fittings');
- const reset=pinch(sleeve);
+ const reset=pinch(sleeve);let breath;
  shell.material.dispose();
  shell.material=new T.MeshStandardMaterial({vertexColors:true,roughness:.38,metalness:.19,side:T.DoubleSide});
  tab.material.dispose();pin.material.dispose();tab.material=pin.material=shell.material;
@@ -283,7 +284,10 @@ export function mountPearl(kit,site,ground,shell,loader){
    if(disposed)r.dispose();else rail=r;
   }).catch(()=>{retry=5});
  }
- return {shell,dress,pose,get rail(){return rail},
+ return {shell,dress,pose,get breath(){return breath},water(scene,actor,p,camera,dt,time,day,options,small,hidden){
+  if(!breath&&(p.mode==='swim'||p.mode==='dive')&&!hidden)breath=makeBreath(scene,loader);
+  return breath?.update(actor,p,camera,dt,time,day,options,small,hidden);
+ },get rail(){return rail},
  draw(w,camera,reduced,earned,dt=1/60){
   const g=guide.userData.guideRig;
   const range=site.position.distanceTo(camera.position);
@@ -302,7 +306,7 @@ export function mountPearl(kit,site,ground,shell,loader){
   if(reader)reader.visible=false;
   shell.visible=false;
  },dispose(){
-  disposed=true;rail?.dispose();
+  disposed=true;rail?.dispose();breath?.dispose();
   reader?.removeFromParent();if(actor)disposeExplorerSkin(actor);
   for(const copy of worn.values())copy.removeFromParent();
   worn.clear();reset();shell.material.dispose();

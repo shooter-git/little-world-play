@@ -15,7 +15,7 @@ import {trailGuide,idleHeartbeat,inputEdge} from './trail-guide.mjs';
 import {createDeparturePanelUpdates,departurePanelKey} from './departure-panel-updates.mjs';
 import {workControls} from './copperbend.mjs';
 import {environment as departureEnvironment} from './departure-flight.mjs';
-import {courseStatus} from './departure-navigation.mjs';
+
 import {shoreAction,shutterLabel,pilotAxes,pilotGuidance,paintDepartureCompass} from './flight-dial.mjs';
 import {departurePanel,paintDepartureReadings} from './departure-view.mjs';
 import {DAWNWELL,FAREWELL,DEPARTURE_STORY} from './departure-story.mjs';
@@ -31,7 +31,7 @@ import {fieldRecordsMarkup,fieldRecordDetail} from './field-records.mjs';
 import {createAchievementAudio} from './achievement-audio.mjs';
 import {journalMarkup} from './journal-view.mjs';
 import {restoreCoastalExplorer} from './simulation.mjs';
-import {CHAPTER_ONE_ORDER} from './chapter-one.mjs';
+
 import {campsiteMarkup,createRestUI} from './campsite-ui.mjs';
 import {createDiscoveryUI} from './discovery-ui.mjs';
 import {BODY_BY_ID,bodyVisibility,celestialDirection} from './celestial-model.mjs';
@@ -39,7 +39,7 @@ import {createPerformanceDiagnostics,diagnosticsDevice,diagnosticsMarkup,request
 import {updateDesktopControls} from './desktop-controls.mjs';
 import {playerWaypointId,resolveWaypoint} from './waypoints.mjs';
 import {askExplorer} from './social-ui.mjs';
-import {readProfile,rememberProfile,expeditionMetadata,cleanTitle} from './explorer-profile.mjs';
+import {readProfile,rememberProfile,expeditionMetadata} from './explorer-profile.mjs';
 import {installMobileToolbar} from './mobile-toolbar.mjs';
 import {RELEASE_LABEL} from './release.mjs';
 import {viewportReport,displayCheckMarkup} from './viewport-report.mjs';
@@ -50,15 +50,15 @@ import {updateFlightInstrument} from './flight-hud.mjs';
 import {panScope,centreScope} from './scope-controls.mjs';
 import {createBackpackFlow} from './backpack-flow.mjs';
 import {graphicsSettingsMarkup} from './graphics-quality.mjs';
-import {ownsTool,secretState} from './secrets.mjs';
-import {CONSTELLATIONS,ASTER,skyAvailable} from './astronomy.mjs';
-import {secretsJournal,telescopeMarkup,starAtlasMarkup} from './secrets-view.mjs';
+import {ownsTool} from './secrets.mjs';
+import {CONSTELLATIONS,skyAvailable} from './astronomy.mjs';
+import {telescopeMarkup,starAtlasMarkup} from './secrets-view.mjs';
 import {equippedTransport,loadoutPreference,rememberLoadout} from './backpack.mjs';
 import {backpackMarkup,inventoryItems,backpackStateKey} from './backpack-view.mjs';
-import {WINGS,UPGRADES,upgradeStatus} from './wing-upgrades.mjs';
+
 import {adjustCamera,inputAvailability,fitMapDistance} from './camera-controls.mjs';
 import {sampleEnvironment} from './environment.mjs';
-import {createWorldData,BIOMES,biomeAt,WORLD_RADIUS,offsetNormal,normalize,sub,dot,cross,scale} from './world-data.mjs';
+import {createWorldData,BIOMES,biomeAt,WORLD_RADIUS,normalize,sub,dot,cross,scale} from './world-data.mjs';
 import {createSimulation,stepSimulation,setInput,contextAction,questInfo,getSnapshot,applySnapshot,validateSnapshot,addPlayer} from './simulation.mjs';
 import {createRenderer} from './journey-renderer.mjs';
 import {createInput} from './input.mjs';
