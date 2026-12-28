@@ -15,7 +15,7 @@ export function prepareSights(objects,loader,glow,kit){
  const dust=keep(new PointsMaterial({size:.116,map:glow,transparent:true,color:0xffefbc,opacity:.86,depthWrite:false}));
  const mist=keep(new PointsMaterial({size:.23,map:glow,transparent:true,color:0xc0faff,opacity:.63,depthWrite:false}));
  let source,canal,dead=false,lesson,waiting;
- let key,returning;
+ let key,returning,glass,glazing;
  const court=objects.find(x=>x.poi?.id==='sunstone-landmark');
  const safa=objects.find(x=>x.poi?.id==='sunstone-npc');
  const channel=()=>canal??=import('./sunrun.mjs').then(m=>m.cutChannel(loader,keep,()=>dead,glow));
@@ -71,10 +71,15 @@ export function prepareSights(objects,loader,glow,kit){
    }).catch(e=>{key=false;console.warn('Prism ring unavailable',e)});
   }
   options.sunkey=key;
-  if(!waiting&&safa&&id!=='preview'&&(focus?.bezel||safa.position.distanceToSquared(pos)<22**2)){
+  if(!waiting&&safa&&id!=='preview'&&(focus?.bezel||focus?.dayglass||safa.position.distanceToSquared(pos)<22**2)){
    waiting=Promise.all([channel(),import('./bezel.mjs')]).then(([attach,m])=>{
     if(!dead)lesson=m.demonstration(safa.obj,attach,kit);
    }).catch(e=>{console.warn('Sunstone demonstration unavailable',e)});
+  }
+  if(waiting&&!glazing&&(focus?.dayglass||sim.quests?.sunstone===3&&safa.position.distanceToSquared(pos)<22**2)){
+   glazing=Promise.all([waiting,import('./dayglass.mjs')]).then(async([,m])=>{
+    if(!dead&&lesson)glass=await m.dayglass(safa.obj,loader,keep,()=>dead);
+   }).catch(e=>console.warn('Pocket glass unavailable',e));
   }
   for(const q of rigs){
    const active=focus?.id===q.id?focus:null,d=q.position.distanceToSquared(pos);
@@ -126,5 +131,5 @@ export function prepareSights(objects,loader,glow,kit){
    }
   }
  }
- return {update,returnLight:(w,c,r,s,p,m)=>key&&key.draw(w,c,r,s,p,m),demonstrate:(w,c,r,d)=>lesson?.draw(w,c,r,d),dispose(){dead=true;lesson?.dispose();for(const item of owned)item.dispose();}};
+ return {update,returnLight:(w,c,r,s,p,m)=>key&&key.draw(w,c,r,s,p,m),demonstrate(w,c,r,d){const a=lesson?.draw(w,c,r,d);return glass?.draw(w,c,r,d)||a},dispose(){dead=true;glass?.dispose();lesson?.dispose();for(const item of owned)item.dispose();}};
 }

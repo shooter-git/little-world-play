@@ -1,5 +1,5 @@
 const catalog={
-  "version": "45833bbfaeb1cb92",
+  "version": "84bb5f243b8a4cfb",
   "paths": [
     "achievement-audio.mjs",
     "actor-art.mjs",
@@ -45,6 +45,7 @@ const catalog={
     "assets/crowns.task",
     "assets/cumulus.webp",
     "assets/cuprum.task",
+    "assets/dayglass.task",
     "assets/diary.task",
     "assets/drawbreath.task",
     "assets/drive-plume.task",
@@ -267,6 +268,7 @@ const catalog={
     "assets/sprig.task",
     "assets/strand.task",
     "assets/stream/03964014e42b56d9.task",
+    "assets/stream/0411ca3e92084e60.task",
     "assets/stream/0498386043089a38.task",
     "assets/stream/061bc4610ed17a2c.webp",
     "assets/stream/0a877c585b969c09.task",
@@ -637,6 +639,8 @@ const catalog={
     "cuprum-art.mjs",
     "cuprum.mjs",
     "dawnwell.mjs",
+    "dayglass-art.mjs",
+    "dayglass.mjs",
     "departure-avatar.mjs",
     "departure-cargo.mjs",
     "departure-chart.mjs",

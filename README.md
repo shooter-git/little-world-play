@@ -6,6 +6,21 @@
 
 Start in Fernwood. Restore the seven landmarks of Aven, explore below the reef, take to the air and follow the clues Rowan left behind. This is the single-player browser edition of Part One.
 
+## Finding the code
+
+This repository doubles as the static site. The browser imports the modules directly. A clone includes the playable game and exported art, music and effects. Editable Blender projects, the multiplayer host and authoring tools live separately.
+
+| Area | Start here |
+| --- | --- |
+| Launch and game loop | [Page](index.html) · [Entry point](main.mjs) · [Renderer](render.mjs) |
+| Expedition and saves | [Solo storage](solo.mjs) · [Simulation](simulation.mjs) · [World](world-data.mjs) |
+| Movement | [Input](input.mjs) · [Camera](camera-controls.mjs) · [Wing physics](flight-aerodynamics.mjs) |
+| Story | [Chapter 1](chapter-one.mjs) · [Investigation](investigation.mjs) · [Departure](departure-story.mjs) |
+| Player interface | [Journal](journal-view.mjs) · [Backpack](backpack-view.mjs) · [Milestones](chapter-milestone.mjs) |
+| Presentation | [Characters](actor-art.mjs) · [Artwork](assets/) · [Audio](audio/) · [Libraries](vendor/) |
+| Installation and updates | [Manifest](little-world.manifest.json) · [Installer](install.mjs) · [Offline cache](sw.js) |
+| Releases | [Catalog generator](catalog.mjs) · [Tests and release tools](tools/) · [Workflow](.github/workflows/solo-release.yml) |
+
 ## Play
 
 Open the link in a browser with WebGL 2 enabled. On touchscreens, push the left stick gently to walk or to the rim to sprint and drag the view to look around. With a wing open, push up for lift and down to dive. On landing, holding up carries you forward. Release a held dive or bank to steer on foot again. Tap the compass for your journal. On a keyboard, walk with WASD, hold Shift to run, use W or ↑ for lift and S or ↓ to dive in flight, look by dragging, press E to interact, Space to jump, B for the backpack, M for the map and Escape for the menu.
@@ -16,13 +31,15 @@ Open the link in a browser with WebGL 2 enabled. On touchscreens, push the left 
 - **Android** — Open in Chrome. Choose Install game when offered, or open the browser menu and choose Install app or Add to Home screen.
 - **Desktop** — Use the install icon in Chrome or Edge. Fullscreen is requested when launched as an app. System bars and window behavior depend on the device.
 
-For offline play, open the expedition menu, choose **Download for offline play** and wait for **Ready to play offline**. Allow about 110 MB for the game plus browser storage overhead. Repeat after an update. If the download is interrupted, retry to finish the remaining files.
+For offline play, open the expedition menu, choose **Download for offline play** and wait for **Ready to play offline**. Allow about 115 MB for the game plus browser storage overhead. Repeat after an update. If the download is interrupted, retry to finish the remaining files.
 
 ## Check your build
 
 The title screen and Settings show the solo version and an eight-character build ID. This identifies the installed code even when offline. The full build ID matches the version in `catalog.js`. To pick up a new build, reconnect and close all game windows before reopening. Keep your site data so your save stays on the device.
 
 ### Solo release history
+
+**1.7.15 · The far bank** — Return to Safa after restoring Dawnwell. Watch her unfold the brass telescope and listen for what Rowan left out. Raise the glass to the far bank, then lower it to look up.
 
 **1.7.14 · The prism ring** — Bring the three shards to Dawnwell. Trace a half turn around the brass ring, tap it three times or press E at each stop. Watch the ceiling and the water outside.
 

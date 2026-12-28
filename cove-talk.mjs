@@ -5,6 +5,34 @@ export const paginate=message=>message.replaceAll('. ','.\n').replace('thumb, th
 export const reefPages=message=>message.replace(/ (?=Folks call|Keep your breath|Just don’t|Go slowly|Rowan swore|I told them|I didn’t)/g,'\n');
 export function meetKeeper(options){
  const {guide,message}=options;
+ if(guide.region==='sunstone'&&message===CHAPTER_ONE_STORY.sunstone[1]){
+  const w=meet(options);
+  w.dayglass=true;
+  w.chime=options.cue;
+  const pages=message.slice(6).split(/ (?=Rowan left|Start with|Rowan asked|Hate it|Anyway|Once those)/);
+  let role;
+  w.sketch=(dialog,page,lines)=>{
+   const label=dialog.querySelector('small');
+   if(!role){
+    role=label.textContent;
+    lines.splice(0,lines.length,...pages);
+    return w.paint();
+   }
+   if(w.mode==='talk'&&w.lensReady&&lines.length===pages.length){
+    lines.push('A skink basks on the far bank.','');
+    return w.paint();
+   }
+   const lens=w.mode==='talk'&&page>=pages.length;
+   dialog.querySelector('h2').textContent=lens?(page===7?'The far bank':'Sunstone'):guide.name;
+   label.textContent=lens?(page===7?'Through the telescope':'Above the canal'):role;
+   if(w.mode==='talk'&&page>=6)dialog.querySelector('[data-next]').textContent=page===6?'Raise telescope':'Lower telescope';
+   dialog.querySelector('p').hidden=lens;
+   w.mask=dialog;
+   if(!lens||page!==7)dialog.style.background='';
+  };
+  w.paint();
+  return w;
+ }
  if(guide.region==='sunstone'&&message===CHAPTER_ONE_STORY.sunstone[0]){
   const w=meet(options);
   w.bezel=true;
