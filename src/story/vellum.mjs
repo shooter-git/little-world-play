@@ -33,11 +33,11 @@ export function prepareHand(mesh){
  const {position:out,normal:norm}=copy.attributes;
  const previous=new T.Quaternion();let changed=false;
  return {
-  aim(orient,point=0){
+  aim(orient,point=0,curl=0){
    mesh.geometry=copy;
    rotation.copy(local).invert().multiply(orient);
-   if(changed&&Math.abs(rotation.dot(previous))>.999999999&&point===this.point)return;
-   this.point=point;
+   if(changed&&Math.abs(rotation.dot(previous))>.999999999&&point===this.point&&curl===this.curl)return;
+   this.point=point;this.curl=curl;
    previous.copy(rotation);changed=true;
    for(const i of indices){
     palm.fromBufferAttribute(p,i);palm.y+=.32;
@@ -48,8 +48,17 @@ export function prepareHand(mesh){
      palm.z-=.024*f;palm.y+=.014*f;
     }
     if(k>=r.thumb)palm.z-=Math.min(.027,Math.max(0,(palm.x-.026)*.58));
+    normal.fromBufferAttribute(n,i);
+    // Curl around the first knuckle. Preserve the cuff, thumb and UV seams.
+    if(curl&&k>=r.finger0&&k<r.thumb){
+     const digit=Math.floor((k-r.finger0)/24);
+     const bend=(.42+.22*digit)*curl*ease((-palm.y-.084)/.053);
+     const c=Math.cos(bend),s=Math.sin(bend),y=palm.y+.092,z=palm.z-.01;
+     palm.y=-.092+y*c-z*s;palm.z=.01+y*s+z*c;
+     normal.set(normal.x,normal.y*c-normal.z*s,normal.y*s+normal.z*c);
+    }
     palm.applyQuaternion(rotation);palm.y-=.32;
-    normal.fromBufferAttribute(n,i).applyQuaternion(rotation);
+    normal.applyQuaternion(rotation);
     out.setXYZ(i,palm.x,palm.y,palm.z);norm.setXYZ(i,normal.x,normal.y,normal.z);
    }
    out.needsUpdate=norm.needsUpdate=true;

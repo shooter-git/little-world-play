@@ -17,19 +17,19 @@ import {workControls} from '../story/chapter-three/workshop/copperbend.mjs';
 import {environment as departureEnvironment} from '../story/chapter-three/flight/departure-flight.mjs';
 
 import {shoreAction,shutterLabel,pilotAxes,pilotGuidance,paintDepartureCompass} from '../flight/flight-dial.mjs';
-import {departurePanel,paintDepartureReadings} from '../story/chapter-three/departure-view.mjs';
+let departurePanel,paintDepartureReadings;
 import {DAWNWELL,FAREWELL,DEPARTURE_STORY} from '../story/chapter-three/departure-story.mjs';
 import {highPulses,HELLO,RIDGE,departureActive} from '../story/chapter-three/departure.mjs';
-import {observatoryPanel,observatoryEvidence,defaultObservationView,paintObservationChart} from '../story/chapter-two/observatory/observatory-view.mjs';
+let observatoryPanel,observatoryEvidence,paintObservationChart;
 import {plateObserver,plateView,ARCHIVE_TIMES} from '../story/chapter-two/observatory/observatory.mjs';
-import {heightsPanel,heightsEvidence} from '../story/chapter-two/heights/heights-view.mjs';
+let heightsPanel,heightsEvidence;
 import {surveyBearings} from '../story/chapter-two/heights/heights.mjs';
-import {coastalPanel,coastalEvidence} from '../story/chapter-two/coast/coastal-investigation-view.mjs';
-import {investigationPanel,routeEvidenceMarkup} from '../story/chapter-two/investigation-view.mjs';
+let coastalPanel,coastalEvidence;
+let investigationPanel,routeEvidenceMarkup;
 import {CHAPTER_MILESTONES,chapterMilestoneMarkup,earnedCard,shoreCrossing} from '../interface/chapter-milestone.mjs';
-import {fieldRecordsMarkup,fieldRecordDetail} from '../journal/field-records.mjs';
+let fieldRecordsMarkup,fieldRecordDetail;
 import {createAchievementAudio} from '../audio/achievement-audio.mjs';
-import {journalMarkup} from '../journal/journal-view.mjs';
+let journalMarkup;
 import {restoreCoastalExplorer} from './simulation.mjs';
 
 import {campsiteMarkup,createRestUI} from '../backpack/campsite-ui.mjs';
@@ -89,7 +89,7 @@ function updateBlock(){const access=inputAvailability({launched,panelOpen:!!came
 function setWorldView(enabled){camera.map=enabled;document.body.classList.toggle('map-view',enabled);$('map-tools').hidden=!enabled;$('map-btn').setAttribute('aria-pressed',String(enabled));input?.clear();updateBlock();}
 let collectionScroll=0;let fieldRecordCategory='all',fieldRecordSelected=null,fieldJournalScroll=0;let panelBackpackReturn=false;let scopeNight=null;let scopeView=centreScope(CONSTELLATIONS[0],sim.players[network?.id]?.position||[0,0,0],sim.time);
 function bodyScope(id){const p=sim.players[network.id],body=BODY_BY_ID[id],sight=bodyVisibility(id,sim.time,p.position);return {mode:'bodies',bodyId:id,id:'lantern',centre:celestialDirection(id,sim.time,p.position),zoom:Math.max(2,Math.min(100,sight.distance/(body.rings?.outer||body.radius)*.12)),tracking:true};}
-let observatoryTarget=null,observatoryMessage='',observationView=defaultObservationView(),observatoryMilestoneEpoch=null;
+let observatoryTarget=null,observatoryMessage='',observationView,observatoryMilestoneEpoch=null;
 function celebrateObservatory(){if(observatoryMilestoneEpoch===sim.epoch)return;observatoryMilestoneEpoch=sim.epoch;sound.cue('another-dawn');tellStory('Northlight · Another dawn',[["Eira", "Aster. The old surveys named it once, then forgot it was anything more than a bright pebble in the upper dark. Now we know where the answer is coming from."], ["Eira", "Rowan stood right here when they finished writing that last page. Told me if anyone brought their pack all the way to the snow, not to let them stop at the shore. I asked them how anyone was supposed to cross empty sky."], ["Eira", "Rowan just smiled and told me to ask Rook what’s buried under Ember Heights."]],()=>showChapterMilestone('rowans-trail'));}
 function paintScope(){if(panelMode==='telescope'&&scopeView.mode==='bodies'&&renderer&&sim.players[network?.id]){if(scopeView.tracking)scopeView.centre=celestialDirection(scopeView.bodyId,sim.time,sim.players[network.id].position);renderer.renderCelestialLens($('celestial-lens'),scopeView,sim.players[network.id].position,sim.time);if($('scope-status'))$('scope-status').textContent=(scopeView.tracking?'Following this body as time passes.':'Free aim · Centre follows this body again.')+(bodyVisibility(scopeView.bodyId,sim.time,sim.players[network.id].position).visible?'':' The planet blocks the view from here. Try another region or wait for it to rise.');}}
 function refreshScope(){if(panelMode==='telescope'&&$('panel').open&&sim.players[network?.id]){scopeNight=sampleEnvironment(biomeAt(sim.players[network.id].normal).id,campTime(sim,network.id),sim.players[network.id].normal).night;const focus=document.activeElement?.dataset||{},scroll=$('panel-content').scrollTop;$('panel-content').innerHTML=telescopeMarkup(sim,network.id,scopeView);$('panel-content').scrollTop=scroll;paintScope();for(const key of ['skyPan','skyZoom','skyPattern','scopeBody','scopeMode'])if(focus[key])$('panel-content').querySelector(`[data-${key.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())}="${focus[key]}"]`)?.focus({preventScroll:true});}}
@@ -570,16 +570,16 @@ function onResult(result){
  if(sim.departure?.begun){journal();$('panel-content').scrollTop=0;}
  else{closePanel();toast(result.message);}
  return;
-}if(result.milestone){showChapterMilestone(result.milestone);return;}if(result.resume){const haul=departureTarget==='departure-tidal'&&haulContext(sim,network.id,null);closePanel();if(haul||departureTarget!=='departure-yard')toast(haul?.description||result.message);return;}if(result.cue)sound.cue(result.cue);if(camera.workbench==='form'&&result.ok&&!panelMode)return;if(panelMode==='departure')showDeparture(departureTarget,result.message);else if(result.message)toast(result.message);return;}if(result?.kind==='landscape'){if(result.ok){refreshFieldRecords();discoveries.observe();if(result.entityId==='mountain-echo-observation')sound.cue('mountain-echo-call');else if(result.changed)sound.cue('coast-record');}if(result.message)toast(result.message);return;}if(result?.kind==='observatory'){if(result.ok){if(result.changed){discoveries.observe();refreshBackpack();if(!result.milestone)sound.cue(result.cue||'observatory-fit');}if(result.milestone){celebrateObservatory();return;}showObservatory(result.entityId,result.message);}else if(panelMode==='observatory')showObservatory(observatoryTarget,result.message);else if(result.message)toast(result.message);return;}if(result?.kind==='heights'){if(result.ok){if(result.changed){refreshFieldRecords();discoveries.observe();refreshBackpack();sound.cue(result.cue||'heights-mechanism');}showHeights(result.entityId,result.message);}else if(panelMode==='heights')showHeights(heightsTarget,result.message);else if(result.message)toast(result.message);return;}if(result?.kind==='coastal'){if(result.ok){if(result.changed){refreshFieldRecords();discoveries.observe();if(result.cue!=='reef-response'||!field||coastalTarget!=='reef-well')sound.cue(result.cue||'coast-mechanism');refreshBackpack();}showCoastal(result.entityId,result.message);}else if(panelMode==='coastal')showCoastal(coastalTarget,result.message);else if(result.message)toast(result.message);return;}if(result?.ok&&result.changed)refreshFieldRecords();restUI.result();if(result?.ok&&result.kind==='campsite')openCampsite(result.entityId);if(result?.ok&&result.kind==='tool'&&result.entityId==='camp'&&panelMode==='campsite')closePanel();if(launched&&network?.role==='owner'&&!network.serverManaged)discoveries.observe();const keepPackOpen=packFlow.keepOpen,packResult=packFlow.result(result);if(result?.kind==='equip'){if(result.ok){rememberLoadout(preferenceStorage,loadoutKey(),sim,result.entityId);if(network.role==='owner')void saveState().catch(()=>{});}refreshBackpack();}if(result?.ok&&['npc','upgrade'].includes(result.kind)){keeperTarget=null;const guide=world.pois.find(p=>p.id===result.entityId);if(guide)activeRegion=guide.region;}if(result?.kind==='investigation'&&result.ok){if(result.evidence==='route-sketch'){
- targetId='fernwood-secret';
- if(result.entityId==='mira-sketch'&&result.changed&&meetKeeper&&!camera.map&&!camera.reel&&!$('panel').open&&!$('confirm-dialog').open){
+}if(result.milestone){showChapterMilestone(result.milestone);return;}if(result.resume){const haul=departureTarget==='departure-tidal'&&haulContext(sim,network.id,null);closePanel();if(haul||departureTarget!=='departure-yard')toast(haul?.description||result.message);return;}if(result.cue)sound.cue(result.cue);if(camera.workbench==='form'&&result.ok&&!panelMode)return;if(panelMode==='departure')showDeparture(departureTarget,result.message);else if(result.message)toast(result.message);return;}if(result?.kind==='landscape'){if(result.ok){refreshFieldRecords();discoveries.observe();if(result.entityId==='mountain-echo-observation')sound.cue('mountain-echo-call');else if(result.changed)sound.cue('coast-record');}if(result.message)toast(result.message);return;}if(result?.kind==='observatory'){if(result.ok){if(result.changed){discoveries.observe();refreshBackpack();if(!result.milestone)sound.cue(result.cue||'observatory-fit');}if(result.milestone){celebrateObservatory();return;}showObservatory(result.entityId,result.message);}else if(panelMode==='observatory')showObservatory(observatoryTarget,result.message);else if(result.message)toast(result.message);return;}if(result?.kind==='heights'){if(result.ok){if(result.changed){refreshFieldRecords();discoveries.observe();refreshBackpack();sound.cue(result.cue||'heights-mechanism');}showHeights(result.entityId,result.message);}else if(panelMode==='heights')showHeights(heightsTarget,result.message);else if(result.message)toast(result.message);return;}if(result?.kind==='coastal'){if(result.ok){if(result.changed){refreshFieldRecords();discoveries.observe();if(result.cue!=='reef-response'||!field||coastalTarget!=='reef-well')sound.cue(result.cue||'coast-mechanism');refreshBackpack();}showCoastal(result.entityId,result.message);}else if(panelMode==='coastal')showCoastal(coastalTarget,result.message);else if(result.message)toast(result.message);return;}if(result?.ok&&result.changed)refreshFieldRecords();restUI.result();if(result?.ok&&result.kind==='campsite')openCampsite(result.entityId);if(result?.ok&&result.kind==='tool'&&result.entityId==='camp'&&panelMode==='campsite')closePanel();if(launched&&network?.role==='owner'&&!network.serverManaged)discoveries.observe();const keepPackOpen=packFlow.keepOpen,packResult=packFlow.result(result);if(result?.kind==='equip'){if(result.ok){rememberLoadout(preferenceStorage,loadoutKey(),sim,result.entityId);if(network.role==='owner')void saveState().catch(()=>{});}refreshBackpack();}if(result?.ok&&['npc','upgrade'].includes(result.kind)){keeperTarget=null;const guide=world.pois.find(p=>p.id===result.entityId);if(guide)activeRegion=guide.region;}if(result?.kind==='investigation'&&result.ok){if(result.evidence==='route-sketch')targetId='fernwood-secret';
+ const overlay=result.evidence==='route-rubbing';
+ if(result.entityId==='mira-sketch'&&(overlay||result.changed)&&meetKeeper&&!camera.map&&!camera.reel&&!$('panel').open&&!$('confirm-dialog').open){
   const guide=world.pois.find(p=>p.id==='fernwood-npc');
   input.clear();chat?.close();
-  camera.reel=meetKeeper({guide,sim,message:result.message,slip:true,cue:(k,make)=>sound.cue(k,make),
+  camera.reel=meetKeeper({guide,sim,message:result.message,slip:true,overlay,cue:(k,make)=>sound.cue(k,make),
    leave(){camera.reel=null;updateBlock();$('world').focus({preventScroll:true})}});
   updateBlock();return;
  }
-}showInvestigation(result.entityId,result.message||'');if(result.changed)sound.cue(result.cue||'whisper-paddle');return;}if(!result?.ok&&panelMode==='investigation'&&result?.message){showInvestigation(investigationTarget,result.message);return;}if(result?.ok&&result.kind==='upgrade')refreshBackpack();if(result?.message){if(result.kind==='activity'&&result.ok){
+showInvestigation(result.entityId,result.message||'');if(result.changed)sound.cue(result.cue||'whisper-paddle');return;}if(!result?.ok&&panelMode==='investigation'&&result?.message){showInvestigation(investigationTarget,result.message);return;}if(result?.ok&&result.kind==='upgrade')refreshBackpack();if(result?.message){if(result.kind==='activity'&&result.ok){
  if(result.cue)sound.cue(result.cue);
  if(result.entityId==='clover-flight-trail'&&camera.letters&&!camera.reel&&!camera.map&&!$('panel').open&&sim.quests.clover===4){
   input.clear();chat?.close();
@@ -674,7 +674,26 @@ async function launch(withSound){if(!sceneReady||joining||launched)return;joinin
  }
 if(withSound){sound.mute(false);void sound.unlock().then(()=>sound.load());}else sound.mute(true);$('play').disabled=$('silent-play').disabled=true;$('boot-status').textContent='Opening Aven…';
  try{
-  const [sights,winch,keepers,cockpit]=await Promise.all([import('../instruments/iris-play.mjs'),import('../instruments/reef-winch.mjs'),import('../story/cove-talk.mjs'),import('../story/chapter-three/flight/cockpit.mjs')]);
+  const [sights,winch,keepers,cockpit,...panels]=await Promise.all([import('../instruments/iris-play.mjs'),import('../instruments/reef-winch.mjs'),import('../story/cove-talk.mjs'),import('../story/chapter-three/flight/cockpit.mjs'),
+   import('../story/chapter-three/departure-view.mjs'),
+   import('../story/chapter-two/observatory/observatory-view.mjs'),
+   import('../story/chapter-two/heights/heights-view.mjs'),
+   import('../story/chapter-two/coast/coastal-investigation-view.mjs'),
+   import('../story/chapter-two/investigation-view.mjs'),
+   import('../journal/field-records.mjs'),
+   import('../journal/journal-view.mjs')]);
+  // Join with the views ready before a restored expedition can dispatch its first interaction.
+  let defaultObservationView;
+  ([
+   {departurePanel,paintDepartureReadings},
+   {observatoryPanel,observatoryEvidence,defaultObservationView,paintObservationChart},
+   {heightsPanel,heightsEvidence},
+   {coastalPanel,coastalEvidence},
+   {investigationPanel,routeEvidenceMarkup},
+   {fieldRecordsMarkup,fieldRecordDetail},
+   {journalMarkup}
+  ]=panels);
+  observationView=defaultObservationView();
   ({openSight,instrumentContext}=sights);
   ({paintTelemetry,flightLocation,showFlightControls,updateDesktopControls,updateFlightInstrument,wingSwitch}=cockpit);
   openWinch=winch.openWinch;meetKeeper=keepers.meetKeeper;

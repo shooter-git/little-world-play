@@ -76,10 +76,10 @@ export function advance(w,dt){
  w.mode='answer';
 }
 
-export function meetKeeper({guide,sim,message,cue,leave,heardMill=false,fitting=false,finale=false,slip=false}){
+export function meetKeeper({guide,sim,message,cue,leave,heardMill=false,fitting=false,finale=false,slip=false,overlay=false}){
  const [code,intro,thanks]=keepers[guide.region],role=BIOMES.find(b=>b.id===guide.region).role;
  const w={id:guide.id,keeper:true,finale,epoch:sim.epoch,code,clock:0,time:0,mode:'talk',beat:-1,pulse:0,matches:0};
- const lines=slip?[...message.replace(/^Mira: /,'').split(/ (?=I took it|Showed it|That’s the bent|I remember when|Said they|I wrote the date|If Rowan)/),'The lines look like planting rows. Try turning the paper.','Contours. And there’s the cedar, bent over the stream.']:fitting?['The cage holds firm.','The crystal catches the light.', 'Don’t lean back when the prop bites. Let the wing lift first.', 'Sunspindle packed for everyone. Equip it from your backpack. Power starts after a short glide. Push up to climb. Tap Cut or press Space to coast, then Start or Space to restart.']:linesFor(guide,sim,message);
+ const lines=overlay?['Lay the rubbing over the sketch.',...message.replace(/^Mira: /,'').split(/ (?=They didn’t|Keep both sheets)/)]:slip?[...message.replace(/^Mira: /,'').split(/ (?=I took it|Showed it|That’s the bent|I remember when|Said they|I wrote the date|If Rowan)/),'The lines look like planting rows. Try turning the paper.','Contours. And there’s the cedar, bent over the stream.']:fitting?['The cage holds firm.','The crystal catches the light.', 'Don’t lean back when the prop bites. Let the wing lift first.', 'Sunspindle packed for everyone. Equip it from your backpack. Power starts after a short glide. Push up to climb. Tap Cut or press Space to coast, then Start or Space to restart.']:linesFor(guide,sim,message);
  const dialog=document.createElement('dialog');
  dialog.id='reef-winch';dialog.className='keeper';dialog.setAttribute('aria-labelledby','keeper-name');
  dialog.innerHTML=`<div class="winch-top"><div><small>${role}</small><h2 id="keeper-name">${guide.name}</h2></div><button aria-label="Leave conversation" data-exit>×</button></div>
@@ -103,10 +103,21 @@ export function meetKeeper({guide,sim,message,cue,leave,heardMill=false,fitting=
  // always retain the full exchange.
  if(heardMill&&w.orchard==='wing')page=1;
  if(slip){
-  w.slip=true;w.chime=cue;
+  w.slip=true;w.chime=cue;w.overlay=overlay;
   const last=lines.length-1;
   dialog.classList.add('survey');
   w.sketch=(_,i)=>{
+   if(overlay){
+    find('moth').hidden=true;
+    dialog.querySelector('small').textContent=i?role:'Field journal';
+    dialog.querySelector('h2').textContent=i?guide.name:'Two sheets';
+    if(i===0){
+     find('next').textContent=w.noSheet?'Ask Mira':'Lay them together';
+     if(w.noSheet)text.textContent='The two sheets are in your journal.';
+    }
+    w.sheet?.layout(i,1);
+    return;
+   }
    const study=i>=last-1;
    dialog.querySelector('small').textContent=study?'Field journal':role;
    dialog.querySelector('h2').textContent=study?'The torn sketch':guide.name;
@@ -117,7 +128,7 @@ export function meetKeeper({guide,sim,message,cue,leave,heardMill=false,fitting=
    if(i===last)find('stop').textContent='Keep exploring';
    w.sheet?.layout(i,last);
   };
-  w.finishTurn=()=>{if(!closed&&page===last-1)find('next').click()};
+  w.finishTurn=()=>{if(!closed&&page===(overlay?0:last-1))find('next').click()};
  }
  function paint(){
   w.page=page;
