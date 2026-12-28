@@ -160,3 +160,15 @@ test('Public summaries preserve test failures without showing the fixture or its
   assert.ok(result.stdout.includes(fail?'Failed 1':'Checks passed 1'));
  }
 });
+
+test('Indirect hints and rendered wording are checked with fictional samples',()=>{
+ for(const example of [
+  'A sample is powered by another example', 'Example can be reached via the placeholder',
+  'Use the sample to enter the example', 'The placeholder changes when you touch the sample',
+  'A sample turns out to be a placeholder', 'The sample revealed the example',
+  'Pre<em>ss</em> the example', 'The <b>answer</b>&nbsp;is the example',
+  'Improve handling\n\nThe example is now activated with a sample.'
+ ])assert.throws(()=>checkPublicText(example),/spoilers/);
+ checkPublicText('Improve lighting, touch accuracy and animation blending');
+ checkHistory(readFileSync('README.md','utf8'));
+});

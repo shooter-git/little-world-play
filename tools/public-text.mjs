@@ -25,6 +25,12 @@ const words=text=>` ${text.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()} `;
 const protectedNames=[...new Set(names.filter(Boolean).map(words))];
 
 const risks=[
+ // A recap or bug description can explain a solution without using
+ // an imperative. Use generic example language in the test fixtures.
+ /\b(?:is|are|was|were|be|been|gets?|got) (?:only |also |finally |now )?(?:opened|activated|solved|revealed|unlocked|triggered|obtained|restored|completed|lit|powered|accessed|reached|earned|granted|found) (?:by|with|using|via|through|from|at|near|in|on|when|if|once)\b/i,
+ /\b(?:turn|press|lower|raise|release|hold|push|touch|drag|align|place|match|rotate|click|tap|pull|light|move|use|equip|bring|wear|carry|insert|take|find|collect|give|combine) (?:[a-z0-9]+ ){1,6}(?:so (?:that )?(?:you|the)|to (?:get|gain|find|light|power|enter|free|start|stop|cross|raise|lower|learn|make|earn|discover|pass|see|wake|meet))\b/i,
+ /\b(?:turns?|switches?|lights?|moves?|changes?|falls?|rises?|breaks?|drops?|lifts?|starts?|stops?|wakes?|returns?|responds?|reacts?|works?) (?:[a-z0-9]+ ){0,2}(?:if|when|once|whenever) (?:you|a player|the player|the explorer)\b/i,
+ /\b(?:reveals?|revealed|revealing|unlocks?|unlocked|unlocking|betrays?|betrayed|betrayal|culprit|real identity|true identity|turns out to be)\b/i,
  // Review directional variants and implied requirements, even in a
  // change summary that doesn't begin with an instruction.
  /\b(?:needs?|needed|requires?|required|accepts?|accepted|demands?|demanded) (?:exactly |only )?(?:a|an|the|your|both|all|each|every)\b/i,
@@ -96,9 +102,13 @@ export function checkPublicText(message){
   .replace(/`|~~/g,'').replace(/\s+/g,' ').trim();
  // Also read adjacent words as players do across punctuation and arrows.
  const flow=words(plain.replace(/\bv?\d+\.\d+\.\d+\b/gi,'version')).trim();
+ // HTML emphasis and entity spacing also affect how the text reads.
+ const rendered=plain.replace(/<\/?[a-z][^>]*>/gi,'')
+  .replace(/&(?:nbsp|ensp|emsp|thinsp);/gi,' ').replace(/\s+/g,' ').trim();
+ const visible=words(rendered.replace(/\bv?\d+\.\d+\.\d+\b/gi,'version')).trim();
  const destinations=[...lines.join(' ').matchAll(/\]\(([^)\s]+)\)/g)].map(match=>words(match[1]).trim());
- const text=words(lines.join(" ")+' '+plain);
- if(!lines.length||protectedNames.some(name=>text.includes(name))||[...lines,lines.join(' '),plain,flow,...destinations].some(text=>risks.some(r=>r.test(text))))throw Error('Review public wording for spoilers. Describe the improvement without describing how to play through it.');
+ const text=words(lines.join(" ")+' '+plain+' '+rendered);
+ if(!lines.length||protectedNames.some(name=>text.includes(name))||[...lines,lines.join(' '),plain,flow,rendered,visible,...destinations].some(text=>risks.some(r=>r.test(text))))throw Error('Review public wording for spoilers. Describe the improvement without describing how to play through it.');
 }
 // Check committed objects, including intermediate commits, even if the
 // working tree is on a different branch. Never echo a rejected message.
