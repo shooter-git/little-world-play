@@ -44,8 +44,10 @@ test('The Git hook and workflow check the whole message without printing rejecte
    assert.ok(!(result.stdout+result.stderr).includes(example));
   }
  }
- check('.githooks/commit-msg',[file],'Improve controls\n\n# '+example,true);
+ check('.githooks/commit-msg',[file],'Improve controls\n\n# '+example,false);
  check('.githooks/commit-msg',[file],'Improve controls\n\n'+example,false);
+ check('.githooks/commit-msg',[file],'# Improve controls\n\n## Motion quality',true);
+ check('.githooks/commit-msg',[file],'# Improve controls\n\n## '+example,false);
  check(process.execPath,['tools/public-text.mjs','--pull-request'],JSON.stringify({
   pull_request:{title:'Better visuals',head:{ref:'watch-closely-for-sample'}}
  }),false);
@@ -171,4 +173,14 @@ test('Indirect hints and rendered wording are checked with fictional samples',()
  ])assert.throws(()=>checkPublicText(example),/spoilers/);
  checkPublicText('Improve lighting, touch accuracy and animation blending');
  checkHistory(readFileSync('README.md','utf8'));
+});
+
+test('Player updates omit history previews and indirect timing hints',()=>{
+ for(const text of [
+  '[Changes](https://github.com/example/demo/compare/v1...v2)',
+  'See https://github.com/example/demo/commit/abcdef0',
+  'Full changelog for the update', 'The example appears there after dark',
+  'A placeholder is accessible via another example',
+ ])assert.throws(()=>checkPublicText(text),/spoilers/);
+ checkPublicText('Better contrast after dark');
 });

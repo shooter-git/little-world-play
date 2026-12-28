@@ -25,6 +25,13 @@ const words=text=>` ${text.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()} `;
 const protectedNames=[...new Set(names.filter(Boolean).map(words))];
 
 const risks=[
+ // Linked commit subjects and generated comparisons may preview old story text.
+ /(?:^|[\/\s(])(?:commits?|compare)\/[\w.%-]+/i,
+ /\b(?:full changelog|what.s changed)\b/i,
+ // Descriptions of timing or access can be tips even without a named location.
+ /\b(?:appears?|arrives?|returns?|visits?|meet|spawns?|reachable|visible|available|hides?|waits?) (?:[a-z]+ ){0,5}(?:after dark|before sunrise|at sunset|at midnight|by moonlight|at low tide|at high tide)\b/i,
+ /\b(?:is|are|was|were) (?:only )?(?:accessible|reachable|visible|available) (?:from|via|through|using|by|with|near|behind|beyond|under|above)\b/i,
+
  // A recap or bug description can explain a solution without using
  // an imperative. Use generic example language in the test fixtures.
  /\b(?:is|are|was|were|be|been|gets?|got) (?:only |also |finally |now )?(?:opened|activated|solved|revealed|unlocked|triggered|obtained|restored|completed|lit|powered|accessed|reached|earned|granted|found) (?:by|with|using|via|through|from|at|near|in|on|when|if|once)\b/i,
@@ -167,7 +174,14 @@ function checkPush(remote){
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
- if(process.argv[2]==='--pre-push')checkPush(process.argv[3]);
+ if(process.argv[2]==='--message-file'){
+  // Git retains Markdown headings with -m and -F. Check them here and
+  // check every final saved message again in the outgoing range.
+  const message=readFileSync(process.argv[3],'utf8');
+  const entered=process.env.GIT_EDITOR===':'?message:message.split(/^# Please enter the commit message for your changes\./m,1)[0];
+  checkPublicText(entered);
+ }
+ else if(process.argv[2]==='--pre-push')checkPush(process.argv[3]);
  else if(process.argv[2]==='--commits'){
   const base=process.argv[3];
   const ref=/^[a-f0-9]{40}$/.test(base)&&!/^0+$/.test(base)?[base+'..HEAD']:['-1'];

@@ -2,6 +2,5 @@
 set -eu
 # Skip branches that predate this check.
 if test -f tools/public-text.mjs; then
-  message=$(git stripspace --strip-comments < "$1")
-  node tools/public-text.mjs --message "$message"
+  node tools/public-text.mjs --message-file "$1"
 fi
