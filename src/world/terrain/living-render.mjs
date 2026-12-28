@@ -205,10 +205,12 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
        item.lastPosition=position.clone();item.heading=axes.forward.clone();
       }else if(time===item.frameTime)heading.copy(item.heading);
       else if(time>item.frameTime&&position.distanceToSquared(item.lastPosition)>1e-8)heading.subVectors(position,item.lastPosition);
-      // A stationary fish faces the flow, not each tiny buoyancy adjustment.
-      if(b.animate==='glassfin'&&time!==item.frameTime&&f.vx*f.vx+f.vy*f.vy+f.vz*f.vz<.00072){
-       heading.copy(b.shoal.forward).multiplyScalar(f.current).addScaledVector(b.shoal.right,.22*Math.sin(f.phase));
-       if(item.frameTime!==undefined)heading.lerp(item.heading,Math.exp(-b.stepDelta*5));
+      // The glassfin pilot retains its bearing between strokes. A held
+      // pose (or reduced motion) must never snap back to the world axis.
+      if(b.animate==='glassfin'){
+       const glide=Math.cos(f.pitch);
+       heading.copy(b.shoal.forward).multiplyScalar(glide*Math.cos(f.yaw))
+        .addScaledVector(b.shoal.right,glide*Math.sin(f.yaw)).addScaledVector(up,Math.sin(f.pitch));
       }
       item.lastPosition.copy(position);item.frameTime=time;
       if(heading.lengthSq()>1e-8)item.heading.copy(heading).normalize();
@@ -216,6 +218,7 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
       if(right.lengthSq()<1e-8)right.copy(axes.right);else right.normalize();
       vertical.crossVectors(item.heading,right).normalize();
       matrix.makeBasis(right,vertical,item.heading).setPosition(position).scale(size.setScalar(scale));
+      if(b.animate==='glassfin'&&!reduced)matrix.multiply(turn.makeRotationZ(f.bank));
      }
     }
     const distance2=lastPosition.setFromMatrixPosition(matrix).distanceToSquared(observer);
@@ -231,7 +234,7 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
     }
     for(const part of b.parts){
      partMatrix.copy(part.local);
-     if(part.beat)part.beat.setXYZ(count,item.beat,item.gain,part.local.elements[14]);
+     if(part.beat)part.beat.setXYZW(count,item.beat,item.gain,part.local.elements[14],item.tint);
      else if(part.name.startsWith('wing-')||part.name.startsWith('fin-')){const side=part.name.startsWith('wing--')||part.name.startsWith('fin--')?-1:1;const bird=b.animate==='petrel';
      const amplitude=bird?.12+.29*Math.max(0,Math.sin(t*.82+i)):.23;
      const bend=bird?-.66*(b.perch?.[i]||0):0;

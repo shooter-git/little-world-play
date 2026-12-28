@@ -776,7 +776,7 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
   }
   const onFoot=local.mode==='walk'||local.mode==='run'||local.mode==='idle';
   const normalView=!work&&!options.map&&!diving&&!options.reducedMotion&&mapBlend<.01&&(onFoot||local.mode==='jump');
-  framingGuide=frameKeeper(target,wanted,up,forward,pitch,orbitRange,dt,normalView&&onFoot&&local.grounded,!initialized||!normalView,options.follow?null:yaw);
+  framingGuide=frameKeeper(target,wanted,up,forward,pitch,orbitRange,dt,normalView&&onFoot&&local.grounded,!initialized||!normalView,options.follow?null:yaw,!sim.quests.fernwood);
   if(frameMill(target,wanted,forward,options.follow?null:yaw,pitch,orbitRange,dt,normalView&&onFoot&&local.grounded&&!framingGuide,!initialized))framingGuide=true;
   if(options.fleche&&options.fleche.aisle(target,wanted,normalView&&options.follow&&onFoot&&local.grounded&&!framingGuide,dt))framingGuide=true;
   if(options.barometer&&options.barometer.aisle(target,wanted,normalView&&options.follow&&onFoot&&local.grounded&&!framingGuide,dt))framingGuide=true;

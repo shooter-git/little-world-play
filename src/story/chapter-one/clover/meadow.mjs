@@ -76,12 +76,12 @@ export function paintPath(shader,trail){
    float grassValue=grassPaint.g-grassPaint.b;
    float bare=smoothstep(.32,.72,route.r+.45*(dirtPaint.g-.37)-.54*(grassValue-.27)+.105*wear);
    float oak=smoothstep(.08,.59,route.g+route.b*.66)*(.77+.22*broken);
-   vec3 lawn=grassPaint*vec3(.79,1.18,.99)+vec3(.003,.026,.017);
-   lawn=mix(lawn,oakPaint*vec3(.97,1.17,1.08),oak);
+   vec3 lawn=grassPaint*vec3(.835,1.09,.83)+vec3(.005,.016,.013);
+   lawn=mix(lawn,oakPaint*vec3(.92,1.15,.97),oak);
    float stones=smoothstep(.25,.81,.48+.24*broad+.29*broken+.51*(terrainTex.g-.55)+.22*contact+.14*sin(.83*plane.x+plane.y));
    vec3 paving=mix(dirtPaint*vec3(.88,1.01,1.16),pavingPaint,stones);
    vec3 ground=mix(lawn,paving,bare);
-   ground*=mix(vec3(.55,.70,.86),vec3(1.21,1.14,1.05),dapple*.66+patches*.34);
+   ground*=mix(vec3(.43,.63,.86),vec3(1.36,1.23,1.05),dapple*.66+patches*.34);
    ground*=1.-.46*contact-.35*bed-.18*verge;
    diffuseColor.rgb=mix(diffuseColor.rgb,ground,summer*.98);
    // Cool reflected light picks out the worn stone beneath the dark canopy.
@@ -162,7 +162,7 @@ export const brushContact=`
 `;
 function foliage(sheet,clock,shore=false){
  const m=new T.MeshStandardMaterial({name:'Painted understorey',map:sheet,side:T.DoubleSide,alphaTest:.45,roughness:1,vertexColors:true});
- m.customProgramCacheKey=()=>shore?'haytide-3':'meadow-10';
+ m.customProgramCacheKey=()=>shore?'haytide-3':'meadow-11';
  m.onBeforeCompile=s=>{
   Object.assign(s.uniforms,clock);
   s.vertexShader=brushContact+'uniform float coverTime,coverWind;uniform vec3 coverHero;\n'+s.vertexShader.replace('#include <begin_vertex>',`
@@ -187,9 +187,9 @@ function foliage(sheet,clock,shore=false){
    // Curl the individual spikes. Leave the buried fan and loose blades anchored.
    float flex=smoothstep(.02,.71,position.y);
    transformed.xz+=position.xz*flex*.135*wind;
-   float press=1.-smoothstep(.12,.96,radius);
+   float press=1.-smoothstep(${shore?'.12,.96':'.22,1.035'},radius);
    transformed.xz+=flex*(wind*coverWind*drift*.24+press*.39*vec2(dot(delta,dx),dot(delta,dz))/max(dot(dx,dx),.01));
-   transformed.y*=1.-.62*press*press*smoothstep(.0,.2,position.y);
+   transformed.y*=1.-${shore?'.62':'.68'}*press*press*smoothstep(.0,.2,position.y);
    // Leave roots underground as the view passes through tall seed heads.
    ${shore?`if(position.y>0.)transformed.y*=mix(.19,1.,smoothstep(.6,1.86,length(cameraPosition-pivot)));`:''}
    // A wide, flattened fan can cross the lens sideways even when the
@@ -225,7 +225,7 @@ function foliage(sheet,clock,shore=false){
    }
    transformed*=1.-smoothstep(27.,35.,length(pivot-coverHero));
    float warmth=.5+.5*sin(pivot.x*.54+pivot.y*.73+sin(pivot.z+1.4*pivot.x));
-   vColor.rgb*=mix(vec3(.44,.72,.76),vec3(1.04,1.15,.95),warmth);
+   vColor.rgb*=mix(${shore?'vec3(.44,.72,.76),vec3(1.04,1.15,.95)':'vec3(.46,.71,.85),vec3(1.14,1.18,.91)'},warmth);
   `);
   if(shore){
    s.fragmentShader='uniform float coverDay;\n'+s.fragmentShader.replace('#include <normal_fragment_begin>',`
@@ -259,8 +259,8 @@ function foliage(sheet,clock,shore=false){
    if(vMapUv.x<.5 && vMapUv.y<.5){
     // Retain the grain of each blade and the cooler shadow at the root.
     float tip=smoothstep(.12,.57,diffuseColor.g);
-    vec3 green=mix(vec3(.021,.055,.019),vec3(.23,.405,.059),tip);
-    diffuseColor.rgb=mix(green,diffuseColor.rgb*vec3(.56,.72,.71),.54);
+    vec3 green=mix(vec3(.034,.086,.038),vec3(.445,.535,.128),tip);
+    diffuseColor.rgb=mix(green,diffuseColor.rgb*vec3(.96,.91,.86),.63);
    }else if(vMapUv.y>.75&&vMapUv.x>.5&&vMapUv.x<.75){
     diffuseColor.rgb*=vec3(1.25,1.08,1.2);
    }
