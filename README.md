@@ -43,7 +43,7 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
-**1.7.30 · Details in motion** — Original illustrations, gestures and sounds bring conversations to life. Touch and keyboard controls respond more smoothly, and chapter cards fade in gently.
+**1.7.31 · Details in motion** — New illustrations, gestures and sounds bring conversations to life. Richer scenery and flowing water make the landscape easier to read. Touch and keyboard controls respond more smoothly.
 
 **1.7.26 · In fine detail** — Rebuilt equipment responds to your touch with smoother motion, clearer markings and new sound effects. Compact controls leave more room for the view.
 

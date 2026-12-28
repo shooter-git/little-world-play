@@ -417,7 +417,7 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
  const departureScene=createDepartureScene(scene,world,loader,group=>renderer.compileAsync(group,camera,scene),decor);
  const heightsScene=createHeightsScene(scene,world,loader,secretsAtlas,group=>renderer.compileAsync(group,camera,scene));
  const livingScene=createLivingScene(scene,world,loader,ground,secretsAtlas,group=>renderer.compileAsync(group,camera,scene),undefined,decor);
- const coastalScene=createCoastalScene(scene,world,loader,secretsAtlas,group=>renderer.compileAsync(group,camera,scene),ground);const whisperScene=createWhisperfallScene(scene,world,loader,secretsAtlas,kit,group=>renderer.compileAsync(group,camera,scene));const chapterVisual=createChapterVisual(scene,kit,world,glow);const secretsScene=createSecretsScene(scene,kit,world,secretsAtlas,glow,wardrobe.scene.userData.tailor,orbits.aster);const architecture=[...secretsScene.architecture,chapterVisual.arch,whisperScene.cameraShell,heightsScene.cameraShell,livingScene.cameraShell],staticObjects=[],workbenches=[],markers=[],reactive=[],actors=new Map(),displayedPlayers=new Map(),wildlife=new Map();
+ const coastalScene=createCoastalScene(scene,world,loader,secretsAtlas,group=>renderer.compileAsync(group,camera,scene),ground);const whisperScene=createWhisperfallScene(scene,world,loader,secretsAtlas,kit,group=>renderer.compileAsync(group,camera,scene),fitStone);const chapterVisual=createChapterVisual(scene,kit,world,glow);const secretsScene=createSecretsScene(scene,kit,world,secretsAtlas,glow,wardrobe.scene.userData.tailor,orbits.aster);const architecture=[...secretsScene.architecture,chapterVisual.arch,whisperScene.cameraShell,heightsScene.cameraShell,livingScene.cameraShell],staticObjects=[],workbenches=[],markers=[],reactive=[],actors=new Map(),displayedPlayers=new Map(),wildlife=new Map();
  const vBench=new THREE.Vector3();
  const fernwoodSky=V(BIOMES[0].normal);
  function place(kind,p,scale=1){const obj=isDewBed(p)?plantBed(nursery,p,wardrobe.scene.userData.tailor):p.kind==='observation'&&!p.waterFeature?createObservationPost(kit):makeModel(kit,p.kind==='npc'?'npc-'+p.region:kind);obj.matrix.copy(matrixAt(p.normal,p.position,p.yaw||0,isDewBed(p)?1:(p.scale||1)*scale));obj.matrixAutoUpdate=false;scene.add(obj);if(p.kind==='npc')obj.updateMatrixWorld(true);return obj;}
@@ -655,7 +655,7 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
  function fitStone(){
   const coast=strand?.stoneLift,slab=road?.lift,seal=echo?.lift;
   ground.diveLift=seal;
-  ground.stoneLift=point=>Math.max(coast?.(point)||0,slab?.(point)||0,seal?.(point)||0,kindling?.lift(point)||0,jetty?.lift(point)||0,sights.lift(point));
+  ground.stoneLift=point=>Math.max(coast?.(point)||0,slab?.(point)||0,seal?.(point)||0,kindling?.lift(point)||0,jetty?.lift(point)||0,whisperScene.lift(point),sights.lift(point));
  }
  async function streamRoad(){
   roadPending=true;

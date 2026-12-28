@@ -31,7 +31,7 @@ export const ART_TRANSIT={
  "treasures.task": "50e7b53eefa9c093",
  "wayfarer-cabin.task": "0aee2d070afa7bdf",
  "wayfarer-frame.task": "4807c725cb2ce4bd",
- "whisperfall-fit-v1.task": "8a8e6b4eb3f5c472",
+ "whisperfall-fit-v1.task": "3c8f45dc73bfd41c",
  "wayfarer-drive.task": "0dbe4b0cf3b86ce0",
  "wayfarer-hatch.task": "55d871c5894c8773",
  "wayfarer-cooler.task": "b84417d4d35688eb",

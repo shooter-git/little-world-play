@@ -2,7 +2,7 @@ import {WHISPERFALL} from './whisperfall-layout.mjs';
 import * as THREE from '../../../../vendor/three.module.min.js';
 import {WORLD_RADIUS,offsetNormal,positionAt,tangentBasis,sub,dot,sampleSurface} from '../../../world/world-data.mjs';
 const V=a=>new THREE.Vector3().fromArray(a);
-export function createWhisperfallScene(scene,world,loader,atlas,kit,prepare=async()=>{}){
+export function createWhisperfallScene(scene,world,loader,atlas,kit,prepare=async()=>{},refit=()=>{}){
  const origin=world.pois.find(p=>p.id==='fernwood-secret'),basis=tangentBasis(origin.normal),base=V(positionAt(origin.normal)),right=V(basis.right),up=V(origin.normal),back=V(basis.forward).negate();
  const frame=new THREE.Matrix4().makeBasis(right,up,back).setPosition(base),group=new THREE.Group();group.matrix.copy(frame);group.matrixAutoUpdate=false;group.visible=false;scene.add(group);
  const cameraShell=new THREE.Group();cameraShell.matrix.copy(frame);cameraShell.matrixAutoUpdate=false;cameraShell.matrixWorldNeedsUpdate=true;const shellMaterial=new THREE.MeshBasicMaterial({side:THREE.DoubleSide}),shellGeometries=[];
@@ -12,7 +12,7 @@ export function createWhisperfallScene(scene,world,loader,atlas,kit,prepare=asyn
  const resources=new Set();
  function free(){
   for(const r of resources)r.dispose();
-  resources.clear();group.clear();art=null;
+  resources.clear();group.clear();if(art){art=null;refit();}
  }
  async function load(){
   if(loading||art||failed||disposed)return;
@@ -24,7 +24,7 @@ export function createWhisperfallScene(scene,world,loader,atlas,kit,prepare=asyn
    if(disposed){free();return;}
    const start=performance.now();
    await prepare(group);prepareMs=performance.now()-start;
-   if(disposed)free();else art=mill;
+   if(disposed)free();else{art=mill;refit();}
   }catch(e){failed=e;free();console.error('Whisperfall scene could not load',e);}
   finally{loading=false;}
  }
@@ -37,5 +37,5 @@ export function createWhisperfallScene(scene,world,loader,atlas,kit,prepare=asyn
   if(!group.visible){if(art&&distance>180&&time-lastNear>15)free();return;}
   art.update(sim.investigation,time,reduced,distance,lamp,dt,pos);
  }
- return {group,cameraShell,update,stats:()=>({loaded:!!art,loading,prepareMs,maxPrepareTaskMs:prepareMs,error:failed?.message||null,drawCalls:group.children.filter(o=>o.visible).length,resources:resources.size}),dispose(){disposed=true;if(!loading)free();for(const g of shellGeometries)g.dispose();shellMaterial.dispose();scene.remove(group);}};
+ return {group,cameraShell,update,lift:point=>group.visible&&art?art.lift(point):0,stats:()=>({loaded:!!art,loading,prepareMs,maxPrepareTaskMs:prepareMs,error:failed?.message||null,drawCalls:group.children.filter(o=>o.visible).length,resources:resources.size}),dispose(){disposed=true;if(!loading)free();for(const g of shellGeometries)g.dispose();shellMaterial.dispose();scene.remove(group);}};
 }

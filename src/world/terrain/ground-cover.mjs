@@ -2,7 +2,7 @@ import {underDeck} from '../../story/chapter-one/shell/pier-layout.mjs';
 import {orchardVerge,meadowBeds,meadowContacts,brushContact} from '../../story/chapter-one/clover/meadow.mjs';
 import * as THREE from '../../../vendor/three.module.min.js';
 import {chips} from '../../story/chapter-two/heights/ember-chips.mjs';
-import {WORLD_RADIUS,BIOMES,biomeAt,sampleSurface,tangentBasis} from '../world-data.mjs';
+import {WORLD_RADIUS,BIOMES,biomeAt,sampleSurface,tangentBasis,dot} from '../world-data.mjs';
 const V=a=>new THREE.Vector3().fromArray(a);
 const hash=(row,column,salt=0)=>{let n=Math.imul(row+7219,374761393)^Math.imul(column+317,668265263)^salt;n=Math.imul(n^n>>>13,1274126177);return ((n^n>>>16)>>>0)/4294967296;};
 
@@ -20,6 +20,8 @@ function* collectCover(world,normal,place=null,summer=false){
  const onPier=underDeck(world);
  const radius=COVER_RADIUS+11,lat=Math.asin(normal[1]),lon=Math.atan2(normal[0],normal[2]),step=1.65/WORLD_RADIUS,centerRow=Math.round((lat+Math.PI/2)/step),rows=Math.ceil(radius/1.65),samples=[];
  const near=world.pois.filter(p=>Math.hypot(...p.normal.map((v,i)=>v-normal[i]))*WORLD_RADIUS<radius+18);
+ const bank=near.find(p=>p.id==='fernwood-secret');
+ const frame=bank&&tangentBasis(bank.normal);
  const obstacles=(world.scenery||[]).filter(p=>Math.hypot(...p.normal.map((v,i)=>v-normal[i]))*WORLD_RADIUS<radius+5);
  const paths=world.pois.filter(p=>['landmark','shrine','npc','resource'].includes(p.kind)).map(p=>[BIOMES.find(b=>b.id===p.region).normal,p.normal]).filter(([a,b])=>pathDistance(normal,a,b)<radius+2);
  for(let row=centerRow-rows;row<=centerRow+rows;row++){
@@ -34,6 +36,12 @@ function* collectCover(world,normal,place=null,summer=false){
    if(obstacles.some(p=>closeTo(p.normal,n,p.radius+.75)))continue;
    const edge=summer&&closeTo(BIOMES[0].normal,n,80);
    if(paths.some(([a,b])=>pathDistance(n,a,b)<(edge?1.41:1.65)))continue;
+   if(frame&&closeTo(bank.normal,n,18)){
+    // Clear the footpath and the very low stepping stones, not the banks.
+    const along=dot(n,frame.forward)*WORLD_RADIUS;
+    const across=dot(n,frame.right)*WORLD_RADIUS;
+    if(along>-6&&along<15&&Math.abs(across)<(along>9?3.24:1.45))continue;
+   }
    const region=biomeAt(n).id;let type;
    if(region==='fernwood')type=noise>.78?'fern':'grass';
    else if(region==='clover')type=Math.sin(n[0]*90+n[2]*70)>.1?'grain':'grass';
