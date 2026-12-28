@@ -1,5 +1,5 @@
 const catalog={
-  "version": "6561396e815bf28a",
+  "version": "dc1127b1147f698a",
   "paths": [
     "achievement-audio.mjs",
     "actor-art.mjs",
@@ -354,6 +354,7 @@ const catalog={
     "assets/stream/94f066b0f810d872.task",
     "assets/stream/98274ee4a1c3a9df.webp",
     "assets/stream/98d884d4a4640bea.task",
+    "assets/stream/9975395904056b0f.task",
     "assets/stream/997ccdb04b5031d9.task",
     "assets/stream/9b14f4e965eb1599.webp",
     "assets/stream/9b2516c6bc85aabd.task",
@@ -446,6 +447,7 @@ const catalog={
     "assets/trailjet.task",
     "assets/tread.task",
     "assets/treasures.task",
+    "assets/undertow.task",
     "assets/wayfarer-cabin-leaf.webp",
     "assets/wayfarer-cabin-record.webp",
     "assets/wayfarer-cabin.task",
@@ -851,6 +853,8 @@ const catalog={
     "trailwing-art.mjs",
     "tread-art.mjs",
     "tread.mjs",
+    "undertow-art.mjs",
+    "undertow.mjs",
     "vault-garden.mjs",
     "vendor/BufferGeometryUtils.mjs",
     "vendor/GLTFLoader.mjs",

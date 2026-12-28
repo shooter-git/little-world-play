@@ -1,3 +1,3 @@
-export const GAME_RELEASE=Object.freeze({version:"1.7.7",build:"6561396e815bf28a"});
+export const GAME_RELEASE=Object.freeze({version:"1.7.8",build:"dc1127b1147f698a"});
 export const RELEASE_LABEL='Solo · v'+GAME_RELEASE.version+' · '+GAME_RELEASE.build.slice(0,8);
 if(typeof document!=='undefined')for(const node of document.querySelectorAll('[data-game-version]'))node.textContent=RELEASE_LABEL;

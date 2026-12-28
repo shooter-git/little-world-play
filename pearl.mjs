@@ -3,11 +3,11 @@ import * as T from './vendor/three.module.min.js';
 import {loadSculpture} from './packed-sculpture.mjs';
 import {loadRail} from './cowrie.mjs';
 import {makeBreath} from './drawbreath.mjs';
+import {makeUndertow} from './undertow.mjs';
 import {PEARL} from './pearl-art.mjs';
 import {installExplorerSkin,disposeExplorerSkin} from './explorer-skin.mjs';
 import {blink} from './expedition-cast.mjs';
 import {reach} from './sprig.mjs';
-
 const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
 const V=T.Vector3,Q=T.Quaternion;
 const hold=new V(.041,-.461,.041);
@@ -277,15 +277,19 @@ export function mountPearl(kit,site,ground,shell,loader){
   }else aim.applyMatrix4(pivot.matrixWorld);
   camera.lookAt(aim);camera.updateMatrixWorld();
  }
- let rail,disposed=false,retry=0;
+ let rail,watch,disposed=false,retry=0;
  function streamRail(){
   retry=Infinity;
   loadRail(loader,guide).then(r=>{
    if(disposed)r.dispose();else rail=r;
   }).catch(()=>{retry=5});
  }
- return {shell,dress,pose,get breath(){return breath},water(scene,actor,p,camera,dt,time,day,options,small,hidden){
+ return {shell,dress,pose,get watch(){return watch},get breath(){return breath},water(scene,actor,p,camera,dt,time,day,options,small,hidden){
   if(!breath&&(p.mode==='swim'||p.mode==='dive')&&!hidden)breath=makeBreath(scene,loader);
+  if(breath){
+   watch??=makeUndertow(scene,loader,ground);
+   watch.update(p,camera,dt,day,small,hidden);
+  }
   return breath?.update(actor,p,camera,dt,time,day,options,small,hidden);
  },get rail(){return rail},
  draw(w,camera,reduced,earned,dt=1/60){
@@ -306,7 +310,7 @@ export function mountPearl(kit,site,ground,shell,loader){
   if(reader)reader.visible=false;
   shell.visible=false;
  },dispose(){
-  disposed=true;rail?.dispose();breath?.dispose();
+  disposed=true;rail?.dispose();breath?.dispose();watch?.dispose();
   reader?.removeFromParent();if(actor)disposeExplorerSkin(actor);
   for(const copy of worn.values())copy.removeFromParent();
   worn.clear();reset();shell.material.dispose();
