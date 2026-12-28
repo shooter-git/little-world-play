@@ -1065,7 +1065,7 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
    moonFill.color.set('#ffdc9a');moonFill.intensity=1.55*(1-smooth(.24,.78,localDay));
    ambient.intensity=Math.max(2.14,ambient.intensity);ambient.color.set('#ffe5c5');ambient.groundColor.set('#dac4d1');
   }
-  const giving=!!(atDesk||teaching||passing||showing||jetty&&options.reel?.handoff&&options.reel.mode==='talk');
+  const giving=!!(options.reel?.margin||atDesk||teaching||passing||showing||jetty&&options.reel?.handoff&&options.reel.mode==='talk');
   if(giving&&options.reel.handoff&&options.reel.page===4)marl?.update(camera.position,sim.chapterOne?.markers||0,time,options.reducedMotion,localDay);
   if((giving&&!options.reel.sunkey&&!options.reel.barometer&&!options.reel.fleche&&(!options.reel.handoff||options.reel.page!==4)||options.reel?.bench)&&localDay<.7){
    ambient.intensity=Math.max(ambient.intensity,1.68);
@@ -1088,7 +1088,7 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
    moonFill.target.position.copy(iona.position).addScaledVector(up,1.2);
    moonFill.intensity+=.62*night;
   }
-  fields?.orchard?.draw(options.reel,camera,options.reducedMotion,dt,sim.quests.clover,visualTime,options.knock,actors.get(localId));
+  fields?.orchard?.draw(options.reel,camera,options.reducedMotion,dt,sim.quests.clover,visualTime,options.knock,actors.get(localId),fields.gate,localDay);
   if(kindling?.set(sim,pos,camera,visualTime,options.reducedMotion,mapBlend,localDay,options.reel?.tent,options.knock,actors.get(localId)?.coat?.material))fitStone();
   if(letters){
    cliff.obj.visible=false;

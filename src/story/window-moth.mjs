@@ -13,6 +13,8 @@ const keepers={
 export function linesFor(guide,sim,message){
  const region=guide.region,stage=sim.quests[region],notes=keepers[region];
  let text=message.replace(new RegExp('^'+guide.name+':\\s*'),'');
+ if(region==='clover'&&text.startsWith('18 Rainmoot?'))
+  return text.split(/ (?=Came skimming|asked me if|Remember it clear|Never saw)/);
  if(region==='shell'&&text.startsWith('18 Rainmoot.'))
   return text.split(/ (?=Look here|Now look|Forty minutes|There’s a rusted|Clip this|Currents lie)/);
  if(region==='northlight'&&(text.startsWith('I wondered how long')||text.startsWith('Your journal remembers')))
@@ -225,8 +227,8 @@ export function meetKeeper({guide,sim,message,cue,leave,heardMill=false,fitting=
   if(w.mode==='watch'||w.mode==='answer'){if(w.pack){lines.length=6;page=5}w.intro=false;w.lower=w.time;w.mode='talk';w.clock=0;w.beat=-1;paint();}
   else close();
  };
- find('back').onclick=()=>{page--;w.clock=0;paint();};
- find('next').onclick=()=>{if(assembly?.play())return;page++;w.clock=0;paint();};
+ find('back').onclick=()=>{if(!page)return;page--;w.clock=0;paint();};
+ find('next').onclick=()=>{if(page>=lines.length-1||assembly?.play())return;page++;w.clock=0;paint();};
  find('moth').onclick=()=>{beginSignal(w);paint();};
  find('short').onclick=()=>flash('S');find('long').onclick=()=>flash('L');
  w.tick=(dt,phase,valid)=>{

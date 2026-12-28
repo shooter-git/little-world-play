@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.36 · A closer look** — An illustrated conversation brings the field journal into your hands. Revisiting your notes is easier on touchscreens and keyboards.
+
 **1.7.35 · Details in motion** — New illustrations, gestures and sounds bring conversations to life. Richer scenery and flowing water make the landscape easier to read. New hand animations make interactions easier to follow on touchscreens and keyboards. Key progress saves sooner. The opening screen downloads less data.
 
 **1.7.26 · In fine detail** — Rebuilt equipment responds to your touch with smoother motion, clearer markings and new sound effects. Compact controls leave more room for the view.

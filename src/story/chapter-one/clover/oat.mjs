@@ -197,13 +197,27 @@ export async function outfit({loader,root,kit,ground,material}){
  }
 
  let lift;
- function draw(w,camera,reduced,dt,quest,time,knock,player){
+ let insert,loading=false,dead=false;
+ function draw(w,camera,reduced,dt,quest,time,knock,player,gate,day){
+  const presenting=gate&&w?.margin&&w.mode==='talk';
+  if(!presenting)insert?.hide();
+  if(presenting&&!insert&&!loading&&!w.noInsert){
+   loading=true;
+   import('../../chapter-two/coast/pippin.mjs').then(m=>m.openMargin({loader,ground,gate,pivot})).then(stage=>{
+    if(dead)stage.dispose();else insert=stage;
+   }).catch(()=>{w.noInsert=true}).finally(()=>{loading=false});
+  }
   const catchWing=w?.mode==='talk'&&w.orchard==='wing'&&w.page===7;
   if(lift&&!catchWing)lift.holder.visible=false;
   const g=root.userData.guideRig;
   ear.visible=roll.visible=cloth.visible=false;
   if(!g)return;
   g.left[3]=g.right[3]=0;
+  if(presenting&&insert){
+   engaged=false;
+   insert.draw(w,camera,reduced,knock,day);
+   return;
+  }
   const active=w?.orchard&&w.mode==='talk',first=active?w.orchard==='grain':!w&&!quest;
   if(loose&&(!active||!first||w.page<2)){
    grip.add(ear);ear.position.set(.056,-.44,.02);ear.scale.setScalar(1);loose=false;
@@ -279,7 +293,7 @@ export async function outfit({loader,root,kit,ground,material}){
   }else if(active)lens(w,camera,pivot.matrixWorld);
  }
  return {draw,ear,roll,cloth,get lift(){return lift},dispose(){
-  lift?.dispose();
+  dead=true;insert?.dispose();lift?.dispose();
   release();unfit();cloth.removeFromParent();roll.removeFromParent();
   roll.geometry.dispose();ear.geometry.dispose();cloth.geometry.dispose();tint.dispose();
  }};

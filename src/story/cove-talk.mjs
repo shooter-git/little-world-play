@@ -5,6 +5,32 @@ export const paginate=message=>message.replaceAll('. ','.\n').replace('thumb, th
 export const reefPages=message=>message.replace(/ (?=Folks call|Keep your breath|Just don’t|Go slowly|Rowan swore|I told them|I didn’t)/g,'\n');
 export function meetKeeper(options){
  const {guide}=options;
+ if(options.coast&&guide.id==='clover-npc'&&options.message.startsWith('Jun: 18 Rainmoot?')){
+  const w=meet(options);
+  w.margin=true;
+  let role;
+  w.sketch=(dialog,i,lines)=>{
+   const tag=dialog.querySelector('small'),name=dialog.querySelector('h2');
+   if(!role){
+    role=tag.textContent;
+    lines.push('09:05. It fits right in the gap.','From the ridge to the water.','Follow the slope on the sketch.','One line, all the way down to the sea.');
+   }
+   const notes=dialog.querySelector('[data-moth]'),next=dialog.querySelector('[data-next]');
+   notes.hidden=i!==8&&!(options.revisit&&i===0);
+   notes.textContent='Read field notes';
+   notes.onclick=options.notes;
+   tag.textContent=i<5?role:i===6?'Clover Fields':'Field journal';
+   name.textContent=i<5?guide.name:i===6?'The orchard gate':'18 Rainmoot';
+   if(i===4)next.textContent='Write in the margin';
+   if(i===5)next.textContent='Look through the gate';
+   if(i===6)next.textContent='Open the sketch';
+   if(i===7)next.textContent='Trace the descent';
+   if(i===8)dialog.querySelector('[data-stop]').textContent='Close journal';
+   w.sheet?.layout(i);
+  };
+  w.paint();
+  return w;
+ }
  if(options.coast&&guide.id==='shell-npc'){
   const w=meet(options);
   w.chart=options.message.startsWith('Nori: 18 Rainmoot.');

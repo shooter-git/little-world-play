@@ -102,7 +102,7 @@ export function createVisits(objects,scene,loader,glow,kit){
   if(!w?.keeper)return;
   const item=guides.get(w.id),g=item?.obj.userData.guideRig;
   if(!g?.pivot){w.offline=true;return;}
-  if(!w.slip&&!w.loaded){
+  if(!w.slip&&!w.margin&&!w.loaded){
    w.loaded=prepare().then(()=>{if(!dead){w.ready=true;colorWing(item.poi.region);}}).catch(()=>w.offline=true);
   }
   if(kneel||folio?.draw(w,camera,reduced))return;
