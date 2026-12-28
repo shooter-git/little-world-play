@@ -1,0 +1,677 @@
+import {underDeck} from '../../story/chapter-one/shell/pier-layout.mjs';
+import {bedBatch,waterColumn} from '../../story/chapter-one/tideglass/vault-garden.mjs';
+import {orchardVerge,meadowContacts,brushContact} from '../../story/chapter-one/clover/meadow.mjs';
+import {gateMaterial,selectGate} from '../settlements/fairweek.mjs';
+import * as T from '../../../vendor/three.module.min.js';
+import {BIOMES,offsetNormal,biomeAt,tangentBasis,WORLD_RADIUS} from '../world-data.mjs';
+import {HIGH_MOUNTAIN,DEEP_REEF,landscapePoint,landscapeBasis,cavernVaultHeight} from './living-landscape.mjs';
+import {DEPARTURE_SITES} from '../../story/chapter-three/aster/departure-layout.mjs';
+import {departureTerrain} from '../../story/chapter-three/aster/departure-ground.mjs';
+
+const vec=n=>new T.Vector3().fromArray(n);
+const tau=Math.PI*2;
+function sequence(seed){
+ return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+}
+
+// Painted Blender meshes share one vertex colour material. Keep the collision
+// bodies, camera shells and surfaces independent of the presentation budget.
+export function finishes(kit){
+ const petals=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.76});
+ const paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.84});
+ const phosphor=new T.MeshStandardMaterial({vertexColors:true,roughness:.62});
+ phosphor.onBeforeCompile=s=>{
+  s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+   totalEmissiveRadiance+=diffuseColor.rgb*(.10+1.13*smoothstep(.43,.93,diffuseColor.g));
+  `);
+ };
+ const polished=new T.MeshStandardMaterial({vertexColors:true,roughness:.36,metalness:.19});
+ for(const part of kit.children){
+  if(!part.geometry?.attributes.color)throw Error('Missing painted geometry for '+part.name);
+  part.material=part.name.startsWith('agave')?petals:['vault','seaLace','vaultSides','tideTrim'].includes(part.name)?phosphor:['fairing','driveTrim','outfitter','quartz'].includes(part.name)?polished:paint;
+  part.receiveShadow=true;
+ }
+ return kit;
+}
+function cards(rect,angles,ratio=1){
+ const [u,v,x,y]=rect,p=[],uv=[],tint=[];
+ for(const a of angles){
+  const c=Math.cos(a)*.5*ratio,s=Math.sin(a)*.5*ratio;
+  for(const i of [0,1,2,0,2,3]){
+   const right=i===1||i===2,top=i>1;
+   p.push(right?c:-c,top?1:0,right?s:-s);
+   uv.push(right?x:u,top?y:v);
+   const k=top?1:.43;tint.push(k,k,k);
+  }
+ }
+ const g=new T.BufferGeometry();
+ for(const [n,v,d] of [['position',p,3],['uv',uv,2],['color',tint,3]])g.setAttribute(n,new T.Float32BufferAttribute(v,d));
+ g.computeVertexNormals();return g;
+}
+const shapes={
+ oak:[.011,.611,.484,.99],maple:[.524,.59,.987,.99],
+ spruce:[.018,.016,.467,.588],
+ // Emergency cutouts use the same top-left image origin as the sculpt UVs.
+ flowers:[.52,.439,.969,.008],lupine:[.072,.998,.426,.444],
+ poppy:[.022,.442,.48,.003],bracken:[.508,.998,.982,.442]
+};
+const regions={
+ fernwood:['oak','lupine','bracken'],clover:['maple','poppy','flowers'],
+ shell:['sandspire','agave','flowers'],tideglass:['agave','bracken','lupine'],
+ sunstone:['sandspire','agave','poppy'],ember:['cinder','agave','bracken'],
+ northlight:['spruce','ice','spruce']
+};
+function atlasMaterial(map,clock,day,contacts,herbarium=false,sight,hollow=false){
+ map.colorSpace=T.SRGBColorSpace;map.anisotropy=2;
+ const m=new T.MeshStandardMaterial({map,side:T.DoubleSide,vertexColors:true,alphaTest:.38,alphaToCoverage:true,roughness:1});
+ m.customProgramCacheKey=()=>hollow?'hollow-3':herbarium?'fernwood-understory-4':'horizon-foliage-2';
+ m.onBeforeCompile=s=>{
+  sight?.bind(s);
+  if(herbarium||hollow)s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>',`
+    #include <normal_fragment_begin>
+    normal=normalize(normal*.39+mat3(viewMatrix)*normalize(cameraPosition)*.76);
+  `);
+  s.uniforms.meadowTime=clock;s.uniforms.meadowDay=day;Object.assign(s.uniforms,contacts.uniforms);
+  s.vertexShader=brushContact+'uniform float meadowTime;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   vec3 base=instanceMatrix[3].xyz;
+   // The bank and its distance mesh share a roll and a lean, per root.
+   ${herbarium?`if(uv.y>.5 && uv.x>.5){
+     float lean=sin(dot(base,vec3(3.7,1.1,-2.3)));
+     transformed.x+=position.y*position.y*.24*lean;
+     transformed.z+=position.y*position.y*.12*lean;
+     transformed.y+=.19*lean*position.x*smoothstep(.0,.36,position.y);
+   }`:''}
+   vec3 offset=nearestBoot(base);
+   float pressure=1.-smoothstep(.09,.86,length(offset));
+   vec3 right=instanceMatrix[0].xyz,forward=instanceMatrix[2].xyz;
+   float spring=pressure*smoothstep(.01,${hollow?'.39':'.63'},position.y);
+   transformed.xz+=spring*.48*vec2(dot(offset,right),dot(offset,forward))/max(dot(right,right),.01);
+   // Fold tall fronds aside near the lens, retaining the planted end.
+   ${hollow||herbarium?`if(position.y>0.){
+    float height=length(instanceMatrix[1].xyz);
+    vec3 viewRoot=base-cameraPosition;
+    float space=smoothstep(.52,1.55,length(viewRoot)/max(.84,height));
+    // Ease the stalks down between the lens and an animal. Work around the
+    // animal's local vertical so a steep shore doesn't flip the clearance.
+    for(int i=0;i<brushCount;i++){
+     vec3 foot=brushPaws[i];
+     vec3 axis=brushSpan[i];
+     foot+=axis*clamp(dot(base-foot,axis)/max(.001,dot(axis,axis)),-1.,1.);
+     vec3 ray=foot-cameraPosition;
+     float f=dot(viewRoot,ray)/max(.01,dot(ray,ray));
+     if(f>0. && f<1.){
+      vec3 gap=viewRoot-f*ray;
+      float rise=clamp(-dot(gap,normalize(foot)),0.,height);
+      float d=length(gap+normalize(foot)*rise);
+      space=min(space,mix(1.,smoothstep(.34,.86,d),smoothstep(.0,.14,f)*(1.-smoothstep(.82,1.,f))));
+     }
+    }
+    transformed.y*=mix(.16,1.,space);
+   }`:''}
+   transformed.y*=1.-${hollow?'.79':'.63'}*spring;
+   float phase=dot(base,vec3(.3,.2,.5))+meadowTime*1.3;
+   transformed.x+=.035*sin(phase)*position.y*position.y;
+   transformed.z+=.012*cos(phase*.87)*position.y;
+  `);
+  s.fragmentShader='uniform float meadowDay;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+   totalEmissiveRadiance+=diffuseColor.rgb*(.07+meadowDay*.42);
+  `);
+ };
+ return m;
+}
+function batches(parent,entries,lookup){
+ const groups=[];
+ for(const [name,rows] of entries){
+  const source=lookup(name);
+  const mesh=new T.InstancedMesh(source.geometry,source.material,rows.length);
+  mesh.name='Horizon '+name;mesh.receiveShadow=true;
+  rows.forEach(({matrix,color},i)=>{mesh.setMatrixAt(i,matrix);if(color)mesh.setColorAt(i,color);});
+  mesh.computeBoundingSphere();parent.add(mesh);groups.push(mesh);
+ }
+ return groups;
+}
+function add(entries,key,matrix,color){
+ if(!entries.has(key))entries.set(key,[]);
+ entries.get(key).push({matrix,color});
+}
+// Within a single rosette bank, keep the sculpted leaf veins for nearby
+// plants and the full painted silhouette for distant ones. All tiers share
+// positions. Crossing a tier or distance threshold never changes a root.
+function rosettes(zone,mesh,geometry,herb=false,hollow=false){
+ const near=new T.InstancedMesh(geometry,mesh.material,mesh.count);
+ near.receiveShadow=true;near.name=herb?mesh.name+' · unfurled':'Aloe · carved veins';near.visible=false;
+ near.boundingSphere=mesh.boundingSphere.clone();
+ const poses=mesh.instanceMatrix.array.slice(),tints=mesh.instanceColor.array.slice();
+ const last=new T.Vector3(0,0,0),close=new Uint8Array(mesh.count);
+ const tint=new T.Color(),pose=new T.Matrix4();
+ let mode,crowded;
+ zone.root.add(near);
+ return {near,select(position,tier,partySize=1){
+  const thin=herb&&tier==='performance'&&partySize>=3;
+  if(mode===tier&&thin===crowded&&position.distanceToSquared(last)<.36)return;
+  crowded=thin;
+  mode=tier;last.copy(position);
+  const low=tier==='performance',med=tier==='balanced',range=herb?(low?10:med?15:19):med?6:12;
+  const count=hollow&&close.length<30?close.length:Math.ceil(close.length*(herb?(low?.49:med?.84:1):(low?.199:med?.58:1)));
+  // Keep real fruit on nearby shrubs on phones as well. Reuse the
+  // same split and hysteresis as the other two meadow species.
+  let a=0,b=0;
+  for(let i=0;i<count;i++){
+   const k=16*i,dx=poses[k+12]-position.x,dy=poses[k+13]-position.y,dz=poses[k+14]-position.z;
+   const d2=dx*dx+dy*dy+dz*dz;
+   // Clip distant banks outside the local growing area. Vary the
+   // outer ring by root index so an entire hillside never vanishes together.
+   if(hollow){
+    const edge=(low?36:med?52:71)+((37*i)%19)*.7;
+    if(d2>edge*edge){close[i]=0;continue;}
+   }
+   // In a full mobile party, stagger the outer edge inside the haze.
+   // Keep all roots and the full detail range around the players.
+   if(thin){
+    const edge=30+((i*37)%19)*.75;
+    if(d2>edge*edge){close[i]=0;continue;}
+   }
+   const limit=range+close[i]*1.8;
+   close[i]=(herb||(!low&&a<(med?14:34)))&&d2<limit*limit;
+   const out=close[i]?near:mesh,j=close[i]?a++:b++;
+   out.setMatrixAt(j,pose.fromArray(poses,k));
+   out.setColorAt(j,tint.fromArray(tints,i*3));
+  }
+  for(const m of [near,mesh]){
+   const active=m===near?a:b;
+   m.visible=active>0;m.count=Math.max(1,active);
+   if(active){
+    m.instanceMatrix.clearUpdateRanges();
+    m.instanceMatrix.addUpdateRange(0,active*16);
+    m.instanceColor.clearUpdateRanges();
+    m.instanceColor.addUpdateRange(0,active*3);
+    m.instanceMatrix.needsUpdate=m.instanceColor.needsUpdate=true;
+   }
+  }
+ }};
+}
+function layer(scene,label,anchor,radius){
+ const root=new T.Group();root.name=label;root.visible=false;scene.add(root);
+ return {anchor:vec(anchor).multiplyScalar(WORLD_RADIUS),radius,root};
+}
+// Deep landscape layer. Each island uses a single solid painted kit. Its
+// surfaces resolve into the nearby collision-backed scenery at walking range,
+// with a continuous transition and no transparent sorting or depth pass.
+const backgroundKits={
+ sunstone:['mesa',19,1.24],
+ shell:['chalk',15,1.31],tideglass:['chalk',13,.92],ember:['caldera',22,.93],northlight:['rime',23,1.02]
+};
+function distantPaint(eye,atlas=null){
+ const m=new T.MeshStandardMaterial({vertexColors:true,roughness:1});
+ m.onBeforeCompile=s=>{
+  s.uniforms.vistaEye=eye;
+  if(atlas)s.uniforms.weatherStone={value:atlas};
+  s.vertexShader='uniform vec3 vistaEye;varying float vistaDepth;varying vec3 vRidge;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   vec3 anchor=instanceMatrix[3].xyz;
+   vec3 towards=vistaEye-anchor;
+   float separation=length(towards);
+   float radius=length(instanceMatrix[0].xyz);
+   float planar=length(cross(towards,normalize(anchor)));
+   float nearFactor=smoothstep(8.+radius*.98,39.+radius*.84,planar);
+   vRidge=position+anchor*.013;
+   float farFactor=1.-smoothstep(89.,125.,separation);
+   float weight=nearFactor*farFactor;
+   transformed*=vec3(.13+.87*weight,weight,.13+.87*weight);
+   transformed.y-=(1.-weight)*.135;
+   vistaDepth=smoothstep(26.,115.,separation);
+  `);
+  if(atlas)s.fragmentShader='uniform sampler2D weatherStone;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   vec2 wall=vec2(vRidge.x+vRidge.z*.71,vRidge.y*.88+vRidge.z*.19);
+   vec3 stone=texture2D(weatherStone,.013+.474*(1.-abs(2.*fract(wall)-1.))).rgb;
+   float band=cos(97.*vRidge.y+7.*stone.g+2.7*sin(vRidge.x*21.+vRidge.z*15.));
+   diffuseColor.rgb*=mix(.61,1.38,smoothstep(.04,.37,stone.g))*(1.+.107*band);
+  `);
+  s.fragmentShader='varying float vistaDepth;varying vec3 vRidge;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+   #ifdef USE_FOG
+    outgoingLight=mix(outgoingLight,fogColor,.047+.253*vistaDepth);
+   #endif
+   #include <opaque_fragment>
+  `);
+ };
+ m.customProgramCacheKey=()=>atlas?'haven-strata':'aster-strata';
+ return m;
+}
+function vistaRows(kit,paint,scene,ground,region,seed){
+ const [name,height,aspect]=backgroundKits[region.id],n=region.normal;
+ const zone=layer(scene,region.id+' skyline',n,212),rows=new Map(),rng=sequence(seed+region.id.charCodeAt(2)*613);
+ // Hand-placed shoulders from the main approach, offset so the opposing
+ // shore remains open to navigation, distance reading and sky observations.
+ const plan={
+  sunstone:[[-32,61,1.06],[-43,62,.67],[32,71,.86],[52,-13,.71],[63,-28,1.1],[-64,-25,.91]],
+  shell:[[37,61,1.47],[45,58,.73],[22,69,.83],[-63,-12,.86],[-66,-28,.69]],
+  tideglass:[[-32,57,1.08],[-48,66,.86],[-25,66,.77],[66,-27,.64]],
+  ember:[[-44,63,.68],[33,67,1.32],[48,57,.86],[58,55,1.01],[-68,-24,.74],[14,-76,.89]],
+  northlight:[[-27,67,1.16],[-49,65,.89],[-63,53,.61],[46,61,.82],[-53,-28,.8],[52,-45,.62]]
+ }[region.id];
+ for(const [x,z,scale]of plan){
+  const point=offsetNormal(n,x,z);
+  const h=height*scale,width=h/aspect;
+  const tint=region.id==='tideglass'?'#a8ece4':region.id==='northlight'?'#c2e6ff':'#fffce2';
+  const m=ground.matrix(point,rng()*tau,width,null,false,.084);
+  m.scale(new T.Vector3(1,aspect*(.86+rng()*.25),.65+rng()*.33));
+  add(rows,name,m,new T.Color(tint).multiplyScalar(.73+rng()*.51));
+ }
+ zone.meshes=batches(zone.root,rows,k=>({geometry:kit.getObjectByName(k).geometry,material:paint}));
+ zone.vista=true;return zone;
+}
+// A wrapped volume keeps the drifting specks fixed in world space during
+// camera turns. Wrapping happens beyond the visible radius in all axes.
+function airAndWater(scene,clock,hero,day){
+ const r=sequence(140),geometry=new T.BufferGeometry();
+ geometry.setAttribute('position',new T.Float32BufferAttribute(Array.from({length:3*260},()=>r()*32),3));
+ const wet={value:0},snow={value:0};
+ const material=new T.ShaderMaterial({
+  transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+  uniforms:{clock,hero,day,wet,snow},
+  vertexShader:`
+   uniform float clock,wet,snow,day;
+   uniform vec3 hero;
+   varying vec4 tint;
+   void main(){
+    float seed=position.y+position.x*3.;
+    vec3 up=normalize(hero);
+    float lift=mix(.14,.36,wet)-snow*.88;
+    vec3 f=vec3(.6*sin(seed+clock*.55),.18*cos(seed+clock*.43),.07*clock);
+    vec3 delta=mod(position+f-hero+16.,32.)-16.;
+    delta+=up*(sin(seed+clock*.7)*.36+lift*mod(clock+seed,4.));
+    float d=length(delta);
+    float glow=.52+.48*sin(clock*1.65+seed);
+    float fade=sin(mod(clock+seed,4.)*.785398)*smoothstep(1.,4.,d)*(1.-smoothstep(9.,15.,d));
+    float alive=step(0.,dot(up,delta)+.2);
+    float strength=mix(mix(.8,.31,day)*alive,.45,wet);
+    vec3 colour=mix(vec3(1.,.68,.21),vec3(.31,.88,1.),wet);
+    tint=vec4(mix(colour,vec3(.9,.96,1.),snow),fade*mix(strength*glow,.54,snow));
+    gl_Position=projectionMatrix*viewMatrix*vec4(hero+delta,1.);
+    gl_PointSize=clamp((28.+seed*.13)/max(1.,d),2.,9.);
+   }`,
+  fragmentShader:`varying vec4 tint;
+   void main(){vec2 q=gl_PointCoord-.5;
+    gl_FragColor=vec4(tint.rgb,tint.a*(1.-smoothstep(.005,.25,dot(q,q))));
+   }`
+ });
+ const cloud=new T.Points(geometry,material);
+ cloud.name='Sun dust, fireflies and sea sparks';cloud.frustumCulled=false;cloud.visible=false;
+ scene.add(cloud);
+ const pole=vec(BIOMES.find(b=>b.id==='northlight').normal);
+ return (under,enabled)=>{
+  cloud.visible=enabled;
+  wet.value=under?1:0;
+  snow.value=!under&&hero.value.dot(pole)>hero.value.length()*.92?1:0;
+ };
+}
+export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,meadow=null,loom=null,contacts=meadowContacts(),sight){
+ const clock={value:0},day={value:1},hero={value:new T.Vector3()},rand=sequence(world.seed+711);
+ const drift=airAndWater(scene,clock,hero,day);
+ const canopyMat=atlasMaterial(canopy,clock,day,contacts,false,sight);
+ flowers.flipY=false;
+ const sculpted=meadow?.kit.getObjectByName('hollow-flowers');
+ const floraMat=atlasMaterial(flowers,clock,day,contacts,false,sight,true);
+ const lookup=new Map();
+ for(const [key,rect] of Object.entries(shapes)){
+  const tree=['oak','maple','spruce'].includes(key);
+  if(sculpted&&!tree)continue;
+  const g=cards(rect,tree?[0,1.05,2.1]:[0,1.57],tree?key==='spruce'?.84:1.29:1);
+  lookup.set(key,{geometry:g,material:tree?canopyMat:floraMat});
+ }
+ const hollow=new Map();
+ if(sculpted){
+  for(const name of ['flowers','poppy','lupine','bracken']){
+   const plant='hollow-'+name;
+   hollow.set(name,{material:floraMat,geometry:meadow.kit.getObjectByName(plant+'-bank').geometry,fine:meadow.kit.getObjectByName(plant).geometry});
+  }
+ }
+ const summer=new Map();
+ if(meadow){
+  const blossoms=atlasMaterial(meadow.sheet,clock,day,contacts,true,sight);
+  blossoms.color.set('#fff4ee');
+  for(const [key,part] of [['bracken','fern'],['lupine','lupine'],['oak','copse']]){
+   if(!meadow.kit.getObjectByName('meadow-'+part))continue;
+   summer.set(key,{material:blossoms,geometry:meadow.kit.getObjectByName('meadow-'+part+'-bank').geometry,fine:meadow.kit.getObjectByName('meadow-'+part).geometry});
+  }
+ }
+ const onPier=underDeck(world);
+ const zones=[],roots=[],blooms=[],white=new T.Color();
+ let column;
+ const entrance=gateMaterial(loom,clock,day,hero);
+ const vergeHeight=orchardVerge(world,ground);
+ const distantGate=kit.getObjectByName('festoon-far');
+ const simpler={
+  agave:'agaveSoft',ice:'iceSoft',sandspire:'sandspireSoft',cinder:'cinderSoft'
+ };
+ function build(label,anchor,radius,fill){
+  const zone=layer(scene,label,anchor,radius),rows=new Map();
+  zone.underwater=anchor===DEEP_REEF;
+  zones.push(zone);
+  const lampRest=zone.underwater?vec(landscapePoint(DEEP_REEF,-10,-12)):null;
+  function plant(key,n,size,yaw,ratio=1,tint=null,align=false,embed=.056){
+   if(onPier(n))return;
+   // Clip only the decorative growth at the repaired strap. Its footprint
+   // stays fixed, as do the sequence and draws of neighbouring plants.
+   if(lampRest&&vec(n).distanceToSquared(lampRest)<(2.5/WORLD_RADIUS)**2)ratio=Math.min(ratio,.24);
+   if(zone.underwater){
+    if(key==='agave')key='trumpet';
+    if(key==='fan')key='seaFan';
+    // Retain per-colony variation while preserving the cool painted edges.
+    if(tint)tint.lerp(white,.77);
+   }
+   const m=ground.matrix(n,yaw,size,null,align,embed);
+   m.scale(new T.Vector3(1,ratio,1));
+   if(label==='clover banks')vergeHeight?.(m);
+   add(rows,key,m,tint);
+   if(key==='flowers'||key==='lupine'||key==='poppy')blooms.push(new T.Vector3().setFromMatrixPosition(m));
+   // Bake the footprint only. Canopy cards are attached higher up in the tree.
+   if(size>=.38)roots.push({normal:n,radius:Math.min(3,.45+.73*size)});
+   return m;
+  }
+  fill(plant,rows);
+  const sprig=key=>(label==='fernwood banks'&&summer.get(key))||hollow.get(key);
+  zone.meshes=batches(zone.root,rows,key=>sprig(key)||lookup.get(key)||kit.getObjectByName(key));
+  if(zone.underwater)column=waterColumn(zone.root,ground,rows.get('trumpet'),clock);
+  for(const mesh of zone.meshes){
+   const key=mesh.name.slice(8);
+   mesh.userData.form=key;
+   if(zone.underwater&&key!=='vault'){
+    mesh.userData.select=bedBatch(zone.root,mesh,kit.getObjectByName(key+'Soft').geometry,clock,hero,rows.get('garden'));
+    continue;
+   }
+   if(key==='festoon'&&distantGate){
+    const matrix=new T.Matrix4();mesh.getMatrixAt(0,matrix);
+    mesh.userData.gate={near:mesh.geometry,far:distantGate.geometry,at:new T.Vector3().setFromMatrixPosition(matrix)};
+    mesh.material=entrance;
+    mesh.boundingSphere.radius+=.34;
+    continue;
+   }
+   if(sprig(key)){
+    const fine=sprig(key).fine;
+    if(!fine.boundingSphere)fine.computeBoundingSphere();
+    const pose=new T.Matrix4(),sphere=new T.Sphere();
+    for(let i=0;i<mesh.count;i++){
+     mesh.getMatrixAt(i,pose);
+     mesh.boundingSphere.union(sphere.copy(fine.boundingSphere).applyMatrix4(pose));
+    }
+    zone[key]=rosettes(zone,mesh,fine,true,sprig(key)===hollow.get(key));
+    continue;
+   }
+   if(!simpler[key])continue;
+   const g=kit.getObjectByName(simpler[key]).geometry;
+   mesh.userData.coarse=g;mesh.userData.fine=mesh.geometry;
+   if(!g.boundingSphere)g.computeBoundingSphere();
+   const matrix=new T.Matrix4(),bounds=new T.Sphere();
+   for(let i=0;i<mesh.count;i++){
+    mesh.getMatrixAt(i,matrix);bounds.copy(g.boundingSphere).applyMatrix4(matrix);
+    mesh.boundingSphere.union(bounds);
+   }
+   if(key==='agave'){
+    zone.aloe=rosettes(zone,mesh,mesh.geometry);
+    mesh.geometry=g;
+   }
+  }
+ }
+ const color=(hex,k)=>new T.Color('#'+hex).multiplyScalar(k);
+ for(const biome of BIOMES){
+  const {id,normal:n}=biome,types=regions[id];
+  const sites=world.pois.filter(p=>p.region===id);
+  // Keep the same centrelines free as the painted terrain routes.
+  const routes=sites.filter(p=>['landmark','shrine','npc','resource'].includes(p.kind)).map(p=>new T.Line3(vec(n),vec(p.normal)));
+  const closest=new T.Vector3(),spot=new T.Vector3(),centre=vec(n);
+  const avoid=sites.map(p=>({at:vec(p.normal),radius:p.kind==='building'||p.kind==='landmark'?5:p.kind==='npc'?2:1.6}));
+  function clear(q,r){
+   spot.fromArray(q);
+   for(const line of routes){
+    if(line.closestPointToPoint(spot,true,closest).normalize().distanceToSquared(spot)<((1.35+r*.4)/WORLD_RADIUS)**2)return false;
+   }
+   for(const site of avoid)if(site.at.distanceToSquared(spot)<((r+site.radius)/WORLD_RADIUS)**2)return false;
+   return true;
+  }
+  build(id+' banks',n,118,(plant,rows)=>{
+   // Unbroken stretches of colour at the verges; the trail centre stays open.
+   for(const p of sites.filter(p=>['landmark','building','npc','shrine','resource'].includes(p.kind))){
+    const dir=vec(p.normal).sub(vec(n)),length=dir.length()*240;
+    const side=new T.Vector3().crossVectors(vec(n),dir).normalize();
+    for(let i=0;i<length*.93;i++){
+     const f=.14+rand()*.7,sign=rand()>.5?1:-1;
+     const offset=2+rand()*3,base=vec(n).addScaledVector(dir,f);
+     const key=types[1+(rand()>.47?1:0)];
+     for(let j=0;j<3;j++){
+      const q=base.clone().addScaledVector(dir,(rand()-.5)*2/length).addScaledVector(side,sign*(offset+rand())/240).normalize().toArray();
+      if(!clear(q,.55)||Math.hypot(...ground.sample(q).position)<240.35)continue;
+      if(id==='northlight'&&(j||i%4))continue;
+      if(key==='agave'&&(j||i%2))continue;
+      if((id==='sunstone'||id==='ember')&&j>0)continue;
+      const solid=key==='ice'||key==='spruce';
+      plant(key,q,(solid?.52:.32)+rand()*(solid?1.05:.66),rand()*tau,key==='spruce'?1.85:1,color(id==='ember'?'f3cca8':'ffffff',.65+rand()*.53),!solid);
+     }
+    }
+   }
+   // Keep the footprint and seeded layout when a sculpt replaces its crown.
+   for(const o of world.scenery){
+    if(spot.fromArray(o.normal).distanceToSquared(centre)>.48*.48||biomeAt(o.normal).id!==id)continue;
+    if(o.kind==='tree'){
+     // Sunleaf owns the whole tree, including the root flare and crown.
+     // Keep the original layout sequence for every following placement.
+     if(o.height>6)rand();
+     for(let i=0;i<9;i++)rand();
+    }else if(o.kind==='palm'){
+     // Both Windward crowns include every frond. Keep the random
+     // sequence intact for the next settlement and its wild plants.
+     rand();
+    }else if(o.kind==='rock'&&o.radius>.8&&['sunstone','ember','northlight','shell'].includes(id)){
+     // The painted slate includes its own cap. The old spire intersected its face.
+     rand();
+     roots.push({normal:o.normal,radius:Math.min(3,.45+.73*o.radius)});
+    }
+   }
+   // Low, walk-through banks of shrubs and succulents surround each settlement.
+   for(let i=0;i<55;i++){
+    const a=rand()*tau,r=12+rand()*53,x=Math.sin(a)*r,z=Math.cos(a)*r;
+    for(let j=0;j<5;j++){
+     const q=offsetNormal(n,x+rand()*4,z+rand()*4);
+     if(!clear(q,1.5)||Math.hypot(...ground.sample(q).position)<240.44)continue;
+     const key=types[j===0&&['fernwood','clover'].includes(id)?0:1+(i%2)];
+     if((key==='agave'||key==='ice')&&j)continue;
+     if(key==='spruce'&&j>1)continue;
+     plant(key,q,.54+rand()*.86,rand()*tau,key==='spruce'?2:key==='oak'||key==='maple'?.72:1,color(key==='oak'?'b1db9a':id==='ember'?'e9b891':'ffffff',.58+rand()*.48),key!=='spruce');
+    }
+   }
+   // Vary the massing along the approaches. Root every strand on the
+   // rendered triangle and leave the same route and landmark clearances.
+   const grove=sequence(world.seed+biome.id.charCodeAt(1)*729+biome.id.length);
+   const foliage={
+    fernwood:['bracken','oak','lupine'],clover:['flowers','poppy','maple'],
+    sunstone:['agave','flowers','poppy'],ember:['agave','bracken','lupine'],
+    tideglass:['bracken','flowers','lupine'],shell:['agave','flowers','bracken'],
+    northlight:['spruce','bracken','ice']
+   }[id];
+   const tone={sunstone:'edb466',ember:'de7955',northlight:'cbe6ff',shell:'ffdf99'}[id]||'b0cd79';
+   for(let i=0;i<88;i++){
+    const radius=4+grove()*33,bearing=grove()*tau;
+    const x=Math.cos(bearing)*radius,y=Math.sin(bearing)*radius;
+    for(let j=0;j<5;j++){
+     const q=offsetNormal(n,x+grove()*4-2,y+grove()*3-1.5);
+     if(!clear(q,.75)||Math.hypot(...ground.sample(q).position)<240.4)continue;
+     const k=foliage[j<3?0:j-2];
+     const size=(.28+grove()*.62)*(j===0?1.32:.66);
+     plant(k,q,size,grove()*tau,.68+grove()*.49,color(k==='agave'?'d7ffff':tone,.47+grove()*.61),true,.08);
+    }
+   }
+   const path=sites.find(p=>p.kind==='landmark');
+   if(path&&['fernwood','clover','shell','tideglass'].includes(id)){
+    const at=vec(n).lerp(vec(path.normal),.55).normalize().toArray();
+    const dir=vec(path.normal).projectOnPlane(vec(at)).normalize(),basis=tangentBasis(at);
+    const x=vec(basis.forward),yaw=Math.atan2(new T.Vector3().crossVectors(x,dir).dot(vec(at)),x.dot(dir));
+    const matrix=ground.matrix(at,yaw,1);
+    if([-3.5,3.5].every(k=>{
+     const foot=new T.Vector3(k,0,0).applyMatrix4(matrix);
+     return Math.abs(foot.length()-Math.hypot(...ground.sample(foot.normalize().toArray()).position))<.42;
+    }))add(rows,'festoon',matrix);
+   }
+  });
+ }
+ const vista=distantPaint(hero,atlas);
+ for(const biome of BIOMES)if(backgroundKits[biome.id])zones.push(vistaRows(kit,vista,scene,ground,biome,world.seed));
+ for(const site of DEPARTURE_SITES){
+  build('Windbreak '+site.id,site.normal,93,plant=>{
+   for(let i=0;i<52;i++){
+    const side=i%2?1:-1;
+    const x=side*(site.half[0]+2+rand()*9),z=(rand()-.5)*48;
+    for(let j=0;j<4;j++){
+     const q=offsetNormal(site.normal,x+rand(),z+rand()*2);
+     if(Math.hypot(...ground.sample(q).position)<240.3)continue;
+     const key=j===0?(site.region==='ember'?'cinder':'agave'):j===1?'bracken':'poppy';
+     plant(key,q,j?.38+rand()*.53:.52+rand()*1.06,rand()*tau,1,color(j?'ffa767':'ffffff',.9),j!==0,.14);
+    }
+   }
+  });
+ }
+ build('Vault gardens',DEEP_REEF,88,(plant,rows)=>{
+  // The roof uses the cavern's tangent coordinates, not radial terrain.
+  // Root every curtain just inside the masonry, clearing the centre passage.
+  const b=landscapeBasis(DEEP_REEF),up=vec(DEEP_REEF),forward=vec(b.forward),right=vec(b.right);
+  const frame=new T.Matrix4().makeBasis(right,up,forward.clone().negate());
+  const tide=sequence(37772);
+  // Let the far wall carry ribbons of coral, keeping the swimming lane
+  // and lamp-rest clear. Radial placement is independent for each holdfast.
+  for(const [x,z,s] of [[-4.7,15,1.72],[4.7,14,1.9],[-6,8,1.44],[6.6,8.9,1.51],
+      [5.6,-13,1.19],[-7.9,-14,1.47],[2.8,17,1.19],[-4.9,17,1.34]]){
+   const q=landscapePoint(DEEP_REEF,x,z);
+   plant('garden',q,s,tide()*tau,1.14,color('f89783',1.38),false,.082);
+   plant('fan',landscapePoint(DEEP_REEF,x+.65,z+.65),s*1.52,tide()*tau,1,color('ffbca3',1.2),false,.1);
+  }
+  for(let i=0;i<28;i++){
+   const x=(i%2?-1:1)*(i%5===0?5.1+tide()*2.3:7.9+tide()*5.5),z=(tide()-.5)*38;
+   const base=up.clone().multiplyScalar(197+cavernVaultHeight(x,z)+.26)
+    .addScaledVector(right,x).addScaledVector(forward,z);
+   const m=frame.clone().setPosition(base),k=.87+tide()*1.13;
+   add(rows,'vault',m.scale(new T.Vector3(k,k,k)),color(i%3?'80eccf':'92deff',1.22));
+   if(i%4<2&&Math.abs(x)>7){
+    const q=landscapePoint(DEEP_REEF,x*1.25,z*1.21);
+    plant('seaLace',q,.72+tide()*.6,tide()*.8-.4,1,color(i%3?'ffb07c':'ff7181',1.27),false,.06);
+   }
+  }
+  for(let i=0;i<78;i++){
+   const q=landscapePoint(DEEP_REEF,-19+(i%2?1:-1)*(1.65+rand()*5),29+rand()*13);
+   const hit=ground.sample(q);
+   if(Math.hypot(...hit.position)>232||vec(hit.normal).dot(vec(q))<.45)continue;
+   plant(i%6?'fan':'garden',q,1.1+rand()*1.7,rand()*tau,1,color(i%3?'ffad79':'fbc9ff',1.25),i%6===0,.16);
+  }
+  for(let i=0;i<102;i++){
+   const a=i*2.39996,r=24+rand()*29;
+   const x=i<34?(i%2?1:-1)*(8+rand()*6):Math.cos(a)*r,z=i<34?rand()*41-20:Math.sin(a)*r;
+   for(let j=0;j<4;j++){
+    const q=landscapePoint(DEEP_REEF,x+rand()*1.8,z+rand()*1.8);
+    const hit=ground.sample(q);
+    if(Math.hypot(...hit.position)>234||vec(hit.normal).dot(vec(q))<.71)continue;
+    const key=j===0&&i%4===0?(i%8?'garden':'seaLace'):j===2?'agave':'fan';
+    plant(key,q,key==='garden'||key==='seaLace'?.9:.5+rand()*1.72,rand()*tau,1,color(i%3?'ffd4aa':'9cceff',1.15),false,.095);
+   }
+  }
+ });
+ build('Alpine meadow',HIGH_MOUNTAIN,165,plant=>{
+  for(let i=0;i<105;i++){
+   const a=i*2.39996,r=12+rand()*54;
+   for(let j=0;j<4;j++){
+    const q=landscapePoint(HIGH_MOUNTAIN,6+Math.cos(a)*r+rand()*2,-47+Math.sin(a)*r+rand()*2);
+    const hit=ground.sample(q);
+    if(Math.hypot(...hit.position)<250||vec(hit.normal).dot(vec(q))<.8)continue;
+    plant(j?'lupine':'bracken',q,.32+rand()*.62,rand()*tau,1,color('c3daf2',.92),true);
+   }
+  }
+ });
+ return {zones,roots,blooms,update(position,time,light,map,under,reduced,quality,partySize=1){
+  hero.value.copy(position);day.value=light;clock.value=reduced?0:time;
+  drift(under,!reduced&&map<.1&&quality!=='performance'&&position.length()<310);
+  for(const z of zones){
+   const distance=z.anchor.distanceTo(position);
+   z.root.visible=map<.3&&distance<z.radius&&(z.underwater?under:!under);
+   if(z.underwater)column(position,time,z.root.visible&&!reduced,quality);
+   if(!z.root.visible)continue;
+   for(const mesh of z.meshes){
+    const n=mesh.instanceMatrix.count,{form,coarse,fine}=mesh.userData;
+    const low=quality==='performance',medium=quality==='balanced';
+    if(mesh.userData.select){mesh.userData.select(position,quality,partySize);continue;}
+    if(mesh.userData.gate){selectGate(mesh,position,quality);continue;}
+    if((form==='bracken'||form==='lupine'||form==='oak'||form==='poppy'||form==='flowers')&&z[form]){z[form].select(position,quality,partySize);continue;}
+    if(form==='agave'){z.aloe.select(position,quality);continue;}
+    if(coarse)mesh.geometry=low||medium&&(n>32||distance>(mesh.geometry===coarse?49:57))?coarse:fine;
+    mesh.visible=true;
+    let density=n<30?1:low?.49:medium?.84:1;
+
+    if(low&&form==='vault')density=.36;
+    mesh.count=Math.ceil(n*density);
+   }
+  }
+ }};
+}
+
+// Real terrain contact, in Aster's own local coordinate system. Avoid the
+// landing apron, the shore marker and both routes to the receiver.
+// Dissolve an entire intervening cluster together. Project its centre
+// onto the sightline to shin height so clear neighbours keep their silhouette.
+function revealWalker(material,viewer){
+ material.onBeforeCompile=shader=>{
+  shader.uniforms.walkerLocal=viewer;
+  shader.uniforms.walking=viewer.walking;
+  shader.vertexShader='uniform vec3 walkerLocal; uniform float walking; varying float stoneCoverage;\n'+
+   shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
+    stoneCoverage=1.;
+    if(walking>.5){
+     vec3 up=normalize(walkerLocal);
+     vec3 shin=(modelViewMatrix*vec4(walkerLocal-up*.56,1.)).xyz;
+     vec3 stone=(modelViewMatrix*instanceMatrix*vec4(0.,.48,0.,1.)).xyz;
+     float t=dot(stone,shin)/max(dot(shin,shin),.0001);
+     float width=length(instanceMatrix[0].xyz);
+     float r=.43*t+.81*width;
+     float span=length(stone-shin*t);
+     stoneCoverage=max(smoothstep(r,r+.135,span),smoothstep(.98,1.05,t));
+     if(t<0.)stoneCoverage=1.;
+    }
+   `);
+  shader.fragmentShader='varying float stoneCoverage;\n'+
+   shader.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
+    if(stoneCoverage<1.){
+     float threshold=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+     if(stoneCoverage<=threshold)discard;
+    }
+   `);
+ };
+ return material;
+}
+
+export function crystalCoast(terrain,kit,viewer={value:new T.Vector3()},atlas=null){
+ const rows=new Map(),rand=sequence(702),shelf=sequence(401);
+ // A ring of mineral spines outside the shelf and flight apron.
+ const distant=distantPaint(viewer,atlas);
+ for(let i=0;i<12;i++){
+  const a=i*2.399962,r=46+14*shelf();
+  const x=Math.cos(a)*r,z=Math.sin(a)*r;
+  const n=new T.Vector3(x,140,z).normalize(),h=departureTerrain('aster',n.toArray());
+  const q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),n);
+  const w=7+5*shelf(),m=new T.Matrix4().compose(n.multiplyScalar(140+h-.48),
+   q.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),a)),new T.Vector3(w,w*(.82+shelf()*1.08),w));
+  add(rows,'glint',m,new T.Color(i%3?'#ffbea5':'#75d3d6'));
+ }
+ for(let i=-52;i<96;i++){
+  const a=i*2.4,r=6+rand()*56;
+  const x=i<0?(i%2?1:-1)*(3.6+rand()*10):Math.cos(a)*r,z=i<0?8+rand()*14:Math.sin(a)*r;
+  if(Math.abs(x)<3.6||Math.hypot(x-17,z-31)<5||(Math.abs(x)<11.5&&Math.abs(z-29)<10.8))continue;
+  const n=new T.Vector3(x,140,z).normalize(),h=departureTerrain('aster',n.toArray());
+  if(h<.1)continue;
+  const size=i<0?.27+rand()*.69:rand()*.79+.16;
+  const m=new T.Matrix4().compose(n.clone().multiplyScalar(140+h-.08*size),
+    new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),n).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),a)),
+    new T.Vector3(size,size*(.74+rand()),size));
+  add(rows,i%3?'quartz':'cinder',m,new T.Color(i%4?'#b0e3fc':'#ffbd9b'));
+ }
+ // Flight may unload this body while the shared kit remains in use.
+ return batches(terrain,rows,k=>{
+  const template=kit.getObjectByName(k);
+  const material=k==='glint'?distant:template.material.clone();
+  if(viewer.walking&&k!=='glint')revealWalker(material,viewer);
+  return {geometry:template.geometry.clone(),material};
+ });
+}

@@ -8,18 +8,18 @@ Start in Fernwood. Restore the seven landmarks of Aven, explore below the reef, 
 
 ## Finding the code
 
-This repository doubles as the static site. The browser imports the modules directly. A clone includes the playable game and exported art, music and effects. Editable Blender projects, the multiplayer host and authoring tools live separately.
+Edit modules in [src](src/) and the browser shell in [public](public/). The [build](tools/build.mjs) assembles the playable site in `dist/`. The [Pages workflow](.github/workflows/solo-release.yml) publishes that directory. A clone includes exported game art, music and effects. The editable Blender projects and multiplayer host live separately.
 
 | Area | Start here |
 | --- | --- |
-| Launch and game loop | [Page](index.html) · [Entry point](main.mjs) · [Renderer](render.mjs) |
-| Expedition and saves | [Solo storage](solo.mjs) · [Simulation](simulation.mjs) · [World](world-data.mjs) |
-| Movement | [Input](input.mjs) · [Camera](camera-controls.mjs) · [Wing physics](flight-aerodynamics.mjs) |
-| Story | [Chapter 1](chapter-one.mjs) · [Investigation](investigation.mjs) · [Departure](departure-story.mjs) |
-| Player interface | [Journal](journal-view.mjs) · [Backpack](backpack-view.mjs) · [Milestones](chapter-milestone.mjs) |
-| Presentation | [Characters](actor-art.mjs) · [Artwork](assets/) · [Audio](audio/) · [Libraries](vendor/) |
-| Installation and updates | [Manifest](little-world.manifest.json) · [Installer](install.mjs) · [Offline cache](sw.js) |
-| Releases | [Catalog generator](catalog.mjs) · [Tests and release tools](tools/) · [Workflow](.github/workflows/solo-release.yml) |
+| Launch and game loop | [Page](public/index.html) · [Entry point](src/core/main.mjs) · [Renderer](src/rendering/render.mjs) |
+| Expedition and saves | [Solo storage](src/core/solo.mjs) · [Simulation](src/core/simulation.mjs) · [World](src/world/) |
+| Movement | [Input](src/controls/input.mjs) · [Explorer](src/characters/) · [Traversal](src/movement/) · [Flight](src/flight/) |
+| Story | [A Pack for the Road](src/story/chapter-one/) · [The World Between the Paths](src/story/chapter-two/) · [Another Shore Ahead](src/story/chapter-three/) |
+| Interface | [HUD](src/interface/) · [Journal](src/journal/) · [Backpack](src/backpack/) · [Styles](src/styles/) |
+| Presentation | [Wildlife](src/wildlife/) · [Artwork](assets/) · [Audio](audio/) · [Libraries](vendor/) |
+| Installation and updates | [Manifest](public/little-world.manifest.json) · [Installer](public/install.mjs) · [Offline cache](public/sw.js) |
+| Releases | [Version](public/release.mjs) · [Tests](tests/) · [Release tools](tools/) · [Publishing guide](CONTRIBUTING.md) |
 
 ## Play
 
@@ -35,7 +35,7 @@ For offline play, open the expedition menu, choose **Download for offline play**
 
 ## Check your build
 
-The title screen and Settings show the solo version and an eight-character build ID. This identifies the installed code even when offline. The full build ID matches the version in `catalog.js`. To pick up a new build, reconnect and close all game windows before reopening. Keep your site data so your save stays on the device.
+The title screen and Settings show the solo version and an eight-character build ID. This identifies the installed code even when offline. The full build ID matches the version in `public/catalog.js`. To pick up a new build, reconnect and close all game windows before reopening. Keep your site data so your save stays on the device.
 
 ### Solo release history
 
@@ -99,11 +99,18 @@ This edition uses no account or multiplayer server. It cannot access shared expe
 
 ## Run locally
 
-Serve this directory over HTTP on localhost. For example, run `python3 -m http.server 8000 --bind 127.0.0.1` and open `http://localhost:8000/`. The game needs no package install. Run `node catalog.mjs` with Node 22 after changing game files to update the build stamp, service worker cache version and offline file list. Verify all three with `node catalog.mjs --check`. GitHub Pages serves the root of `main`.
+With Node 22 and Python 3 installed, run these commands from a fresh clone. No package installation is needed.
+
+```sh
+node tools/build.mjs
+python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
+```
+
+Open [localhost](http://localhost:8000/). See the [development guide](CONTRIBUTING.md) for changing the game, testing, and publishing.
 
 ## Game size
 
-The full playable download has a **150 MB soft cap** (150,000,000 bytes). Running `node catalog.mjs` reports the shipped code, artwork and sound, along with remaining space. It warns at 90% and flags overages without blocking a build. The separate startup target stays at **10 MB through Play**. Larger assets should load when needed. Browser storage overhead, authoring files and Git history are outside the game download.
+The full playable download has a **150 MB soft cap** (150,000,000 bytes). Running `node tools/build.mjs` reports the shipped code, artwork and sound, along with remaining space. It warns at 90% and flags overages without blocking a build. The separate startup target stays at **10 MB through Play**. Larger assets should load when needed. Browser storage overhead, authoring files and Git history are outside the game download.
 
 ## License
 

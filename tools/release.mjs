@@ -27,12 +27,25 @@ export function describe(stamp,catalog,readme,previous,sha){
  return {tag,title,notes,sha,build};
 }
 
+// The static site used to live at the repository root. Moving the files
+// without changing their contents must preserve the original tag target.
 export function plan(ref='HEAD'){
- const [sha,prior]=git('log','-2','--first-parent','--format=%H',ref,'--','catalog.js').split('\n');
- if(!prior)throw Error('Full history required');
- const previous=git('show',prior+':release.mjs').match(/version:"([^"]+)"/)?.[1];
- const file=name=>git('show',sha+':'+name);
- return describe(file('release.mjs'),file('catalog.js'),file('README.md'),previous,sha);
+ const changes=git('log','--first-parent','--format=%H',ref,'--','public/catalog.js','catalog.js').split('\n');
+ const at=sha=>{
+  const prefix=git('ls-tree','--name-only',sha,'public/catalog.js')?'public/':'';
+  const file=name=>git('show',sha+':'+prefix+name);
+  return {sha,stamp:file('release.mjs'),catalog:file('catalog.js')};
+ };
+ let current;
+ for(const sha of changes){
+  const item=at(sha);
+  if(current&&item.catalog!==current.catalog){
+   const previous=item.stamp.match(/version:"([^"]+)"/)?.[1];
+   return describe(current.stamp,current.catalog,git('show',current.sha+':README.md'),previous,current.sha);
+  }
+  current=item;
+ }
+ throw Error('Full history required');
 }
 
 export function checkTarget(tags,item){

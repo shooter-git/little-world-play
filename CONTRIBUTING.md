@@ -1,0 +1,33 @@
+# Working on Little World Solo
+
+Use Node 22. No package manager, server credentials or live expedition are required. The game runs from a generated static directory. A normal clone includes the full release history. This matters for the tag checks.
+
+## Find the right place
+
+- [Core](src/core/) owns the simulation and the single-player adapter. Start with [main.mjs](src/core/main.mjs) for bootstrap and the frame loop. Keep the save key and snapshot validation compatible with existing expeditions.
+- [Controls](src/controls/), [movement](src/movement/), [flight](src/flight/) and [characters](src/characters/) separate input, travel, wing handling and actor poses.
+- [World](src/world/) holds geography, planetary physics, terrain and settlements. [Rendering](src/rendering/) owns the renderer, streaming and quality settings. [Wildlife](src/wildlife/) has creature motion and drawing.
+- [Story](src/story/) is split by chapter and location. Common interactions live in [instruments](src/instruments/). [Journal](src/journal/), [backpack](src/backpack/) and [interface](src/interface/) contain player-facing systems.
+- [Public](public/) contains the launch page, installation logic, service worker and release metadata. [Styles](src/styles/) contains CSS. Artwork, sounds and third-party libraries stay under [assets](assets/), [audio](audio/) and [vendor](vendor/). Paired `*-art.mjs` modules name the streamed exports near the features that use them.
+
+## Build and test
+
+```sh
+node tools/build.mjs
+node --test tests/*.test.mjs
+python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
+```
+
+The build verifies the checked-in catalog and release stamp. Use `node tools/build.mjs --stamp` to refresh both after changing a playable file. Serve [the game](http://localhost:8000/) from `dist/`. Keep the output disposable. Edit the source files instead.
+
+Use normal relative paths in static imports, lazy imports and `new URL(..., import.meta.url)`. Use literal paths. Give each source module and stylesheet a unique filename. The build resolves those imports to the established public URLs, so existing browser caches and deep links keep working. Keep document-relative asset paths and CSS URLs relative to the deployed site root. Files listed in the offline catalog must work below a project subpath.
+
+Check cold start and a returning save, touch and keyboard controls, and the changed scene. For character changes review the dressed figure in motion from the front, back, both sides and above. Check fingers against props, heel and toe contact, clothing and gaze. Repeat on a small phone layout. Test the installed game offline in a separate browser profile.
+
+## Ship
+
+For a playable change bump the version in [release.mjs](public/release.mjs) and add a matching entry to the [release history](README.md). Run the stamp command, inspect the catalog changes and commit the source, notes and both metadata files together. After committing, rerun the checks above and `node tools/release.mjs`. Check the preview tag and target SHA. Documentation or tooling changes that leave the playable bytes unchanged retain the previous build and tag.
+
+The workflow validates pull requests. On main, Pages receives only the generated site. The release step runs after deployment and refuses to move an existing tag. For rollback restore the known-good game sources on a new commit, increase the version and regenerate both metadata files. Keep the installed scope, save keys and identifiers stable.
+
+Keep local profiles, credentials, private source documents and personal saves outside this repository.

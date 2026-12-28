@@ -9,3 +9,5 @@ node_modules/
 .local-data/
 run.json
 state.json
+
+/dist/
