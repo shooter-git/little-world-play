@@ -1,5 +1,5 @@
 const catalog={
-  "version": "c2657799057b84dd",
+  "version": "5984f194f0ead60a",
   "paths": [
     "achievement-audio.mjs",
     "actor-art.mjs",
@@ -14,6 +14,7 @@ const catalog={
     "assets/aster-shore-record.webp",
     "assets/aster-shore.task",
     "assets/aster-terrain.task",
+    "assets/barometer.task",
     "assets/bellows.task",
     "assets/breathing-mantle-leaf.webp",
     "assets/breathing-mantle-record.webp",
@@ -385,6 +386,7 @@ const catalog={
     "assets/stream/a35b02acd2fb9a2e.task",
     "assets/stream/a3ac4251a22b4a08.task",
     "assets/stream/a5d130bb98a2b3f2.task",
+    "assets/stream/a9ad21e297fda45c.task",
     "assets/stream/acc5e548b769be7c.task",
     "assets/stream/ad1b945522b31539.task",
     "assets/stream/af5c0db8784b7007.task",
@@ -596,6 +598,8 @@ const catalog={
     "backpack-view.mjs",
     "backpack.mjs",
     "bank-roots.mjs",
+    "barometer-art.mjs",
+    "barometer.mjs",
     "bell-art.mjs",
     "bellows-art.mjs",
     "bellows.mjs",

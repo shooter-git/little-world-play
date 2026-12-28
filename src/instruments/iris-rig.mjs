@@ -16,6 +16,8 @@ export function prepareSights(objects,loader,glow,kit){
  const mist=keep(new PointsMaterial({size:.23,map:glow,transparent:true,color:0xc0faff,opacity:.63,depthWrite:false}));
  let source,canal,dead=false,lesson,waiting;
  let key,returning,glass,glazing,smith,forge;
+ let clock,gauge;
+ const station=objects.find(x=>x.poi?.id==='ember-landmark');
  const rook=objects.find(x=>x.poi?.id==='ember-npc');
  const court=objects.find(x=>x.poi?.id==='sunstone-landmark');
  const safa=objects.find(x=>x.poi?.id==='sunstone-npc');
@@ -61,6 +63,11 @@ export function prepareSights(objects,loader,glow,kit){
  function update(pos,sim,id,options,camera,t,tier,day,map){
   brass.emissive.setRGB(.057,.034,.022).multiplyScalar(Math.max(0,1-day*3));
   const focus=options.reel;
+  if(!clock&&station&&id!=='preview'&&station.position.distanceToSquared(pos)<34**2){
+   clock=import('../story/chapter-one/ember/barometer.mjs').then(m=>!dead&&m.mount(station,loader,keep,()=>dead,glow))
+    .then(value=>{gauge=value}).catch(e=>{gauge=false;console.warn('Weather dial unavailable',e)});
+  }
+  options.barometer=gauge;
   if(!forge&&rook&&id!=='preview'&&(focus?.smith||rook.position.distanceToSquared(pos)<22**2)){
    forge=import('../story/chapter-one/ember/smith.mjs').then(m=>!dead&&m.workshop(rook.obj,loader,keep,()=>dead,kit,glow))
     .then(value=>{if(value)smith=value}).catch(e=>console.warn('Workshop detail unavailable',e));
@@ -123,5 +130,5 @@ export function prepareSights(objects,loader,glow,kit){
    }
   }
  }
- return {update,returnLight:(w,c,r,s,p,m)=>key&&key.draw(w,c,r,s,p,m),demonstrate(w,c,r,d){const a=lesson?.draw(w,c,r,d),b=smith?.draw(w,c,r,d);return glass?.draw(w,c,r,d)||a||b},dispose(){dead=true;smith?.dispose();glass?.dispose();lesson?.dispose();for(const item of owned)item.dispose();}};
+ return {update,returnLight:(w,c,r,s,p,m)=>{if(key)key.draw(w,c,r,s,p,m);if(gauge)gauge.draw(w,c,r,s,p,m)},demonstrate(w,c,r,d){const a=lesson?.draw(w,c,r,d),b=smith?.draw(w,c,r,d);return glass?.draw(w,c,r,d)||a||b},dispose(){dead=true;smith?.dispose();glass?.dispose();lesson?.dispose();for(const item of owned)item.dispose();}};
 }

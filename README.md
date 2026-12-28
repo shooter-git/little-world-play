@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability. Story details and puzzle solutions stay in the game.
 
+**1.7.21 · Finer motion** — More detailed machinery responds directly to touch, mouse and keyboard. The follow camera keeps the explorer in view around narrow supports.
+
 **1.7.20 · Working hands** — New hand animation, detailed tools and a short sound effect bring a conversation to life. The camera now shows both characters reacting to each other.
 
 **1.7.19 · Mountain light** — New layered rock formations sit more naturally on steep slopes. Distant scenery blends into the landscape more smoothly, with a smaller scenery download.

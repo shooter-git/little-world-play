@@ -767,6 +767,7 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
   const normalView=!work&&!options.map&&!diving&&!options.reducedMotion&&mapBlend<.01&&(onFoot||local.mode==='jump');
   framingGuide=frameKeeper(target,wanted,up,forward,pitch,orbitRange,dt,normalView&&onFoot&&local.grounded,!initialized||!normalView,options.follow?null:yaw);
   if(frameMill(target,wanted,forward,options.follow?null:yaw,pitch,orbitRange,dt,normalView&&onFoot&&local.grounded&&!framingGuide,!initialized))framingGuide=true;
+  if(options.barometer&&options.barometer.aisle(target,wanted,normalView&&options.follow&&onFoot&&local.grounded&&!framingGuide,dt))framingGuide=true;
   if(!work&&!options.map&&!diving&&onFoot)frameDoor(target,wanted);
   // Stop the camera before terrain and actual architectural surfaces along its sightline.
   const moving=local.mode==='run'||local.mode==='glide'||local.mode==='sail',speed=Math.hypot(...local.velocity);
@@ -1039,7 +1040,7 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
   const passing=pearl?.draw(options.reel,camera,options.reducedMotion,sim.quests.tideglass===4,dt);
   const showing=jetty?.draw(options,pos,mapBlend,camera,time,local,localDay,quality.profile.id==='performance');
   sights.returnLight(options.reel,camera,options.reducedMotion,sim,pos,mapBlend);
-  const teaching=options.reel?.sunkey||sights.demonstrate(options.reel,camera,options.reducedMotion,localDay);
+  const teaching=options.reel?.sunkey||options.reel?.barometer||sights.demonstrate(options.reel,camera,options.reducedMotion,localDay);
   if(teaching){
    moonFill.position.copy(camera.position).addScaledVector(up,.68);
    moonFill.target.position.copy(pos);
@@ -1048,7 +1049,7 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
   }
   const giving=!!(teaching||passing||showing||jetty&&options.reel?.handoff&&options.reel.mode==='talk');
   if(giving&&options.reel.handoff&&options.reel.page===4)marl?.update(camera.position,sim.chapterOne?.markers||0,time,options.reducedMotion,localDay);
-  if((giving&&!options.reel.sunkey&&(!options.reel.handoff||options.reel.page!==4)||options.reel?.bench)&&localDay<.7){
+  if((giving&&!options.reel.sunkey&&!options.reel.barometer&&(!options.reel.handoff||options.reel.page!==4)||options.reel?.bench)&&localDay<.7){
    ambient.intensity=Math.max(ambient.intensity,1.68);
    moonFill.color.set('#ffd492');moonFill.intensity=Math.max(.92,moonFill.intensity);
   }
@@ -1145,7 +1146,7 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
   const visibleLabels=markers.filter(m=>m.sprite.visible).sort((a,b)=>a.sprite.position.distanceTo(pos)-b.sprite.position.distanceTo(pos));for(const marker of visibleLabels.slice(2))marker.sprite.visible=false;if(capture)capture.phase('sceneUpdate',performance.now()-workStart);const renderStart=capture?performance.now():0;earth.update(workLens||camera);
   // The folded book scene has its own cast. Cull the distant village and
   // ocean only for this draw, even when entering or leaving between LOD ticks.
-  if((giving&&!options.reel.sunkey&&(!options.reel.handoff||options.reel.page!==4))||options.reel?.returnBook&&options.reel.inkReady&&options.reel.mode==='talk'){
+  if((giving&&!options.reel.sunkey&&!options.reel.barometer&&(!options.reel.handoff||options.reel.page!==4))||options.reel?.returnBook&&options.reel.inkReady&&options.reel.mode==='talk'){
    if(ocean.visible){offstage.push(ocean);ocean.visible=false;}
    for(const item of staticObjects)if(item.obj.visible&&item.position.distanceToSquared(camera.position)>18*18){
     offstage.push(item.obj);item.obj.visible=false;
@@ -1179,6 +1180,15 @@ export function fitSignal(root,region,base){
   pivot.glass=rotor.material;
  }
 }
+export function cupTurn(r,lit,t,reduced){
+ if(!lit){r.spinning=false;return 0}
+ if(r.spinning===false)r.began=t;
+ r.spinning=true;
+ if(reduced)return 0;
+ if(r.began===undefined)return 1.4*t;
+ const u=Math.max(0,t-r.began);
+ return 1.4*(u<1.2?u*u/2.4:u-.6);
+}
 function illuminate(r,lit,t,reduced,wind){
  const part=r.part;
  const power=lit?reduced?1.04:1.05+.14*Math.sin(t*1.4):0;
@@ -1188,7 +1198,7 @@ function illuminate(r,lit,t,reduced,wind){
  r.halo.material.opacity=power*.36;
  r.halo.material.color.set(part.socks?0xffbf7c:part.name==='beacon_lens'?0xffd08b:0x83ffed);
  if(part.socks){
-  if(lit&&!reduced)part.rotation.y+=t*1.4;
+  part.rotation.y+=cupTurn(r,!!lit,t,reduced);
   for(const sock of part.socks){
    sock.rotation.z=reduced?-.11:-.41+.48*wind+.046*Math.sin(t*3.41);
    sock.rotation.y=reduced?0:.165*Math.sin(t*1.76);
@@ -1206,7 +1216,7 @@ export function millTurn(now,start){
  return travel-.027*Math.sin(23*t)*Math.exp(-6*t);
 }
 const growthVector=new THREE.Vector3();
-export function updateReactive(r,sim,visualTime,reduced=false,wind=.5){const work=sim.workProgress?.[r.poi.id],awake=sim.restored?.includes(r.poi.id)||sim.unlocked?.includes(r.poi.id)||work?.complete;if(r.growth){const growth=1+(work?.phase||0)*.16;if(growth!==r.lastGrowth){r.obj.matrix.copy(r.base).scale(growthVector.setScalar(growth));r.obj.matrixWorldNeedsUpdate=true;r.lastGrowth=growth;}return;}r.halo.visible=!!awake;r.part.position.copy(r.rest);r.part.rotation.copy(r.rotation);if(r.part.signal){illuminate(r,awake,visualTime,reduced,wind);return;}if(r.part.indicator)readInstrument(r.part,work);if(r.part.sundial){readSun(r,sim,awake,visualTime,reduced);}else if(r.part.coffer){openCoffer(r,work,sim.collected,visualTime,reduced);}else if(r.part.meridian){turnWaystone(r,awake,visualTime,reduced);}else if(r.part.name==='orrery-motion'){if(r.part.luminous)r.part.luminous.value=awake?1:0;if(awake)r.part.rotation.y+=visualTime*.08;}else if(r.part.name==='weather-cups'){if(awake)r.part.rotation.y+=visualTime*1.4;}else if(r.part.name==='tide-beacon-light'){r.halo.material.opacity=.28+Math.sin(visualTime*1.4)*.10;}else if(r.part.name==='planted_tree'){r.part.scale.copy(r.partScale).multiplyScalar(awake?1.18:1);}else if(r.part.name==='arched_lid'){if(work?.phase>0||sim.collected?.includes(r.poi.id)){r.part.position.y+=.5;r.part.rotation.x-=.7;}}else if(r.part.name==='reef-net-weave'){if(r.part.haul)r.halo.visible=false;else r.part.visible=!awake;}else if(r.part.name==='windmill-rotor'){// A restored save is already turning. A live unlock starts from the resting angle.
+export function updateReactive(r,sim,visualTime,reduced=false,wind=.5){const work=sim.workProgress?.[r.poi.id],awake=sim.restored?.includes(r.poi.id)||sim.unlocked?.includes(r.poi.id)||work?.complete;if(r.growth){const growth=1+(work?.phase||0)*.16;if(growth!==r.lastGrowth){r.obj.matrix.copy(r.base).scale(growthVector.setScalar(growth));r.obj.matrixWorldNeedsUpdate=true;r.lastGrowth=growth;}return;}r.halo.visible=!!awake;r.part.position.copy(r.rest);r.part.rotation.copy(r.rotation);if(r.part.signal){illuminate(r,awake,visualTime,reduced,wind);return;}if(r.part.indicator)readInstrument(r.part,work);if(r.part.sundial){readSun(r,sim,awake,visualTime,reduced);}else if(r.part.coffer){openCoffer(r,work,sim.collected,visualTime,reduced);}else if(r.part.meridian){turnWaystone(r,awake,visualTime,reduced);}else if(r.part.name==='orrery-motion'){if(r.part.luminous)r.part.luminous.value=awake?1:0;if(awake)r.part.rotation.y+=visualTime*.08;}else if(r.part.name==='weather-cups'){r.part.rotation.y+=cupTurn(r,!!awake,visualTime,reduced);}else if(r.part.name==='tide-beacon-light'){r.halo.material.opacity=.28+Math.sin(visualTime*1.4)*.10;}else if(r.part.name==='planted_tree'){r.part.scale.copy(r.partScale).multiplyScalar(awake?1.18:1);}else if(r.part.name==='arched_lid'){if(work?.phase>0||sim.collected?.includes(r.poi.id)){r.part.position.y+=.5;r.part.rotation.x-=.7;}}else if(r.part.name==='reef-net-weave'){if(r.part.haul)r.halo.visible=false;else r.part.visible=!awake;}else if(r.part.name==='windmill-rotor'){// A restored save is already turning. A live unlock starts from the resting angle.
  if(!awake){r.stoppedAt=visualTime;r.spinStart=undefined}
  else if(r.spinStart===undefined)r.spinStart=r.stoppedAt;
  const turn=awake&&!reduced?millTurn(visualTime,r.spinStart):0;r.part.rotation.z+=turn;if(r.part.millGear)r.part.millGear.rotation.z=-2*turn;}else if(r.part.name==='valve-wheel'){r.part.rotation.z+=(work?.setting||0)*Math.PI*.33;}else if(r.part.name==='mirror-panel'||r.part.name==='lens-ring'){r.part.rotation.y+=(work?.setting||0)*Math.PI*.5;}else{r.part.rotation.y+=(work?.setting||0)*Math.PI*.5;if(awake){r.part.rotation.y+=visualTime*.55;r.part.position.y+=Math.sin(visualTime*1.2)*.12;r.halo.material.opacity=.28+Math.sin(visualTime*1.4)*.10;}}}

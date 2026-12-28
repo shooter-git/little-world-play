@@ -326,6 +326,14 @@ function doInteraction(secondary=false){if(camera.reel||!launched||camera.map||n
    leave(){camera.reel=null;updateBlock();$('world').focus({preventScroll:true});}},sim.workProgress[target].phase);
   updateBlock();return;
  }
+ if(target==='ember-landmark'&&sim.quests.ember===2&&sim.inventory['Warm crystals']>=3&&camera.barometer!==false){
+  if(!camera.barometer)return toast('Preparing the weather dial…');
+  input.clear();
+  camera.reel=camera.barometer.open({epoch:sim.epoch,knock:sound.knock,awake:()=>sim.quests.ember>=3,quiet:()=>camera.reducedMotion,
+   send:()=>network.action('interact',target),
+   leave(){camera.reel=null;updateBlock();$('world').focus({preventScroll:true});}});
+  updateBlock();return;
+ }
  if(target==='sunstone-landmark'&&sim.quests.sunstone===2&&sim.inventory['Prism shards']>=3&&camera.sunkey!==false){
   if(!camera.sunkey)return toast('Preparing the prism ring…');
   input.clear();

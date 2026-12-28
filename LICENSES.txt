@@ -56,3 +56,5 @@ Workshop equipment. Original Blender models, vertex painting, animations and low
 Volcanic outcrops. Original Blender models, mineral bands, vertex painting and both levels of detail are covered by the MIT license.
 
 Working hands. Original Blender props, hand poses, particle motion and synthesized mechanical sound effect are covered by the MIT license.
+
+Finer motion. Original Blender models, painted surfaces, animation and synthesized mechanical sound effect are covered by the MIT license.
