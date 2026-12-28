@@ -390,7 +390,7 @@ function doInteraction(secondary=false){if(camera.reel||!launched||camera.map||n
   const open=context.instrument?openSight:openWinch;
   camera.reel=open({
    id:target,name:site.name,site,phase:work.phase,setting:work.setting,gathered:()=>sim.quests.tideglass>=2,
-   cue:name=>sound.cue(name),send:step=>network.action('interact',target+':'+step),
+   knock:sound.knock,cue:name=>sound.cue(name),send:step=>network.action('interact',target+':'+step),
    leave:()=>{camera.reel=null;updateBlock();}
   });
   camera.reel.epoch=epoch;

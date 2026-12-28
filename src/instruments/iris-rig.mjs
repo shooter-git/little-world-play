@@ -1,4 +1,4 @@
-import {Group,Vector3,MeshStandardMaterial,MeshBasicMaterial,DoubleSide,Mesh,Points,PointsMaterial,BufferGeometry,BufferAttribute} from '../../vendor/three.module.min.js';
+import {Group,Vector3,MeshStandardMaterial,MeshBasicMaterial,DoubleSide,PointsMaterial} from '../../vendor/three.module.min.js';
 import {loadSculpture} from '../rendering/packed-sculpture.mjs';
 import {IRIS} from '../art/iris-art.mjs';
 import {WORK_RECIPES} from '../world/world-data.mjs';
@@ -28,20 +28,6 @@ export function prepareSights(objects,loader,glow,kit){
   if(!axis?.indicator)continue;
   rigs.push({obj,axis,position,id:poi.id,kind:poi.model,index:poi.workIndex,goal:WORK_RECIPES[poi.region].target[poi.workIndex]});
  }
- function attach(q,kit){
-  const group=q.group=new Group();q.obj.add(group);group.name='iris-sight';group.visible=false;
-  function place(geo,mat=brass){
-   const part=typeof geo==='string'?kit.getObjectByName('iris-'+geo).clone():new Mesh(geo);
-   part.material=mat;group.add(part);return part;
-  }
-  const points=new BufferAttribute(new Float32Array(3*22),3);
-  const geo=keep(new BufferGeometry());geo.setAttribute('position',points);
-  q.spark=new Points(geo,dust);q.spark.frustumCulled=false;group.add(q.spark);
-  place('orbit');
-  const motif=['lantern','wing','gate'][q.index];
-  q.star=place(motif+'-star',enamel);q.guide=place(motif+'-guide',enamel);
-  q.star.position.set(0,1.1,.112);q.guide.position.set(0,1.1,.092);
- }
  function request(q){
   if(q.kind==='mirror'){
    channel();
@@ -58,7 +44,9 @@ export function prepareSights(objects,loader,glow,kit){
    }).catch(()=>{q.offline=true});
    return;
   }
-  q.obj.irisReady=source.then(kit=>{if(!dead)attach(q,kit);}).catch(()=>{q.offline=true;});
+  q.obj.irisReady=Promise.all([source,import('./rime.mjs')]).then(([kit,m])=>{
+   if(!dead)q.glass=m.fitGlass(q,kit,brass,enamel,dust,keep);
+  }).catch(()=>{q.offline=true;});
  }
  function update(pos,sim,id,options,camera,t,tier,day,map){
   brass.emissive.setRGB(.057,.034,.022).multiplyScalar(Math.max(0,1-day*3));
@@ -108,26 +96,7 @@ export function prepareSights(objects,loader,glow,kit){
     camera.lookAt(point.set(side?z*tan*camera.aspect*.46:0,side?1.09:1.18-z*tan*(active.compact?.21:.154),0).applyMatrix4(q.obj.matrix));
     camera.updateMatrixWorld(true);
    }
-   if(!q.group)continue;
-   q.group.visible=!!active||map<.25&&d<(tier==='performance'?13*13:19*19);
-   if(!q.group.visible)continue;
-   const work=sim.workProgress[q.id],done=work.complete,v=done?q.goal:(active?.value??work.setting);
-   const age=options.reducedMotion?0:t;
-   const points=q.spark.geometry.attributes.position;
-   q.spark.visible=!!age&&d<100&&(!!active||done);
-   q.axis.rotation.y=0;
-   q.axis.rotation.z=(v-q.goal)*.79;
-   q.star.rotation.z=q.axis.rotation.z;
-   q.star.scale.setScalar(done?1:active?.zoom??.88);
-   point.set(0,1.1,.15);
-   if(q.spark.visible){
-    for(let i=0;i<points.count;i++){
-     const f=(t*.74+.618*i)%1,a=i*2.4+f;
-     const r=.28+.23*f;
-     points.setXYZ(i,point.x+Math.sin(a)*r,point.y+Math.cos(a)*r,point.z+.12*f);
-    }
-    points.needsUpdate=true;
-   }
+   if(q.glass&&(active||q.obj.visible))q.glass(active,sim.workProgress[q.id],camera,d,options.reducedMotion?0:t,day,map,tier==='performance');
   }
  }
  return {update,returnLight:(w,c,r,s,p,m)=>{if(key)key.draw(w,c,r,s,p,m);if(gauge)gauge.draw(w,c,r,s,p,m)},demonstrate(w,c,r,d){const a=lesson?.draw(w,c,r,d),b=smith?.draw(w,c,r,d);return glass?.draw(w,c,r,d)||a||b},dispose(){dead=true;smith?.dispose();glass?.dispose();lesson?.dispose();for(const item of owned)item.dispose();}};

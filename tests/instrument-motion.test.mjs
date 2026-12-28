@@ -39,3 +39,30 @@ test('Crossing a mark in motion cannot lock it or consume a saved detent',()=>{
   assert(w.ready);
  }
 });
+
+test('Optical equipment respects both axes and waits for a steady hand',()=>{
+ for(const hz of [15,30,60,120]){
+  for(let workIndex=0;workIndex<3;workIndex++){
+   const w=makeSight({model:'lens',region:'northlight',workIndex},0);
+   const wait=n=>{for(let j=0;j<n*hz;j++)settle(w,1/hz)};
+   adjust(w,'turn',w.goal);wait(1);assert(!w.ready);
+   adjust(w,'zoom',1);wait(.12);assert(!w.ready);
+   adjust(w,'turn',0);wait(1);assert(!w.hold&&!w.ready);
+   w.help=true;wait(4);assert(w.ready);
+   assert.equal(w.zoom,1);
+   assert.equal(w.value,w.goal);
+   assert(!w.sent&&!w.done);
+  }
+ }
+});
+
+test('The new mechanical sound has a bounded peak and a clean tail',async()=>{
+ const {pawl}=await import('../src/instruments/rime.mjs');
+ for(const rate of [22050,44100,48000,96000]){
+  const a=pawl(rate);
+  assert.equal(a.length,Math.ceil(.125*rate));
+  assert(a.every(v=>Number.isFinite(v)&&Math.abs(v)<1));
+  assert(a.some(v=>Math.abs(v)>.15));
+  assert(a.slice(-64).every(v=>Math.abs(v)<.001));
+ }
+});

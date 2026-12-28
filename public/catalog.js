@@ -1,5 +1,5 @@
 const catalog={
-  "version": "f6c321887d90e131",
+  "version": "b9734f44ec41e606",
   "paths": [
     "achievement-audio.mjs",
     "actor-art.mjs",
@@ -339,6 +339,7 @@ const catalog={
     "assets/stream/50c119cb605a3517.task",
     "assets/stream/50e7b53eefa9c093.task",
     "assets/stream/524f68f260d6cdd7.webp",
+    "assets/stream/52d378ee5ed0946f.task",
     "assets/stream/545b322b7343b59b.task",
     "assets/stream/55d871c5894c8773.task",
     "assets/stream/5995fc3349268a4c.task",
@@ -432,7 +433,6 @@ const catalog={
     "assets/stream/d3b05cbc66fa5e89.task",
     "assets/stream/d446f916581a33fb.task",
     "assets/stream/d5a016c255009161.task",
-    "assets/stream/d634b22a4686013a.task",
     "assets/stream/d72aa9bcf3cbf3c1.task",
     "assets/stream/d9119a525b57a764.task",
     "assets/stream/d9198eca56081f44.task",
@@ -831,6 +831,7 @@ const catalog={
     "render.mjs",
     "ridge-feedback.mjs",
     "ridgeline-art.mjs",
+    "rime.mjs",
     "rotor.mjs",
     "sail-rider.mjs",
     "sailboard.mjs",

@@ -216,3 +216,23 @@
  #reef-winch.vent .winch-top,#reef-winch.vent .winch-desk{width:min(46vw,330px);padding:2px 6px}
  #reef-winch.vent .winch-top small{letter-spacing:.1em}
 }
+
+/* Keep the brass scales clear of the glass and the sky. */
+#reef-winch.frost::backdrop{background:linear-gradient(#02152bec,transparent 27% 54%,#091934e8 79%,#061727)}
+#reef-winch.frost .winch-desk{padding:5px 8px;max-width:365px}
+.frost .winch-read{justify-content:center;text-align:center;font:19px/1.18 Georgia,serif}
+.frost .winch-read b{font-weight:400}
+.frost .winch-read strong{display:none}
+.frost .iris-time{max-width:195px;height:2px;margin:9px auto}
+#reef-winch.frost .iris-row button,#reef-winch.frost [data-assist]{background:#10274299;color:#ffde9c;border-radius:30px;border-color:#eace9477}
+#reef-winch.frost button:active,#reef-winch.frost [aria-pressed=true]{background:#306168}
+.frost .iris-row{margin-bottom:5px}
+.frost .iris-row label{gap:0}
+#reef-winch.frost input{appearance:none;background:linear-gradient(#f1d090,#f1d090) center/100% 1px no-repeat,repeating-linear-gradient(90deg,#fae2b390 0 1px,transparent 1px 5%) center/100% 8px no-repeat;cursor:pointer}
+.frost input::-webkit-slider-thumb{appearance:none;width:14px;height:14px;transform:rotate(45deg);border:2px solid #ffe0a2;background:#29878e;box-shadow:0 0 0 2px #112539}
+.frost input::-moz-range-thumb{width:10px;height:10px;transform:rotate(45deg);border:2px solid #ffe0a2;background:#29878e}
+@media(max-height:540px){
+ #reef-winch.frost::backdrop{background:linear-gradient(90deg,transparent 41%,#091934e8 57%,#061727)}
+ #reef-winch.frost .winch-desk,#reef-winch.frost .winch-top{width:46vw;padding:0 4px}
+ .frost .winch-read{font-size:16px}
+}

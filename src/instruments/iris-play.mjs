@@ -3,7 +3,7 @@ import {WORK_RECIPES} from '../world/world-data.mjs';
 const guides={
  mirror:['Steer the light','Light the marked stone.','The channel is lit.','Sunstone'],
  valve:['Balance the vent','Turn the wheel to settle the needle between the pins.','The vent breathes steadily.','Ember Heights'],
- lens:['Align the stars','Match the gold stars to the empty rings.','The stars are in focus.','Northlight']
+ lens:['Align the stars','Fit the gold pattern in the rings.','The brass catch clicks shut.','Northlight']
 };
 
 export function instrumentContext(action){
@@ -69,15 +69,16 @@ export function advice(w){
  if(w.done)return guides[w.kind][2];
  if(w.sent)return 'Waiting for the expedition…';
  if(w.ready&&w.kind==='valve')return w.wheel?'Press the brass hub.':'Lock the valve.';
+ if(w.ready&&w.kind==='lens'&&w.handle)return 'Press the brass catch.';
  if(w.ready)return w.kind==='mirror'?'Light steady. Set the lock.':'Aligned. Secure the setting.';
  if(w.help)return 'Guiding the instrument…';
  if(w.aligned&&w.started)return w.kind==='valve'?'Steady…':'Hold there…';
- if(w.kind==='lens'&&Math.abs(w.delta)<.088)return w.zoom<1?'Spread the gold stars.':'Draw the stars closer.';
+ if(w.kind==='lens'&&Math.abs(w.delta)<.088)return w.zoom<1?'Widen the focus.':'Narrow the focus.';
  if(w.kind==='valve'&&w.started&&Math.abs(w.value-w.goal)<=.14)return 'Let the needle settle.';
  if(!w.offline&&w.time-(w.last||0)<5){
   if(w.kind==='mirror')return 'Aim across the canal.';
   if(w.kind==='valve')return 'Turn the red wheel.';
-  return 'Turn the star field.';
+  return 'Turn the outer ring.';
  }
  if(w.kind==='valve'){
   if(w.value===w.goal)return 'Touch the wheel to steady it.';
@@ -88,16 +89,16 @@ export function advice(w){
  return w.delta>0?'Rotate left. Align the stars.':'Rotate right. Align the stars.';
 }
 
-export function openSight({site,setting,send,leave,cue}){
+export function openSight({site,setting,send,leave,cue,knock}){
  const w=makeSight(site,setting),valve=w.kind==='valve',lens=w.kind==='lens';
  const mirror=w.kind==='mirror',marks=WORK_RECIPES[site.region].settings;
  const g=guides[w.kind],dialog=document.createElement('dialog');
  // Share the same unobscured safe areas and hardware input ownership as the reef.
- dialog.id='reef-winch';dialog.className=mirror?'iris canal':valve?'iris vent':'iris';dialog.setAttribute('aria-labelledby','iris-name');
+ dialog.id='reef-winch';dialog.className=mirror?'iris canal':valve?'iris vent':'iris frost';dialog.setAttribute('aria-labelledby','iris-name');
  const row=(name,title,left,right)=>`<div class="iris-row" data-axis="${name}"><button type="button" aria-label="${left}">${valve?'↶':name==='zoom'?'−':'‹'}</button>
  <label>${valve?'<span class="opening"></span>':title}<input aria-label="${title}" type="range" min="0" max="300" step="1"></label>
  <button type="button" aria-label="${right}">${valve?'↷':name==='zoom'?'+':'›'}</button></div>`;
- dialog.innerHTML=`<div class="winch-top"><div><small>${g[3]} &nbsp; / &nbsp; ${lens?['Lantern','Wing','Gate'][w.i]:'Restoration'}</small><h2 id="iris-name"></h2></div>
+ dialog.innerHTML=`<div class="winch-top"><div><small>${g[3]} &nbsp; / &nbsp; ${lens?marks[w.goal]:'Restoration'}</small><h2 id="iris-name"></h2></div>
  <button type="button" aria-label="Leave instrument" data-close>×</button></div>
  <div class="winch-desk">
  <div class="winch-read"><b role="status"></b><strong></strong></div>
@@ -164,6 +165,14 @@ export function openSight({site,setting,send,leave,cue}){
    return;
   }
   e.preventDefault();dialog.setPointerCapture(e.pointerId);
+  if(lens&&w.glass){
+   const {x,y,r}=w.glass,dx=e.clientX-x,dy=e.clientY-y;
+   const radius=Math.hypot(dx,dy);
+   if(radius>r*.82&&radius<r*1.51){
+    gesture={id:e.pointerId,x,y,r,angle:Math.atan2(dy,dx),lens:true};
+    adjust(w,'turn',w.value);return;
+   }
+  }
   if(valve&&w.wheel){
    const {x,y,r}=w.wheel,dx=e.clientX-x,dy=e.clientY-y;
    if(Math.hypot(dx,dy)>r*1.65){dialog.releasePointerCapture(e.pointerId);return}
@@ -184,7 +193,7 @@ export function openSight({site,setting,send,leave,cue}){
    const a=Math.atan2(-dy,dx);
    if(gesture.angle!==null){
     const d=a-gesture.angle;
-    adjust(w,'turn',w.value+Math.atan2(Math.sin(d),Math.cos(d))*3/Math.PI);
+    adjust(w,'turn',w.value+Math.atan2(Math.sin(d),Math.cos(d))*(gesture.lens?-1/.79:3/Math.PI));
    }
    gesture.angle=a;
    return;
@@ -217,7 +226,7 @@ export function openSight({site,setting,send,leave,cue}){
   if(valve)text(label,marks[Math.round(w.value)]);
   text(status,advice(w));
   text(count,w.done?'Done':mirror?marks[Math.round(w.value)]:'');
-  text(tip,w.done?'The setting is saved.':w.ready?valve?'Pressure steady':mirror?'Press the brass lever.':'Ready to lock':valve?'Target · '+marks[w.goal]:w.offline?'Use the guide or Assist.':mirror?'Face '+marks[w.goal].toLowerCase()+' · tap or drag':g[1]);
+  text(tip,w.done?'The setting is saved.':w.ready?valve?'Pressure steady':mirror?'Press the brass lever.':w.handle?'Below the glass':'Ready to lock':valve?'Target · '+marks[w.goal]:w.offline?'Use the guide or Assist.':mirror?'Face '+marks[w.goal].toLowerCase()+' · tap or drag':lens&&w.glass?'Drag up or down on the glass to focus.':g[1]);
   fill.style.transform='scaleX('+(w.done?1:w.fraction||0)+')';
   assist.setAttribute('aria-pressed',String(w.help));text(assist,w.help?'Stop':'Assist');
   const show=!!(w.ready||w.done);
@@ -236,6 +245,17 @@ export function openSight({site,setting,send,leave,cue}){
  };
  window.addEventListener('keydown',e=>{
   e.stopPropagation();
+  if(lens&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&e.target.tagName!=='BUTTON'){
+   if(e.target.closest?.('[data-axis=zoom]')&&['ArrowLeft','ArrowRight'].includes(e.code)){
+    e.preventDefault();adjust(w,'zoom',w.zoom+(e.code==='ArrowRight'?.1:-.1));return;
+   }
+   if(e.code==='ArrowLeft'||e.code==='ArrowRight'){
+    e.preventDefault();adjust(w,'turn',Math.round(w.value)+(e.code==='ArrowLeft'?1:-1));return;
+   }
+   if(e.code==='ArrowUp'||e.code==='ArrowDown'){
+    e.preventDefault();adjust(w,'zoom',w.zoom+(e.code==='ArrowUp'?.1:-.1));return;
+   }
+  }
   if((mirror||valve)&&e.target.tagName!=='BUTTON'&&['ArrowRight','ArrowLeft'].includes(e.code)){
    e.preventDefault();adjust(w,'turn',Math.round(w.value)+(e.code==='ArrowRight'?1:-1));return;
   }
@@ -250,13 +270,20 @@ export function openSight({site,setting,send,leave,cue}){
   if(!valid||phase==null)return close();
   if(phase===1&&!w.done){
    w.done=true;w.beam=w.pressure=w.value=w.goal;w.zoom=1;w.step=w.route.length;
+   if(lens&&w.pawl)knock?.(w.pawl,.72,'glass-pawl');
    cue(lens?'observatory-record':valve?'heights-record':'coast-record');
    lock.disabled=false;
   }
   if(w.sent&&!w.done&&(wait+=dt)>8)return close();
-  if(w.done&&mirror)w.latched=Math.min(1,w.latched+dt*3.4);
+  if(w.done&&(mirror||lens))w.latched=Math.min(1,w.latched+dt*3.4);
   const step=w.step;
   settle(w,dt);
+  if(lens&&!w.done&&Math.round(w.value)!==detent){
+   detent=Math.round(w.value);
+   if(w.pawl&&w.time-lastClick>.095){
+    knock?.(w.pawl,1+.085*detent,'glass-pawl');lastClick=w.time;
+   }
+  }
   if(valve&&!w.done&&Math.round(w.value)!==detent){
    detent=Math.round(w.value);
    if(w.time-lastClick>.23){cue('heights-mechanism');lastClick=w.time;}
