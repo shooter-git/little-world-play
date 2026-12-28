@@ -74,16 +74,16 @@ export function advance(w,dt){
  w.mode='answer';
 }
 
-export function meetKeeper({guide,sim,message,cue,leave,heardMill=false}){
+export function meetKeeper({guide,sim,message,cue,leave,heardMill=false,fitting=false}){
  const [code,intro,thanks]=keepers[guide.region],role=BIOMES.find(b=>b.id===guide.region).role;
  const w={id:guide.id,keeper:true,epoch:sim.epoch,code,clock:0,time:0,mode:'talk',beat:-1,pulse:0,matches:0};
- const lines=linesFor(guide,sim,message);
+ const lines=fitting?['The cage holds firm.','The crystal catches the light.', 'Don’t lean back when the prop bites. Let the wing lift first.', 'Sunspindle packed for everyone. Equip it from your backpack. Push up to climb. It still glides when the charge runs out.']:linesFor(guide,sim,message);
  const dialog=document.createElement('dialog');
  dialog.id='reef-winch';dialog.className='keeper';dialog.setAttribute('aria-labelledby','keeper-name');
  dialog.innerHTML=`<div class="winch-top"><div><small>${role}</small><h2 id="keeper-name">${guide.name}</h2></div><button aria-label="Leave conversation" data-exit>×</button></div>
  <div class="winch-desk"><div class="wing-sequence" hidden>${[...code].map(k=>'<i class="'+k+'"></i>').join('')}</div>
  <p aria-live="polite"></p><div class="wing-actions"><button data-back aria-label="Previous page">‹</button><button data-next></button><button data-moth>Watch the moth</button><button data-lamp data-pointer-release aria-label="Tap for a short flash or hold for a long flash"><span>Tap or hold to glow</span></button><button data-short>Short</button><button data-long>Long</button><button data-stop></button></div></div>`;
- let page=0,closed=false;
+ let page=0,closed=false,assembly;
  const find=k=>dialog.querySelector('[data-'+k+']');
  const text=dialog.querySelector('p'),track=dialog.querySelector('.wing-sequence');
  const name=k=>k==='L'?'long':'short';
@@ -109,11 +109,17 @@ export function meetKeeper({guide,sim,message,cue,leave,heardMill=false}){
   for(let i=0;i<code.length;i++)track.children[i].dataset.light=i<w.matches?'lit':i===w.beat?'now':listen&&i>=w.shown?'waiting':'';
   find('back').hidden=!talk||page===0;
   find('next').hidden=!talk||end;find('next').textContent='Next  '+(page+1)+' / '+lines.length+'  ›';
-  find('moth').hidden=listen||!!w.offline||!w.ready||talk&&!end;
+  find('moth').hidden=fitting||listen||!!w.offline||!w.ready||talk&&!end;
   find('moth').textContent=talk?'Watch the moth':'Watch again';
   if(!answer)cancelHold();
   lamp.hidden=find('short').hidden=find('long').hidden=!answer;
   find('stop').hidden=talk&&!end;find('stop').textContent=talk||visit?'Keep exploring':'Back';
+  if(fitting){
+   dialog.querySelector('small').textContent=page===2?role:'Flight workshop';
+   dialog.querySelector('h2').textContent=page===2?guide.name:'Sunspindle';
+   find('next').textContent=['Fit the crystal','Shoulder the harness','Flying tips'][page]||'';
+  }
+  assembly?.refresh();
   w.pack?.(dialog,page,lines);
   w.sketch?.(dialog,page,lines);
   if(w.returnBook&&w.inkReady){
@@ -135,7 +141,7 @@ export function meetKeeper({guide,sim,message,cue,leave,heardMill=false}){
  }
  function close(){
   if(closed)return;
-  closed=true;cancelHold();window.removeEventListener('blur',cancelHold);document.removeEventListener('visibilitychange',cancelHold);window.removeEventListener('resize',layout);window.removeEventListener('keydown',key,true);
+  closed=true;assembly?.dispose();cancelHold();window.removeEventListener('blur',cancelHold);document.removeEventListener('visibilitychange',cancelHold);window.removeEventListener('resize',layout);window.removeEventListener('keydown',key,true);
   dialog.close();dialog.remove();document.body.classList.remove('at-winch');leave();
  }
  const lamp=find('lamp'),caption=lamp.querySelector('span');
@@ -188,15 +194,18 @@ export function meetKeeper({guide,sim,message,cue,leave,heardMill=false}){
   else close();
  };
  find('back').onclick=()=>{page--;w.clock=0;paint();};
- find('next').onclick=()=>{page++;w.clock=0;paint();};
+ find('next').onclick=()=>{if(assembly?.play())return;page++;w.clock=0;paint();};
  find('moth').onclick=()=>{beginSignal(w);paint();};
  find('short').onclick=()=>flash('S');find('long').onclick=()=>flash('L');
  w.tick=(dt,phase,valid)=>{
   if(!valid)return close();
-  const mode=w.mode,prev=w.beat;advance(w,dt);
+  const mode=w.mode,prev=w.beat;advance(w,dt);assembly?.tick();
   if(w.beat>=0&&w.beat!==prev)cue(code[w.beat]==='L'?'observatory-fit':'reef-vane');
   if(mode!==w.mode||prev!==w.beat||w.ready!==w.paintedReady||w.offline!==w.paintedOffline)paint();
  };
+ if(fitting)w.loaded=import('./chapter-one/ember/yoke-input.mjs').then(({controls})=>{
+  if(!closed){assembly=controls(w,dialog,find,text);paint()}
+ }).catch(()=>{});
  w.close=close;document.body.append(dialog);document.body.classList.add('at-winch');
  w.paint=paint;dialog.showModal();paint();window.addEventListener('keydown',key,true);
  return w;

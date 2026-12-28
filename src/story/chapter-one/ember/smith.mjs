@@ -34,6 +34,10 @@ function glove(mesh){
  const {regions:r,splitStart,parents}=mesh.userData;
  const grip=new T.Float32BufferAttribute(new Float32Array(3*p.count),3);
  grip.name='smith';
+ const cup=grip.clone();cup.name='socket';
+ // Preserve round finger cross sections through the curl. The insert grip
+ // cradles a wider cylinder along the forearm instead of across the palm.
+
  for(let i=0;i<p.count;i++){
   const k=i<splitStart?i:parents[i-splitStart];
   if(k<r.wrist)continue;
@@ -41,6 +45,23 @@ function glove(mesh){
   const stain=1-(.61+.27*Math.cos(71*x+37*y))*smooth((-y-.342)*22);
   paint.setXYZ(i,paint.getX(i)*stain,paint.getY(i)*stain,paint.getZ(i)*(.21+.79*stain));
   if(k<r.finger0)continue;
+  const finger=k<r.thumb;
+  const j0=finger?(k-r.finger0)%24:k-r.thumb;
+  const joint=Math.floor(j0/(finger?6:7));
+  // Design the fingertip rings in the cylindrical grip frame, then
+  // bring them back into wrist space. The thumb opposes the index.
+  if(finger&&joint||!finger&&joint>=2){
+   const digit=Math.floor((k-r.finger0)/24);
+   const a=(finger?j0%6/6:j0%7/7)*2*Math.PI;
+   const width=(finger?[0,.013,.012,.008]:[0,0,.018,.015,.012,.007])[joint];
+   const radius=(finger?[0,.073,.062,.053]:[0,0,.087,.073,.059,.054])[joint]-Math.cos(a)*width;
+   const theta=finger?(1.5-digit)*[0,.43,.54,.59][joint]:[0,0,.89,1.31,1.65,1.99][joint];
+   const dx=Math.sin(a)*width;
+   const u=radius*Math.sin(theta)-dx*Math.cos(theta);
+   const v=-radius*Math.cos(theta)-dx*Math.sin(theta);
+   const f=(finger?[0,.067,.054,.044]:[0,0,.062,.047,.041,.033])[joint]+Math.cos(a)*width*.45;
+   cup.setXYZ(i,u-x,-.398-.269*v-.963*f-y,.089+.963*v-.269*f-z);
+  }
   if(k<r.thumb){
    const d=Math.floor((k-r.finger0)/24),j=Math.floor((k-r.finger0)%24/6);
    if(!j)continue;
@@ -53,10 +74,10 @@ function glove(mesh){
   }
  }
  const slot=weights.length;
- geo.morphAttributes.position.push(grip);
+ geo.morphAttributes.position.push(grip,cup);
  function wear(yes){
   mesh.geometry=yes?geo:original;
-  if(yes)weights[slot]=0;else weights.length=slot;
+  if(yes)weights[slot]=weights[slot+1]=0;else weights.length=slot;
   mesh.updateMorphTargets();mesh.morphTargetInfluences=weights;
  }
  return {slot,wear,dispose(){wear(false);geo.dispose()}};
@@ -66,6 +87,9 @@ export async function workshop(obj,loader,keep,dead,kit,glow){
  asset.traverse(m=>{if(m.isMesh){m.material.dispose();if(dead())m.geometry.dispose();else keep(m.geometry)}});
  if(dead())return;
  const stage=stageWorkshop(obj,asset,kit,keep,glow);
+ if(stage)stage.assembly=import('./yoke.mjs').then(m=>!dead()&&m.loadMount(loader,keep,dead)).then(value=>{
+  if(value&&!dead())stage.mount(value);
+ }).catch(()=>{});
  if(stage)stage.loaded=outfit(loader,keep,dead).then(value=>{if(value&&!dead())stage.dress(value)}).catch(()=>{});
  return stage;
 }
@@ -103,11 +127,21 @@ export function stageWorkshop(obj,asset,kit,keep,glow,detail){
  up.setFromAxisAngle(axis,Math.PI/2);
  const shaft=new T.Quaternion().setFromAxisAngle(v().set(1,0,0),Math.PI/2);
  const cup=hero.sides[0];
- let active=false;
+ let active=false,fitted;
+ function mount(create){
+  fitted=create({reader,hero,base,metal,glow,keep,key,hand,blink});
+ }
+ function resetStage(){
+  if(!fitted?.active)return;
+  fitted.reset();
+  const fold=reader.getObjectByName('Packed sail');if(fold)fold.visible=true;
+ }
+
  function draw(w,camera,reduced,day){
   const g=obj.userData.guideRig;
   base.visible=!!(w?.smith&&g?.pivot&&w.mode==='talk');
   if(!base.visible){
+   resetStage();
    if(active){
     key.visible=cloth.visible=false;
     g['elbow-R'].rotation.y=g['elbow-L'].rotation.y=0;hand.wear(false);active=false;
@@ -115,6 +149,23 @@ export function stageWorkshop(obj,asset,kit,keep,glow,detail){
    return false;
   }
   if(!active){hand.wear(true);active=true}
+  const m=pivot.matrixWorld,side=w.side,k=Math.tan(camera.fov*Math.PI/360),aspect=camera.aspect;
+  function frame(x,y,z,yaw,pitch,width,min){
+   const span=Math.max(min,width/(aspect*(side?.51:1))),offset=side?span*aspect*.45:0;
+   target.set(x+offset*Math.cos(yaw),y-(side?0:span*w.shift),z-offset*Math.sin(yaw));
+   camera.position.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch))
+    .multiplyScalar(span/k).add(target).applyMatrix4(m);
+   camera.up.set(0,1,0).transformDirection(m);
+   camera.lookAt(target.applyMatrix4(m));camera.updateMatrixWorld(true);
+  }
+  if(w.smith==='fit'){
+   pipe.visible=cell.visible=steam.visible=cloth.visible=false;
+   if(!fitted){key.visible=reader.visible=false;return false}
+   const fold=reader.getObjectByName('Packed sail');if(fold)fold.visible=false;
+   fitted.pose(w,g,reduced,frame,camera,pivot);
+   return true;
+  }
+  resetStage();
   const open=w.smith==='open',page=w.page,t=reduced?4:w.clock,a=reduced?0:w.time;
   const motion=reduced?0:1;
   const look=page?1:smooth((t-.41)/.49);
@@ -186,7 +237,6 @@ export function stageWorkshop(obj,asset,kit,keep,glow,detail){
    hero.sides[1].elbow.rotation.set(-.31,0,-.04);
   }
   pivot.updateMatrixWorld(true);
-  const m=pivot.matrixWorld;
   if(!open){
    inv.copy(m).invert();
    start.set(0,-.399,.061).applyMatrix4(fore.matrixWorld).applyMatrix4(inv);
@@ -198,15 +248,6 @@ export function stageWorkshop(obj,asset,kit,keep,glow,detail){
   }
   w.aspect=camera.aspect;
   w.skyline=fold?.pose(w,day,reduced);
-  const side=w.side,k=Math.tan(camera.fov*Math.PI/360),aspect=camera.aspect;
-  function frame(x,y,z,yaw,pitch,width,min){
-   const span=Math.max(min,width/(aspect*(side?.51:1))),offset=side?span*aspect*.45:0;
-   target.set(x+offset*Math.cos(yaw),y-(side?0:span*w.shift),z-offset*Math.sin(yaw));
-   camera.position.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch))
-    .multiplyScalar(span/k).add(target).applyMatrix4(m);
-   camera.up.set(0,1,0).transformDirection(m);
-   camera.lookAt(target.applyMatrix4(m));camera.updateMatrixWorld(true);
-  }
   if(open&&page!==1)frame(-.05,1.31,.23,-.2,.15,.79,.78);
   else if(!open&&page===4)frame(.809,1.301,.388,-.74,.29,.211,.255);
   else if(!open&&page===2&&fold)frame(1.33,1.36,.901,1.43,.096,.62,.58);
@@ -214,5 +255,5 @@ export function stageWorkshop(obj,asset,kit,keep,glow,detail){
   else frame(.52,1.38,.34,-.28,.132,1.09,.81);
   return true;
  }
- return {draw,base,dress,dispose(){base.removeFromParent();key.removeFromParent();cloth.removeFromParent();hand.dispose();disposeExplorerSkin(actor)}};
+ return {draw,base,dress,mount,dispose(){base.removeFromParent();key.removeFromParent();cloth.removeFromParent();hand.dispose();disposeExplorerSkin(actor)}};
 }

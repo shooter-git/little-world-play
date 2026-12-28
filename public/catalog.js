@@ -1,5 +1,5 @@
 const catalog={
-  "version": "736be536502ffed0",
+  "version": "7cafe1bddfdf984c",
   "paths": [
     "achievement-audio.mjs",
     "actor-art.mjs",
@@ -346,6 +346,7 @@ const catalog={
     "assets/stream/5db1dbcf11091235.task",
     "assets/stream/5fba06abb3ce26ce.task",
     "assets/stream/5fdf5c76956fdc04.task",
+    "assets/stream/62063e0c0da6afc2.task",
     "assets/stream/630c9f3b7c2832f9.task",
     "assets/stream/63bc69c8958c2b4a.task",
     "assets/stream/6790ac90aa92cdb8.task",
@@ -493,6 +494,7 @@ const catalog={
     "assets/window.task",
     "assets/world-kit.task",
     "assets/yard-stock.webp",
+    "assets/yoke.task",
     "astronomy.mjs",
     "atelier-assets.mjs",
     "atelier-cloth.mjs",
@@ -500,6 +502,7 @@ const catalog={
     "audio.mjs",
     "audio/another-dawn.mp3",
     "audio/assent.mp3",
+    "audio/bayonet.mp3",
     "audio/bell.mp3",
     "audio/board-launch.mp3",
     "audio/board-loop.mp3",
@@ -589,6 +592,7 @@ const catalog={
     "audio/swim-under-1.mp3",
     "audio/swim-under-2.mp3",
     "audio/swim-under-3.mp3",
+    "audio/tighten.mp3",
     "audio/two-horizons.mp3",
     "audio/underwater-bed.mp3",
     "audio/water-entry.mp3",
@@ -938,6 +942,9 @@ const catalog={
     "wing-upgrades.mjs",
     "world-data.mjs",
     "world-identity.mjs",
-    "world-labels.mjs"
+    "world-labels.mjs",
+    "yoke-art.mjs",
+    "yoke-input.mjs",
+    "yoke.mjs"
   ]
 };

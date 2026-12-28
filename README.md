@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability. Story details and puzzle solutions stay in the game.
 
+**1.7.23 · A personal touch** — A new close-up lets you handle equipment directly with touch, mouse or keyboard. Revised hand poses and short mechanical sounds follow your movements.
+
 **1.7.22 · A change of perspective** — New equipment models, a painted landscape and a subtle vocal reaction give conversations more expression. Close-ups fit narrow screens more comfortably.
 
 **1.7.21 · Finer motion** — More detailed machinery responds directly to touch, mouse and keyboard. The follow camera keeps the explorer in view around narrow supports.
