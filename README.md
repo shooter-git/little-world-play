@@ -39,6 +39,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 ### Solo release history
 
+**1.7.16 · A steadier start** — If a file briefly fails to download, Little World can retry it in place while you enter Aven or save the world for offline play.
+
 **1.7.15 · The far bank** — Return to Safa after restoring Dawnwell. Watch her unfold the brass telescope and listen for what Rowan left out. Raise the glass to the far bank, then lower it to look up.
 
 **1.7.14 · The prism ring** — Bring the three shards to Dawnwell. Trace a half turn around the brass ring, tap it three times or press E at each stop. Watch the ceiling and the water outside.

@@ -1,6 +1,13 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#142d2d"><title>Little World · The Living Wilds</title><meta name="application-name" content="Little World"><meta name="apple-mobile-web-app-title" content="Little World"><meta property="og:title" content="Little World · The Living Wilds"><meta property="og:image:alt" content="Little World · The Living Wilds"><meta name="twitter:title" content="Little World · The Living Wilds"><meta name="twitter:image:alt" content="Little World · The Living Wilds"><meta name="description" content="Explore Aven, restore its seven landmarks and follow Rowan’s trail to the stars.">
 <meta property="og:site_name" content="Little World"><meta property="og:description" content="Rowan’s old pack. Seven living regions. One journey to the stars."><meta property="og:image:type" content="image/png"><meta property="og:image:width" content="1536"><meta property="og:image:height" content="1024"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:description" content="Rowan’s old pack. Seven living regions. One journey to the stars.">
+<script>
+// Give a first visit the same per-file recovery as an installed game.
+const worldWorker=(async()=>{
+ try{return await navigator.serviceWorker?.register('./sw.js',{scope:'./',updateViaCache:'none'})}
+ catch{return null}
+})();
+</script>
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="./assets/icons/favicon-32-v3.png" type="image/png" sizes="32x32"><link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon-v3.png" sizes="180x180"><link rel="manifest" href="./little-world.manifest.json">
 <link rel="stylesheet" href="./styles.css"><link rel="stylesheet" href="./splash.css"><template id="menu-styles"><link rel="stylesheet" href="./menus.css"></template><link rel="stylesheet" href="./viewport.css"><link rel="stylesheet" href="./social.css"><template id="expedition-styles"><link rel="stylesheet" href="./discovery.css"><link rel="stylesheet" href="./campsite.css">
@@ -44,7 +51,6 @@
 <dialog id="confirm-dialog" aria-labelledby="confirm-title"><div class="confirm-content"><div class="confirm-body"><p class="eyebrow">Your expedition</p><h2 id="confirm-title">End the expedition?</h2><p id="confirm-copy"></p></div><div class="confirm-actions"><button id="confirm-cancel" autofocus>Keep exploring</button><button id="confirm-ok" class="primary">Confirm</button></div></div></dialog>
 <section id="closed" class="closed" hidden><span class="planet-seal">◉</span><h1>Until the next horizon.</h1><p id="closed-copy">Your expedition has ended.</p></section>
 <script type="module" src="./install.mjs"></script>
-<script type="module" src="./release.mjs"></script>
 <script>
 (() => {
  const retry=document.getElementById('retry'),status=document.getElementById('boot-status');
@@ -80,7 +86,22 @@
    }
   }catch{/* A restricted history never prevents entry. */}
  },true);
+ let worker,timer;
+ function start(){
+  if(entry())return;
+  clearTimeout(timer);
+  worker?.removeEventListener('controllerchange',start);
+  const script=document.createElement('script');
+  script.id='expedition-entry';
+  script.type='module';
+  script.src='./main.mjs';
+  document.body.append(script);
+ }
+ try{worker=navigator.serviceWorker}catch{/* Private browsing can restrict storage. */}
+ if(!worker||worker.controller)return start();
+ worker.addEventListener('controllerchange',start);
+ timer=setTimeout(start,1500);
+ worldWorker.then(reg=>{if(!reg)start()});
 })();
 </script>
-<script id="expedition-entry" type="module" src="./main.mjs"></script>
 </body></html>

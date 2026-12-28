@@ -24,11 +24,9 @@ install.onclick=async()=>{
  info.showModal();
 };
 
-const registration='serviceWorker' in navigator?
- navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).catch(()=>null):null;
 export async function downloadWorld(update){
  update('Checking this device…');
- const reg=await registration;
+ const reg=await worldWorker;
  if(!reg){update('Offline storage unavailable');return;}
  const worker=(await navigator.serviceWorker.ready).active;
  return new Promise((resolve,reject)=>{

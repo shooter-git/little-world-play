@@ -20,11 +20,32 @@ self.addEventListener('activate',event=>{
  })());
 });
 
+// A failed static import poisons this page's module graph. Retry the file
+// before returning it to the browser, whether playing or downloading.
+const temporary=new Set([408,429,500,502,503,504]);
+async function download(url){
+ for(let attempt=0;;attempt++){
+  const last=attempt===2||self.navigator.onLine===false;
+  let response;
+  try{
+   response=await fetch(url,{cache:attempt?'reload':'no-cache',credentials:'omit',redirect:'error'});
+  }catch(error){
+   if(last||error.name!=='TypeError')throw error;
+  }
+  if(response&&(last||!temporary.has(response.status)))return response;
+  const after=response?.headers.get('Retry-After');
+  const delay=after&&(Number.isFinite(Number(after))?Number(after)*1000:Date.parse(after)-Date.now());
+  if(delay>2000)return response;
+  response?.body?.cancel().catch(()=>{});
+  await new Promise(resolve=>setTimeout(resolve,Math.max(delay||0,350*(attempt+1)+Math.random()*150)));
+ }
+}
+
 async function serve(url){
  const cache=await caches.open(cacheName).catch(()=>null);
  const stored=await cache?.match(url);
  if(stored)return stored;
- const response=await fetch(url,{cache:'no-cache',credentials:'omit',redirect:'error'});
+ const response=await download(url);
  if(cache&&response.status===200){
   try{await cache.put(url,response.clone())}catch{/* Still playable when storage is full. */}
  }
@@ -45,23 +66,10 @@ self.addEventListener('fetch',event=>{
 // Keep completed entries, retry transient failures and stop the queue
 // before telling the player they can try again.
 async function storeOffline(cache,url){
- for(let attempt=0;;attempt++){
-  let status;
-  try{
-   if(await cache.match(url))return;
-   const result=await fetch(url,{cache:'no-cache',credentials:'omit',redirect:'error'});
-   status=result.status;
-   if(status!==200)throw Error('Download failed');
-   await cache.put(url,result);
-   return;
-  }catch(error){
-   if(attempt>=2||error.name==='QuotaExceededError'||(status>=400&&status<500&&status!==408&&status!==429)){
-    console.warn('Offline download interrupted',new URL(url).pathname,status,error.name);
-    throw error;
-   }
-   await new Promise(resolve=>setTimeout(resolve,400*(attempt+1)));
-  }
- }
+ if(await cache.match(url))return;
+ const result=await download(url);
+ if(result.status!==200)throw Error('Download failed: '+result.status);
+ await cache.put(url,result);
 }
 
 self.addEventListener('message',event=>{
