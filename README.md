@@ -6,7 +6,7 @@
 
 Explore Aven on foot, in the air and beneath the waves. Keep a field journal and get to know the people along the way. This is the single-player browser edition of Part One.
 
-The source, asset files and older commit history may contain story and puzzle spoilers.
+For spoiler-free updates, read the [release notes](#solo-release-history). Older commit messages, source files and assets can give away story details and puzzle answers.
 
 ## Finding the code
 
@@ -41,7 +41,7 @@ The title screen and Settings show the solo version and an eight-character build
 
 ### Solo release history
 
-These notes cover changes to play, presentation and stability. Story details and puzzle solutions stay in the game.
+These notes cover changes to play, presentation and stability without giving away the story.
 
 **1.7.23 · A personal touch** — A new close-up lets you handle equipment directly with touch, mouse or keyboard. Revised hand poses and short mechanical sounds follow your movements.
 
@@ -109,7 +109,7 @@ These notes cover changes to play, presentation and stability. Story details and
 
 **1.1.0 · Illustrated map** — New regional artwork, clearer waypoints and a more useful travel list make the map easier to read.
 
-For the original 1.0 builds, use the build ID to distinguish updates. The hosted multiplayer game has its own version history.
+The build ID distinguishes the earliest updates. The hosted multiplayer game has its own version history.
 
 ## Saves
 

@@ -25,6 +25,17 @@ const words=text=>` ${text.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()} `;
 const protectedNames=[...new Set(names.filter(Boolean).map(words))];
 
 const risks=[
+ // Describing the result of an action can give it away just as easily
+ // as a direct instruction. Keep the public description about the change.
+ /\b(?:earn(?:s|ed)?|receive(?:s|d)?|obtain(?:s|ed)?|gain(?:s|ed)?|awarded|granted) (?:a |an |the |your )?[a-z]+\b/i,
+ /\b(?:listen|watch|look|check|search|wait) (?:closely |carefully )?(?:for|under|behind|above|beneath|inside|beside|between|near|until)\b/i,
+ /\b(?:read|trace|follow|count|copy|repeat|notice|study|remember) (?:the |your )?(?:[a-z]+ ){0,3}(?:markings?|marks?|pulses?|lights?|flashes?|sounds?|colou?rs?|beats?|tracks?|shadows?|signals?|clues?|notes?|symbols?|pattern|rhythm|crosswinds?|steps?)\b/i,
+ /\b(?:clue|hint|key|missing piece|right (?:one|choice|way)) (?:lies|comes|is|was|sits|hides|waits|points)\b/i,
+ /\b(?:hidden|tucked|buried|concealed|waiting|sitting|lies?|rests?|found) (?:just |directly )?(?:under|underneath|beneath|beside|behind|between|beyond|past|within|inside|near|along|above|below|across)\b/i,
+ /\b(?:first|second|third|fourth|last|middle|leftmost|rightmost|upper|lower) (?:switch|lever|plate|mark|symbol|slot|dial|key|button|pedal|valve|target|tile|position) (?:first|last|next|then|opens|activates|is)\b/i,
+ /\bin (?:exchange|return) for\b/i,
+ /\b(?:[1-9]|one|two|three|four|five|six|seven|eight|nine|ten)(?:\s+(?:then\s+)?(?:[0-9]|one|two|three|four|five|six|seven|eight|nine|ten)){2,}\b/i,
+ /(?:[⬆⬇⬅➡↑↓←→↖↗↘↙]\ufe0f?[\s,·-]*){3,}/u,
  /\b(?:opens?|activates?|triggers?|appears?|spawns?|drops?|grants?|awards?|yields?|disappears?) (?:as soon as|once|only|after|before|during|at|when|if|upon|the|a|an|your)\b/i,
  /\b(?:the|your) (?:next|last|final|first|second|third|fourth|missing|remaining|hidden) (?:move|step|mark|clue|piece|one|input|button|lever|stop|item|symbol|part|location|destination|choice|position|note|beat|turn|switch|target)\b/i,
  /\b(?:start|begin|finish|end|continue) (?:with|at|by|on) (?:the|your|a|an)\b/i,
@@ -56,7 +67,12 @@ const risks=[
  /(?:^|[.!?]\s+)(?:tap|press|hold|match|set|find|collect|place|pull|push|go to|open the|watch for|lower the|raise the|turn the|wind the|align the)\s/i,
 ];
 export function checkPublicText(message){
- const lines=message.normalize('NFKC').replace(/[\u200b-\u200d\ufeff*_`~]/g,'')
+ // GitHub displays link text in some views and the destination in
+ // others. Read both without treating a URL as part of the sentence.
+ const decoded=message.replace(/(?:%[0-9a-f]{2})+/gi,chunk=>{
+  try{return decodeURIComponent(chunk);}catch{return chunk;}
+ });
+ const lines=decoded.normalize('NFKC').replace(/[\u200b-\u200d\ufeff*_`~]/g,'')
   .split(/\r?\n/).map(line=>line.trim().replace(/^(?:(?:[-+#>]+|\d+[.)])\s+)+/,'').replace(/\s+/g,' ')).filter(Boolean);
  // Scan the rendered words too. Inline links, code spans and emphasis
  // should not break a warning across Markdown boundaries.
@@ -64,22 +80,46 @@ export function checkPublicText(message){
   .replace(/`|~~/g,'').replace(/\s+/g,' ').trim();
  // Also read adjacent words as players do across punctuation and arrows.
  const flow=words(plain.replace(/\bv?\d+\.\d+\.\d+\b/gi,'version')).trim();
+ const destinations=[...lines.join(' ').matchAll(/\]\(([^)\s]+)\)/g)].map(match=>words(match[1]).trim());
  const text=words(lines.join(" ")+' '+plain);
- if(!lines.length||protectedNames.some(name=>text.includes(name))||[...lines,lines.join(' '),plain,flow].some(text=>risks.some(r=>r.test(text))))throw Error('Review public wording for spoilers. Describe the improvement without describing how to play through it.');
+ if(!lines.length||protectedNames.some(name=>text.includes(name))||[...lines,lines.join(' '),plain,flow,...destinations].some(text=>risks.some(r=>r.test(text))))throw Error('Review public wording for spoilers. Describe the improvement without describing how to play through it.');
 }
 // Check committed objects, including intermediate commits, even if the
 // working tree is on a different branch. Never echo a rejected message.
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',stdio:['ignore','pipe','pipe']});
+export function checkHistory(readme){
+ const rows=readme.split(/\r?\n/);
+ let inHistory=false,paragraph=[];
+ const flush=()=>{
+  if(paragraph.length)checkPublicText(paragraph.join('\n'));
+  paragraph=[];
+ };
+ for(const line of rows){
+  if(/^#{1,6}\s/.test(line)){
+   flush();
+   inHistory=line.trim()==='### Solo release history';
+   continue;
+  }
+  const entry=line.match(/^\*\*\d+\.\d+\.\d+ · ([^*]+)\*\* — (.+)$/);
+  if(entry){
+   flush();
+   checkPublicText(entry[1]);
+   checkPublicText(entry[2]);
+   paragraph.push(entry[1]+' '+entry[2]);
+  }else if(inHistory&&line.trim()){
+   // Include continuations, image captions and bullets below the entry.
+   paragraph.push(line);
+  }
+ }
+ flush();
+}
 function checkRange(refs){
  const log=git('log','--format=%B%x00',...refs,'--');
  for(const message of log.split('\0').filter(s=>s.trim()))checkPublicText(message);
  const edits=git('log','--full-history','--format=%H',...refs,'--','README.md');
  for(const sha of edits.split('\n').filter(Boolean)){
   if(!git('ls-tree',sha,'--','README.md'))continue;
-  for(const line of git('show',sha+':README.md').split(/\r?\n/)){
-   const entry=line.match(/^\*\*\d+\.\d+\.\d+ · ([^*]+)\*\* — (.+)$/);
-   if(entry){checkPublicText(entry[1]);checkPublicText(entry[2]);checkPublicText(entry[1]+' '+entry[2]);}
-  }
+  checkHistory(git('show',sha+':README.md'));
  }
 }
 
@@ -108,6 +148,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   checkRange(ref);
  }else if(process.argv[2]==='--pull-request'){
   const {pull_request:pr}=JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,'utf8'));
+  if(pr.head?.ref)checkPublicText(pr.head.ref.replace(/[-_/]+/g,' '));
   checkPublicText(pr.title);
   if(pr.body?.trim()){checkPublicText(pr.body);checkPublicText(pr.title+' '+pr.body);}
  }else checkPublicText(process.argv.slice(process.argv[2]==='--message'?3:2).join(' '));

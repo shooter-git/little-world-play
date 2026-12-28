@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {execFileSync,spawnSync} from 'node:child_process';
-import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
+import {mkdtempSync,writeFileSync,rmSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {BIOMES,createWorldData} from '../src/world/world-data.mjs';
 import {ITEM_CATALOG} from '../src/backpack/backpack.mjs';
-import {checkPublicText} from '../tools/public-text.mjs';
+import {checkPublicText,checkHistory} from '../tools/public-text.mjs';
 
 test('Editorial checks cover formatted instructions, counts and combinations',()=>{
  for(const message of [
@@ -46,6 +46,9 @@ test('The Git hook and workflow check the whole message without printing rejecte
  }
  check('.githooks/commit-msg',[file],'Improve controls\n\n# '+example,true);
  check('.githooks/commit-msg',[file],'Improve controls\n\n'+example,false);
+ check(process.execPath,['tools/public-text.mjs','--pull-request'],JSON.stringify({
+  pull_request:{title:'Better visuals',head:{ref:'watch-closely-for-sample'}}
+ }),false);
  for(const [title,body,ok] of [['Motion',null,true],['Motion','Smoother controls',true],[example,null,false],['Motion',example,false]]){
   check(process.execPath,['tools/public-text.mjs','--pull-request'],JSON.stringify({pull_request:{title,body}}),ok);
  }
@@ -104,4 +107,17 @@ test('An abbreviated location still needs editorial review',()=>{
  const place=createWorldData().pois.find(p=>/ beach$/i.test(p.name)&&p.name.split(' ').length>=3);
  assert.ok(place);
  assert.throws(()=>checkPublicText('Improve '+place.name.split(' ').slice(0,-1).join(' ')),/spoilers/);
+});
+
+test('Indirect hints, formatted links and follow-up paragraphs get reviewed',()=>{
+ for(const text of [
+  'Study the sample markings', 'An example lies just inside a placeholder',
+  'The clue is on a sample', 'Improved the earned sample item',
+  'A mock count of one, two, one', 'Mock controls ⬆️ ➡️ ⬇️',
+  '[More](https://example.invalid/listen%20for%20sample)',
+ ])assert.throws(()=>checkPublicText(text),/spoilers/);
+ const section='### Solo release history\n\n**1.0.0 · Sample** — Improved legibility.';
+ assert.throws(()=>checkHistory(section+'\n\n- Watch closely\n  for an example.'),/spoilers/);
+ assert.doesNotThrow(()=>checkHistory(section+'\n\n## Documentation\nPress the placeholder.'));
+ assert.doesNotThrow(()=>checkHistory(readFileSync('README.md','utf8')));
 });
