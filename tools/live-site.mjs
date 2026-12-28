@@ -1,6 +1,5 @@
 // Compare the new deployment to the same commit that produced the artifact.
 // Never use the live catalog as a list of trusted URLs.
-import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {setTimeout as delay} from 'node:timers/promises';
 import {pathToFileURL} from 'node:url';
@@ -8,18 +7,12 @@ import {layout} from './build.mjs';
 import {checkSite} from './check-site.mjs';
 
 const site='https://shooter-git.github.io/little-world-play/';
-const shell=['','index.html','release.mjs','catalog.js','sw.js','install.mjs','little-world.manifest.json',
- 'assets/icons/icon-192-v3.png','assets/icons/icon-512-v3.png'];
 
-export function deployedPaths(sources,changes,retired){
- const paths=new Set([...shell,...retired]);
- // A compiler change can alter output even when a module did not change.
- const compiler=changes.has('tools/build.mjs');
- for(const [source,url] of sources){
-  if(changes.has(source)||compiler&&source.startsWith('src/'))paths.add(url);
- }
- for(const path of ['LICENSE','LICENSES.txt'])if(changes.has(path))paths.add(path);
- return [...paths];
+// A complete artifact replaces the previous deployment. Unchanged files
+// can disappear too. Use compiled URLs, including sw.js outside the catalog.
+export function deployedPaths(sources,retired){
+ return [...new Set(['','index.html','release.mjs','catalog.js','sw.js','install.mjs',
+  'little-world.manifest.json',...sources.values(),'LICENSE','LICENSES.txt',...retired])];
 }
 
 export async function verifyLive(paths,read,request=fetch,wait=delay){
@@ -50,9 +43,8 @@ export async function verifyLive(paths,read,request=fetch,wait=delay){
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
- const {prior,retired}=checkSite({stage:false});
- const changes=prior?new Set(execFileSync('git',['diff','--no-renames','--name-only','-z',prior,'HEAD'],{encoding:'utf8'}).split('\0')):new Set(layout().keys());
- const paths=deployedPaths(layout(),changes,retired.keys());
+ const {retired}=checkSite({stage:false});
+ const paths=deployedPaths(layout(),retired.keys());
  const {verified,bytes}=await verifyLive(paths,path=>retired.get(path)??readFileSync('dist/'+path));
  console.log('Live Pages matched',verified,'URLs and',bytes,'bytes');
 }

@@ -2,14 +2,23 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {deployedPaths,verifyLive} from '../tools/live-site.mjs';
 
-test('Live verification follows compiled paths, changed files, the installed shell and retained assets',()=>{
- const sources=new Map([['src/a/ui.mjs','ui.mjs'],['src/b/helper.mjs','helper.mjs'],['assets/b.webp','assets/b.webp']]);
- const changes=new Set(['README.md','src/a/ui.mjs','assets/b.webp','LICENSES.txt','assets/removed.webp']);
- const paths=deployedPaths(sources,changes,['assets/old.webp']);
- for(const path of ['','index.html','sw.js','release.mjs','catalog.js','little-world.manifest.json','install.mjs',
-  'ui.mjs','assets/b.webp','assets/old.webp','LICENSES.txt'])assert(paths.includes(path));
- for(const path of ['README.md','src/a/ui.mjs','assets/removed.webp','helper.mjs'])assert(!paths.includes(path));
- assert(deployedPaths(sources,new Set(['tools/build.mjs']),[]).includes('helper.mjs'));
+test('Check every compiled URL including unchanged files and retained artwork exactly once',()=>{
+ const sources=new Map([['src/a/ui.mjs','ui.mjs'],['src/b/helper.mjs','helper.mjs'],
+  ['public/sw.js','sw.js'],['assets/b.webp','assets/b.webp'],['audio/theme.mp3','audio/theme.mp3']]);
+ const paths=deployedPaths(sources,['assets/old.webp','assets/b.webp']);
+ const expected=['','index.html','sw.js','release.mjs','catalog.js','little-world.manifest.json','install.mjs',
+  'ui.mjs','helper.mjs','assets/b.webp','assets/old.webp','audio/theme.mp3','LICENSE','LICENSES.txt'];
+ assert.deepEqual(paths.sort(),expected.sort());
+});
+
+test('A missing unchanged file blocks publication after retries',async()=>{
+ const paths=deployedPaths(new Map([['assets/old.webp','assets/old.webp']]),[]);
+ const calls=[];
+ await assert.rejects(verifyLive(paths,()=>Buffer.from('ok'),async url=>{
+  calls.push(url);
+  return url.endsWith('old.webp')?new Response(null,{status:404}):new Response('ok');
+ },()=>{}),/differs at 1 URLs/);
+ assert.equal(calls.length,paths.length+5);
 });
 
 test('Pages propagation retries only stale, missing and interrupted downloads',async()=>{
