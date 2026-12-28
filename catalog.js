@@ -1,5 +1,5 @@
 const catalog={
-  "version": "95c2da12570d6640",
+  "version": "bf3a3b193a6a9113",
   "paths": [
     "achievement-audio.mjs",
     "actor-art.mjs",
@@ -39,6 +39,7 @@ const catalog={
     "assets/cover-landscape.webp",
     "assets/cover-portrait.webp",
     "assets/cover.png",
+    "assets/cowrie.task",
     "assets/cradle.task",
     "assets/crescent.task",
     "assets/crowns.task",
@@ -383,6 +384,7 @@ const catalog={
     "assets/stream/bb694e98067135a8.task",
     "assets/stream/bbe9a78fdd8a716b.task",
     "assets/stream/bcc45a87bd61be04.task",
+    "assets/stream/bce2dedc0cce4cff.task",
     "assets/stream/bd0ca0db6c84b6a0.task",
     "assets/stream/be4f81fb7d98c222.task",
     "assets/stream/be5d6eddaa18f574.task",
@@ -608,6 +610,8 @@ const catalog={
     "copperbend-rig.mjs",
     "copperbend.mjs",
     "cove-talk.mjs",
+    "cowrie-art.mjs",
+    "cowrie.mjs",
     "cradle-art.mjs",
     "cradle.css",
     "cradle.mjs",

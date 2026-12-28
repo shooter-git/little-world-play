@@ -5,6 +5,11 @@ export const paginate=message=>message.replaceAll('. ','.\n').replace('thumb, th
 export const reefPages=message=>message.replace(/ (?=Folks call|Keep your breath|Just don’t|Go slowly|Rowan swore|I told them|I didn’t)/g,'\n');
 export function meetKeeper(options){
  const {guide,message}=options;
+ if(guide.region==='tideglass'&&message===CHAPTER_ONE_STORY.tideglass[0]){
+  const w=meet(options);
+  w.shallows=true;
+  return w;
+ }
  if(guide.region==='tideglass'&&message===CHAPTER_ONE_STORY.tideglass[1]){
   const w=meet({...options,message:reefPages(message)});
   w.siphon=true;

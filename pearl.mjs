@@ -1,6 +1,7 @@
 // Iona's Reef Siphon. Presentation only. The NPC command owns the award.
 import * as T from './vendor/three.module.min.js';
 import {loadSculpture} from './packed-sculpture.mjs';
+import {loadRail} from './cowrie.mjs';
 import {PEARL} from './pearl-art.mjs';
 import {installExplorerSkin,disposeExplorerSkin} from './explorer-skin.mjs';
 import {blink} from './expedition-cast.mjs';
@@ -13,6 +14,7 @@ const down=new V(0,-1,0);
 const correction=new Q().setFromUnitVectors(hold.clone().normalize(),down);
 const belt=new V(.121,.938,.219),gift=new V(.455,1.134,.506);
 const clasp=new V(0,.058,0);
+const collar=new V(-.073,.205,.22),fast=new Q().setFromEuler(new T.Euler(-.13,-.28,-.08));
 const flat=new Q().setFromEuler(new T.Euler(-Math.PI/2,.62,0,'YXZ'));
 
 // Add a fourth expression to this one sleeve only. Preserve authoring loops
@@ -44,9 +46,9 @@ function pinch(mesh){
 
 export async function loadPearl(loader,kit,site,ground){
  const model=await loadSculpture(loader,PEARL,'pearl.task');
- return mountPearl(kit,site,ground,model.getObjectByName('split-nautilus'));
+ return mountPearl(kit,site,ground,model.getObjectByName('split-nautilus'),loader);
 }
-export function mountPearl(kit,site,ground,shell){
+export function mountPearl(kit,site,ground,shell,loader){
  const guide=site.obj,pivot=guide.getObjectByName('keeper-pivot');
  const sleeve=guide.getObjectByName('trade-tideglass-elbow-R');
 
@@ -59,6 +61,62 @@ export function mountPearl(kit,site,ground,shell){
  tab.position.copy(belt).add(clasp);pin.position.copy(belt);
  shell.position.copy(belt);pivot.add(shell,tab,pin);
  const worn=new Map();
+ const palm=new Q(),pull=new Q(),from=new V(),to=new V(),grip=new V(),wrist=new V();
+ const pick=new Q().setFromRotationMatrix(new T.Matrix4().makeBasis(
+  new V(0,-1,0),new V(-.8,0,-.6),new V(.6,0,-.8)));
+ const press=new Q().setFromRotationMatrix(new T.Matrix4().makeBasis(
+  new V(0,0,-1),new V(-.78,-.62578,0),new V(-.62578,.78,0)));
+ function fit(t){
+  const [left,right]=rig.sides;
+  const approach=ease(t/.82),catching=ease((t-.72)/.18);
+  const lift=ease((t-.91)/1.03),seated=ease((t-1.95)/.15);
+  const settle=ease((t-2.06)/.83),lower=ease((t-1.17)/.97);
+  const rise=Math.sin(Math.PI*lift);
+  from.copy(shell.position).sub(reader.position).applyQuaternion(spin);
+  palm.copy(spin).multiply(shell.quaternion);
+  from.add(u.copy(clasp).applyQuaternion(palm));
+  to.copy(rig.chest.position).add(collar).add(u.copy(clasp).applyQuaternion(fast));
+  grip.copy(from).lerp(to,lift);
+  grip.y+=.107*rise;
+  grip.z+=.104*rise;
+  palm.slerp(fast,ease((t-1.01)/.88));
+  shell.position.copy(grip).sub(u.copy(clasp).applyQuaternion(palm)).applyQuaternion(reader.quaternion).add(reader.position);
+  shell.quaternion.copy(reader.quaternion).multiply(palm);
+  pull.copy(pick).slerp(press,lift);
+  wrist.copy(grip).sub(u.set(.049,-.077,.029).applyQuaternion(pull));
+  wrist.x-=.052*Math.sin(Math.PI*approach);
+  wrist.y+=.152*Math.sin(Math.PI*approach);
+  wrist.z+=.123*Math.sin(Math.PI*settle);
+  const roll=Math.sin(Math.PI*ease((t-1.10)/.4));
+  const fade=approach*(1-settle);
+  left.arm.rotation.set(-.14,0,-.17);left.elbow.rotation.set(-.17,0,.04);
+  left.hand.quaternion.identity();left.thumb.rotation.y=(-.57*(1-catching+seated)+.076*roll)*fade;
+  left.thumb.rotation.z=(.014-.028*roll+.084*ease((t-1.51)/.39))*fade;
+  left.knuckle.rotation.z=-.46*(1-fade)-(.058+.102*(1-catching+seated))*fade;
+  left.tip.rotation.z=-.44*(1-fade)-(.058+.102*(1-catching+seated))*fade;
+  if(fade>0){
+   u.copy(left.arm.position).add(rig.chest.position);
+   // Interpolate the resting joint angles too, keeping the cuff continuous.
+   wrist.lerp(v.set(-.35,.78,.16),1-fade);
+   const blend=ease(fade/.71);
+   restArm.copy(left.arm.quaternion);restElbow.copy(left.elbow.quaternion);
+   reach(u,wrist,pole.set(-.71,-1,-.44),left.arm,left.elbow,.32,.32);
+   left.hand.quaternion.copy(left.arm.quaternion).multiply(left.elbow.quaternion).invert().multiply(pull);
+   left.arm.quaternion.slerp(restArm,1-blend);
+   left.elbow.quaternion.slerp(restElbow,1-blend);
+   left.hand.quaternion.slerp(q.identity(),1-fade);
+  }
+  right.arm.quaternion.slerp(q.setFromEuler(neutralArm),lower);
+  right.elbow.quaternion.slerp(q.setFromEuler(neutralElbow),lower);
+  right.hand.quaternion.slerp(q.identity(),lower);
+  right.knuckle.rotation.z-=.25*lower;right.tip.rotation.z-=.53*lower;
+  right.thumb.rotation.y*=1-lower;
+  rig.head.rotation.x+=.265*approach*(1-settle);
+  rig.head.rotation.y-=.52*approach*(1-settle);
+  rig.wrap?.(rig.head.rotation.x);
+ }
+ const restArm=new Q(),restElbow=new Q();
+ const neutralArm=new T.Euler(-.14,0,.17),neutralElbow=new T.Euler(-.17,0,-.04);
  function dress(actors,players,localId,owned){
   for(const [id,copy] of worn)if(!owned||!actors.has(id)||copy.parent!==actors.get(id).rig?.chest){
    copy.removeFromParent();worn.delete(id);
@@ -72,7 +130,7 @@ export function mountPearl(kit,site,ground,shell){
    let copy=worn.get(id);
    if(!copy){
     copy=pin.clone();copy.name='Reef Siphon';
-    copy.position.set(-.073,.205,.22);copy.rotation.set(-.13,-.28,-.08);
+    copy.position.copy(collar);copy.quaternion.copy(fast);
     chest.add(copy);worn.set(id,copy);
    }
    const a=p.position,b=local.position;
@@ -153,6 +211,23 @@ export function mountPearl(kit,site,ground,shell){
    expression[1]=.32+.38*across-.46*seaward;
    expression[2]=.24+.55*withdraw-.66*seaward;
   }
+  if(rail&&w.page>=5){
+   // A moment of hesitation before looking back at the explorer.
+   const lift=regret*(reduced?1:ease((w.clock-1.12)/1.22));
+   g.head.rotation.y+=.54*lift;
+   g.head.rotation.x-=.19*lift;
+   if(expression){expression[2]=-.87*seaward+.64*lift;expression[1]=.42*seaward+.31*lift}
+   const eyes=g.eyes?.morphTargetInfluences;
+   if(eyes){
+    eyes[0]=-.55*seaward+1.47*lift;
+    if(!reduced&&w.page===6)eyes[1]=Math.max(eyes[1],ease((w.clock-.9)/.18)*(1-ease((w.clock-1.16)/.25)));
+   }
+  }
+  // Once the clasp seats, reading an earlier line leaves it on the coat.
+  if(w.page!==6&&w.seated)w.pinned=true;
+  if(reduced&&w.page===6)w.pinned=true;
+  const button=w.pinned?3:w.page===6?Math.max(0,w.clock-2.51):0;
+  if(button>=1.94)w.seated=true;
   const l=rig.sides[1];
   rig.head.rotation.set(.16+.27*waiting-.29*raised,.24,-.035);
   rig.head.rotation.y+=.29*seaward;
@@ -162,24 +237,60 @@ export function mountPearl(kit,site,ground,shell){
   // The local -X side of the dressed right glove is the palm.
   end.add(u.set(-.0305,.075,0).applyQuaternion(upHand));
   end.lerp(u.set(.36,.868,.23),1-waiting);
+  // Slide the supporting glove to the rim to expose the clasp.
+  end.addScaledVector(u.set(0,-.086,-.011).applyQuaternion(shell.quaternion).applyQuaternion(spin),ease(button/.64));
   u.copy(l.arm.position).add(rig.chest.position);
   reach(u,end,pole.set(.75,-1,-.32),l.arm,l.elbow,.32,.32);
   l.hand.quaternion.copy(l.arm.quaternion).multiply(l.elbow.quaternion).invert().multiply(upHand);
   l.knuckle.rotation.z=.79-.10*raised;l.tip.rotation.z=1.28-.28*raised;
   l.thumb.rotation.y=1.13-.06*raised;
+  fit(button);
   pivot.updateMatrixWorld(true);
   const side=w.side;
-  const insert=w.page===1?.965:reduced?0:(.91*ease((t-.44)/.83)*(1-ease((t-2.19)/.81)));
-  const span=Math.max(.65,.94/(camera.aspect*(side?.5:1)))*(1-.85*insert);
+  const insert=w.page===1&&!w.pinned?.965:reduced?0:(.91*ease((t-.44)/.83)*(1-ease((t-2.19)/.81)));
+  // Cut to the pressure on the wood during the pause, then settle
+  // on Iona's face for her admission. Use a still two-shot for reduced motion.
+  const memory=rail&&!reduced&&w.page===6;
+  const closeup=memory?1-ease((w.clock-.94)/1.04):0;
+  const base=Math.max(.65,.94/(camera.aspect*(side?.5:1)))*(1-.85*insert);
+  const span=memory?(.70+.13/Math.max(.42,camera.aspect))*(1-closeup)+.208*closeup/Math.min(1,camera.aspect*(side?.5:1)):base;
   const x=.478+span*camera.aspect*(side?.46:0);
   aim.set(x,1.31-(side?0:span*(w.shift+.024)),.34);
   aim.lerp(v.copy(shell.position).add(u.set(x-.478,side?0:-.12*span,0)),insert);
+  if(memory){
+   aim.set((side?.41*span*camera.aspect:0)-.30*closeup,1.48-.51*closeup-(side?0:span*(w.shift+.024)),.05+.35*closeup);
+  }
   camera.up.set(0,1,0).transformDirection(pivot.matrixWorld);
-  camera.position.set(-.12-.49*insert,.18+insert*2.87,1).normalize().multiplyScalar(span/Math.tan(camera.fov*Math.PI/360)).add(aim).applyMatrix4(pivot.matrixWorld);
-  camera.lookAt(aim.applyMatrix4(pivot.matrixWorld));camera.updateMatrixWorld();
+  if(memory)camera.position.set(-.37,.13+.27*closeup,1);
+  else camera.position.set(-.12-.49*insert,.18+insert*2.87,1);
+  camera.position.normalize().multiplyScalar(span/Math.tan(camera.fov*Math.PI/360)).add(aim).applyMatrix4(pivot.matrixWorld);
+  if(button>0&&!reduced&&w.page===6){
+   const wide=side?.49:1;
+   const distance=Math.max(.49,.43/(camera.aspect*wide));
+   const retreat=ease((button-2.08)/.8);
+   const depth=distance*(1+.32*retreat);
+   const half=depth*camera.aspect;
+   aim.set(side?half*.46:0,1.345-(side?0:depth*w.shift),.25);
+   camera.position.set(.64,.25,1).normalize().multiplyScalar(depth/Math.tan(camera.fov*Math.PI/360)).add(aim).applyMatrix4(reader.matrixWorld);
+   aim.applyMatrix4(reader.matrixWorld);
+  }else aim.applyMatrix4(pivot.matrixWorld);
+  camera.lookAt(aim);camera.updateMatrixWorld();
  }
- return {shell,dress,pose,draw(w,camera,reduced,earned){
+ let rail,disposed=false,retry=0;
+ function streamRail(){
+  retry=Infinity;
+  loadRail(loader,guide).then(r=>{
+   if(disposed)r.dispose();else rail=r;
+  }).catch(()=>{retry=5});
+ }
+ return {shell,dress,pose,get rail(){return rail},
+ draw(w,camera,reduced,earned,dt=1/60){
   const g=guide.userData.guideRig;
+  const range=site.position.distanceTo(camera.position);
+  if(!rail&&loader&&range<34){
+   if(retry<=0)streamRail();else retry-=dt;
+  }
+  if(rail&&guide.visible)rail.draw(g,w,reduced,dt,range);
   if(!g)return;
   if(last!==w)active=null;
   last=w;
@@ -191,6 +302,7 @@ export function mountPearl(kit,site,ground,shell){
   if(reader)reader.visible=false;
   shell.visible=false;
  },dispose(){
+  disposed=true;rail?.dispose();
   reader?.removeFromParent();if(actor)disposeExplorerSkin(actor);
   for(const copy of worn.values())copy.removeFromParent();
   worn.clear();reset();shell.material.dispose();

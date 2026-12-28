@@ -24,6 +24,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 ### Solo release history
 
+**1.7.6 · Where the tide turns** — Watch Iona’s grip on the carved rail as she remembers Rowan. The explorer lifts the Reef Siphon from an open glove and fastens it to the coat. You can step back through the conversation or head straight for the water.
+
 **1.7.5 · A breath from the reef** — After lighting Tideglass Beacon, visit Iona. Watch her unclip the Reef Siphon and place it in your palm. Look for the little spiral at your collar and in your pack.
 
 **1.7.4 · Three pieces of the tide** — Watch for sea glass in the nets. When the shoal gathers, follow the oak boards up to Tideglass Beacon. Tap the pieces, sweep across them or press E to set each one. Follow the light to the tips of the fins.

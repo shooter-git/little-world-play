@@ -980,7 +980,7 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
    sprite.userData.lookout=sprite.visible?observation:null;
   }
   if(localId!=='preview')visits.opening(sim.quests.fernwood,actors,options,pos);
-  for(const item of staticObjects)if(item.poi?.kind==='npc'&&item.obj.visible&&updateGuideDetail(item.obj,item.position.distanceTo(pos)*(quality.profile.id==='performance'?1.65:1)))animateGuide(item.obj,visualTime,pos,dt,options.reducedMotion,options.reel?.id===item.poi.id);
+  for(const item of staticObjects)if(item.poi?.kind==='npc'&&item.obj.visible&&updateGuideDetail(item.obj,item.position.distanceTo(pos)*(quality.profile.id==='performance'?1.65:1)))animateGuide(item.obj,visualTime,pos,dt,options.reducedMotion,options.reel?.id===item.poi.id||item===iona&&!!pearl?.rail);
   for(const m of markers){if(m.poi.kind==='secret'&&!sim.completed&&!sim.secrets?.echoes.includes(m.poi.region)){m.sprite.visible=m.ring.visible=false;continue;}if(m.poi.kind==='observation'){const selected=observation?.id===m.poi.id;if(!m.poi.waterFeature)welcomeObserver(m.obj,selected,dt,options.reducedMotion);m.sprite.visible=V(m.poi.position).distanceTo(pos)<18&&mapBlend<.2;m.ring.visible=selected&&mapBlend<.2;m.ring.material.color.set('#ffe2a2');m.ring.material.opacity=.85;continue;}m.ring.material.opacity=options.reducedMotion?.64:.64+Math.sin(visualTime*1.6)*.09;const restored=sim.restored?.includes?.(m.poi.id)||sim.landmarks?.[m.poi.id]?.restored||sim.quests?.[m.poi.region]>=3;const work=sim.workProgress?.[m.poi.id];m.ring.material.color.set(restored||work?.complete?'#85ffd0':m.poi.kind==='npc'?'#ffe2a2':'#9bf2d4');if(work?.complete)m.ring.material.opacity=.8;}
   const region=biomeAt(up.toArray()).id;weather.visible=!diving&&environment.intensity>.035&&mapBlend<.1;
   if(weather.visible){weatherMat.color.set(environment.color);weatherMat.size=environment.size;weatherMat.opacity=(environment.particle==='mist'?.12:.55)*environment.intensity;const weatherCount=Math.max(1,Math.floor(210*environment.intensity*quality.profile.weatherDensity));weatherGeo.setDrawRange(0,weatherCount);const basis=tangentBasis(up.toArray()),right=V(basis.right),front=V(basis.forward);for(let i=0;i<weatherCount;i++){const phase=i*1.618,xx=(((i*17.31+time*environment.wind*1.5)%32)+32)%32-16,zz=((i*11.91)%32)-16,yy=((i*4.1-time*environment.fall)%20+20)%20;const x=xx+Math.sin(time*.6+phase)*.6,j=i*3;
@@ -1005,7 +1005,7 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
   if(options.reel?.bench||options.reel?.salt||options.reel?.keeper||options.reel?.basin||options.reel?.sheaf)ambient.intensity=Math.max(ambient.intensity,1.95);
   visits.update(options.reel,camera,options.reducedMotion,visualTime);
   pearl?.dress(actors,players,localId,sim.quests.tideglass===4);
-  const passing=pearl?.draw(options.reel,camera,options.reducedMotion,sim.quests.tideglass===4);
+  const passing=pearl?.draw(options.reel,camera,options.reducedMotion,sim.quests.tideglass===4,dt);
   jetty?.draw(options,pos,mapBlend,camera,time,local,localDay,quality.profile.id==='performance');
   const giving=!!(passing||jetty&&options.reel?.handoff&&options.reel.mode==='talk');
   if(giving&&options.reel.handoff&&options.reel.page===4)marl?.update(camera.position,sim.chapterOne?.markers||0,time,options.reducedMotion,localDay);
