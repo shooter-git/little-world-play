@@ -1,7 +1,8 @@
 // Scene 01. Everything here is local presentation. The expedition owns the handoff.
 import {Mesh,MeshStandardMaterial,MeshBasicMaterial,PlaneGeometry,DoubleSide,Group,Vector3,Quaternion,Matrix4,Float32BufferAttribute} from '../../../../vendor/three.module.min.js';
 import {loadSculpture} from '../../../rendering/packed-sculpture.mjs';
-import {unfold,collar} from './sprig.mjs';
+import {trailCoat} from '../../../characters/trail-coat.mjs';
+import {unfold} from './sprig.mjs';
 import {LOAM} from './loam-art.mjs';
 const yaw=-2.26,up=new Vector3(0,1,0),ease=t=>t<0?0:t>1?1:t*t*(3-2*t);
 const shin=[[.192,-.27,1.57],[.16,-.19,1.57],[.142,-.16,1.57],[.136,-.128,1.57],[.13,-.094,1.57],[.113,.022,1.53],[.11,.089,1.23],[.128,.155,.49],[.225,.084,-.63],[.342,-.077,-.53]];
@@ -89,9 +90,9 @@ function stage(root,g){
   for(const k of ['L','R'])g['elbow-'+k].rotation.y=0;
  }};
 }
-export function opening(root,actors,loader,glow,kit){
- let lift,rig,dead=false,active=false,material,pack;
- const field=new Group(),shelf=new Group(),saved=new Map();
+export function opening(root,actors,loader,glow,kit,coat=trailCoat(actors)){
+ let lift,rig,dead=false,active=false,material;
+ const field=new Group(),shelf=coat.shelf;
  // The performance profile omits solar shadows. Anchor the knees and the pack.
  const occlusion=glow&&new MeshBasicMaterial({map:glow,color:0x301929,transparent:true,opacity:.65,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});
  if(glow)for(const [x,z,w,d] of [[0,-.056,1.12,1.34],[.865,-.18,1.23,1.24]]){
@@ -99,54 +100,10 @@ export function opening(root,actors,loader,glow,kit){
   shade.rotation.x=-Math.PI/2;shade.position.set(x,.009,z);field.add(shade);
  }
  field.rotation.y=yaw;field.name='Nursery';shelf.position.set(.865,-.012,.023);field.add(shelf);
- function release(mesh,entry){
-  if(mesh.geometry===entry.fit)mesh.geometry=entry.geo;
-  if(entry.ties)for(const chain of entry.ties)chain[0].position.z=-.373;
-  delete mesh.worn;entry.fit.dispose();saved.delete(mesh);
- }
- function unpack(){
-  for(const record of saved.values())record.live=false;
-  for(const actor of actors.values()){
-   const o=actor.rig?.scarf;
-   if(!o)continue;
-   if(!saved.has(o)){
-    const suit=actor.partySuit;
-    const source=suit?.medium?.find(m=>m.part===o)?.original;
-    const geo=source||o.geometry,first=13314;
-    if(geo.index.count!==30222)continue;
-    if(!pack){
-     const bag=geo.clone();bag.setDrawRange(first,geo.index.count-first);
-     pack=new Mesh(bag,o.material);pack.rotation.y=Math.PI;pack.position.set(0,-.995,-.26);
-     pack.castShadow=pack.receiveShadow=true;shelf.add(pack);
-    }
-    // The shoulder loops on the coat would end in midair without the pack.
-    // Keep the shirt buttons, diagonal satchel, kerchief and waist belt.
-    const {splitStart,parents}=o.userData,trim=[];
-    for(let i=0;i<first;i+=3){
-     const a=geo.index.array[i],k=a<splitStart?a:parents[a-splitStart];
-     if(k>=676&&k<889||k>=972&&k<1185)continue;
-     trim.push(a,geo.index.array[i+1],geo.index.array[i+2]);
-    }
-    const fit=geo.clone().setIndex(trim);fit.setDrawRange(0,trim.length);
-    o.worn=geo;collar(actor.rig);saved.set(o,{geo:o.geometry,fit,ties:actor.rig.ties});
-   }
-   const coat=saved.get(o);coat.live=true;
-   if(o.geometry!==coat.fit){
-    coat.geo=o.geometry;o.geometry=coat.fit;
-   }
-   const suit=actor.partySuit;
-   if(suit?.bag&&!saved.has(suit.low)){
-    const [start,n]=suit.bag,geo=suit.low.geometry,idx=Array.from(geo.index.array);
-    idx.splice(start,n);const fit=geo.clone().setIndex(idx);saved.set(suit.low,{geo,fit});suit.low.geometry=fit;
-   }
-   if(suit?.bag)saved.get(suit.low).live=true;
-  }
-  for(const [mesh,entry] of saved)if(!entry.live)release(mesh,entry);
- }
  function clear(){
   lift?.reset();
   rig?.restore();rig=null;
-  for(const [mesh,entry] of saved)release(mesh,entry);
+  coat.clear();
   field.removeFromParent();active=false;
  }
  const detail=kit?unfold(kit,field,shelf,loader).then(value=>{
@@ -164,9 +121,9 @@ export function opening(root,actors,loader,glow,kit){
  }).catch(()=>{});
  return {ready,detail,set(q,w){
   if(dead)return;
-  if(q&&!(w?.intro&&w.mode==='talk')){if(active)clear();return}
+  if(q&&!(w?.intro&&w.mode==='talk')){if(active)clear();else coat.clear();return}
   active=true;
-  unpack();
+  coat.unpack();
   if(material&&!field.parent)root.add(field);
  },draw(w,camera,reduced,time=w?.clock||0){
   if(!active||!field.parent)return;
@@ -176,6 +133,7 @@ export function opening(root,actors,loader,glow,kit){
   const focus=rig.pose(w?.intro?w:null,reduced,time);
   if(!w?.intro)return;
   field.updateWorldMatrix(true,false);
+  const pack=coat.pack;
   if(lift&&pack&&lift.draw(w,camera,pack,reduced))return true;
   const matrix=field.matrixWorld,tan=Math.tan(camera.fov*Math.PI/360),aspect=camera.aspect;
   const short=!w.side&&aspect>.86;
@@ -187,6 +145,6 @@ export function opening(root,actors,loader,glow,kit){
   camera.updateMatrixWorld(true);
   return true;
  },dispose(){
-  dead=true;clear();lift?.dispose();field.traverse(o=>o.geometry?.dispose());material?.dispose();occlusion?.dispose();
+  dead=true;clear();lift?.dispose();coat.dispose();field.traverse(o=>o.geometry?.dispose());material?.dispose();occlusion?.dispose();
  }};
 }

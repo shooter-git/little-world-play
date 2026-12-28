@@ -45,7 +45,7 @@ export function soundscapeFor(region,time,normal){
  const id=CLIMATES[region]?region:'fernwood',weather=sampleEnvironment(id,time,normal);
  return {habitat:`habitat-${id}`,footstep:`step-${id}`,call:`call-${id}`,bedGain:.52+(weather.night?-.08:.04),windGain:weather.wind*(id==='northlight'?.22:.10),callGain:weather.night&&['fernwood','clover'].includes(id)?0:.25,callInterval:13+Object.keys(CLIMATES).indexOf(id)*1.7};
 }
-export function expansionMix(sim,player){const distance=id=>{const p=sim?.world.pois.find(p=>p.id===id);return p&&player?Math.hypot(...p.position.map((v,i)=>v-player.position[i])):Infinity;};const local=player?.normal&&sim?.world?whisperLocal(sim.world,player.normal):null;return {deepReef:!!player?.normal&&player.mode==='dive'&&landscapeLocal(player.normal,DEEP_REEF).distance<60,highCountry:!!player?.normal&&landscapeLocal(player.normal,HIGH_MOUNTAIN).distance<105&&Math.hypot(...player.position)>275,mountain:distance('mountain-phase')<17,ridgeSheltered:distance('ridge-survey')<15,reefChamber:distance('reef-well')<28&&player?.mode==='dive',shelteredCoast:distance('salt-channel')<28,grottoSheltered:!!local?.near&&Math.abs(local.x)<9&&local.z< -7&&local.z> -21,underwater:player?.mode==='dive',grotto:distance('fernwood-secret')<38,cliff:distance('clover-secret')<50,secrets:!!sim?.completed||(sim?.secrets?.echoes.length||0)>0};}
+export function expansionMix(sim,player){const distance=id=>{const p=sim?.world.pois.find(p=>p.id===id);return p&&player?Math.hypot(...p.position.map((v,i)=>v-player.position[i])):Infinity;};const local=player?.normal&&sim?.world?whisperLocal(sim.world,player.normal):null;const channel=distance('salt-channel');return {tidalGallery:channel<4.75&&player?.mode==='dive',deepReef:!!player?.normal&&player.mode==='dive'&&landscapeLocal(player.normal,DEEP_REEF).distance<60,highCountry:!!player?.normal&&landscapeLocal(player.normal,HIGH_MOUNTAIN).distance<105&&Math.hypot(...player.position)>275,mountain:distance('mountain-phase')<17,ridgeSheltered:distance('ridge-survey')<15,reefChamber:distance('reef-well')<28&&player?.mode==='dive',shelteredCoast:channel<28,grottoSheltered:!!local?.near&&Math.abs(local.x)<9&&local.z< -7&&local.z> -21,underwater:player?.mode==='dive',grotto:distance('fernwood-secret')<38,cliff:distance('clover-secret')<50,secrets:!!sim?.completed||(sim?.secrets?.echoes.length||0)>0};}
 const DEPARTURE_AUDIO=['departure-drive','departure-breath','departure-rig','departure-fit','departure-reference','departure-changed','departure-stage','departure-air'];
 const HEIGHTS_AUDIO=[...DEPARTURE_AUDIO,'assent','tighten','bayonet','deep-reef-bed','high-country-bed','mountain-echo-call','observatory-fit','observatory-record','another-dawn','heights-record','heights-mechanism','mountain-send-a','mountain-send-b','mountain-reply-a','mountain-reply-b','mountain-bed'];
 // Dry friction as charcoal catches on the paper fibres. Short filtered
@@ -282,8 +282,8 @@ export function createAudio(){
   if(extra.deepReef)bed('deep-reef-bed',.65);
   if(extra.highCountry)bed('high-country-bed',.6);
   if(extra.mountain)bed('mountain-bed',.7);
-  if(extra.reefChamber)bed('reef-chamber',.65);
-  if(extra.underwater)bed('underwater-bed',.9,.25);
+  if(extra.reefChamber||extra.tidalGallery)bed('reef-chamber',extra.tidalGallery?.38:.65);
+  if(extra.underwater)bed('underwater-bed',extra.tidalGallery?.54:.9,.25);
   if(extra.grotto&&!extra.underwater)bed('grotto-water',extra.grottoSheltered?.28:.75);
   if(extra.cliff&&!extra.underwater)bed('cliff-wind',extra.ridgeSheltered?.18:.6);
   if(atTent&&!extra.underwater)bed('surf',.28,1.4);

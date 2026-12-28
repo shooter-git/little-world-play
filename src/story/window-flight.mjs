@@ -1,6 +1,6 @@
 import {Group,Vector3,MeshBasicMaterial,DoubleSide,Sprite,SpriteMaterial,AdditiveBlending,Color} from '../../vendor/three.module.min.js';
 import {loadSculpture} from '../rendering/packed-sculpture.mjs';
-import {opening as nursery} from './chapter-one/fernwood/loam.mjs';
+import {trailCoat} from '../characters/trail-coat.mjs';
 import {MOTH} from '../art/window-art.mjs';
 
 const clamp=x=>Math.max(0,Math.min(1,x));
@@ -36,11 +36,16 @@ export function poseKeeper(g,w,reduced){
 }
 
 export function createVisits(objects,scene,loader,glow,kit){
- let art,dead=false,first;
+ let art,dead=false,first,coat,loading;
  const site=objects.find(a=>a.poi?.id==='fernwood-landmark');
  let slip,slipLoad,slipRetry=0,request;
  let basin,budding,retry=0,returning,folio;
- function opening(q,actors,options,pos,bringPaper){
+ function opening(q,actors,options,pos,bringPaper,preview=false){
+  if(!q||options.reel?.intro)coat??=trailCoat(actors);
+  if(!first&&coat){
+   if(q&&!(options.reel?.intro&&options.reel.mode==='talk'))coat.clear();else coat.unpack();
+  }
+  if(preview)return;
   const w=options.reel;
   const distance=site?site.position.distanceTo(pos):Infinity;
   request=w?.slip?w:null;
@@ -58,9 +63,11 @@ export function createVisits(objects,scene,loader,glow,kit){
   options.basin=basin;
   basin?.set(q,distance,options.map,w);
 
-  if(!first&&(!q||w?.intro)){
-   const guide=guides.get('fernwood-npc');
-   if(guide)first=nursery(guide.obj,actors,loader,glow,kit);
+  if(!first&&!loading&&(!q||w?.intro)){
+   loading=import('./chapter-one/fernwood/loam.mjs').then(({opening})=>{
+    const guide=guides.get('fernwood-npc');
+    if(!dead&&guide)first=opening(guide.obj,actors,loader,glow,kit,coat);
+   }).catch(()=>{});
   }
   first?.set(q,w);
   if((q===3||w?.returnBook)&&distance<50&&!returning&&site){
@@ -139,7 +146,7 @@ export function createVisits(objects,scene,loader,glow,kit){
   moth.visible=true;
  }
  return {opening,update,dispose(){
-  slip?.dispose();folio?.dispose();basin?.dispose();first?.dispose();
+  slip?.dispose();folio?.dispose();basin?.dispose();if(first)first.dispose();else coat?.dispose();
   dead=true;moth.removeFromParent();right?.geometry.dispose();moth.getObjectByName('window-body')?.geometry.dispose();
   wing.dispose();body.dispose();halo.material.dispose();
  }};

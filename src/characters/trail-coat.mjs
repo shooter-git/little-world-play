@@ -1,0 +1,56 @@
+import {Mesh,Group} from '../../vendor/three.module.min.js';
+
+// Cut the loaned gear from all coat LODs before the first frame, even offline.
+// Only the ceremony needs the full garden, the keeper and the animated lift.
+export function trailCoat(actors){
+ const shelf=new Group(),saved=new Map();
+ let pack;
+ function release(mesh,entry){
+  if(mesh.geometry===entry.fit)mesh.geometry=entry.geo;
+  if(entry.ties)for(const chain of entry.ties)chain[0].position.z=-.373;
+  delete mesh.worn;entry.fit.dispose();saved.delete(mesh);
+ }
+ function unpack(){
+  for(const record of saved.values())record.live=false;
+  for(const actor of actors.values()){
+   const o=actor.rig?.scarf;
+   if(!o)continue;
+   if(!saved.has(o)){
+    const suit=actor.partySuit;
+    const source=suit?.medium?.find(m=>m.part===o)?.original;
+    const geo=source||o.geometry,first=13314;
+    if(geo.index.count!==30222)continue;
+    if(!pack){
+     const bag=geo.clone();bag.setDrawRange(first,geo.index.count-first);
+     pack=new Mesh(bag,o.material);pack.rotation.y=Math.PI;pack.position.set(0,-.995,-.26);
+     pack.castShadow=pack.receiveShadow=true;shelf.add(pack);
+    }
+    // The shoulder loops on the coat would end in midair without the pack.
+    // Keep the shirt buttons, diagonal satchel, kerchief and waist belt.
+    const {splitStart,parents}=o.userData,trim=[];
+    for(let i=0;i<first;i+=3){
+     const a=geo.index.array[i],k=a<splitStart?a:parents[a-splitStart];
+     if(k>=676&&k<889||k>=972&&k<1185)continue;
+     trim.push(a,geo.index.array[i+1],geo.index.array[i+2]);
+    }
+    const fit=geo.clone().setIndex(trim);fit.setDrawRange(0,trim.length);
+    o.worn=geo;for(const chain of actor.rig.ties||[])chain[0].position.z=-.135;
+    saved.set(o,{geo:o.geometry,fit,ties:actor.rig.ties});
+   }
+   const coat=saved.get(o);coat.live=true;
+   if(o.geometry!==coat.fit){
+    coat.geo=o.geometry;o.geometry=coat.fit;
+   }
+   const suit=actor.partySuit;
+   if(suit?.bag&&!saved.has(suit.low)){
+    const [start,n]=suit.bag,geo=suit.low.geometry,idx=Array.from(geo.index.array);
+    idx.splice(start,n);const fit=geo.clone().setIndex(idx);saved.set(suit.low,{geo,fit});suit.low.geometry=fit;
+   }
+   if(suit?.bag)saved.get(suit.low).live=true;
+  }
+  for(const [mesh,entry] of saved)if(!entry.live)release(mesh,entry);
+ }
+ return {shelf,unpack,get pack(){return pack},clear(){
+  for(const [mesh,entry] of saved)release(mesh,entry);
+ },dispose(){this.clear();pack?.geometry.dispose();shelf.removeFromParent()}};
+}

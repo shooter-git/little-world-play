@@ -306,6 +306,16 @@ const workshop=workControls($('hud'),{
 function nearby(){
  if(!rig&&!awaitingRig&&sim.quests.shell>=3)prepareRig();
  const a=instrumentContext(haulContext(sim,network.id,contextAction(sim,network.id)));
+ if(a?.id==='salt-channel'){
+  const p=sim.players[network.id],c=sim.coastal;
+  const [label,description]=!c.float?['The tide flap is shut','Free the float in the second cove.']
+   :!p.diving||Math.hypot(...p.position)>WORLD_RADIUS-.6?['Dive beneath the surface','Use the diving charm to reach the sheltered current.']
+   :!p.lanternOn?['Light your tide lantern','Watch where the ribbon leads.']
+   :a.distance>3.4?['Follow the ribbon','Swim closer to the three landing stones.']
+   :c.passage?['Read the landing marks again','The current runs beneath the old road.']
+   :['Read the landing marks','Compare the stones with the rubbing.'];
+  return {...a,label,description};
+ }
  return rig?rig.shoreline(sim,network.id,a):a;
 }
 function doInteraction(secondary=false){if(camera.reel||!launched||camera.map||network.stale||$('panel').open||$('confirm-dialog').open)return;
@@ -316,6 +326,10 @@ function doInteraction(secondary=false){if(camera.reel||!launched||camera.map||n
   return;
  }
  context=nearby();if(!context){toast('Move closer to a keeper, work site, or landmark.');return;}if(context.kind==='departure'){showDeparture(context.id,'');return;}const target=secondary?context.secondary?.id:context.id;if(!target)return;
+ if(target==='salt-channel'){
+  if(context.distance>3.4)return toast(context.description);
+  network.action('interact','salt-channel:follow');return;
+ }
  if(target==='fernwood-npc'&&!hasPack(sim)){
   const guide=world.pois.find(p=>p.id===target);
   input.clear();chat?.close();
@@ -576,7 +590,7 @@ function onResult(result){
  }
 
  // A newly confirmed record should survive a reload before the next simulation tick.
- if(result?.ok&&(result.milestone||result.changed&&(result.evidence||result.kind==='coastal'&&result.entityId?.endsWith('-npc')))){
+ if(result?.ok&&(result.milestone||result.changed&&(result.evidence||result.kind==='coastal'&&(result.entityId?.endsWith('-npc')||result.entityId==='salt-channel')))){
   saveClock=0;
   void saveState().catch(error=>toast(error.message));
  }
@@ -586,6 +600,10 @@ function onResult(result){
  else{closePanel();toast(result.message);}
  return;
 }if(result.milestone){showChapterMilestone(result.milestone);return;}if(result.resume){const haul=departureTarget==='departure-tidal'&&haulContext(sim,network.id,null);closePanel();if(haul||departureTarget!=='departure-yard')toast(haul?.description||result.message);return;}if(result.cue)sound.cue(result.cue);if(camera.workbench==='form'&&result.ok&&!panelMode)return;if(panelMode==='departure')showDeparture(departureTarget,result.message);else if(result.message)toast(result.message);return;}if(result?.kind==='landscape'){if(result.ok){refreshFieldRecords();discoveries.observe();if(result.entityId==='mountain-echo-observation')sound.cue('mountain-echo-call');else if(result.changed)sound.cue('coast-record');}if(result.message)toast(result.message);return;}if(result?.kind==='observatory'){if(result.ok){if(result.changed){discoveries.observe();refreshBackpack();if(!result.milestone)sound.cue(result.cue||'observatory-fit');}if(result.milestone){celebrateObservatory();return;}showObservatory(result.entityId,result.message);}else if(panelMode==='observatory')showObservatory(observatoryTarget,result.message);else if(result.message)toast(result.message);return;}if(result?.kind==='heights'){if(result.ok){if(result.changed){refreshFieldRecords();discoveries.observe();refreshBackpack();sound.cue(result.cue||'heights-mechanism');}showHeights(result.entityId,result.message);}else if(panelMode==='heights')showHeights(heightsTarget,result.message);else if(result.message)toast(result.message);return;}if(result?.kind==='coastal'){if(result.ok){if(result.changed){refreshFieldRecords();discoveries.observe();if(result.cue!=='reef-response'||!field||coastalTarget!=='reef-well')sound.cue(result.cue||'coast-mechanism');refreshBackpack();}
+ if(result.entityId==='salt-channel'){
+  toast(sim.coastal.ledger?'The three stones match the rubbing.':'The three stones match the rubbing. Continue to the far shelter.');
+  return;
+ }
  if((result.entityId==='shell-npc'||result.entityId==='clover-npc')&&meetKeeper&&!camera.map&&!camera.reel&&!$('panel').open&&!$('confirm-dialog').open){
   const guide=world.pois.find(p=>p.id===result.entityId);
   input.clear();chat?.close();
