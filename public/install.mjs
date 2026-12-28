@@ -24,11 +24,36 @@ install.onclick=async()=>{
  info.showModal();
 };
 
+// Registration can resolve before the browser has cached the app shell.
+// A failed installation can leave ready pending indefinitely.
+let retryRegistration=false;
+async function offlineWorker(){
+ if(!navigator.serviceWorker)return null;
+ let timer;
+ try{
+  const active=async()=>{
+   const registration=await (retryRegistration
+    ?navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'})
+    :worldWorker);
+   if(!registration)throw Error('Registration unavailable');
+   return (await navigator.serviceWorker.ready).active;
+  };
+  const worker=await Promise.race([active(),new Promise((_,reject)=>{
+   timer=setTimeout(()=>reject(Error('Offline setup timed out')),30000);
+  })]);
+  if(!worker)throw Error('Worker unavailable');
+  retryRegistration=false;
+  return worker;
+ }catch(error){
+  retryRegistration=true;
+  throw error;
+ }finally{clearTimeout(timer)}
+}
+
 export async function downloadWorld(update){
  update('Checking this device…');
- const reg=await worldWorker;
- if(!reg){update('Offline storage unavailable');return;}
- const worker=(await navigator.serviceWorker.ready).active;
+ const worker=await offlineWorker();
+ if(!worker){update('Offline storage unavailable');return;}
  return new Promise((resolve,reject)=>{
   const channel=new MessageChannel();
   let timer;

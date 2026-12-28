@@ -9,8 +9,13 @@ const entry=new URL('index.html',scope).href;
 self.addEventListener('install',event=>{
  event.waitUntil((async()=>{
   const cache=await caches.open(cacheName);
-  await cache.addAll(['index.html','little-world.manifest.json','assets/icons/icon-192-v3.png','assets/icons/icon-512-v3.png']
-    .map(path=>new Request(new URL(path,scope),{cache:'reload'})));
+  // Retry individual shell requests just like other game downloads.
+  // Refresh each file even when retrying a previously failed install.
+  const paths=['index.html','little-world.manifest.json','assets/icons/icon-192-v3.png','assets/icons/icon-512-v3.png'];
+  const urls=paths.map(path=>new URL(path,scope).href);
+  const files=await Promise.all(urls.map(url=>download(url,true)));
+  if(files.some(file=>file.status!==200))throw Error('Offline setup interrupted');
+  await Promise.all(files.map((file,i)=>cache.put(urls[i],file)));
  })());
 });
 self.addEventListener('activate',event=>{
@@ -23,12 +28,12 @@ self.addEventListener('activate',event=>{
 // A failed static import poisons this page's module graph. Retry the file
 // before returning it to the browser, whether playing or downloading.
 const temporary=new Set([408,429,500,502,503,504]);
-async function download(url){
+async function download(url,refresh=false){
  for(let attempt=0;;attempt++){
   const last=attempt===2||self.navigator.onLine===false;
   let response;
   try{
-   response=await fetch(url,{cache:attempt?'reload':'no-cache',credentials:'omit',redirect:'error'});
+   response=await fetch(url,{cache:refresh||attempt?'reload':'no-cache',credentials:'omit',redirect:'error'});
   }catch(error){
    if(last||error.name!=='TypeError')throw error;
   }

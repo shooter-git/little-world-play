@@ -121,3 +121,11 @@ test('Indirect hints, formatted links and follow-up paragraphs get reviewed',()=
  assert.doesNotThrow(()=>checkHistory(section+'\n\n## Documentation\nPress the placeholder.'));
  assert.doesNotThrow(()=>checkHistory(readFileSync('README.md','utf8')));
 });
+
+test('Search, sharing and installation previews get the same editorial review',()=>{
+ const html=readFileSync('public/index.html','utf8');
+ const previews=[...html.matchAll(/<meta\s+(?:name|property)="((?:og:|twitter:)?description)"\s+content="([^"]+)"/g)];
+ assert.deepEqual(previews.map(m=>m[1]).sort(),['description','og:description','twitter:description']);
+ for(const [,,description] of previews)checkPublicText(description);
+ checkPublicText(JSON.parse(readFileSync('public/little-world.manifest.json','utf8')).description);
+});
