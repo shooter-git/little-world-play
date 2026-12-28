@@ -55,8 +55,16 @@ export function verifyPublished(releases,readme){
  }
 }
 
-// The static site used to live at the repository root. Moving the files
-// without changing their contents must preserve the original tag target.
+// A new tag belongs to the verified workflow commit, which can include
+// documentation or CI changes after the catalog was stamped. A rerun must
+// preserve an existing tag within the same uninterrupted playable build.
+export function releaseTarget(head,first,existing,later){
+ if(!existing)return head;
+ if(existing===first||later().includes(existing))return existing;
+ throw Error('The existing tag is outside this build on the main branch');
+}
+
+// The static site used to live at the repository root. Walk both paths.
 export function plan(ref='HEAD'){
  const changes=git('log','--first-parent','--format=%H',ref,'--','public/catalog.js','catalog.js').split('\n');
  const at=sha=>{
@@ -69,7 +77,12 @@ export function plan(ref='HEAD'){
   const item=at(sha);
   if(current&&item.catalog!==current.catalog){
    const previous=item.stamp.match(/version:"([^"]+)"/)?.[1];
-   return describe(current.stamp,current.catalog,git('show',ref+':README.md'),previous,current.sha);
+   const head=git('rev-parse',ref+'^{commit}');
+   const release=describe(current.stamp,current.catalog,git('show',ref+':README.md'),previous,head);
+   const existing=git('tag','--list',release.tag)&&git('rev-parse','refs/tags/'+release.tag+'^{commit}');
+   release.sha=releaseTarget(head,current.sha,existing,()=>
+    git('rev-list','--first-parent',current.sha+'..'+head).split('\n'));
+   return release;
   }
   current=item;
  }
@@ -87,13 +100,15 @@ function publish(item){
   throw Error('Publish only from the checked-out main workflow');
  const gh=(...args)=>execFileSync('gh',args,{encoding:'utf8'}).trim();
  const tags=new Map(git('tag','--list',item.tag).split('\n').filter(Boolean).map(t=>[t,git('rev-parse',t+'^{commit}')]));
- if(checkTarget(tags,item)){
+ const tagged=checkTarget(tags,item);
+ if(tagged){
   const releases=gh('api','--paginate','repos/'+repo+'/releases?per_page=100','--jq','.[] | select(.draft == false) | .tag_name').split('\n');
   if(releases.includes(item.tag)){console.log('Already released '+item.tag);return;}
  }
  if(gh('api','repos/'+repo+'/commits/main','--jq','.sha')!==process.env.GITHUB_SHA)
   throw Error('Main advanced during validation. Re-run on current main.');
- console.log(gh('release','create',item.tag,'-R',repo,'--target',item.sha,'--title',item.title,'--notes',item.notes));
+ const target=tagged?['--verify-tag']:['--target',process.env.GITHUB_SHA];
+ console.log(gh('release','create',item.tag,'-R',repo,...target,'--title',item.title,'--notes',item.notes));
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){

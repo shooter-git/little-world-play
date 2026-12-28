@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
-import {checkTarget,describe,plan,verifyPublished} from '../tools/release.mjs';
+import {releaseTarget,checkTarget,describe,plan,verifyPublished} from '../tools/release.mjs';
 
 const build='1234567890abcdef',sha='a'.repeat(40);
 function sample(version='1.4.0',previous='1.3.0',notes='**'+version+' · Garden** — Dive in.',id=build){
@@ -55,4 +55,11 @@ test('Live release review rejects unexpected edits without repeating them',()=>{
   assert.throws(()=>verifyPublished([release,{...release,...edit}],readme),
    error=>/Review/.test(error.message)&&!error.message.includes('Example'));
  }
+});
+
+test('First publication tags the tested main tip, even with a later tooling commit',()=>{
+ const head='c'.repeat(40),middle='b'.repeat(40),afterStamp=()=>[head,middle];
+ assert.equal(releaseTarget(head,sha,'',afterStamp),head);
+ for(const tag of [sha,middle,head])assert.equal(releaseTarget(head,sha,tag,afterStamp),tag);
+ assert.throws(()=>releaseTarget(head,sha,'d'.repeat(40),afterStamp),/outside/);
 });
