@@ -95,6 +95,13 @@ export function mountJetty(model,site,ground,scene,kit,loader){
  const path=tidePath(m,scene);
  const datum=height(0,0)+.021;
  let stage,evening,ready,closed=false,failed=false;
+ let chart,preparing=false;
+ function chartTable(g,w){
+  preparing=true;
+  import('../../chapter-two/coast/saltink.mjs').then(m=>m.openChart(g,loader)).then(c=>{
+   if(closed)c.dispose();else chart=c;
+  }).catch(()=>{w.noChart=true}).finally(()=>{preparing=false});
+ }
  function prepare(g,w){
   ready=import('./tidepage.mjs').then(m=>m.openTidepage(kit,g,loader,out,height)).then(c=>{
    if(closed)c.dispose();else evening=c;
@@ -118,6 +125,7 @@ export function mountJetty(model,site,ground,scene,kit,loader){
    if(stage)stage.root.visible=false;
    const d=pos.distanceToSquared(site.position);
    evening?.hide(d,day);
+   if(!w?.chart||w.mode!=='talk')chart?.hide();
    out.visible=map<.1&&d<106**2;
    rose.visible=d<38**2;
 
@@ -133,6 +141,10 @@ export function mountJetty(model,site,ground,scene,kit,loader){
    ledger.visible=d<16**2;
    if(!ledger.visible)return;
    if(loader&&!ready&&(w?.nightAtPier||day<.32&&local?.mode==='walk'&&!w&&failed===false)&&failed!==w)prepare(g,w);
+   if(w?.chart&&w.mode==='talk'){
+    if(chart){ledger.visible=false;chart.pose(w,camera,options.reducedMotion);return true}
+    if(loader&&!preparing&&!w.noChart)chartTable(g,w);
+   }
    if(evening&&w?.nightAtPier&&w.mode==='talk'){
     ledger.visible=false;
     evening.pose(w,camera,options.reducedMotion);
@@ -148,7 +160,7 @@ export function mountJetty(model,site,ground,scene,kit,loader){
    }
   },
   dispose(){
-   closed=true;evening?.dispose();path.dispose();stage?.dispose();out.removeFromParent();ledger.removeFromParent();
+   closed=true;chart?.dispose();evening?.dispose();path.dispose();stage?.dispose();out.removeFromParent();ledger.removeFromParent();
    for(const row of lod){row.item.geometry=row.geo;row.low.dispose()}
    for(const obj of Object.values(meshes))obj.geometry.dispose();
    mat.dispose();

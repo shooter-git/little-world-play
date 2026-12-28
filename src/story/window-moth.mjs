@@ -13,6 +13,8 @@ const keepers={
 export function linesFor(guide,sim,message){
  const region=guide.region,stage=sim.quests[region],notes=keepers[region];
  let text=message.replace(new RegExp('^'+guide.name+':\\s*'),'');
+ if(region==='shell'&&text.startsWith('18 Rainmoot.'))
+  return text.split(/ (?=Look here|Now look|Forty minutes|There’s a rusted|Clip this|Currents lie)/);
  if(region==='northlight'&&(text.startsWith('I wondered how long')||text.startsWith('Your journal remembers')))
   return text.split(/ (?=Rowan left these pages with me|Told me|Before we|Rowan’s atlas|Everyone down|They didn’t|The night|looked past|Go back|Now that)/);
  if(region==='ember'&&text.startsWith('Tell me Safa sent'))

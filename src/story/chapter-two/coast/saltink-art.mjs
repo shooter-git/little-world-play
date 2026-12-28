@@ -1,0 +1,1 @@
+export const SALTINK='0817e535637c699d',PLATE='7b95181cba67b958';

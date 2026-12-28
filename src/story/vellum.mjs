@@ -33,11 +33,11 @@ export function prepareHand(mesh){
  const {position:out,normal:norm}=copy.attributes;
  const previous=new T.Quaternion();let changed=false;
  return {
-  aim(orient,point=0,curl=0){
+  aim(orient,point=0,curl=0,pinch=false){
    mesh.geometry=copy;
    rotation.copy(local).invert().multiply(orient);
-   if(changed&&Math.abs(rotation.dot(previous))>.999999999&&point===this.point&&curl===this.curl)return;
-   this.point=point;this.curl=curl;
+   if(changed&&Math.abs(rotation.dot(previous))>.999999999&&point===this.point&&curl===this.curl&&pinch===this.pinch)return;
+   this.point=point;this.curl=curl;this.pinch=pinch;
    previous.copy(rotation);changed=true;
    for(const i of indices){
     palm.fromBufferAttribute(p,i);palm.y+=.32;
@@ -56,6 +56,16 @@ export function prepareHand(mesh){
      const c=Math.cos(bend),s=Math.sin(bend),y=palm.y+.092,z=palm.z-.01;
      palm.y=-.092+y*c-z*s;palm.z=.01+y*s+z*c;
      normal.set(normal.x,normal.y*c-normal.z*s,normal.y*s+normal.z*c);
+    }
+    if(pinch){
+     // Oppose the thumb and first finger around a narrow stem.
+     if(k>=r.thumb){
+      const a=ease((-palm.y-.04)/.062);
+      palm.x-=.047*a;palm.y-=.009*a;palm.z+=.059*a;
+     }else if(k>=r.finger0&&k<r.finger1){
+      const a=ease((-palm.y-.088)/.067);
+      palm.x-=.013*a;palm.z+=.019*a;
+     }
     }
     palm.applyQuaternion(rotation);palm.y-=.32;
     normal.applyQuaternion(rotation);

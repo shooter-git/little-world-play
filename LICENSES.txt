@@ -71,4 +71,4 @@ A closer reading. Original Blender models, synthesized paper effects and artwork
 
 A lighter touch. Original Blender models, a synthesized sound effect and enamel artwork created with OpenAI image generation are covered by the MIT license.
 
-Details in motion. Original Blender models, foliage and metal textures, and illustrations created with OpenAI image generation are covered by the MIT license.
+Details in motion. Original Blender models, synthesized sound effects, foliage and metal textures, and illustrations created with OpenAI image generation are covered by the MIT license.

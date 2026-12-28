@@ -5,6 +5,25 @@ export const paginate=message=>message.replaceAll('. ','.\n').replace('thumb, th
 export const reefPages=message=>message.replace(/ (?=Folks call|Keep your breath|Just don’t|Go slowly|Rowan swore|I told them|I didn’t)/g,'\n');
 export function meetKeeper(options){
  const {guide}=options;
+ if(options.coast&&guide.id==='shell-npc'){
+  const w=meet(options);
+  w.chart=options.message.startsWith('Nori: 18 Rainmoot.');
+  w.chime=options.cue;
+  w.sketch=(dialog,i,lines)=>{
+   const notes=dialog.querySelector('[data-moth]');
+   notes.hidden=i!==lines.length-1;
+   notes.textContent='Compare field notes';
+   notes.onclick=options.notes;
+   if(w.chart){
+    const next=dialog.querySelector('[data-next]');
+    const label=['Read the ledger','Compare the copy','Look up',null,'Take the ribbon','Check the signature'][i];
+    if(label)next.textContent=label;
+    if(w.sheet)w.sheet.layout(i);
+   }
+  };
+  w.paint();
+  return w;
+ }
  if(options.finale)options={...options,message:CHAPTER_ONE_STORY.northlight[1]};
  const {message}=options;
  if(guide.region==='northlight'&&CHAPTER_ONE_STORY.northlight.includes(message)){
