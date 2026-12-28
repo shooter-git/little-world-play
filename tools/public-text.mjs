@@ -12,7 +12,11 @@ import {ASTER} from '../src/world/celestial-model.mjs';
 // into tests or error messages. Match whole names, including possessives.
 const world=createWorldData();
 const names=[
- ...world.pois.map(p=>p.name), ...world.biomes.map(b=>b.name),
+ ...world.pois.map(p=>p.name),
+ // A descriptive suffix is often dropped when discussing a location.
+ ...world.pois.map(p=>p.name.replace(/ (?:beach|station|lodge|watch|shelter|lookout|passage|garden|workshop|valve|lens)$/i,''))
+  .filter(name=>name.split(/\s+/).length>=2),
+ ...world.biomes.map(b=>b.name),
  ...ITEM_CATALOG.map(item=>item.name),
  ...ITEM_CATALOG.filter(item=>item.category==='transport').map(item=>item.name.split(' ')[0]),
  ASTER.name,'Rowan','Architects','Wayfarer'
@@ -21,6 +25,13 @@ const words=text=>` ${text.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()} `;
 const protectedNames=[...new Set(names.filter(Boolean).map(words))];
 
 const risks=[
+ /\b(?:opens?|activates?|triggers?|appears?|spawns?|drops?|grants?|awards?|yields?|disappears?) (?:as soon as|once|only|after|before|during|at|when|if|upon|the|a|an|your)\b/i,
+ /\b(?:the|your) (?:next|last|final|first|second|third|fourth|missing|remaining|hidden) (?:move|step|mark|clue|piece|one|input|button|lever|stop|item|symbol|part|location|destination|choice|position|note|beat|turn|switch|target)\b/i,
+ /\b(?:start|begin|finish|end|continue) (?:with|at|by|on) (?:the|your|a|an)\b/i,
+ /\b(?:use|equip|wear|carry|bring|take|give|show|put|insert|move|shift|turn|hold|keep|aim|point|guide|drag|slide|fit|pull|drop|place|line up|switch|light|rotate|lift|lower|press|select|choose|match|connect|push|set|flip|pick) (?:the |a |an |your )?(?:[a-z0-9]+ ){1,5}(?:into|towards?|at|before|after|under|above|beneath|beside|behind|between|inside|against|near|until|onto|with|twice|instead|next|first|last|second|third|to the|in the|on the)\b/i,
+ /\b(?:answer|password|combination|code|solution|correct choice|pattern|sequence) (?:for |to )?(?:[a-z0-9]+ ){1,4}(?:is|was|starts|begins|ends|goes|must)\b/i,
+ /\b(?:you (?:can|will|ll|need to)|players? (?:can|will|must|should)|explorers? (?:can|will|must|should)) (?:get|gain|learn|earn|receive|discover|find|meet|see|take|pick up|use|access|reach|open|turn|solve|collect|restore)\b/i,
+
  /\b(?:the trick is|the key is|the clue is|how to (?:solve|beat|finish|reach)|hidden in|points? (?:at|to) the|opens? (?:if|when|with)|leads? to (?:the|a|an)|(?:reward|solution|hint|spoiler)s?\s*[:=])/i,
  /\b(?:north|west|south|east|left|right|up|down)(?:\s*(?:[,→>\/\-]|then)\s*(?:north|west|south|east|left|right|up|down)){2,}\b/i,
  /\b(?:first|start by)\b[^.!?]{1,80}\b(?:next|then|finally)\b/i,

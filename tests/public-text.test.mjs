@@ -4,12 +4,15 @@ import {execFileSync,spawnSync} from 'node:child_process';
 import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
-import {BIOMES} from '../src/world/world-data.mjs';
+import {BIOMES,createWorldData} from '../src/world/world-data.mjs';
 import {ITEM_CATALOG} from '../src/backpack/backpack.mjs';
 import {checkPublicText} from '../tools/public-text.mjs';
 
 test('Editorial checks cover formatted instructions, counts and combinations',()=>{
  for(const message of [
+  'Demo appears after sample time', 'The next symbol is a placeholder',
+  'New story. Start with the example.', 'A visitor can move a sample beside the placeholder',
+  'Preview the example. You will gain a sample.', 'The answer for the sample is a placeholder',
   'Improve input\n\n- **Press** the example button.',
   'Improve input\n\n1. Hold the example button.',
   'Mock input north / south / east', 'Example 88 99 77', 'Example code 999',
@@ -95,4 +98,10 @@ test('Pre-push checks outgoing history, release entries and tags before publicat
  writeFileSync(join(cwd,'README.md'),'**1.2.3 · Example** — '+example+'\n');
  git('add','README.md');
  check(commit('Edit release notes'),later,false);
+});
+
+test('An abbreviated location still needs editorial review',()=>{
+ const place=createWorldData().pois.find(p=>/ beach$/i.test(p.name)&&p.name.split(' ').length>=3);
+ assert.ok(place);
+ assert.throws(()=>checkPublicText('Improve '+place.name.split(' ').slice(0,-1).join(' ')),/spoilers/);
 });
