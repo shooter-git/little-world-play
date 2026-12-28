@@ -31,15 +31,15 @@ export async function cutChannel(loader,keep,dead,glow){
    diffuseColor.rgb+=vec3(.88,.84,.68)*glint*.51;
   `);
  };
- const time={value:0};
+ const time={value:0},returnBar={value:0};
  const water=keep(new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));
  water.customProgramCacheKey=()=> 'canal-current';
  water.onBeforeCompile=s=>{
-  s.uniforms.solarTime=time;
+  s.uniforms.solarTime=time;s.uniforms.returnBar=returnBar;
   s.vertexShader='varying vec2 bed;\n'+s.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
    bed=position.xz;`);
-  s.fragmentShader='varying vec2 bed;uniform float solarTime;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+  s.fragmentShader='varying vec2 bed;uniform float solarTime,returnBar;\n'+s.fragmentShader.replace('#include <color_fragment>',`
    #include <color_fragment>
    vec2 p=bed+vec2(-solarTime*.47,2.89);
    float ripple=sin(17.*p.y+1.6*sin(4.*p.x+solarTime));
@@ -47,6 +47,10 @@ export async function cutChannel(loader,keep,dead,glow){
    float edge=smoothstep(.54,.75,abs(p.y)+.039*ripple);
    diffuseColor.rgb*=.87+.09*ripple+.16*foam;
    diffuseColor.rgb+=vec3(.69,.97,1.)*(.65*smoothstep(.97,1.1,foam)+edge*.56);
+   float line=abs(p.y-.065);
+   float width=max(.002,fwidth(line));
+   float bar=(.073/max(.073,width))*(1.-smoothstep(.024,.074+width,line));
+   diffuseColor.rgb+=vec3(4.6,3.6,.93)*(bar+.36*exp(-line*12.))*returnBar;
   `);
  };
  const gold=keep(new T.MeshBasicMaterial({color:0xfffcad}));
@@ -104,7 +108,8 @@ export async function cutChannel(loader,keep,dead,glow){
    handle.x=(1+tip.x)*innerWidth*.5;handle.y=(1-tip.y)*innerHeight*.5;
    w.handle=handle;
   }
-  return (w,work,camera,d,t,day,map,compact)=>{
+  return (w,work,camera,d,t,day,map,compact,awake)=>{
+   if(!q.lesson)returnBar.value=awake?1:0;
    group.visible=!!w||map<.3;
    if(!group.visible)return;
    near=!!w||d<((compact?13:18)+(near?2:0))**2;

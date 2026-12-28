@@ -15,6 +15,8 @@ export function prepareSights(objects,loader,glow,kit){
  const dust=keep(new PointsMaterial({size:.116,map:glow,transparent:true,color:0xffefbc,opacity:.86,depthWrite:false}));
  const mist=keep(new PointsMaterial({size:.23,map:glow,transparent:true,color:0xc0faff,opacity:.63,depthWrite:false}));
  let source,canal,dead=false,lesson,waiting;
+ let key,returning;
+ const court=objects.find(x=>x.poi?.id==='sunstone-landmark');
  const safa=objects.find(x=>x.poi?.id==='sunstone-npc');
  const channel=()=>canal??=import('./sunrun.mjs').then(m=>m.cutChannel(loader,keep,()=>dead,glow));
  for(const {obj,position,poi} of objects){
@@ -59,6 +61,16 @@ export function prepareSights(objects,loader,glow,kit){
  function update(pos,sim,id,options,camera,t,tier,day,map){
   brass.emissive.setRGB(.057,.034,.022).multiplyScalar(Math.max(0,1-day*3));
   const focus=options.reel;
+  if(!returning&&court&&id!=='preview'&&sim.quests?.sunstone>=2&&court.position.distanceToSquared(pos)<43**2){
+   returning=Promise.all([channel(),import('./sunkey.mjs')]).then(async([,m])=>{
+    if(dead)return;
+    const dawn=rigs.find(q=>q.id==='sunstone-resource');
+    if(dawn&&!dawn.obj.irisReady)request(dawn);
+    await dawn?.obj.irisReady;
+    if(!dead)key=await m.mountSunkey(court,dawn,loader,keep,()=>dead,glow);
+   }).catch(e=>{key=false;console.warn('Prism ring unavailable',e)});
+  }
+  options.sunkey=key;
   if(!waiting&&safa&&id!=='preview'&&(focus?.bezel||safa.position.distanceToSquared(pos)<22**2)){
    waiting=Promise.all([channel(),import('./bezel.mjs')]).then(([attach,m])=>{
     if(!dead)lesson=m.demonstration(safa.obj,attach,kit);
@@ -68,7 +80,7 @@ export function prepareSights(objects,loader,glow,kit){
    const active=focus?.id===q.id?focus:null,d=q.position.distanceToSquared(pos);
    if(!q.obj.irisReady&&id!=='preview'&&(active||d<(q.kind==='mirror'?46:33)**2))request(q);
    if(q.channel){
-    if(active||q.obj.visible)q.channel(active,sim.workProgress[q.id],camera,d,options.reducedMotion?0:t,day,map,tier==='performance');
+    if(active||q.obj.visible)q.channel(active,sim.workProgress[q.id],camera,d,options.reducedMotion?0:t,day,map,tier==='performance',sim.quests?.sunstone>=3);
     continue;
    }
    if(active){
@@ -114,5 +126,5 @@ export function prepareSights(objects,loader,glow,kit){
    }
   }
  }
- return {update,demonstrate:(w,c,r,d)=>lesson?.draw(w,c,r,d),dispose(){dead=true;lesson?.dispose();for(const item of owned)item.dispose();}};
+ return {update,returnLight:(w,c,r,s,p,m)=>key&&key.draw(w,c,r,s,p,m),demonstrate:(w,c,r,d)=>lesson?.draw(w,c,r,d),dispose(){dead=true;lesson?.dispose();for(const item of owned)item.dispose();}};
 }

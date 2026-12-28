@@ -1,5 +1,5 @@
 const catalog={
-  "version": "31a1221a1050924a",
+  "version": "45833bbfaeb1cb92",
   "paths": [
     "achievement-audio.mjs",
     "actor-art.mjs",
@@ -347,6 +347,7 @@ const catalog={
     "assets/stream/7e8628c72b0e60f5.task",
     "assets/stream/8410a9af33693b34.webp",
     "assets/stream/853ba5e2cf8be7e4.task",
+    "assets/stream/857eefd17d8b25f2.task",
     "assets/stream/86f3f73f5ef60eb8.task",
     "assets/stream/8804d91e896c24f1.task",
     "assets/stream/8914df5fbbb4dd14.task",
@@ -442,6 +443,7 @@ const catalog={
     "assets/stream/fcb505dcac5e914e.task",
     "assets/stream/ff56623cfaa1a8a1.task",
     "assets/stream/ffb4fa7d064ff8e8.task",
+    "assets/sunkey.task",
     "assets/sunrun.task",
     "assets/suspended-nose.task",
     "assets/swallow.task",
@@ -844,6 +846,8 @@ const catalog={
     "strand.mjs",
     "stroke-contact.mjs",
     "styles.css",
+    "sunkey-art.mjs",
+    "sunkey.mjs",
     "sunleaf-art.mjs",
     "sunrun-art.mjs",
     "sunrun.mjs",

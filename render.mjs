@@ -1038,7 +1038,8 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
   pearl?.dress(actors,players,localId,sim.quests.tideglass===4);
   const passing=pearl?.draw(options.reel,camera,options.reducedMotion,sim.quests.tideglass===4,dt);
   const showing=jetty?.draw(options,pos,mapBlend,camera,time,local,localDay,quality.profile.id==='performance');
-  const teaching=sights.demonstrate(options.reel,camera,options.reducedMotion,localDay);
+  sights.returnLight(options.reel,camera,options.reducedMotion,sim,pos,mapBlend);
+  const teaching=options.reel?.sunkey||sights.demonstrate(options.reel,camera,options.reducedMotion,localDay);
   if(teaching){
    moonFill.position.copy(camera.position).addScaledVector(up,.68);
    moonFill.target.position.copy(pos);
@@ -1047,7 +1048,7 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
   }
   const giving=!!(teaching||passing||showing||jetty&&options.reel?.handoff&&options.reel.mode==='talk');
   if(giving&&options.reel.handoff&&options.reel.page===4)marl?.update(camera.position,sim.chapterOne?.markers||0,time,options.reducedMotion,localDay);
-  if((giving&&(!options.reel.handoff||options.reel.page!==4)||options.reel?.bench)&&localDay<.7){
+  if((giving&&!options.reel.sunkey&&(!options.reel.handoff||options.reel.page!==4)||options.reel?.bench)&&localDay<.7){
    ambient.intensity=Math.max(ambient.intensity,1.68);
    moonFill.color.set('#ffd492');moonFill.intensity=Math.max(.92,moonFill.intensity);
   }
@@ -1144,7 +1145,7 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
   const visibleLabels=markers.filter(m=>m.sprite.visible).sort((a,b)=>a.sprite.position.distanceTo(pos)-b.sprite.position.distanceTo(pos));for(const marker of visibleLabels.slice(2))marker.sprite.visible=false;if(capture)capture.phase('sceneUpdate',performance.now()-workStart);const renderStart=capture?performance.now():0;earth.update(workLens||camera);
   // The folded book scene has its own cast. Cull the distant village and
   // ocean only for this draw, even when entering or leaving between LOD ticks.
-  if((giving&&(!options.reel.handoff||options.reel.page!==4))||options.reel?.returnBook&&options.reel.inkReady&&options.reel.mode==='talk'){
+  if((giving&&!options.reel.sunkey&&(!options.reel.handoff||options.reel.page!==4))||options.reel?.returnBook&&options.reel.inkReady&&options.reel.mode==='talk'){
    if(ocean.visible){offstage.push(ocean);ocean.visible=false;}
    for(const item of staticObjects)if(item.obj.visible&&item.position.distanceToSquared(camera.position)>18*18){
     offstage.push(item.obj);item.obj.visible=false;

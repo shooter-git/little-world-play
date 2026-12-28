@@ -24,6 +24,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 ### Solo release history
 
+**1.7.14 · The prism ring** — Bring the three shards to Dawnwell. Trace a half turn around the brass ring, tap it three times or press E at each stop. Watch the ceiling and the water outside.
+
 **1.7.13 · Half a degree** — Meet Safa at Sunstone. Watch her nudge the brass rim, follow the light across the canal and see what she notices about your pack.
 
 **1.7.12 · Light across the canal** — In Sunstone, sweep each mirror’s beam across the irrigation channel. Tap a carved sun or drag to aim, wait for the light to settle and press the brass lever.

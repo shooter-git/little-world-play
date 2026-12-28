@@ -9,7 +9,7 @@ function prepareRig(){
 }
 let openSight,instrumentContext,openWinch;
 import {haulContext} from './haul-feedback.mjs';
-import {paintTelemetry,flightLocation,showFlightControls} from './cockpit.mjs';
+let paintTelemetry,flightLocation,showFlightControls;
 import {dressPanel,refreshInstrument,rememberInstrumentTap} from './folio.mjs';
 import {trailGuide,idleHeartbeat,inputEdge} from './trail-guide.mjs';
 import {createDeparturePanelUpdates,departurePanelKey} from './departure-panel-updates.mjs';
@@ -319,6 +319,14 @@ function doInteraction(secondary=false){if(camera.reel||!launched||camera.map||n
    leave(){camera.reel=null;updateBlock();$('world').focus({preventScroll:true});}},sim.workProgress[target].phase);
   updateBlock();return;
  }
+ if(target==='sunstone-landmark'&&sim.quests.sunstone===2&&sim.inventory['Prism shards']>=3&&camera.sunkey!==false){
+  if(!camera.sunkey)return toast('Preparing the prism ring…');
+  input.clear();
+  camera.reel=camera.sunkey.open({epoch:sim.epoch,knock:sound.knock,awake:()=>sim.quests.sunstone>=3,quiet:()=>camera.reducedMotion,
+   send:()=>network.action('interact',target),
+   leave(){camera.reel=null;updateBlock();$('world').focus({preventScroll:true});}});
+  updateBlock();return;
+ }
  if(target==='tideglass-landmark'&&sim.quests.tideglass===2&&sim.inventory['Sea glass']>=3&&camera.opal!==false){
   if(!camera.opal)return toast('Preparing the beacon…');
   input.clear();
@@ -596,8 +604,9 @@ async function launch(withSound){if(!sceneReady||joining||launched)return;joinin
  }
 if(withSound){sound.mute(false);void sound.unlock().then(()=>sound.load());}else sound.mute(true);$('play').disabled=$('silent-play').disabled=true;$('boot-status').textContent='Opening Aven…';
  try{
-  const [sights,winch,keepers]=await Promise.all([import('./iris-play.mjs'),import('./reef-winch.mjs'),import('./cove-talk.mjs')]);
+  const [sights,winch,keepers,cockpit]=await Promise.all([import('./iris-play.mjs'),import('./reef-winch.mjs'),import('./cove-talk.mjs'),import('./cockpit.mjs')]);
   ({openSight,instrumentContext}=sights);
+  ({paintTelemetry,flightLocation,showFlightControls}=cockpit);
   openWinch=winch.openWinch;meetKeeper=keepers.meetKeeper;
   restore();
   flightScenes(sim.departure.flags,true);
