@@ -16,7 +16,8 @@ export function prepareSights(objects,loader,glow,kit){
  const mist=keep(new PointsMaterial({size:.23,map:glow,transparent:true,color:0xc0faff,opacity:.63,depthWrite:false}));
  let source,canal,dead=false,lesson,waiting;
  let key,returning,glass,glazing,smith,forge;
- let clock,gauge,vellum;
+ let clock,gauge,vellum,freeze,fleche;
+ const dial=objects.find(x=>x.poi?.id==='northlight-landmark'),stone=objects.find(x=>x.poi?.id==='northlight-shrine');
  const winter=objects.find(x=>x.poi?.id==='northlight-npc');
  const station=objects.find(x=>x.poi?.id==='ember-landmark');
  const rook=objects.find(x=>x.poi?.id==='ember-npc');
@@ -52,6 +53,11 @@ export function prepareSights(objects,loader,glow,kit){
  function update(pos,sim,id,options,camera,t,tier,day,map){
   brass.emissive.setRGB(.057,.034,.022).multiplyScalar(Math.max(0,1-day*3));
   const focus=options.reel;
+  if(!freeze&&dial&&stone&&id!=='preview'&&dial.position.distanceToSquared(pos)<31**2){
+   freeze=import('../story/chapter-one/northlight/fleche.mjs').then(m=>!dead&&m.mount(dial,stone,loader,keep,()=>dead,glow))
+    .then(value=>{fleche=value}).catch(e=>{fleche=false;console.warn('Winter dial unavailable',e)});
+  }
+  options.fleche=fleche;
   if(!clock&&station&&id!=='preview'&&station.position.distanceToSquared(pos)<34**2){
    clock=import('../story/chapter-one/ember/barometer.mjs').then(m=>!dead&&m.mount(station,loader,keep,()=>dead,glow))
     .then(value=>{gauge=value}).catch(e=>{gauge=false;console.warn('Weather dial unavailable',e)});
@@ -104,5 +110,5 @@ export function prepareSights(objects,loader,glow,kit){
    if(q.glass&&(active||q.obj.visible))q.glass(active,sim.workProgress[q.id],camera,d,options.reducedMotion?0:t,day,map,tier==='performance');
   }
  }
- return {update,returnLight:(w,c,r,s,p,m)=>{if(key)key.draw(w,c,r,s,p,m);if(gauge)gauge.draw(w,c,r,s,p,m)},demonstrate(w,c,r,d){const a=lesson?.draw(w,c,r,d),b=smith?.draw(w,c,r,d);return vellum?.draw(w,c,r,d)||glass?.draw(w,c,r,d)||a||b},dispose(){dead=true;vellum?.dispose();smith?.dispose();glass?.dispose();lesson?.dispose();for(const item of owned)item.dispose();}};
+ return {lift:p=>fleche?fleche.height(p):0,update,returnLight:(w,c,r,s,p,m)=>{if(key)key.draw(w,c,r,s,p,m);if(gauge)gauge.draw(w,c,r,s,p,m);if(fleche)fleche.draw(w,c,r,s,p,m)},demonstrate(w,c,r,d){const a=lesson?.draw(w,c,r,d),b=smith?.draw(w,c,r,d);return vellum?.draw(w,c,r,d)||glass?.draw(w,c,r,d)||a||b},dispose(){dead=true;vellum?.dispose();smith?.dispose();glass?.dispose();lesson?.dispose();for(const item of owned)item.dispose();}};
 }

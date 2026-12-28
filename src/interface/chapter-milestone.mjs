@@ -10,7 +10,7 @@ function chapter(number,title,message,art,seal,description,continueTool){
 export const CHAPTER_MILESTONES=Object.freeze({
  'seven-lights':chapter('One','A little home everywhere',
   'All seven lights are burning. Across Aven, seven people are finally asking the same question.',
-  'homecoming','hearth','Lanterns glow among the trees in the restored Heartwood Conservatory.'),
+  'homecoming','hearth','Morning light shines through the conservatory glass. A deer watches from the flowers beside the path.'),
  'rowans-trail':chapter('Two','Another dawn',
   'Every star held still. Over the ridge, one world answered back. You found Aster.',
   'another-dawn','north','The Northlight Orrery shines under the aurora. A single light hangs over the peaks.','journal'),

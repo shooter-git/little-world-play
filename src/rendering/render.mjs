@@ -655,7 +655,7 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
  function fitStone(){
   const coast=strand?.stoneLift,slab=road?.lift,seal=echo?.lift;
   ground.diveLift=seal;
-  ground.stoneLift=point=>Math.max(coast?.(point)||0,slab?.(point)||0,seal?.(point)||0,kindling?.lift(point)||0,jetty?.lift(point)||0);
+  ground.stoneLift=point=>Math.max(coast?.(point)||0,slab?.(point)||0,seal?.(point)||0,kindling?.lift(point)||0,jetty?.lift(point)||0,sights.lift(point));
  }
  async function streamRoad(){
   roadPending=true;
@@ -775,6 +775,7 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
   const normalView=!work&&!options.map&&!diving&&!options.reducedMotion&&mapBlend<.01&&(onFoot||local.mode==='jump');
   framingGuide=frameKeeper(target,wanted,up,forward,pitch,orbitRange,dt,normalView&&onFoot&&local.grounded,!initialized||!normalView,options.follow?null:yaw);
   if(frameMill(target,wanted,forward,options.follow?null:yaw,pitch,orbitRange,dt,normalView&&onFoot&&local.grounded&&!framingGuide,!initialized))framingGuide=true;
+  if(options.fleche&&options.fleche.aisle(target,wanted,normalView&&options.follow&&onFoot&&local.grounded&&!framingGuide,dt))framingGuide=true;
   if(options.barometer&&options.barometer.aisle(target,wanted,normalView&&options.follow&&onFoot&&local.grounded&&!framingGuide,dt))framingGuide=true;
   if(!work&&!options.map&&!diving&&onFoot)frameDoor(target,wanted);
   // Stop the camera before terrain and actual architectural surfaces along its sightline.
@@ -1048,8 +1049,17 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
   const passing=pearl?.draw(options.reel,camera,options.reducedMotion,sim.quests.tideglass===4,dt);
   const showing=jetty?.draw(options,pos,mapBlend,camera,time,local,localDay,quality.profile.id==='performance');
   sights.returnLight(options.reel,camera,options.reducedMotion,sim,pos,mapBlend);
-  const teaching=options.reel?.sunkey||options.reel?.barometer||sights.demonstrate(options.reel,camera,options.reducedMotion,localDay);
-  if(teaching){
+  const teaching=options.reel?.fleche||options.reel?.sunkey||options.reel?.barometer||sights.demonstrate(options.reel,camera,options.reducedMotion,localDay);
+  if(teaching&&options.reel.fleche){
+   const close=options.reel.age<.55||options.reducedMotion;
+   const pulse=close?0:Math.sin(Math.PI*clamp((options.reel.age-.55)/1.09,0,1));
+   const chill=close?0:Math.sin(Math.PI*clamp((options.reel.age-1.64)/1.4,0,1));
+   ambient.intensity=close?1.58:1.09;ambient.color.set('#c7e1ff');ambient.groundColor.set('#a1b3e6');
+   moonFill.position.copy(camera.position).addScaledVector(up,1.24);
+   camera.getWorldDirection(vBench);moonFill.target.position.copy(camera.position).addScaledVector(vBench,3);
+   moonFill.intensity=close?.58:.29+pulse*.85+chill*1.26;
+   ambient.intensity+=pulse*.28+chill*.25;
+  }else if(teaching){
    moonFill.position.copy(camera.position).addScaledVector(up,.68);
    moonFill.target.position.copy(pos);
    moonFill.color.set('#ffdc9a');moonFill.intensity=1.55*(1-smooth(.24,.78,localDay));
@@ -1057,7 +1067,7 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
   }
   const giving=!!(teaching||passing||showing||jetty&&options.reel?.handoff&&options.reel.mode==='talk');
   if(giving&&options.reel.handoff&&options.reel.page===4)marl?.update(camera.position,sim.chapterOne?.markers||0,time,options.reducedMotion,localDay);
-  if((giving&&!options.reel.sunkey&&!options.reel.barometer&&(!options.reel.handoff||options.reel.page!==4)||options.reel?.bench)&&localDay<.7){
+  if((giving&&!options.reel.sunkey&&!options.reel.barometer&&!options.reel.fleche&&(!options.reel.handoff||options.reel.page!==4)||options.reel?.bench)&&localDay<.7){
    ambient.intensity=Math.max(ambient.intensity,1.68);
    moonFill.color.set('#ffd492');moonFill.intensity=Math.max(.92,moonFill.intensity);
   }
@@ -1126,7 +1136,7 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
    moonFill.position.copy(camera.position).addScaledVector(up,-1.16);
    vBench.cross(up).normalize();moonFill.position.addScaledVector(vBench,-1.51);
    moonFill.color.set('#ffbd70');moonFill.intensity=1.97;
-  }else moonFill.color.set('#93bdff');
+  }else moonFill.color.set(options.reel?.fleche&&options.reel.age<1.64?'#ffcb73':'#93bdff');
   const nearBeforeLens=camera.near;
   opal?.draw(sim,camera,options,localDay,pos,mapBlend,dt);
   const inside=wick?.draw(sim,camera,options,localDay,pos,mapBlend);
@@ -1224,7 +1234,7 @@ export function millTurn(now,start){
  return travel-.027*Math.sin(23*t)*Math.exp(-6*t);
 }
 const growthVector=new THREE.Vector3();
-export function updateReactive(r,sim,visualTime,reduced=false,wind=.5){const work=sim.workProgress?.[r.poi.id],awake=sim.restored?.includes(r.poi.id)||sim.unlocked?.includes(r.poi.id)||work?.complete;if(r.growth){const growth=1+(work?.phase||0)*.16;if(growth!==r.lastGrowth){r.obj.matrix.copy(r.base).scale(growthVector.setScalar(growth));r.obj.matrixWorldNeedsUpdate=true;r.lastGrowth=growth;}return;}r.halo.visible=!!awake;r.part.position.copy(r.rest);r.part.rotation.copy(r.rotation);if(r.part.signal){illuminate(r,awake,visualTime,reduced,wind);return;}if(r.part.indicator)readInstrument(r.part,work);if(r.part.sundial){readSun(r,sim,awake,visualTime,reduced);}else if(r.part.coffer){openCoffer(r,work,sim.collected,visualTime,reduced);}else if(r.part.meridian){turnWaystone(r,awake,visualTime,reduced);}else if(r.part.name==='orrery-motion'){if(r.part.luminous)r.part.luminous.value=awake?1:0;if(awake)r.part.rotation.y+=visualTime*.08;}else if(r.part.name==='weather-cups'){r.part.rotation.y+=cupTurn(r,!!awake,visualTime,reduced);}else if(r.part.name==='tide-beacon-light'){r.halo.material.opacity=.28+Math.sin(visualTime*1.4)*.10;}else if(r.part.name==='planted_tree'){r.part.scale.copy(r.partScale).multiplyScalar(awake?1.18:1);}else if(r.part.name==='arched_lid'){if(work?.phase>0||sim.collected?.includes(r.poi.id)){r.part.position.y+=.5;r.part.rotation.x-=.7;}}else if(r.part.name==='reef-net-weave'){if(r.part.haul)r.halo.visible=false;else r.part.visible=!awake;}else if(r.part.name==='windmill-rotor'){// A restored save is already turning. A live unlock starts from the resting angle.
+export function updateReactive(r,sim,visualTime,reduced=false,wind=.5){const work=sim.workProgress?.[r.poi.id],awake=sim.restored?.includes(r.poi.id)||sim.unlocked?.includes(r.poi.id)||work?.complete;if(r.growth){const growth=1+(work?.phase||0)*.16;if(growth!==r.lastGrowth){r.obj.matrix.copy(r.base).scale(growthVector.setScalar(growth));r.obj.matrixWorldNeedsUpdate=true;r.lastGrowth=growth;}return;}r.halo.visible=!!awake;r.part.position.copy(r.rest);r.part.rotation.copy(r.rotation);if(r.part.signal){illuminate(r,awake,visualTime,reduced,wind);return;}if(r.part.indicator)readInstrument(r.part,work);if(r.part.sundial){readSun(r,sim,awake,visualTime,reduced);}else if(r.part.coffer){openCoffer(r,work,sim.collected,visualTime,reduced);}else if(r.part.meridian){turnWaystone(r,awake,visualTime,reduced);}else if(r.part.name==='orrery-motion'){if(r.part.luminous)r.part.luminous.value=awake?1:0;if(awake&&!reduced)r.part.rotation.y+=visualTime*.08;}else if(r.part.name==='weather-cups'){r.part.rotation.y+=cupTurn(r,!!awake,visualTime,reduced);}else if(r.part.name==='tide-beacon-light'){r.halo.material.opacity=.28+Math.sin(visualTime*1.4)*.10;}else if(r.part.name==='planted_tree'){r.part.scale.copy(r.partScale).multiplyScalar(awake?1.18:1);}else if(r.part.name==='arched_lid'){if(work?.phase>0||sim.collected?.includes(r.poi.id)){r.part.position.y+=.5;r.part.rotation.x-=.7;}}else if(r.part.name==='reef-net-weave'){if(r.part.haul)r.halo.visible=false;else r.part.visible=!awake;}else if(r.part.name==='windmill-rotor'){// A restored save is already turning. A live unlock starts from the resting angle.
  if(!awake){r.stoppedAt=visualTime;r.spinStart=undefined}
  else if(r.spinStart===undefined)r.spinStart=r.stoppedAt;
  const turn=awake&&!reduced?millTurn(visualTime,r.spinStart):0;r.part.rotation.z+=turn;if(r.part.millGear)r.part.millGear.rotation.z=-2*turn;}else if(r.part.name==='valve-wheel'){r.part.rotation.z+=(work?.setting||0)*Math.PI*.33;}else if(r.part.name==='mirror-panel'||r.part.name==='lens-ring'){r.part.rotation.y+=(work?.setting||0)*Math.PI*.5;}else{r.part.rotation.y+=(work?.setting||0)*Math.PI*.5;if(awake){r.part.rotation.y+=visualTime*.55;r.part.position.y+=Math.sin(visualTime*1.2)*.12;r.halo.material.opacity=.28+Math.sin(visualTime*1.4)*.10;}}}

@@ -176,6 +176,9 @@
 }
 @media(prefers-reduced-motion:no-preference){
  .chapter-milestone:not([data-still]) .milestone-crest img{animation:mint-medal .62s cubic-bezier(.2,.8,.34,1.24) both}
+ #panel[data-panel=milestone][open]:has(.chapter-milestone:not([data-still],[data-memory])){animation:morning-glass .65s ease-out both}
+ #panel[data-panel=milestone][open]:has(.chapter-milestone:not([data-still],[data-memory]))::backdrop{animation:morning-glass .58s ease-in both}
+ @keyframes morning-glass{from{opacity:0}to{opacity:1}}
  @keyframes mint-medal{from{opacity:0;transform:scale(.65) rotate(-24deg)}to{opacity:1;transform:none}}
 }
 

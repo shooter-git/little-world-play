@@ -8,6 +8,10 @@ export function meetKeeper(options){
  if(options.finale)options={...options,message:CHAPTER_ONE_STORY.northlight[1]};
  const {message}=options;
  if(guide.region==='northlight'&&CHAPTER_ONE_STORY.northlight.includes(message)){
+  if(options.finale){
+   const art=new Image();art.src='./assets/chapter-homecoming.webp';
+   art.decode?.().catch(()=>{});
+  }
   const w=meet(options);
   w.vellum=message===CHAPTER_ONE_STORY.northlight[0]?'first':'return';
   w.chime=options.cue;

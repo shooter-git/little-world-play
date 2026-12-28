@@ -43,7 +43,7 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
-**1.7.28 · A closer reading** — New hand gestures, original illustrations and soft paper sounds bring more expression to conversations. The camera gives small details room on narrow screens.
+**1.7.29 · A lighter touch** — Touch and keyboard controls feel more responsive. New illustrations, gestures and sounds bring conversations to life. The camera keeps the explorer in view, and chapter cards fade in gently.
 
 **1.7.26 · In fine detail** — Rebuilt equipment responds to your touch with smoother motion, clearer markings and new sound effects. Compact controls leave more room for the view.
 

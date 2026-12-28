@@ -324,6 +324,14 @@ function doInteraction(secondary=false){if(camera.reel||!launched||camera.map||n
    leave(){camera.reel=null;updateBlock();$('world').focus({preventScroll:true});}},sim.workProgress[target].phase);
   updateBlock();return;
  }
+ if(target==='northlight-landmark'&&sim.quests.northlight===2&&sim.inventory['Star ice']>=3&&camera.fleche!==false){
+  if(!camera.fleche)return toast('Preparing the orrery…');
+  input.clear();
+  camera.reel=camera.fleche.open({epoch:sim.epoch,knock:sound.knock,awake:()=>sim.quests.northlight>=3,quiet:()=>camera.reducedMotion,
+   send:()=>network.action('interact',target),
+   leave(){camera.reel=null;updateBlock();$('world').focus({preventScroll:true});}});
+  updateBlock();return;
+ }
  if(target==='ember-landmark'&&sim.quests.ember===2&&sim.inventory['Warm crystals']>=3&&camera.barometer!==false){
   if(!camera.barometer)return toast('Preparing the weather dial…');
   input.clear();
@@ -598,6 +606,7 @@ function showChapterMilestone(id,replay=false){const base=CHAPTER_MILESTONES[id]
   {...base,message:'You reached Aster and returned to Wayfarer. The lamp seat above the tide is still there to explore.'}:base;
  openPanel(chapter.title,'milestone',chapterMilestoneMarkup(chapter,camera.reducedMotion,replay));if(replay){$('panel-content').querySelector('.chapter-milestone').dataset.memory=id;journalReturn=true;$('panel-close').setAttribute('aria-label','Back to journal');}$('milestone-continue')?.focus({preventScroll:true});}
 function revealPlanet(){sound.cue('constellation');showChapterMilestone('rowans-trail');}
+let dissolveUntil=0;
 function celebrate(result){
  completedSeen=true;sound.cue('complete');
  if(launched&&meetKeeper&&network&&!network.stale&&!camera.map&&!camera.reel&&!$('panel').open&&!$('confirm-dialog').open&&
@@ -606,7 +615,11 @@ function celebrate(result){
   input.clear();chat?.close();
   camera.reel=meetKeeper({guide,sim,finale:true,cue:(k,make)=>sound.cue(k,make),leave(accepted){
    camera.reel=null;updateBlock();
-   if(accepted&&launched&&sim.epoch===epoch&&!$('panel').open&&!$('confirm-dialog').open)showChapterMilestone('seven-lights');
+   if(accepted&&launched&&sim.epoch===epoch&&!$('panel').open&&!$('confirm-dialog').open){
+    // Keep the last rendered page behind the fading card. The session still ticks.
+    if(!camera.reducedMotion&&!matchMedia('(prefers-reduced-motion: reduce)').matches)dissolveUntil=performance.now()+650;
+    showChapterMilestone('seven-lights');
+   }
   }});
   updateBlock();return;
  }
@@ -807,7 +820,7 @@ function frame(now){if(ended)return;const diagnosticStart=diagnostics.active?per
   const valid=launched&&network&&!network.stale&&sim.epoch===epoch&&!$('panel').open&&!$('confirm-dialog').open&&!camera.map;
   camera.reel.tick(dt,sim.workProgress[id]?.phase,valid);
  }
- if(renderer&&launched&&!document.hidden&&!(field&&panelMode==='telescope'&&$('panel').open)){camera.performanceCapture=diagnostics.active?diagnostics:null;const localId=network?.id||'preview';camera.identities=network?.social.identities()||[];renderer.update(sim,localId,dt,camera);}if(diagnostics.active)diagnostics.frame(rawDt*1000,performance.now()-diagnosticStart,launched&&!document.hidden&&!$('panel').open&&!$('confirm-dialog').open&&!chat?.composing&&!camera.map&&!network?.stale);raf=requestAnimationFrame(frame);
+ if(renderer&&launched&&!document.hidden&&!(now<dissolveUntil&&panelMode==='milestone'&&$('panel').open)&&!(field&&panelMode==='telescope'&&$('panel').open)){camera.performanceCapture=diagnostics.active?diagnostics:null;const localId=network?.id||'preview';camera.identities=network?.social.identities()||[];renderer.update(sim,localId,dt,camera);}if(diagnostics.active)diagnostics.frame(rawDt*1000,performance.now()-diagnosticStart,launched&&!document.hidden&&!$('panel').open&&!$('confirm-dialog').open&&!chat?.composing&&!camera.map&&!network?.stale);raf=requestAnimationFrame(frame);
 }catch(error){void saveState().catch(()=>{});launched=false;sceneReady=false;camera.reel?.close();input.setBlocked(true);sound.duck(true);$('hud').hidden=true;$('launch').hidden=false;$('play').disabled=$('silent-play').disabled=true;$('boot-status').textContent='The graphics session was interrupted. Reload to recover your expedition.';$('retry').hidden=false;diagnostics.event('render-error');diagnostics.stop();console.error('Living Wilds rendering interrupted',error);}
 }
 input=createInput({target:window,canvas:$('world'),joystick:$('joystick'),jumpButton:$('jump-touch'),actionButton:$('action-touch'),glideButton:$('glide-touch'),runButton:$('run-touch'),cameraButton:$('camera-lock'),onCameraToggle:toggleFollowCamera,onGlideChange(ready){if(departureActive(sim,network?.id)){if(ready)showDeparture();return;}const p=sim.players[network?.id];if(p?.sail?.active){if(!ready)return;input?.finishGlide();network.action('interact','tool:sailboard');return;}if(ready&&p&&['swim','dive'].includes(p.mode)&&ownsTool(sim,'charm')){network.action('interact','tool:charm');input?.finishGlide();return;}if(ready&&p?.equippedTransport==='none'){input?.finishGlide();backpack();toast('Equip a wing to take off.');return;}$('glide-touch').title=ready?'Fold glider':'Run, jump and glide';$('glide-touch').setAttribute('aria-label',ready?'Fold glider':`Run, jump and launch the ${equippedTransport(sim,network?.id).name}`);if(ready)toast('↑ Lift · ↓ Dive · Steer sideways to bank.');},onAction:()=>doInteraction(),onMenu:()=>{if(chat?.open){chat.close();return;}if(launched)menu();},onJournal:()=>journal(),onBackpack:backpack,onMap:openWorld,onLook(dx,dy,dz){const changed=!camera.map&&!camera.follow&&dx!==0;adjustCamera(camera,dx,dy,dz);return changed;}});

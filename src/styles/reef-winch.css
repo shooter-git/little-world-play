@@ -236,3 +236,10 @@
  #reef-winch.frost .winch-desk,#reef-winch.frost .winch-top{width:46vw;padding:0 4px}
  .frost .winch-read{font-size:16px}
 }
+
+/* Leave both the sliding shoe and the snow below the instrument visible. */
+#reef-winch.fleche::backdrop{background:linear-gradient(#011523bb,transparent 19% 81%,#011523d9)}
+#reef-winch.fleche[data-lit]::backdrop{background:linear-gradient(#011523af,transparent 20% 78%,#011523cc)}
+#reef-winch.fleche [data-ice]:focus-visible{outline:2px solid #ffeb98;outline-offset:4px}
+#reef-winch.fleche .winch-top{align-self:flex-start;padding-inline:0;width:100%}
+@media(max-height:460px){#reef-winch.fleche .winch-top{padding-block:0}}
