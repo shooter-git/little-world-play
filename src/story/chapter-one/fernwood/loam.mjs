@@ -5,25 +5,37 @@ import {trailCoat} from '../../../characters/trail-coat.mjs';
 import {unfold} from './sprig.mjs';
 import {LOAM} from './loam-art.mjs';
 const yaw=-2.26,up=new Vector3(0,1,0),ease=t=>t<0?0:t>1?1:t*t*(3-2*t);
-const shin=[[.192,-.27,1.57],[.16,-.19,1.57],[.142,-.16,1.57],[.136,-.128,1.57],[.13,-.094,1.57],[.113,.022,1.53],[.11,.089,1.23],[.128,.155,.49],[.225,.084,-.63],[.342,-.077,-.53]];
-// Two sewn poses share a fixed hem at the knees. Keep duplicate UV seams together.
+const shin=[[.192,-.27,1.57],[.16,-.19,1.57],[.142,-.16,1.57],[.136,-.128,1.57],[.13,-.094,1.57],[.113,.022,1.53],[.108,.089,1.23],[.112,.155,.49],[.225,.084,-.63],[.342,-.077,-.53]];
+// One boot is planted beside the seedling, the other trails behind the knee.
+// The front leg bends back under the raised corner of her apron.
+const bent=[[.24,.286,0,.286],[.306,.302,0,.277],[.34,.319,.05,.267],[.377,.319,.13,.259],[.416,.309,.31,.25],[.453,.283,.92,.242],[.464,.222,1.53,.224],[.456,.141,1.89,.195],[.431,.027,1.93,.156],[.402,-.085,1.91,.129]];
 function tailor(mesh){
  const geo=mesh.geometry.clone(),p=geo.attributes.position,{regions:r,splitStart,parents}=mesh.userData;
  const delta=new Float32BufferAttribute(new Float32Array(p.count*3),3);
  for(let i=0;i<p.count;i++){
   const k=i<splitStart?i:parents[i-splitStart],x=p.getX(i),y=p.getY(i),z=p.getZ(i);
   if(k>=r['leg-1']&&k<r.belt||k>=r['lace-1']){
+   const left=k<r.leg1||k>=r['lace-1']&&k<r.lace1;
    const ring=Math.floor((k-(k<r.leg1?r['leg-1']:r.leg1))/12);
-   if(ring<10){
+   if(left){
+    if(ring<10){
+     const [h,d,a,w]=bent[ring];
+     p.setXYZ(i,x+.129-w,h-z*Math.sin(a),d+z*Math.cos(a));
+    }else{
+     const u=x+.129;
+     p.setXYZ(i,-.286+u*.866-z*.5,y,.286+z*.866+u*.5);
+    }
+   }else if(ring<10){
     const [h,d,a]=shin[ring];
     p.setXYZ(i,x*(ring>=5&&ring<=8?1.14:1),h-z*Math.sin(a),d+z*Math.cos(a));
    }else p.setXYZ(i,x,.206-z,-.507+y);
   }else{
-   const low=ease((.98-y)/.30),h=y-.815,d=z*(1+.25*low);
+   const low=ease((.98-y)/.30),raised=low*ease((.048-x)/.24)*ease((z+.08)/.19);
+   const h=y-.815+.227*raised,d=z*(1+.23*low)+.064*raised;
    const a=.84-.61*low,b=.15+.08*low;
-   const Y=.333+h*Math.cos(a)-d*Math.sin(a),Z=-.085+h*Math.sin(a)+d*Math.cos(a);
-   p.setXYZ(i,x*(1+.08*low),Y,Z);
-   delta.setXYZ(i,0,.333+h*Math.cos(b)-d*Math.sin(b)-Y,-.085+h*Math.sin(b)+d*Math.cos(b)-Z);
+   const Y=.405+h*Math.cos(a)-d*Math.sin(a),Z=-.085+h*Math.sin(a)+d*Math.cos(a);
+   p.setXYZ(i,x*(1+.052*low)-.033*raised,Y,Z);
+   delta.setXYZ(i,0,.405+h*Math.cos(b)-d*Math.sin(b)-Y,-.085+h*Math.sin(b)+d*Math.cos(b)-Z);
   }
  }
  geo.morphAttributes={position:[delta]};geo.morphTargetsRelative=true;
@@ -35,17 +47,19 @@ const point=new Vector3(),palm=new Vector3(),aim=new Vector3();
 function armPose(g,s,t,rest,wipe){
  const right=s>0,arm=g[right?'arm-R':'arm-L'],fore=g[right?'elbow-R':'elbow-L'];
  const press=.5+.5*Math.cos(t*3+s);
- point.set(s*(.142+.014*press),.132+.011*press,.596+.012*s);
- point.lerp(aim.set(s*.186,.284,.247),rest);
+ point.set(s*(.142+.014*press),.141+.011*press,.596+.012*s);
+ point.lerp(right?aim.set(.162,.334,.243):aim.set(-.233,.539,.353),rest);
  palm.set(0,-1,.05);
+ if(right)palm.lerp(aim.set(-.67,-.52,-.43),rest*(1-wipe));
+ if(!right)palm.lerp(aim.set(.23,-.88,-.35),rest);
  if(wipe){
-  point.lerp(aim.set(-.124,1.297,.254),wipe);
+  point.lerp(aim.set(-.124,1.369,.254),wipe);
   point.z+=.13*Math.sin(wipe*Math.PI);
   palm.lerp(aim.set(0,.08,-1),wipe);
  }
  const span=.32,hand=.388,d=Math.min(.707,point.distanceTo(arm.position)),a=(d*d+span*span-hand*hand)/(2*d);
  axis.subVectors(point,arm.position).normalize();
- hinge.set(.68*s,-.7,-.49).lerp(aim.set(-.085,.182,.251),wipe);
+ hinge.set(.44*s,-.7,-.49).lerp(aim.set(.32*s,-.92,-.04),rest).lerp(aim.set(-.085,.182,.251),wipe);
  hinge.addScaledVector(axis,-hinge.dot(axis)).normalize().multiplyScalar(Math.sqrt(Math.max(0,span*span-a*a))).addScaledVector(axis,a);
  arm.quaternion.setFromUnitVectors(back.set(0,-1,0),normal.copy(hinge).normalize());
  back.copy(arm.position).add(hinge).sub(point).normalize();
@@ -77,7 +91,7 @@ function stage(root,g){
   g.soles.fill(0);g.soles[0]=rest;
   for(let i=0;i<3;i++){
    const p=joints[i].position,h=homes[i].y-.815;
-   p.y=.333+h*(.66746+.32131*rest);p.z=-.085+h*(.74464-.5952*rest);
+   p.x=homes[i].x*(i?.873:1);p.y=.405+h*(.66746+.32131*rest);p.z=-.085+h*(.74464-.5952*rest)+(i?.016:0);
   }
   g.head.rotation.set(.72-.65*look+.39*pack+.006*wipe,-.05+1.05*pack,-.055+.052*look);
   const knead=reduced?0:time;
@@ -95,7 +109,7 @@ export function opening(root,actors,loader,glow,kit,coat=trailCoat(actors)){
  const field=new Group(),shelf=coat.shelf;
  // The performance profile omits solar shadows. Anchor the knees and the pack.
  const occlusion=glow&&new MeshBasicMaterial({map:glow,color:0x301929,transparent:true,opacity:.65,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});
- if(glow)for(const [x,z,w,d] of [[0,-.056,1.12,1.34],[.865,-.18,1.23,1.24]]){
+ if(glow)for(const [x,z,w,d] of [[.128,.106,.55,.63],[-.31,.32,.54,.49],[0,-.056,1.12,1.34],[.865,-.18,1.23,1.24]]){
   const shade=new Mesh(new PlaneGeometry(w,d),occlusion);
   shade.rotation.x=-Math.PI/2;shade.position.set(x,.009,z);field.add(shade);
  }
@@ -140,8 +154,8 @@ export function opening(root,actors,loader,glow,kit,coat=trailCoat(actors)){
   const span=Math.max(short?1.42:1.12,.96/(aspect*(w.side?.51:1)))*(1-(short?.03:.08)*focus);
   const x=.34+.135*focus+(w.side?span*aspect*.45:0);
   camera.up.copy(up).transformDirection(matrix);
-  camera.position.set(x,1.19,span/tan+.23).applyMatrix4(matrix);
-  camera.lookAt(aim.set(x,short?.51:.67-(w.side?0:span*(w.shift-.021)),.21).applyMatrix4(matrix));
+  camera.position.set(x+.27,1.15,span/tan+.23).applyMatrix4(matrix);
+  camera.lookAt(aim.set(x,short?.55:.718-(w.side?0:span*(w.shift-.021)),.21).applyMatrix4(matrix));
   camera.updateMatrixWorld(true);
   return true;
  },dispose(){

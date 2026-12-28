@@ -94,7 +94,7 @@ function spread(m,ground,cloth,roll){
 function lens(w,camera,m){
  const portrait=!w.side,tan=Math.tan(camera.fov*Math.PI/360);
  const wide=w.orchard==='grain'&&w.page===5;
- const span=portrait?(wide?.766:.655)/camera.aspect:Math.max(.855,(wide?.81:.672)/(camera.aspect*.475));
+ const span=portrait?(wide?.842:.655)/camera.aspect:Math.max(.855,(wide?.81:.672)/(camera.aspect*.475));
  const h=portrait?1.37-span*(w.shift+.012):1.34;
  const focus=w.orchard==='wing'&&(w.page===1||w.page===2);
  const detail=w.page===2;

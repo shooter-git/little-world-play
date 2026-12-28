@@ -82,8 +82,18 @@ float alpha=mix(.47,.94,smoothstep(.29,6.,depth))+fresnel*.10+foam*.35;
 // The air-side Fresnel reflection is not valid when seen from beneath.
 // A submerged ray terminates at this surface instead of revealing sky meshes.
 if(!gl_FrontFacing){
- vec3 transmission=mix(vec3(.012,.030,.043),vec3(.10,.29,.32),lit)*(.96+ripple*.04);
- float absorption=1.-exp(-length(cameraPosition-vWorld)*.055);
+ // A ripple bends the edge of the sky window. Outside it the water
+ // mirrors the reef. Use the same painted ridges as the sunlit face.
+ float incidence=dot(-view,n);
+ float windowLight=smoothstep(.60,.76,incidence+.053*trough);
+ vec3 ray=normalize(up+.76*(sunDirection-up*dot(up,sunDirection)));
+ float glint=clamp(dot(-view,ray)+.49*dot(n-up,view),0.,1.);
+ float streak=clamp(.25+.36*ripple+trough+.6*crest,0.,1.);
+ vec3 glass=mix(vec3(.011,.065,.105),vec3(.012,.44,.49),lit);
+ vec3 transmission=glass*(.54+.55*streak+.19*crest);
+ transmission+=windowLight*(glass*.39+vec3(.065,.13,.10)*lit);
+ transmission+=vec3(1.,.93,.58)*lit*windowLight*(.2+1.6*streak)*pow(glint,24.);
+ float absorption=1.-exp(-rangeToEye*.053);
  color=mix(transmission,vec3(.007,.034,.045),absorption);
  alpha=1.;
 }

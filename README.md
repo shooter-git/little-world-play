@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.41 · In a new light** — More natural character poses, tailored outfits and changing light beneath the waves.
+
 **1.7.40 · Still waters** — New reef scenery, more natural wildlife movement and clearer action controls.
 
 **1.7.39 · Beneath the waves** — Refined underwater scenery, sound and touch interactions. Less scenery loads before Play.
