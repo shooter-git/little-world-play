@@ -184,3 +184,11 @@ test('Player updates omit history previews and indirect timing hints',()=>{
  ])assert.throws(()=>checkPublicText(text),/spoilers/);
  checkPublicText('Better contrast after dark');
 });
+
+test('Nested update headings and their contents stay in the editorial check',()=>{
+ const intro='### Solo release history\n\n';
+ for(const text of ['#### The answer is a sample','#### Changes\n\nThe answer is a sample',
+                    '##### The answer\nis a sample'])
+  assert.throws(()=>checkHistory(intro+text),/spoilers/);
+ checkHistory(intro+'#### Improvements\nSmoother motion.\n## Development\nPress the example');
+});

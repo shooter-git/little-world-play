@@ -130,7 +130,9 @@ export function checkHistory(readme){
  for(const line of rows){
   if(/^#{1,6}\s/.test(line)){
    flush();
-   inHistory=line.trim()==='### Solo release history';
+   if(line.trim()==='### Solo release history')inHistory=true;
+   else if(inHistory&&/^#{4,6}\s/.test(line))paragraph.push(line);
+   else inHistory=false;
    continue;
   }
   const entry=line.match(/^\*\*\d+\.\d+\.\d+ · ([^*]+)\*\* — (.+)$/);
