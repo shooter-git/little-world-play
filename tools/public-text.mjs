@@ -4,7 +4,27 @@ import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 
+import {createWorldData} from '../src/world/world-data.mjs';
+import {ITEM_CATALOG} from '../src/backpack/backpack.mjs';
+import {ASTER} from '../src/world/celestial-model.mjs';
+
+// Use the existing game vocabulary. Never put combinations or walkthroughs
+// into tests or error messages. Match whole names, including possessives.
+const world=createWorldData();
+const names=[
+ ...world.pois.map(p=>p.name), ...world.biomes.map(b=>b.name),
+ ...ITEM_CATALOG.map(item=>item.name),
+ ...ITEM_CATALOG.filter(item=>item.category==='transport').map(item=>item.name.split(' ')[0]),
+ ASTER.name,'Rowan','Architects','Wayfarer'
+];
+const words=text=>` ${text.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()} `;
+const protectedNames=[...new Set(names.filter(Boolean).map(words))];
+
 const risks=[
+ /\b(?:the answer is|is found (?:at|in|near)|can be found|must first|prerequisite|requires? (?:a|an|the|you)|in exchange for|as a reward|receive(?:s|d)? the|gives? (?:the player|the explorer)|hand(?:s|ed)? (?:the player|the explorer))\b/i,
+ /\b(?:sequence|pattern|combination|order|solution|code|pin|answer)\s+(?:is|was|goes|should be)\b/i,
+ /\b\d+(?:\s*[,→\-–>/·]+\s*\d+){2,}\b/,
+ /\b(?:dial|turn|move|set|rotate|pull|slide|push|press)\b[^.!?]{0,48}\b(?:left|right|up|down|high|low|middle|centre|center|first|last)\b/i,
  /\b(?:walkthrough|answer key|correct (?:order|answer|combination)|(?:combination|password|pin|passcode|code|answer|order)\s*[:=]|(?:enter|type|dial|use)\s+\d{3,})/i,
  /\b(?:then (?:use|turn|open|go|move|tap|press|hold|select)|(?:to|and) (?:unlock|reveal|solve)|(?:go|head|travel|talk|speak) to the|hidden (?:behind|under|inside)|(?:first|next|last) (?:press|turn|tap|go|use))\b/i,
  /\b(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+) [a-z-]+ [a-z-]+s\b/i,
@@ -20,14 +40,48 @@ const risks=[
 export function checkPublicText(message){
  const lines=message.normalize('NFKC').replace(/[\u200b-\u200d\ufeff*_`~]/g,'')
   .split(/\r?\n/).map(line=>line.trim().replace(/^(?:(?:[-+#>]+|\d+[.)])\s+)+/,'').replace(/\s+/g,' ')).filter(Boolean);
- if(!lines.length||[...lines,lines.join(' ')].some(text=>risks.some(r=>r.test(text))))throw Error('Review public wording for spoilers. Describe the improvement without describing how to play through it.');
+ const text=words(lines.join(" "));
+ if(!lines.length||protectedNames.some(name=>text.includes(name))||[...lines,lines.join(' ')].some(text=>risks.some(r=>r.test(text))))throw Error('Review public wording for spoilers. Describe the improvement without describing how to play through it.');
 }
+// Check committed objects, including intermediate commits, even if the
+// working tree is on a different branch. Never echo a rejected message.
+const git=(...args)=>execFileSync('git',args,{encoding:'utf8',stdio:['ignore','pipe','pipe']});
+function checkRange(refs){
+ const log=git('log','--format=%B%x00',...refs,'--');
+ for(const message of log.split('\0').filter(s=>s.trim()))checkPublicText(message);
+ const edits=git('log','--full-history','--format=%H',...refs,'--','README.md');
+ for(const sha of edits.split('\n').filter(Boolean)){
+  if(!git('ls-tree',sha,'--','README.md'))continue;
+  for(const line of git('show',sha+':README.md').split(/\r?\n/)){
+   const entry=line.match(/^\*\*\d+\.\d+\.\d+ · ([^*]+)\*\* — (.+)$/);
+   if(entry){checkPublicText(entry[1]);checkPublicText(entry[2]);}
+  }
+ }
+}
+
+function checkPush(remote){
+ for(const line of readFileSync(0,'utf8').split(/\r?\n/).filter(Boolean)){
+  const [,head,ref,base]=line.split(' ');
+  if(/^0+$/.test(head))continue; // deletion
+  const name=ref.replace(/^refs\/(?:heads|tags)\//,'');
+  checkPublicText(name);
+  checkPublicText(name.replace(/[-_/]+/g,' '));
+  if(git('cat-file','-t',head).trim()==='tag'){
+   const note=git('cat-file','tag',head).split('\n\n').slice(1).join('\n\n').split('-----BEGIN PGP SIGNATURE-----')[0];
+   if(note.trim())checkPublicText(note);
+  }
+  // A new branch can share the entire older history with main.
+  const refs=/^0+$/.test(base)?[head,'--not','--remotes='+remote]:[base+'..'+head];
+  checkRange(refs);
+ }
+}
+
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
- if(process.argv[2]==='--commits'){
+ if(process.argv[2]==='--pre-push')checkPush(process.argv[3]);
+ else if(process.argv[2]==='--commits'){
   const base=process.argv[3];
   const ref=/^[a-f0-9]{40}$/.test(base)&&!/^0+$/.test(base)?[base+'..HEAD']:['-1'];
-  const log=execFileSync('git',['log','--format=%B%x00',...ref],{encoding:'utf8'});
-  for(const message of log.split('\0').filter(s=>s.trim()))checkPublicText(message);
+  checkRange(ref);
  }else if(process.argv[2]==='--pull-request'){
   const {pull_request:pr}=JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,'utf8'));
   checkPublicText(pr.title);

@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+if test -f tools/public-text.mjs; then
+  node tools/public-text.mjs --pre-push "$1"
+fi
