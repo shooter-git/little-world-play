@@ -76,9 +76,9 @@ export function advance(w,dt){
  w.mode='answer';
 }
 
-export function meetKeeper({guide,sim,message,cue,leave,heardMill=false,fitting=false}){
+export function meetKeeper({guide,sim,message,cue,leave,heardMill=false,fitting=false,finale=false}){
  const [code,intro,thanks]=keepers[guide.region],role=BIOMES.find(b=>b.id===guide.region).role;
- const w={id:guide.id,keeper:true,epoch:sim.epoch,code,clock:0,time:0,mode:'talk',beat:-1,pulse:0,matches:0};
+ const w={id:guide.id,keeper:true,finale,epoch:sim.epoch,code,clock:0,time:0,mode:'talk',beat:-1,pulse:0,matches:0};
  const lines=fitting?['The cage holds firm.','The crystal catches the light.', 'Don’t lean back when the prop bites. Let the wing lift first.', 'Sunspindle packed for everyone. Equip it from your backpack. Power starts after a short glide. Push up to climb. Tap Cut or press Space to coast, then Start or Space to restart.']:linesFor(guide,sim,message);
  const dialog=document.createElement('dialog');
  dialog.id='reef-winch';dialog.className='keeper';dialog.setAttribute('aria-labelledby','keeper-name');
@@ -111,11 +111,11 @@ export function meetKeeper({guide,sim,message,cue,leave,heardMill=false,fitting=
   for(let i=0;i<code.length;i++)track.children[i].dataset.light=i<w.matches?'lit':i===w.beat?'now':listen&&i>=w.shown?'waiting':'';
   find('back').hidden=!talk||page===0;
   find('next').hidden=!talk||end;find('next').textContent='Next  '+(page+1)+' / '+lines.length+'  ›';
-  find('moth').hidden=fitting||listen||!!w.offline||!w.ready||talk&&!end;
+  find('moth').hidden=finale||fitting||listen||!!w.offline||!w.ready||talk&&!end;
   find('moth').textContent=talk?'Watch the moth':'Watch again';
   if(!answer)cancelHold();
   lamp.hidden=find('short').hidden=find('long').hidden=!answer;
-  find('stop').hidden=talk&&!end;find('stop').textContent=talk||visit?'Keep exploring':'Back';
+  find('stop').hidden=talk&&!end;find('stop').textContent=finale?'Continue':talk||visit?'Keep exploring':'Back';
   if(fitting){
    dialog.querySelector('small').textContent=page===2?role:'Flight workshop';
    dialog.querySelector('h2').textContent=page===2?guide.name:'Sunspindle';
@@ -141,10 +141,10 @@ export function meetKeeper({guide,sim,message,cue,leave,heardMill=false,fitting=
    (answer?find('short'):listen?find('stop'):talk&&!end?find('next'):find('stop')).focus({preventScroll:true});
   }
  }
- function close(){
+ function close(accepted=true){
   if(closed)return;
   closed=true;assembly?.dispose();cancelHold();window.removeEventListener('blur',cancelHold);document.removeEventListener('visibilitychange',cancelHold);window.removeEventListener('resize',layout);window.removeEventListener('keydown',key,true);
-  dialog.close();dialog.remove();document.body.classList.remove('at-winch');leave();
+  dialog.close();dialog.remove();document.body.classList.remove('at-winch');leave(accepted);
  }
  const lamp=find('lamp'),caption=lamp.querySelector('span');
  let pointer,start,timer;
@@ -189,7 +189,7 @@ export function meetKeeper({guide,sim,message,cue,leave,heardMill=false,fitting=
   if(e.code==='KeyE'){e.preventDefault();if(w.mode==='talk'&&page<lines.length-1)find('next').click();else if(w.mode==='visit'||w.mode==='talk')close();}
   if(w.mode==='answer'&&['Digit1','Digit2'].includes(e.code))flash(e.code==='Digit1'?'S':'L');
  }
- find('exit').onclick=close;
+ find('exit').onclick=()=>close();
  dialog.oncancel=e=>{e.preventDefault();close();};
  find('stop').onclick=()=>{
   if(w.mode==='watch'||w.mode==='answer'){if(w.pack){lines.length=6;page=5}w.intro=false;w.lower=w.time;w.mode='talk';w.clock=0;w.beat=-1;paint();}
@@ -200,7 +200,7 @@ export function meetKeeper({guide,sim,message,cue,leave,heardMill=false,fitting=
  find('moth').onclick=()=>{beginSignal(w);paint();};
  find('short').onclick=()=>flash('S');find('long').onclick=()=>flash('L');
  w.tick=(dt,phase,valid)=>{
-  if(!valid)return close();
+  if(!valid)return close(false);
   const mode=w.mode,prev=w.beat;advance(w,dt);assembly?.tick();
   if(w.beat>=0&&w.beat!==prev)cue(code[w.beat]==='L'?'observatory-fit':'reef-vane');
   if(mode!==w.mode||prev!==w.beat||w.ready!==w.paintedReady||w.offline!==w.paintedOffline)paint();
@@ -208,7 +208,7 @@ export function meetKeeper({guide,sim,message,cue,leave,heardMill=false,fitting=
  if(fitting)w.loaded=import('./chapter-one/ember/yoke-input.mjs').then(({controls})=>{
   if(!closed){assembly=controls(w,dialog,find,text);paint()}
  }).catch(()=>{});
- w.close=close;document.body.append(dialog);document.body.classList.add('at-winch');
+ w.close=()=>close(false);document.body.append(dialog);document.body.classList.add('at-winch');
  w.paint=paint;dialog.showModal();paint();window.addEventListener('keydown',key,true);
  return w;
 }

@@ -573,11 +573,16 @@ function onResult(result){if(result?.kind==='departure'){if(result.silent||panel
  toast(result.message);return;
  }
  const fitting=result.ok&&result.changed&&result.kind==='upgrade'&&result.entityId==='ember-npc:upgrade';
- if(result.ok&&(result.kind==='npc'||fitting)){if(panelMode==='story'&&result.completed)return;const guide=world.pois.find(p=>p.id===(fitting?'ember-npc':result.entityId));if(guide?.kind==='npc'&&(!result.completed||completedSeen)&&!camera.reel&&!$('panel').open&&!camera.map){
+ if(result.ok&&(result.kind==='npc'||fitting)){
+ if(result.completed&&(panelMode==='story'||camera.reel?.finale))return;
+ if(!result.completed||completedSeen){
+ const guide=world.pois.find(p=>p.id===(fitting?'ember-npc':result.entityId));if(guide?.kind==='npc'&&!camera.reel&&!$('panel').open&&!camera.map){
  input.clear();chat?.close();
  camera.reel=meetKeeper({guide,sim,fitting,message:result.message,heardMill:camera.hopper?.heard?.(sim.epoch),cue:(k,make)=>sound.cue(k,make),leave(){camera.reel=null;updateBlock();$('world').focus({preventScroll:true});}});
  updateBlock();
-}else openPanel(guide?.name||'Along the coast','conversation',`<div class="resident-speech"><p>${esc(result.message)}</p></div><button class="primary" data-do="resume">Keep exploring</button>`);}else if(!result.ok&&panelMode==='backpack'&&$('panel').open){if(!packResult)showPackFeedback(result.message);}else toast(result.message);}if(result?.ok&&result.kind==='tool'){if(result.entityId==='telescope'){if(panelMode==='telescope')refreshScope();else network.action('interact','tool:stow');}else if(result.entityId==='charm'&&!keepPackOpen)closePanel();else refreshBackpack();}if(result?.kind==='stars')refreshScope();if(!achievementAudio.result(result,sim)&&result?.ok&&result.changed)sound.cue(result.cue||plantingCue(result)||(result.kind==='secret'?'echo':'discover'));targetId=keeperTarget||trailGuide(sim,network?.id,activeRegion).targetId;if(result?.completed&&!completedSeen)celebrate();if(result?.ok&&result.changed&&result.kind==='secret'&&sim.secrets?.planet&&!sim.investigation)revealPlanet();}
+}else openPanel(guide?.name||'Along the coast','conversation',`<div class="resident-speech"><p>${esc(result.message)}</p></div><button class="primary" data-do="resume">Keep exploring</button>`);
+ }
+}else if(!result.ok&&panelMode==='backpack'&&$('panel').open){if(!packResult)showPackFeedback(result.message);}else toast(result.message);}if(result?.ok&&result.kind==='tool'){if(result.entityId==='telescope'){if(panelMode==='telescope')refreshScope();else network.action('interact','tool:stow');}else if(result.entityId==='charm'&&!keepPackOpen)closePanel();else refreshBackpack();}if(result?.kind==='stars')refreshScope();if(!achievementAudio.result(result,sim)&&result?.ok&&result.changed)sound.cue(result.cue||plantingCue(result)||(result.kind==='secret'?'echo':'discover'));targetId=keeperTarget||trailGuide(sim,network?.id,activeRegion).targetId;if(result?.completed&&!completedSeen)celebrate(result);if(result?.ok&&result.changed&&result.kind==='secret'&&sim.secrets?.planet&&!sim.investigation)revealPlanet();}
 const crossedShore=shoreCrossing();
 function checkShore(){
  if(!launched||!crossedShore(sim))return;
@@ -593,7 +598,18 @@ function showChapterMilestone(id,replay=false){const base=CHAPTER_MILESTONES[id]
   {...base,message:'You reached Aster and returned to Wayfarer. The lamp seat above the tide is still there to explore.'}:base;
  openPanel(chapter.title,'milestone',chapterMilestoneMarkup(chapter,camera.reducedMotion,replay));if(replay){$('panel-content').querySelector('.chapter-milestone').dataset.memory=id;journalReturn=true;$('panel-close').setAttribute('aria-label','Back to journal');}$('milestone-continue')?.focus({preventScroll:true});}
 function revealPlanet(){sound.cue('constellation');showChapterMilestone('rowans-trail');}
-function celebrate(){completedSeen=true;sound.cue('complete');
+function celebrate(result){
+ completedSeen=true;sound.cue('complete');
+ if(launched&&meetKeeper&&network&&!network.stale&&!camera.map&&!camera.reel&&!$('panel').open&&!$('confirm-dialog').open&&
+    result?.entityId==='northlight-npc'){
+  const guide=world.pois.find(p=>p.id==='northlight-npc'),epoch=sim.epoch;
+  input.clear();chat?.close();
+  camera.reel=meetKeeper({guide,sim,finale:true,cue:(k,make)=>sound.cue(k,make),leave(accepted){
+   camera.reel=null;updateBlock();
+   if(accepted&&launched&&sim.epoch===epoch&&!$('panel').open&&!$('confirm-dialog').open)showChapterMilestone('seven-lights');
+  }});
+  updateBlock();return;
+ }
  tellStory('Northlight Orrery',[["Eira", "Your journal remembers where you’ve stood. Rowan’s atlas maps how those places talk to each other."], ["Eira", "Everyone down the mountain thinks Rowan just wandered off on a long survey. They didn’t. The night Rowan left these pages, they stood right where you’re standing, looked past the aurora, and didn’t come back down for breakfast."], ["Eira", "Go back to Mira when morning breaks. She’s been pretending she isn’t worried for a week. Now that all seven stones are awake, Fernwood isn’t far."]],()=>showChapterMilestone('seven-lights'));
 }
 function savedPayload(){

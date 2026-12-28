@@ -4,7 +4,9 @@ import {CHAPTER_ONE_STORY} from './chapter-one/chapter-one.mjs';
 export const paginate=message=>message.replaceAll('. ','.\n').replace('thumb, those','thumb,\nthose');
 export const reefPages=message=>message.replace(/ (?=Folks call|Keep your breath|Just don’t|Go slowly|Rowan swore|I told them|I didn’t)/g,'\n');
 export function meetKeeper(options){
- const {guide,message}=options;
+ const {guide}=options;
+ if(options.finale)options={...options,message:CHAPTER_ONE_STORY.northlight[1]};
+ const {message}=options;
  if(guide.region==='northlight'&&CHAPTER_ONE_STORY.northlight.includes(message)){
   const w=meet(options);
   w.vellum=message===CHAPTER_ONE_STORY.northlight[0]?'first':'return';
