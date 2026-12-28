@@ -34,6 +34,8 @@ const risks=[
  /\b(?:then (?:use|turn|open|go|move|tap|press|hold|select)|(?:to|and) (?:unlock|reveal|solve)|(?:go|head|travel|talk|speak) to the|hidden (?:behind|under|inside)|(?:first|next|last) (?:press|turn|tap|go|use))\b/i,
  /\b(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+) [a-z-]+ [a-z-]+s\b/i,
  /\b(?:left|right|up|down)(?:\s*(?:[,→-]|then)\s*(?:left|right|up|down)){2,}\b/i,
+ /\b(?:to (?:open|activate|complete|restore|reach|trigger|obtain|access)|only (?:during|at|with|after)|hidden (?:by|at|in|on|near)|located (?:in|at|near)|the (?:trick|answer|solution) (?:to|for)|in this order)\b/i,
+ /\b(?:press|set|select|touch|pull|tap|rotate|turn|match|align|hold|slide|place) (?:the |a )?(?:\w+ ){0,3}(?:before|after|then|until|twice|thrice)\b/i,
  /(?:[↑↓←→]\s*){3,}/,
 
  /\b(?:unlock(?:s|ed)?|reveal(?:s|ed)?|ending|plot twist|secret(?:s)?|solution(?:s)?)\b/i,
@@ -49,8 +51,10 @@ export function checkPublicText(message){
  // should not break a warning across Markdown boundaries.
  const plain=lines.join(' ').replace(/\[([^\]]+)\]\([^)]+\)/g,'$1')
   .replace(/`|~~/g,'').replace(/\s+/g,' ').trim();
+ // Also read adjacent words as players do across punctuation and arrows.
+ const flow=words(plain.replace(/\bv?\d+\.\d+\.\d+\b/gi,'version')).trim();
  const text=words(lines.join(" ")+' '+plain);
- if(!lines.length||protectedNames.some(name=>text.includes(name))||[...lines,lines.join(' '),plain].some(text=>risks.some(r=>r.test(text))))throw Error('Review public wording for spoilers. Describe the improvement without describing how to play through it.');
+ if(!lines.length||protectedNames.some(name=>text.includes(name))||[...lines,lines.join(' '),plain,flow].some(text=>risks.some(r=>r.test(text))))throw Error('Review public wording for spoilers. Describe the improvement without describing how to play through it.');
 }
 // Check committed objects, including intermediate commits, even if the
 // working tree is on a different branch. Never echo a rejected message.

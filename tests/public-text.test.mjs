@@ -17,7 +17,9 @@ test('Editorial checks cover formatted instructions, counts and combinations',()
   'First example, then another', '`Press` the placeholder', '[Press](example) the placeholder',
   'Wait\nfor the sample.', 'Add three example icons',
   'Mock code: 999', 'Sample input ← ↑ →', 'Example left, right, left',
-  'Show the correct order', 'Mock passcode = 999', 'Un\u200block a sample'
+  'Show the correct order', 'Mock example only during sample time',
+  'Mock example located near a placeholder', 'Tap mock A → then B',
+  'Mock instructions to activate the example', 'Improve example — the answer... is a sample', 'Mock passcode = 999', 'Un\u200block a sample'
  ])assert.throws(()=>checkPublicText(message),/spoilers/);
  for(const message of ['Improve the touch controls','Improve the build checks\n\nHandle older versions.','Solo v1.2.3 · A quieter start'])
   assert.doesNotThrow(()=>checkPublicText(message));
