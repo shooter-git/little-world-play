@@ -37,6 +37,13 @@ jobs:
           node tools/build.mjs
           node --test --test-reporter=./tools/public-report.mjs tests/*.test.mjs
           node tools/release.mjs
+          node tools/check-site.mjs
+      - name: Verify published history before changing Pages
+        if: github.event_name != 'pull_request' && github.repository == 'shooter-git/little-world-play'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: gh api --paginate --slurp 'repos/{owner}/{repo}/releases?per_page=100' | node tools/release.mjs --audit
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
@@ -49,12 +56,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      contents: read
       pages: write
       id-token: write
     environment:
       name: github-pages
       url: ${{ steps.pages.outputs.page_url }}
     steps:
+      - name: Check the deployment is still current
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api repos/$GITHUB_REPOSITORY/commits/main --jq .sha)" = "$GITHUB_SHA"
       - name: Deploy the verified game to Pages
         id: pages
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
@@ -70,6 +82,9 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
       - name: Publish the stamped solo build once
         env:
           GH_TOKEN: ${{ github.token }}

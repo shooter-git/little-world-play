@@ -36,6 +36,10 @@ Use the same review for edits made on GitHub. Keep automatic release summaries o
 
 ## Ship
 
+Fetch tags with `git fetch origin --tags`. After committing, run `node tools/preflight.mjs`. With the hooks enabled, a push to main does this automatically. It builds a disposable local clone of HEAD, runs every Solo test, checks the catalog, direct references, artwork hashes and release tag, then discards the clone. Ignored or unstaged files cannot fill gaps. It does not contact GitHub. Inspect the outgoing range and replay the updated game before pushing.
+
+CI checks the same files and verifies existing public notes before deploying. The Pages artifact also includes retired content-addressed artwork from the preceding release for open tabs. These files stay outside the new offline catalog. On a failed deployment, check the run on current main and retry there. A previously published tag must still point to its original playable commit.
+
 For a playable change bump the version in [release.mjs](public/release.mjs) and add a matching entry to the [release history](README.md). Run the stamp command, inspect the catalog changes and commit the source, notes and both metadata files together. After committing, rerun the checks above and `node tools/release.mjs`. Check the preview tag and target SHA. Documentation or tooling changes that leave the playable bytes unchanged retain the previous build and tag.
 
 The workflow validates pull requests. On main, Pages receives only the generated site. The release step runs after deployment and refuses to move an existing tag. For rollback restore the known-good game sources on a new commit, increase the version and regenerate both metadata files. Keep the installed scope, save keys and identifiers stable.

@@ -1,5 +1,7 @@
 #!/bin/sh
 set -eu
-if test -f tools/public-text.mjs; then
+if test -f tools/preflight.mjs; then
+  node tools/preflight.mjs --pre-push "$1"
+elif test -f tools/public-text.mjs; then
   node tools/public-text.mjs --pre-push "$1"
 fi
