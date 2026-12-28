@@ -24,6 +24,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 ### Solo release history
 
+**1.7.11 · Quiet Landing** — Find the leaning palms by the sea arch. At the Saltbound tide gate, wind the brass wheel clockwise or tap it to raise the barrier. Follow the current to the float well.
+
 **1.7.10 · Ink on the tide** — Once both beacons are restored and the sailboard is yours, visit Nori at night. Choose **Show the sketch** to turn the wet pages toward the light.
 
 **1.7.9 · A light across the swell** — After restoring the lighthouse, sail home from the Outer Reef Lookout at night. Watch for the brass lamp at the buoy and a streak of gold through the arch.

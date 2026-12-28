@@ -1,3 +1,4 @@
+import {COAST} from './coast-data.mjs';
 import {campTime} from './campsite.mjs';
 import {WIND_LANDING} from './sailboard.mjs';
 import {spillCanopy} from './canopy-landing.mjs';
@@ -102,6 +103,25 @@ export function cameraFloorRadius(normal,diving=false,clearance=.7){
 export function makeTerrain(texture,trailMask=null,brush=null,watch=null){
  const geo=createTerrainGeometry();const p=geo.attributes.position,colors=[],blend=[];
  for(let i=0;i<p.count;i++){const n=new THREE.Vector3().fromBufferAttribute(p,i),h=n.length()-WORLD_RADIUS,c=colorFor(n.normalize().toArray(),h);colors.push(c.color.r,c.color.g,c.color.b);blend.push(...c.weights);}
+ // Follow the existing sandbar around the lee of the island.
+ const beachUp=V(COAST.beach),out=V(tangentBasis(COAST.beach,COAST.arch).forward),east=beachUp.clone().cross(out),delta=new THREE.Vector3();
+ for(let i=0;i<p.count;i++){
+  if(Math.abs(p.getX(i)-beachUp.x*WORLD_RADIUS)>22)continue;
+  delta.fromBufferAttribute(p,i);
+  if(delta.dot(beachUp)<WORLD_RADIUS-2.2)continue;
+  const x=delta.dot(east),z=delta.dot(out),r=Math.hypot(x,z);
+  if(r>=18)continue;
+  const sand=smooth(6.4,10.2,r+.38*z+Math.sin(x*.82))*smooth(-10,3,z)*(1-smooth(14,17.1,r));
+  const dune=(1-smooth(7,12,z))*(1-smooth(12,16,r));
+  const path=1-smooth(1,4,Math.abs(x-.92*Math.sin(z*.67)));
+  const grass=dune*(1-sand)*(1-path);
+  const glint=.79+.18*Math.sin(x*1.13+z*.52);
+  const fade=sand+.5*path*dune;
+  for(let j=0;j<3;j++){
+   const old=colors[i*3+j];
+   colors[i*3+j]=old*(1-grass-fade)+grass*[.107,.385,.067][j]*glint+fade*[1.52,1.22,.82][j];
+  }
+ }
  // Paint the foot of the outcrop on the actual slope, including the strip
  // beside the compass. These vertex colours remain when the bank streams out.
  if(watch){
@@ -589,6 +609,9 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
  const nets=prepareNets(staticObjects,ground,loader,glow);
  const updateMoorings=prepareMoorings(floating,scene,kit,ground);
  const buoys=floating.filter(item=>item.poi.kind==='channel-marker');
+ const quietSite=staticObjects.find(a=>a.poi?.id==='shell-coast-watch');
+ const counter=world.pois.find(a=>a.id==='salt-winch');
+ let beach,beachWait=0;
  const narrows=[chapterVisual.arch.position,...buoys.map(item=>V(item.poi.position))];
  let crescent,breathWait=0,marl,loadingMarl=false,retryMarl=0;
  async function streamMarl(){
@@ -810,6 +833,13 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
    }).catch(e=>{jettyWait=visualTime+8;console.warn('Pier unavailable',e)});
   }
   options.jetty=jetty;
+  if(!beach&&quietSite&&counter&&localId!=='preview'&&mapBlend<.1&&visualTime>=beachWait&&pos.distanceToSquared(quietSite.position)<116**2){
+   beachWait=Infinity;
+   import('./sickle.mjs').then(m=>disposed?null:m.loadBeach(loader,ground,quietSite,counter)).then(b=>{
+    if(disposed)b?.dispose();else{beach=b;scene.add(b.group);coastalScene.coverWinch()}
+   }).catch(e=>{beachWait=visualTime+8;console.warn('Quiet Landing unavailable',e)});
+  }
+  if(beach)beach.update(pos.distanceToSquared(quietSite.position),sim.coastal?.winch,dt,options.reducedMotion,quality.profile.id==='performance',mapBlend,options.field?.gateTurn,pos);
   if(!opal&&beaconSite&&localId!=='preview'&&mapBlend<.1&&visualTime>=opalWait&&pos.distanceToSquared(beaconSite.position)<126**2){
    opalWait=Infinity;
    import('./opal.mjs').then(m=>m.loadOpal(loader,beaconSite,ground,nets.sites,glow)).then(a=>{
@@ -1040,9 +1070,9 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
   }
   if(options.reel?.hopper){ambient.intensity=Math.max(2.32,ambient.intensity);hopper.camera(options.reel,camera,options.reducedMotion,actors.get(localId))}
   if(options.reel?.sheaf)fields.frame(options.reel,camera,options.reducedMotion);
-  const workLens=!options.reel&&!options.map&&(options.field?.view(camera,whisperScene.group,coastalScene.stations,heightsScene.chimes,observatoryScene.glass,observatoryScene.crown,heightsScene.survey,departureScene.pump,departureScene.gust,actors.get(localId))||options.workbench&&departureScene.workshopView(options.workbench,sim.departure.workshop,camera.aspect));
+  const workLens=!options.reel&&!options.map&&(options.field?.view(camera,whisperScene.group,coastalScene.stations,heightsScene.chimes,observatoryScene.glass,observatoryScene.crown,heightsScene.survey,departureScene.pump,departureScene.gust,actors.get(localId),beach)||options.workbench&&departureScene.workshopView(options.workbench,sim.departure.workshop,camera.aspect));
   if(workLens)ambient.intensity=Math.max(ambient.intensity,2.12);
-  if(workLens&&(options.field?.atMill||options.field?.atReef||options.field?.atChime||options.field?.atSurvey||options.field?.atPump||options.field?.atGust||options.field?.atGlass)){
+  if(workLens&&(options.field?.atGate||options.field?.atMill||options.field?.atReef||options.field?.atChime||options.field?.atSurvey||options.field?.atPump||options.field?.atGust||options.field?.atGlass)){
    // The local lantern borrows the existing fill. Restore sky lighting
    // on the next world frame, even when the player skips the cutaway.
    ambient.color.set('#ffecd2');ambient.groundColor.set('#a8baca');
@@ -1052,6 +1082,12 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
    moonFill.target.position.addScaledVector(vBench,2.7);
    moonFill.position.copy(workLens.position).addScaledVector(up,.65);
    moonFill.color.set('#ffd893');moonFill.intensity=2.85;
+   if(options.field?.atGate){
+    ambient.intensity=1.75;moonFill.intensity=1.56-.71*localDay;
+    for(const other of actors.values())if(other.root.position.distanceToSquared(workLens.position)<42){
+     other.root.visible=other.shadow.visible=other.nameplate.visible=false;
+    }
+   }
    if(options.field?.atGust){
     ambient.color.set('#fff0da');ambient.groundColor.set('#90afcd');
     ambient.intensity=1.54;moonFill.color.set('#ffe3b7');moonFill.intensity=1.57-.71*localDay;
@@ -1121,7 +1157,7 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
  function renderCelestialLens(canvas,view,observer,time){celestialLens??=createCelestialLens(renderer,celestialObjects,orbits.close);return celestialLens.render(canvas,view,observer,time);}
  function getForward(normal,steering=false){const n=V(normal).normalize(),actual=mapBlend<.2&&!(steering&&framingGuide)?cameraTarget.clone().sub(cameraPosition).projectOnPlane(n):lastGroundForward.clone().projectOnPlane(n);return (actual.lengthSq()>1e-6?actual.normalize():lastGroundForward.clone().projectOnPlane(n).normalize()).toArray();}
  function getOrbitYaw(){const n=previousUp.clone().normalize(),base=transportForward.clone().projectOnPlane(n).normalize(),facing=lastGroundForward.clone().projectOnPlane(n).normalize();return Math.atan2(n.dot(new THREE.Vector3().crossVectors(base,facing)),base.dot(facing));}
- function dispose(){if(disposed)return;disposed=true;crescent?.dispose();pearl?.dispose();jetty?.dispose();wick?.dispose();opal?.dispose();salt?.dispose();kindling?.dispose();letters?.dispose();hopper?.dispose();fields?.orchard?.dispose();fields?.gate?.dispose();fields?.dispose();snag?.dispose();farewell?.dispose();nets.dispose();sights.dispose();visits.dispose();mist?.dispose();strand?.dispose();road?.dispose();marl?.dispose();firebell?.dispose();echo?.dispose();traces?.dispose();foam?.dispose();water.uniforms.wash?.value?.dispose();sky.dispose();orbits.dispose();terrain.geometry.dispose();departureWearables.dispose();secretsScene.dispose();departureScene.dispose();livingScene.dispose();observatoryScene.dispose();heightsScene.dispose();coastalScene.dispose();whisperScene.dispose();chapterVisual.dispose();celestialLens?.dispose();stopTransformTracking();worldLabels.dispose();canvas.removeEventListener('webglcontextlost',onContextLost);const geometries=new Set(),materials=new Set(),textures=new Set([kit.userData.crests,kit.userData.citrus,kit.userData.print,kit.userData.hearth,loom,meadow?.sheet,meadow?.trail,terrain.material.userData.route,canopy,wildflowers,atlas,glow,actorAtlas,structureAtlas,coverAtlas,fieldAtlas,foliageAtlas,moonMap,secretsAtlas,terrain.material.userData.shader?.uniforms.trailMask.value].filter(Boolean));scene.traverse(o=>{if(o.customDepthMaterial)materials.add(o.customDepthMaterial);if(o.isInstancedMesh)o.dispose();if(o.isSkinnedMesh)o.skeleton.dispose();if(o.geometry)geometries.add(o.geometry);if(o.userData.gate){geometries.add(o.userData.gate.near);geometries.add(o.userData.gate.far);}for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[]){materials.add(m);for(const value of Object.values(m))if(value?.isTexture)textures.add(value);}});for(const t of textures)t.dispose();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();renderer.dispose();}
+ function dispose(){if(disposed)return;disposed=true;beach?.dispose();crescent?.dispose();pearl?.dispose();jetty?.dispose();wick?.dispose();opal?.dispose();salt?.dispose();kindling?.dispose();letters?.dispose();hopper?.dispose();fields?.orchard?.dispose();fields?.gate?.dispose();fields?.dispose();snag?.dispose();farewell?.dispose();nets.dispose();sights.dispose();visits.dispose();mist?.dispose();strand?.dispose();road?.dispose();marl?.dispose();firebell?.dispose();echo?.dispose();traces?.dispose();foam?.dispose();water.uniforms.wash?.value?.dispose();sky.dispose();orbits.dispose();terrain.geometry.dispose();departureWearables.dispose();secretsScene.dispose();departureScene.dispose();livingScene.dispose();observatoryScene.dispose();heightsScene.dispose();coastalScene.dispose();whisperScene.dispose();chapterVisual.dispose();celestialLens?.dispose();stopTransformTracking();worldLabels.dispose();canvas.removeEventListener('webglcontextlost',onContextLost);const geometries=new Set(),materials=new Set(),textures=new Set([kit.userData.crests,kit.userData.citrus,kit.userData.print,kit.userData.hearth,loom,meadow?.sheet,meadow?.trail,terrain.material.userData.route,canopy,wildflowers,atlas,glow,actorAtlas,structureAtlas,coverAtlas,fieldAtlas,foliageAtlas,moonMap,secretsAtlas,terrain.material.userData.shader?.uniforms.trailMask.value].filter(Boolean));scene.traverse(o=>{if(o.customDepthMaterial)materials.add(o.customDepthMaterial);if(o.isInstancedMesh)o.dispose();if(o.isSkinnedMesh)o.skeleton.dispose();if(o.geometry)geometries.add(o.geometry);if(o.userData.gate){geometries.add(o.userData.gate.near);geometries.add(o.userData.gate.far);}for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[]){materials.add(m);for(const value of Object.values(m))if(value?.isTexture)textures.add(value);}});for(const t of textures)t.dispose();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();renderer.dispose();}
  return {stageFarewell,update,resize,dispose,renderCelestialLens,releaseCelestialLens,celestialLensStats:()=>celestialLens?.stats()||null,celestialState:()=>Object.fromEntries(Object.entries(celestialObjects).map(([id,o])=>[id,{position:o.position.toArray(),radius:BODY_BY_ID[id].radius}])),getForward,getOrbitYaw,sampleQuality:(seconds,options)=>quality.sample(seconds,options),setQuality:mode=>quality.setMode(mode),getQuality:()=>quality.status(),resetQuality:()=>quality.reset(),getCameraState:()=>({position:camera.position.toArray(),target:cameraTarget.toArray(),forward:lastGroundForward.toArray()}),stats:()=>({memory:{...renderer.info.memory},programs:renderer.info.programs?.length??null,quality:quality.status(),pixelRatio:renderer.getPixelRatio(),drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,scatter:scatter.countByKind,visibleHabitatTriangles:scatter.triangles,groundCover:groundCover.stats(),marine:marine.stats(),observatory:observatoryScene.stats(),heights:heightsScene.stats(),living:livingScene.stats(),departure:departureScene.stats(),coast:coastalScene.stats(),whisperfall:whisperScene.stats()})};
 }
 

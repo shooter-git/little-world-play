@@ -1,5 +1,5 @@
 const catalog={
-  "version": "03af28dcdf99d1fe",
+  "version": "23a7c0829515f424",
   "paths": [
     "achievement-audio.mjs",
     "actor-art.mjs",
@@ -244,6 +244,7 @@ const catalog={
     "assets/shore-receiver.task",
     "assets/shore-rim-leaf.webp",
     "assets/shore-rim-record.webp",
+    "assets/sickle.task",
     "assets/sky-silk.task",
     "assets/sounding/board.webp",
     "assets/sounding/case.webp",
@@ -310,6 +311,7 @@ const catalog={
     "assets/stream/3c33f321394dceba.task",
     "assets/stream/3db385635c62b0f6.task",
     "assets/stream/409cb577a3783517.task",
+    "assets/stream/40ed38b2b163b2ce.task",
     "assets/stream/43c79cce02e2f7a8.task",
     "assets/stream/465f43b923476262.task",
     "assets/stream/469deedcc5f83a17.task",
@@ -813,6 +815,8 @@ const catalog={
     "sheaf-art.mjs",
     "sheaf.mjs",
     "shipwright.mjs",
+    "sickle-art.mjs",
+    "sickle.mjs",
     "simulation.mjs",
     "skip-turn.mjs",
     "sky.mjs",

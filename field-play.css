@@ -3,6 +3,7 @@ body #panel[data-panel][data-field][open]{
  position:fixed!important;inset:0!important;transform:none!important;animation:none!important;transition:none!important;
  margin:0!important;padding:0!important;border:0!important;outline:none!important;width:100%!important;max-width:none!important;
  height:var(--view-height,100dvh)!important;max-height:none!important;overflow:hidden!important;
+ backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
  border-radius:0!important;box-shadow:none!important;background:transparent!important;display:block!important;
 }
 body #panel[data-field]::backdrop{background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
@@ -68,11 +69,11 @@ body #panel[data-field]>.panel-shell,body #panel[data-field]::before,body #panel
  #instrument .commands{gap:4px}
 }
 
-#instrument:is([data-scene=vane],[data-scene=well],[data-scene=gallery],[data-scene=intake]){
+#instrument:is([data-scene=winch],[data-scene=vane],[data-scene=well],[data-scene=gallery],[data-scene=intake]){
  background:linear-gradient(#011820ed,#02243770 13%,transparent 27%,transparent 79%,#031926cc 94%,#031926);
 }
 @media(orientation:landscape) and (max-height:545px){
- #instrument:is([data-scene=vane],[data-scene=well],[data-scene=gallery],[data-scene=intake]){
+ #instrument:is([data-scene=winch],[data-scene=vane],[data-scene=well],[data-scene=gallery],[data-scene=intake]){
   background:linear-gradient(90deg,transparent 44%,#02233572 63%,#011925f0 76%);
  }
 }

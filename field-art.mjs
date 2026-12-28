@@ -220,6 +220,21 @@ export function drawField(c,m,W,H,t,a,g,since){
   hit(m.actions[0],cx,cy,r*2,r*2);
  }
  if(mode==='rubbing')drawRubbing(c,m,W,H,g,image);
+ if(mode==='winch'&&m.mount){
+  const {x,y,r}=m.mount;
+  if(!m.raised){
+   const a=m.wind*tau;
+   c.beginPath();c.arc(x,y,r+.5,0,a);c.strokeStyle=m.wind>=.8?mint:gold;c.lineWidth=3;c.stroke();
+   if(m.wind<.8){
+    const q=t?.45+.14*Math.sin(t*.004):.52;
+    c.globalAlpha=q;
+    circ(x+Math.cos(a)*r*.80,y+Math.sin(a)*r*.80,r*.155,null,gold,2);
+    c.globalAlpha=1;
+   }
+   hit('raise',x,y,2*r,2*r,'Turn the winch clockwise');
+  }
+  return targets;
+ }
  if(mode==='winch'){
   const r=Math.min(w*.32,h*.34);
   c.save();c.translate(cx,cy);c.rotate(m.wind*tau);
