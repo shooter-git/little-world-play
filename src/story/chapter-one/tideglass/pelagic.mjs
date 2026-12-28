@@ -36,7 +36,7 @@ export function tideMaterial(material,kind){
  material.onBeforeCompile=shader=>{
   shader.vertexShader='#ifdef USE_INSTANCING\nattribute vec3 beat;\n#endif\n'+shader.vertexShader.replace(
    '#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n'+stroke[form]+'\n#endif');
-  const glow=kind==='jelly'?'.54':kind==='lanternfish'?'.16 + 1.85*smoothstep(.77,.98,vColor.g)':'.095';
+  const glow=kind==='glassfin'?'.20 + .34*pow(1.-abs(dot(normal,normalize(vViewPosition))),2.)':kind==='jelly'?'.54':kind==='lanternfish'?'.16 + 1.85*smoothstep(.77,.98,vColor.g)':'.095';
   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',
    'outgoingLight += vColor.rgb*('+glow+');\n#include <opaque_fragment>');
  };

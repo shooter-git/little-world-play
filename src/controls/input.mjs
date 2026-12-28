@@ -36,6 +36,8 @@ export function createInput({target,canvas,joystick,jumpButton,actionButton,glid
   if(e.code==='KeyB'){onBackpack();return;}
   if(e.code==='KeyM'){onMap();return;}
   if(blocked)return;
+  // A hidden action must not latch a key or queue descent across the handoff.
+  if(e.code==='KeyG'&&glideButton?.hidden)return;
   keys.add(e.code);syncKeys();
   if(e.code==='Space')jumpPending=true;
   if(e.code==='KeyE')onAction();
@@ -116,7 +118,7 @@ export function createInput({target,canvas,joystick,jumpButton,actionButton,glid
    if(button===actionButton&&e.cancelable)e.preventDefault();
    if(held.has(button)&&touchId===null)touchId=e.changedTouches?.[0]?.identifier??null;
   },{passive:button!==actionButton});
-  bind(button,'pointerdown',e=>{if(blocked||e.pointerType==='mouse'&&e.button!==0)return;e.preventDefault();if(held.has(button))return;
+  bind(button,'pointerdown',e=>{if(blocked||button.hidden||e.pointerType==='mouse'&&e.button!==0)return;e.preventDefault();if(held.has(button))return;
    if(Number.isFinite(e.pointerId)){buttonPointers.set(e.pointerId,button);held.add(button);touchId=null;try{button.setPointerCapture?.(e.pointerId);}catch{}button.setAttribute('data-held','true');}activate();
   });
   const release=e=>{if(buttonPointers.get(e.pointerId)!==button)return;buttonPointers.delete(e.pointerId);held.delete(button);if(button===runButton){armed=false;syncKeys();}touchId=null;button.setAttribute('data-held','false');try{button.releasePointerCapture?.(e.pointerId);}catch{}};
@@ -124,7 +126,7 @@ export function createInput({target,canvas,joystick,jumpButton,actionButton,glid
   for(const event of ['pointerup','pointercancel'])bind(target,event,release,true);
   for(const event of ['touchend','touchcancel'])bind(target,event,e=>{if(held.has(button)&&e.touches&&(!e.touches.length||touchId!==null&&!hasTouch(e.touches,touchId)))for(const [id,b]of buttonPointers)if(b===button)release({pointerId:id});},{capture:true,passive:true});
   // Keyboard/assistive activation is kept; pointer-generated clicks cannot fire twice.
-  bind(button,'click',e=>{if(!blocked&&!e.pointerType&&!(e.detail>0))activate();});
+  bind(button,'click',e=>{if(!blocked&&!button.hidden&&!e.pointerType&&!(e.detail>0))activate();});
  }
  actionButtonBinding(cameraButton,onCameraToggle);
  actionButtonBinding(jumpButton,()=>{jumpPending=true;});

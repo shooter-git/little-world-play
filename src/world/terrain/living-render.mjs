@@ -1,3 +1,4 @@
+import {createGlassfins} from './glassfin.mjs';
 import {gardenPart,gardenInstance,finishGarden,openFlower} from '../../story/chapter-one/tideglass/reef-garden.mjs';
 import {bindTide,strokePhase,tideDetail} from '../../story/chapter-one/tideglass/pelagic.mjs';
 import {dressShoal} from '../../characters/cast-portraits.mjs';
@@ -34,7 +35,7 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
  function keep(quality,key,i,d2){
   if(quality!=='performance')return true;
   if(key==='lanternfish')return i<20;
-  if(key==='glassfin')return i<9;
+  if(key==='glassfin')return i<16||d2<100;
   if(key==='jelly')return i<7;
   if(key==='alpine'||key==='coral'||key==='kelp')return i%2===0||d2<12*12;
   return true;
@@ -94,7 +95,14 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
    z.group.add(mesh);
    parts.push({mesh,local:new T.Matrix4(),name:fitting.name});
   }
-  const b={key,parts,placements,transforms,animate,garden:garden?.bank?garden:null};if(['lanternfish','glassfin','ray'].includes(key))b.shoal=createShoal({count:placements.length,...(key==='glassfin'?{seed:51,centre:[0,2.2,0],extent:[3.3,.7,4.5],speed:.6,spacing:.6}:key==='ray'?{seed:93,centre:[-38,2.7,7],extent:[7,.45,7],speed:.85,spacing:2.3,social:false}:{})});z.batches.push(b);if(garden?.surge){b.animate=null;z.kelp=garden;}else if(animate)z.motion.push(b);
+  const b={key,parts,placements,transforms,animate,garden:garden?.bank?garden:null};
+  if(key==='glassfin'){
+   b.shoal=createGlassfins(world.pois.find(p=>p.id==='reef-ravine-observation'));
+   parts[0].mesh.name='Glassfin rank';
+  }else if(key==='lanternfish'||key==='ray'){
+   b.shoal=createShoal({count:placements.length,...(key==='ray'?{seed:93,centre:[-38,2.7,7],extent:[7,.45,7],speed:.85,spacing:2.3,social:false}:{})});
+  }
+  z.batches.push(b);if(garden?.surge){b.animate=null;z.kelp=garden;}else if(animate)z.motion.push(b);
   for(let i=0;i<transforms.length;i++)for(const part of parts){matrix.multiplyMatrices(transforms[i],part.local);part.mesh.setMatrixAt(i,matrix);}for(const p of parts){p.mesh.instanceMatrix.needsUpdate=true;p.mesh.computeBoundingSphere();}
  }
  async function load(z){if(z.loading||z.asset||z.error||disposed)return;z.loading=true;try{
@@ -111,7 +119,7 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
    const anemoneSite=LANDSCAPE_SITES.find(p=>p.model==='anemone');makeBatch(z,'anemone',Array.from({length:8},(_,i)=>({normal:landscapePoint(anemoneSite.normal,Math.sin(i*2.4)*2.5,Math.cos(i*2.4)*2.5),scale:.8+i%3*.2})),'anemone');
    makeBatch(z,'lamp-rest',[point(-10,-12)]);
    for(const [key,count]of [['lanternfish',32],['ray',4],['jelly',9]])makeBatch(z,key,Array.from({length:count},(_,i)=>({normal:DEEP_REEF,index:i})),key);
-   const glass=world.pois.find(p=>p.id==='reef-ravine-observation');makeBatch(z,'glassfin',Array.from({length:12},(_,i)=>({normal:glass.normal,index:i})),'glassfin');
+   const glass=world.pois.find(p=>p.id==='reef-ravine-observation');makeBatch(z,'glassfin',Array.from({length:24},(_,i)=>({normal:glass.normal,index:i})),'glassfin');
   }else{
    const rocks=[],alpine=[];for(let i=0;i<66;i++){const a=i*2.39996,x=9+Math.sin(a)*(24+i%7*3),d=-43+Math.cos(a)*(29+i%5*4);const close=MOUNTAIN_TRAIL.some(p=>Math.hypot(x-p[0],d-p[1])<6);if(!close&&!(Math.abs(x)<16&&Math.abs(d)<22)){const q=point(x,d,.75+i%4*.35,a);if(V(ground.sample(q.normal).normal).dot(V(q.normal))>.83)rocks.push(q);};}
    for(let j=2;j<7;j++){const a=MOUNTAIN_TRAIL[j];for(let i=0;i<6;i++)alpine.push(point(a[0]+4+Math.sin(i*2.4)*2,a[1]+Math.cos(i*2.4)*3,.4+i%3*.14,i));}
@@ -121,7 +129,7 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
   }
   await prepare(z.group);
  }catch(e){z.error=e.message;clear(z);console.error('Living landscape artwork',e);}finally{z.loading=false;}}
- function update(sim,p,time,mapBlend=0,reduced=false,allowLoad=true,quality=null){if(!p)return;const pos=observer.fromArray(p.position);
+ function update(sim,p,time,mapBlend=0,reduced=false,allowLoad=true,quality=null,lamp=null){if(!p)return;const pos=observer.fromArray(p.position);
   for(const z of zones){const distance=landscapeLocal(p.normal,z.anchor).distance;if(distance<z.range&&mapBlend<.3&&allowLoad){z.lastNear=time;void load(z);}z.group.visible=!!z.asset&&!z.loading&&distance<z.range+25&&mapBlend<.3;
    if(!z.group.visible){if(z.asset&&!z.loading&&distance>z.range+65&&time-z.lastNear>15)clear(z);continue;}
    if(z.kelp){
@@ -142,7 +150,10 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
     b.stepDelta=b.lastMotionTime===undefined?0:Math.max(0,Math.min(.15,time-b.lastMotionTime));
     b.lastMotionTime=time;
     if(!b.shoal)continue;
-    const anchor=b.animate==='glassfin'?b.placements[0].normal:z.anchor;
+    if(b.animate==='glassfin'){
+     b.swimmers=b.shoal.update(time,p,reduced,lamp);continue;
+    }
+    const anchor=z.anchor;
     const near=landscapeLocal(p.normal,anchor),diver=b.diver??={};
     diver.x=near.x;diver.z=near.z;diver.speed=speed;diver.lanternOn=p.lanternOn;
     diver.y=b.animate==='lanternfish'?pos.dot(reef)-WORLD_RADIUS+43:pos.length()-WORLD_RADIUS-(floor??=sampleSurface(p.normal));
@@ -160,20 +171,26 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
      matrix.copy(b.transforms[i]);const local=sway;if(b.animate==='kelp')local.makeRotationZ(Math.sin(t*.65+i)*.07);else{const origin=lastPosition.setFromMatrixPosition(matrix),open=landscapeResponse('anemone',{distance:origin.distanceTo(pos)}).openness;local.makeScale(1, .28+.72*open,1);}matrix.multiply(local);
     }else{
      let x=0,y=0,d=0,scale=1;
-     if(b.swimmers){const f=b.swimmers[i];x=f.x;d=f.z;y=f.y;scale=b.animate==='ray'?1.25:b.animate==='glassfin'?.55:.85+i%4*.16;}
+     if(b.swimmers){const f=b.swimmers[i];x=f.x;d=f.z;y=f.y;scale=b.animate==='ray'?1.25:b.animate==='glassfin'?f.scale:.85+i%4*.16;}
      if(b.animate==='jelly'){const spread=1.2+((i*7)%11)/11*3.4;x=Math.sin(i*2.4)*spread+Math.sin(t*.09+i)*.3;d=-31+Math.cos(i*2.4)*spread+Math.sin(t*.075+i*1.7)*.25;y=5+Math.sin(t*(.31+i*.012)+i)*1.5+i%3*1.2;scale=.8+i%3*.2;}
      if(b.animate==='petrel'){const perched=(i+Math.floor(t/24))%3===0&&speed<1;b.perch??=[];const blend=b.perch[i]=(b.perch[i]||0)+((perched?1:0)-(b.perch[i]||0))*(reduced?0:1-Math.exp(-1.5*b.stepDelta));x=i*.8*blend+Math.sin(phase*.6)*(9+i)*(1-blend);d=3*blend+Math.cos(phase*.6)*(9+i)*(1-blend);y=.4*blend+(8+i%3*2)*(1-blend);scale=.85;}
      if(!item.axes){
-      const anchor=b.animate==='glassfin'||b.animate==='petrel'?item.normal:z.anchor;
+      const anchor=b.animate==='petrel'?item.normal:z.anchor;
       const basis=tangentBasis(anchor);
       item.axes={origin:V(anchor).multiplyScalar(WORLD_RADIUS),right:V(basis.right),forward:V(basis.forward)};
      }
      const axes=item.axes;
-     up.copy(axes.origin).addScaledVector(axes.right,x).addScaledVector(axes.forward,d).normalize();
-     // A cavern school moves within the vault's tangent volume. Its position
-     // is independent of the floor, so skip those 32 terrain queries entirely.
-     const radius=b.animate==='lanternfish'?(WORLD_RADIUS-43+y)/up.dot(reef):WORLD_RADIUS+sampleSurface(up.toArray(axis))+y;
-     position.copy(up).multiplyScalar(radius);
+     if(b.animate==='glassfin'){
+      const sh=b.shoal;
+      up.copy(sh.up);
+      position.copy(sh.origin).addScaledVector(sh.right,x).addScaledVector(up,y).addScaledVector(sh.forward,d);
+     }else{
+      up.copy(axes.origin).addScaledVector(axes.right,x).addScaledVector(axes.forward,d).normalize();
+      // A cavern school moves within the vault's tangent volume. Its position
+      // is independent of the floor, so skip those 32 terrain queries entirely.
+      const radius=b.animate==='lanternfish'?(WORLD_RADIUS-43+y)/up.dot(reef):WORLD_RADIUS+sampleSurface(up.toArray(axis))+y;
+      position.copy(up).multiplyScalar(radius);
+     }
      if(b.animate==='jelly'){
       const pulse=tidal?0:Math.sin(t*1.7+i);
       right.set(up.y,-up.x,0).normalize();vertical.crossVectors(right,up).normalize();
@@ -188,6 +205,11 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
        item.lastPosition=position.clone();item.heading=axes.forward.clone();
       }else if(time===item.frameTime)heading.copy(item.heading);
       else if(time>item.frameTime&&position.distanceToSquared(item.lastPosition)>1e-8)heading.subVectors(position,item.lastPosition);
+      // A stationary fish faces the flow, not each tiny buoyancy adjustment.
+      if(b.animate==='glassfin'&&time!==item.frameTime&&f.vx*f.vx+f.vy*f.vy+f.vz*f.vz<.00072){
+       heading.copy(b.shoal.forward).multiplyScalar(f.current).addScaledVector(b.shoal.right,.22*Math.sin(f.phase));
+       if(item.frameTime!==undefined)heading.lerp(item.heading,Math.exp(-b.stepDelta*5));
+      }
       item.lastPosition.copy(position);item.frameTime=time;
       if(heading.lengthSq()>1e-8)item.heading.copy(heading).normalize();
       right.crossVectors(up,item.heading);

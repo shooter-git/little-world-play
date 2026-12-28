@@ -12,7 +12,7 @@ export function createTerrainContact(geometry,grid=geometry.parameters){
  const radius=geometry.boundingSphere.radius+geometry.boundingSphere.center.length()+1;let queries=0,misses=0;
  const neighbors=[[0,0],[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]];
  const unrefined=[[0,0,0],[0,0,0]];
- function sample(normal,radial=false){
+ function sample(normal,radial=false,visit=null){
   queries++;up.fromArray(normal).normalize();ray.origin.copy(up).multiplyScalar(radius);ray.direction.copy(up).negate();
   const col=Math.min(width-1,Math.floor(((Math.atan2(up.z,-up.x)+Math.PI*2)%(Math.PI*2))/(Math.PI*2)*width)),row=Math.min(height-1,Math.floor(Math.acos(Math.max(-1,Math.min(1,up.y)))/Math.PI*height));
   // Curved latitude edges can put a ray just over a neighbouring grid boundary.
@@ -31,7 +31,7 @@ export function createTerrainContact(geometry,grid=geometry.parameters){
    }
    for(const indices of faces||unrefined){
     a.fromBufferAttribute(p,indices[0]);b.fromBufferAttribute(p,indices[1]);c.fromBufferAttribute(p,indices[2]);
-    if(ray.intersectTriangle(a,b,c,false,hit)){if(radial)return hit.length();T.Triangle.getNormal(a,b,c,face);if(face.dot(up)<0)face.negate();return {position:hit.toArray(),normal:face.toArray()};}
+    if(ray.intersectTriangle(a,b,c,false,hit)){if(visit)visit(a,b,c,indices);if(radial)return hit.length();T.Triangle.getNormal(a,b,c,face);if(face.dot(up)<0)face.negate();return {position:hit.toArray(),normal:face.toArray()};}
    }
   }
   misses++;
@@ -59,7 +59,9 @@ export function createTerrainContact(geometry,grid=geometry.parameters){
  }
  // Match standing feet to the displayed triangles without changing movement or saves.
  function characterRadius(normal,physicsNormal,physicsRadius){return physicsRadius+sample(normal,true)-WORLD_RADIUS-sampleSurface(physicsNormal);}
- return {sample,radiusAt:normal=>sample(normal,true),matrix,characterRadius,stats:()=>({queries,misses})};
+ // Borrow the rendered triangle for local overlays. Scratch vectors expire on return.
+ function visitFace(normal,visit){sample(normal,true,visit);}
+ return {sample,visitFace,radiusAt:normal=>sample(normal,true),matrix,characterRadius,stats:()=>({queries,misses})};
 }
 
 // The head and boot rigs operate in world space. The surface mesh and its

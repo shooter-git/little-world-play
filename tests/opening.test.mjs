@@ -60,3 +60,24 @@ test('One lift grants the shared kit. Late confirmations cannot change a choice 
  assert.equal(interactOnce(copy,'c','fernwood-npc:pack','late').changed,false);
  assert.equal(copy.quests.fernwood,3);
 });
+
+import {createInput} from '../src/controls/input.mjs';
+test('Hidden flight input cannot carry over to a new control',t=>{
+ const target=new EventTarget(),glideButton=Object.assign(new EventTarget(),{hidden:true,setAttribute(){}});
+ const old=globalThis.document;
+ globalThis.document=new EventTarget();
+ t.after(()=>{globalThis.document=old;});
+ const control=createInput({target,canvas:new EventTarget(),joystick:Object.assign(new EventTarget(),{style:{setProperty(){}}}),glideButton});
+ t.after(()=>control.dispose());
+ const press=(type,repeat=false)=>target.dispatchEvent(Object.assign(new Event(type),{code:'KeyG',repeat}));
+ const sample=()=>control.sample([0,1,0],[0,0,1]);
+ control.setBlocked(false);
+ press('keydown');
+ glideButton.dispatchEvent(new Event('click'));
+ glideButton.hidden=false;
+ press('keydown',true);
+ assert.equal(sample().glide,false);
+ assert.equal(sample().vertical,0);
+ press('keyup');press('keydown');
+ assert.equal(sample().glide,true);
+});
