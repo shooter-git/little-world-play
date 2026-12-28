@@ -35,7 +35,7 @@ jobs:
         run: |
           node tools/public-text.mjs --commits "$PREVIOUS"
           node tools/build.mjs
-          node --test tests/*.test.mjs
+          node --test --test-reporter=./tools/public-report.mjs tests/*.test.mjs
           node tools/release.mjs
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

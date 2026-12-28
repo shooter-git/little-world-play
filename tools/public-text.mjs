@@ -25,6 +25,12 @@ const words=text=>` ${text.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()} `;
 const protectedNames=[...new Set(names.filter(Boolean).map(words))];
 
 const risks=[
+ // Review directional variants and implied requirements, even in a
+ // change summary that doesn't begin with an instruction.
+ /\b(?:needs?|needed|requires?|required|accepts?|accepted|demands?|demanded) (?:exactly |only )?(?:a|an|the|your|both|all|each|every)\b/i,
+ /\b(?:(?:turn|roll|swing|point|aim|push|pull|lift|lower|tilt)(?:s|ed|ing)?|(?:slid|swip|mov|rotat|nudg)(?:es?|ed|ing)|drag(?:s|ged|ging)?|spin(?:s|ning)?) (?:[a-z0-9]+ ){0,3}(?:(?:up|down|left|right|back|for|in|out)wards?|counter clockwise|anti clockwise)\b/i,
+ /\b(?:tap|press|hold|push|pull|click|turn|strike|touch|rotate|step on|drag|slide) (?:[a-z0-9]+ ){0,5}(?:twice|thrice|once|again|repeatedly|simultaneously|together)\b/i,
+ /\b(?:gives?|gave|shows?|showed|tells?|told|offers?|offered|points?|pointed) (?:you|the player|the explorer) (?:where|how|which|what|when|why|who)\b/i,
  // Generic action chains can be a walkthrough even without proper nouns.
  /\b(?:tapping|pressing|holding|turning|placing|aligning|combining|inserting|matching|moving|lighting|rotating|pulling|pushing) (?:[a-z0-9]+ ){1,5}(?:opens?|activates?|triggers?|frees?|completes?|restores?|starts?|allows?|makes|gives?|lets?|causes?)\b/i,
  /\b(?:works?|responds?|appears?|accessible|available|visible|enabled|lit|active) (?:only )?(?:when|while|once|if|until|upon|after|before|during) (?:you|the|a|an|both|all|each|every|your)\b/i,

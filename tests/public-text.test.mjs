@@ -132,8 +132,31 @@ test('Search, sharing and installation previews get the same editorial review',(
 
 test('Action outcomes and short patterns need editorial review',()=>{
  for(const message of [
+  'Easier to slide the sample upwards', 'Dragging the placeholder inwards', 'Swipe inward', 'Spin the sample counter-clockwise',
+  'The placeholder needs both examples', 'Testers press A twice', 'A sample shows you where to test',
   'Aligning a placeholder opens another', 'A sample responds only when both examples match',
   'Mock input red → green → red', 'Mock input A → B → C', 'Mock input long, short, long',
   'Pre&#115;s the example', 'P&#x72;ess the example',
  ])assert.throws(()=>checkPublicText(message),/spoilers/);
+});
+
+test('Public summaries preserve test failures without showing the fixture or its output',t=>{
+ const dir=mkdtempSync(join(tmpdir(),'summary-'));
+ t.after(()=>rmSync(dir,{recursive:true,force:true}));
+ const file=join(dir,'example.test.mjs'),privateText='private sample';
+ const workflow=readFileSync('.github/workflows/solo-release.yml','utf8');
+ assert.ok(workflow.includes('node --test --test-reporter=./tools/public-report.mjs tests/*.test.mjs'));
+ const env={...process.env};
+ delete env.NODE_TEST_CONTEXT;
+ for(const fail of [false,true]){
+  writeFileSync(file,`import test from 'node:test';
+   test('${privateText}',()=>{console.log('${privateText}');console.error('${privateText}');
+    if(${fail})throw Error('${privateText}');
+   });`);
+  const result=spawnSync(process.execPath,['--test','--test-reporter=./tools/public-report.mjs',file],{encoding:'utf8',env});
+  assert.ifError(result.error);
+  assert.equal(result.status,fail?1:0);
+  assert.ok(![result.stdout,result.stderr].some(s=>s.includes(privateText)));
+  assert.ok(result.stdout.includes(fail?'Failed 1':'Checks passed 1'));
+ }
 });
