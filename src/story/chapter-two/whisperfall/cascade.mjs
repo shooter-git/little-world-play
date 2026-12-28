@@ -2,6 +2,7 @@ import * as T from '../../../../vendor/three.module.min.js';
 import {unpackPigment} from '../../../characters/atelier-cloth.mjs';
 import {id,map,wash} from './cascade-art.mjs';
 import {loadSculpture} from '../../../rendering/packed-sculpture.mjs';
+import {assemble,loadFittings} from './sluice.mjs';
 import {sampleEnvironment} from '../../../world/environment.mjs';
 
 // Each race is fitted to the same tangent surface as the mason's stones.
@@ -38,10 +39,10 @@ function streams(ground,pigment){
  const ge=new T.BufferGeometry();
  for(const [k,n,a]of [['position',3,points],['uv',2,uv],['race',1,race]])ge.setAttribute(k,new T.Float32BufferAttribute(a,n));
  ge.setIndex(idx);ge.setDrawRange(0,closeCount);ge.computeBoundingSphere();
- const uniforms={paint:{value:pigment},clock:{value:0},light:{value:1},opening:{value:0},rift:{value:0},side:{value:0},clearance:{value:1}};
+ const uniforms={paint:{value:pigment},clock:{value:0},light:{value:1},opening:{value:0},rift:{value:0},side:{value:0},drain:{value:0},clearance:{value:1}};
  const material=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,side:T.DoubleSide,
  vertexShader:`attribute float race;
- uniform float clock,opening,side,rift;
+ uniform float clock,opening,side,drain,rift;
  varying vec2 st;
  varying float kind,flow;
  void main(){
@@ -54,7 +55,7 @@ function streams(ground,pigment){
    p.x+=sign(race)*opening*(.95-.8*uv.x);
    p.z+=.04*sin(clock*5.+uv.x*20.-uv.y*10.)*uv.y;
   }else if(kind<2.5){
-   p.y+=flow*.08*smoothstep(.1,.4,uv.y)+.014*sin(clock*4.-uv.y*35.);
+   p.y+=race< -1.5?.08-.178*drain:flow*.08*smoothstep(.1,.4,uv.y)+.014*sin(clock*4.-uv.y*35.);
   }
   gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
  }`,
@@ -119,7 +120,7 @@ export function treadLift(mesh,inverse){
  });
  return point=>{
   a.fromArray(point).applyMatrix4(inverse);
-  if(a.z>5||a.z< -15||Math.abs(a.x)>3.5||Math.abs(a.y)>1.2)return 0;
+  if(a.z>5||a.z< -15||Math.abs(a.x)>5.2||Math.abs(a.y)>1.2)return 0;
   let best=0;
   for(const {bounds:{min,max},faces} of stone){
    if(a.x<min.x||a.x>max.x||a.z<min.z||a.z>max.z)continue;
@@ -134,8 +135,8 @@ export function treadLift(mesh,inverse){
 
 export async function buildMill(loader,group,resources,ground,normal){
  const textures=new T.TextureLoader();
- const jobs=await Promise.allSettled([loadSculpture(loader,id,'whisperfall-fit-v1.task'),textures.loadAsync('./assets/'+map),textures.loadAsync('./assets/whisperfall-route-rubbing.webp'),fetch('./assets/stream/'+wash+'.task').then(r=>r.arrayBuffer()).then(bytes=>unpackPigment(bytes,128))]);
- const [asset,sheet,rubbing,pigment]=jobs.map(j=>j.value);
+ const jobs=await Promise.allSettled([loadSculpture(loader,id,'whisperfall-fit-v1.task'),textures.loadAsync('./assets/'+map),textures.loadAsync('./assets/whisperfall-route-rubbing.webp'),fetch('./assets/stream/'+wash+'.task').then(r=>r.arrayBuffer()).then(bytes=>unpackPigment(bytes,128)),loadFittings(loader,resources)]);
+ const [asset,sheet,rubbing,pigment,parts]=jobs.map(j=>j.value);
  for(const item of [sheet,rubbing])if(item){resources.add(item);item.colorSpace=T.SRGBColorSpace;item.flipY=false;}
  const stone=new T.MeshStandardMaterial({map:sheet,alphaTest:.41,vertexColors:true,roughness:.88,side:T.DoubleSide});
  // Wave only the upper edge of the three meadow paintings. Keep the
@@ -171,11 +172,10 @@ export async function buildMill(loader,group,resources,ground,normal){
  rubbing.flipY=true;
  const panel=new T.Mesh(new T.PlaneGeometry(2.45,1.63),new T.MeshBasicMaterial({map:rubbing,toneMapped:false}));
  panel.rotation.y=Math.PI;panel.position.set(0,1.25+ground(0,14.79),14.79);panel.name='route';
- const gauge=new T.Mesh(new T.BoxGeometry(.28,.08,.08),new T.MeshBasicMaterial({color:'#ffdf83'}));
- const zero=ground(-4,-2)+1;
- gauge.position.set(-4,zero,-2.12);gauge.name='float';
+ const fittings=assemble(parts,group,detail,ground,resources);
+ group.userData.fittings=fittings;
  const water=streams(ground,pigment),u=water.material.uniforms;
- for(const m of [panel,gauge,water]){resources.add(m.geometry);resources.add(m.material);group.add(m);if(m!==water)detail.push(m);}
+ for(const m of [panel,water]){resources.add(m.geometry);resources.add(m.material);group.add(m);if(m!==water)detail.push(m);}
  // When the explorer is in the falling water, preserve a view through
  // the sheet from either side. This never opens the physical gate.
  const local=new T.Vector3(),inverse=group.matrix.clone().invert();
@@ -198,10 +198,11 @@ export async function buildMill(loader,group,resources,ground,normal){
   u.rift.value=c.sketch&&!c.opened?(reduced?.087:.197*T.MathUtils.smoothstep(glint,.84,.989)):0;
   u.light.value=.1+.95*day;
   u.opening.value+=(Number(!!c.opened)-u.opening.value)*f;
-  u.side.value=[-1,1,0][c.inlet||0];
-  if(far?.visible){first=true;return;}
+  u.side.value=c.inlet===1?1:c.inlet===2?0:-1;
+  u.drain.value+=((c.inlet===1||c.outlet?1:0)-u.drain.value)*f;
+  if(far?.visible){fittings.update(c,1,false);first=true;return;}
   for(const [wheel,key] of wheels)wheel.rotation.z+=((c[key]||0)*Math.PI/3-wheel.rotation.z)*f;
-  gauge.position.y+=(zero+(c.inlet||0)*.32-gauge.position.y)*f;
+  fittings.update(c,f,lamp);
   panel.material.color.setScalar(lamp?.97:.24+day*.41);
   first=false;
  }};

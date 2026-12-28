@@ -141,3 +141,7 @@ body #panel[data-field]>.panel-shell,body #panel[data-field]::before,body #panel
  #instrument[data-night] .commands .trigger{min-height:44px;padding:6px 18px}
  #instrument[data-night] .commands{column-gap:6px}
 }
+
+/* Keep the wheel's centre fixed while the feedback changes. */
+#instrument:is([data-scene=water],[data-scene=sluice]) .read{min-height:2.7em;align-content:center}
+#instrument:is([data-scene=water],[data-scene=sluice]) .keys button:active{transform:translate(-50%,-50%)}

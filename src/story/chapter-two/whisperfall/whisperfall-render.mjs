@@ -12,7 +12,7 @@ export function createWhisperfallScene(scene,world,loader,atlas,kit,prepare=asyn
  const resources=new Set();
  function free(){
   for(const r of resources)r.dispose();
-  resources.clear();group.clear();if(art){art=null;refit();}
+  resources.clear();group.clear();delete group.userData.fittings;if(art){art=null;refit();}
  }
  async function load(){
   if(loading||art||failed||disposed)return;

@@ -136,7 +136,7 @@ export function createSecretsScene(scene,kit,world,atlas,glowMap=null,paint=null
   // The magical pack protects the lantern during a roll; its warm light remains.
   if(rolling||stowed)item.light.position.copy(V(player.position)).addScaledVector(normal,-.35);
   const profile=lanternProfile(sampleSunlight(time,player.normal).daylight,WORLD_RADIUS-item.light.position.length());
-  item.light.visible=true;item.light.color.set(profile.color);item.light.intensity=lanternEnabled?profile.intensity*(docked ? .38 : 1):0;item.light.distance=profile.distance;item.light.decay=profile.decay;
+  item.light.visible=true;item.light.color.set(profile.color);item.light.intensity=lanternEnabled?profile.intensity*(docked ? .38 : hideLocal&&id===localId&&player.mode==='walk' ? .14 : 1):0;item.light.distance=profile.distance;item.light.decay=profile.decay;
   // A small shadowless fill approximates warm light reflected off nearby ground.
   item.bounce.visible=true;item.bounce.color.copy(item.light.color);item.bounce.intensity=lanternEnabled?profile.intensity*.018:0;item.bounce.position.copy(V(player.position)).addScaledVector(V(player.heading),-.7).addScaledVector(normal,-.15);
   const shadowSize=graphics.id==='balanced'||graphics.id==='performance'?256:512;

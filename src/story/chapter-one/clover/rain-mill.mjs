@@ -4,7 +4,7 @@ export const step=Math.PI/3;
 const clamp=(x,n)=>Math.max(0,Math.min(n,x));
 export function millLayout(w,h){
  const r=Math.max(1,Math.min(w*.34,(h-52)*.395,232));
- return {x:w/2-r*.11,y:h/2-10,r};
+ return {x:w/2+r*.04,y:h/2-10,r};
 }
 export function grasp(p,d,position){
  const dx=p.x-d.x,dy=d.y-p.y;
@@ -25,6 +25,17 @@ export function paintStops(c,m,w,h,t,g,hit,image){
  const {x,y,r}=millLayout(w,h),out=m.mode==='sluice',n=out?2:3;
  const pose=g?.position??m.position;
  const shown=Math.round(pose),locked=out&&m.locked;
+ if(!m.practice&&m.fittings){
+  // Markings and needle live on the mesh. The projected brass stops and
+  // wooden handle remain large native buttons, including under magnification.
+  hit('crank',x,y,r*1.94,r*1.94,out?'Turn the return paddle':'Advance one stop');
+  for(let i=out?1:0;i<n;i++){
+   const a=step*i,scale=1.07*2.48/(1.025*(2.79-.257));
+   const size=Math.max(46,r*.34);
+   hit(out?'return':'step/0/'+i,x+Math.sin(a)*r*scale,y-Math.cos(a)*r*scale,size,size,out?'Open return channel':m.dials[0].names[i]);
+  }
+  return;
+ }
  const gold='#ffdf9b',mint='#96fff5',ink='#001e2a';
  function arc(rad,a,b,color,weight){
   c.strokeStyle=color;c.lineWidth=weight;c.beginPath();
@@ -64,4 +75,19 @@ export function paintStops(c,m,w,h,t,g,hit,image){
   dot(x1,y1,1.9-f,mint);
  }
  c.restore();
+}
+
+// The last part of the pull breaks the seal. Keep detent selection in
+// true input space so a slow turn, a tap and a keyboard action all agree.
+export function loadedAngle(fraction,locked,quiet){
+ if(locked)return quiet?0:Math.min(.032,Math.max(0,fraction)*.084);
+ if(quiet)return fraction;
+ const f=clamp((fraction-.39)/.34,1);
+ return .67*fraction+.33*f*f*(3-2*f);
+}
+export function millCurrent(mode,gesture,q){
+ if(!gesture)return true;
+ if(mode==='water')return q.inlet===gesture.origin&&q.outlet===gesture.other;
+ if(mode==='sluice')return q.outlet===gesture.origin&&q.inlet===gesture.other;
+ return true;
 }

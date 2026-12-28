@@ -5,7 +5,7 @@ import {glassState,prepareGlass,linkGlass,indexRim,pressGlass,moveRim} from '../
 import {chimeMode,prepareChime,moveChime,setChime} from '../story/chapter-two/heights/chime.mjs';
 import {prepareReef,beatAt,pull,isReef,pose,frameRig} from '../story/chapter-one/tideglass/nacre.mjs';
 import {sheet,paper,stroke,charcoalStatus} from '../story/chapter-two/charcoal.mjs';
-import {step,millLayout,grasp,crank} from '../story/chapter-one/clover/rain-mill.mjs';
+import {step,millLayout,grasp,crank,loadedAngle,millCurrent} from '../story/chapter-one/clover/rain-mill.mjs';
 // Field instruments share the simulation's existing action dispatcher. The source
 // buttons remain the network capability list, never a second copy of puzzle state.
 import * as T from '../../vendor/three.module.min.js';
@@ -63,7 +63,12 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   voice=hear?.(key);
  }
  const waitingForDoor=site==='whisperfall-inlet'&&!read().investigation.opened;
- let openedAt=null,curtain=null;
+ let openedAt=null,curtain=null,fittings=null,stoppedAt=-Infinity;
+ function resist(){
+  const now=performance.now();
+  if(now-stoppedAt>420)cue('heights-mechanism');
+  stoppedAt=now;dirty=true;
+ }
  const page=site==='whisperfall-panel'?paper():null;
  let releaseAt=null;
  const openedJet={released:true};
@@ -233,9 +238,9 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    m.actions=take(k=>k.startsWith('coastListen:'));
    if(m.mode==='water'){
     const q=s.investigation;m.practice=practice;m.position=q.inlet;
-    m.title='The inlet wheel';m.hint='Turn the wheel to a brass stop.';
+    m.title='The inlet wheel';m.hint='Turn the handle or touch a brass mark.';
     m.status=msg.startsWith('The return paddle needs')?msg:q.opened?'The water has cleared the door.':q.outlet?'The return is latched. Find the overflow.':
-     ['Settling pool · Water covers the door.','Side ledge · Follow it to the other wheel.','Overflow · The return is still shut.'][q.inlet];
+     ['Settling pool · Water covers the door.','The weight rose. A ledge is clear.','Overflow · The return is still shut.'][q.inlet];
    }
    if(waitingForDoor&&s.investigation.opened){
     openedAt??=performance.now();
@@ -270,8 +275,8 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
     const q=s.investigation;
     m.mode='sluice';m.practice=practice;m.position=q.outlet;
     m.title='The return wheel';m.locked=!q.outlet&&q.inlet!==1;
-    m.hint=q.outlet?'The return paddle has caught.':m.locked?'The float is too low to turn the wheel.':'Turn the wheel to the second brass stop.';
-    m.status=q.opened?'The door is clear.':q.outlet?'Send the inlet into the overflow.':m.locked?'Feed the side pool at the inlet.':'The side pool is lifting the float.';
+    m.hint=q.outlet?'The catch is holding.':m.locked?'An iron stop blocks the wheel.':'Pull past the catch or tap the brass mark.';
+    m.status=q.opened?'The door is clear.':q.outlet?'Send the inlet into the overflow.':m.locked?'The weight is down. The side pool is empty.':'The weight is up. The wheel can turn.';
     m.actions=[];
    }
    if(['ridge-bridge','ridge-screen','salt-float'].includes(site)){
@@ -290,6 +295,14 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   if(['socket','air','cool'].includes(m.mode))benchState(m,d,id);
   if(msg&&prev!==msg&&(prev||flash)){notice=msg;until=performance.now()+3900}
   prev=msg;
+  if(m.mode==='water'||m.mode==='sluice'){
+   m.fittings=!!fittings;
+   if(m.locked&&performance.now()-stoppedAt<1550)m.status='It won’t budge. Water needs to lift the weight.';
+   if(gesture?.moved&&!m.locked&&!(m.mode==='sluice'&&m.position)){
+    const pick=Math.round(gesture.position);
+    m.status=m.mode==='sluice'?(pick?'Release to seat the latch.':'Keep pulling against the rust.'):(pick===m.position?'Keep turning to the next mark.':'Release for '+m.dials[0].names[pick].toLowerCase()+'.');
+   }
+  }
   if(!m.hint)m.hint=msg;
   if(optical&&m.mode!=='chart')optical=false;
   return m;
@@ -310,7 +323,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   }
   if(reef&&(k==='replay'||k==='harbour')){soundSignal(state,k==='harbour');return}
   if(k==='exit')return exit(k);
-  if(k==='return'&&mode==='sluice'&&(state.position||state.locked))return;
+  if(k==='return'&&mode==='sluice'&&(state.position||state.locked)){if(state.locked)resist();return}
   if(k==='chart'){optical=false;dirty=true;return}
   if(k==='left'||k==='right')return turn(k==='right'?1:-1);
   if(k==='cycle'){const a=state.tabs;fire(a[(a.findIndex(t=>by(t)?.getAttribute('aria-pressed')==='true')+1)%a.length]);return}
@@ -386,6 +399,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   if(!guide.hidden||!dirty&&t-lastPaint<31){raf=requestAnimationFrame(frame);return}
   lastPaint=t;
   if(dirty||t>=next){
+   if(gesture&&!millCurrent(mode,gesture,read().investigation))gesture=null;
    const fresh=describe();
    if(mode!==fresh.mode){until=0;activeDial=commandIndex=0;art={};gesture=null;mode=fresh.mode;root.dataset.scene=mode;root.toggleAttribute('data-pump',!!fresh.pump||!!fresh.gust);root.toggleAttribute('data-night',mode==='scope');}
    if(fresh.gust){
@@ -569,7 +583,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   }
   if(mode==='water'||mode==='sluice'){
    if(k==='pan'){gesture=null;return}
-   Object.assign(gesture,grasp(p,millLayout(width,height),state.position),{origin:state.position});
+   Object.assign(gesture,grasp(p,millLayout(width,height),state.position),{origin:state.position,other:read().investigation[mode==='water'?'outlet':'inlet']});
   }
   keys.setPointerCapture(e.pointerId);e.preventDefault();
  });
@@ -603,7 +617,8 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    }
    g.prev=p.x;g.py=p.y;
   }else if(mode==='water'||mode==='sluice'){
-   if(!state.locked&&!(mode==='sluice'&&state.position))crank(g,p,millLayout(width,height),mode==='water'?2:1);
+   if(!(mode==='sluice'&&state.position))crank(g,p,millLayout(width,height),mode==='water'?2:1);
+   if(state.locked&&!g.stuck){g.stuck=true;resist()}
   }else if(mode==='winch'){
    const x=mount?.x??width/2,y=mount?.y??height/2;
    const angle=Math.atan2(p.x-x,y-p.y),old=Math.atan2(g.prev-x,y-g.py);
@@ -665,8 +680,13 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   if(mode==='paper'&&Math.abs(dx)>28){act(state.actions[0]);return}
   if(mode==='winch'&&g.moved){if(wind>=.8)act('raise');return}
   if(mode==='rubbing')return;
-  if((mode==='water'||mode==='sluice')&&g.moved){
-   const n=Math.round(g.position);
+  if(mode==='water'||mode==='sluice'){
+   dirty=true;
+   if(!millCurrent(mode,g,read().investigation))return;
+   if(state.locked){if(!g.stuck)resist();return}
+   if(mode==='sluice'&&state.position)return;
+   if(!g.moved&&Math.hypot(dx,dy)<7){trigger(g.k);return}
+   const n=Math.round(crank(g,p,millLayout(width,height),mode==='water'?2:1));
    if(mode==='water')change(0,n);
    else if(n)act('return');
    return;
@@ -877,7 +897,14 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
      const box=keys.getBoundingClientRect(),d=millLayout(width,height);
      // Frame the pin plane rather than the axle foot. The world mesh moves
      // locally during drag. The shared water state changes only on release.
-     if(gesture?.moved)wheel.rotation.z=gesture.position*step;
+     fittings=mill.userData.fittings;
+     if(gesture?.moved&&millCurrent(mode,gesture,read().investigation))
+      wheel.rotation.z=(mode==='sluice'?loadedAngle(gesture.position,state.locked,reduced.matches):gesture.position)*step;
+     else if(state.locked&&!reduced.matches){
+      const f=(performance.now()-stoppedAt)/285;
+      if(f<1)wheel.rotation.z=.032*Math.sin(Math.PI*f);
+     }
+     fittings?.grasp(wheel,gesture?1:0);
      v.copy(wheel.position);v.z-=.31;v.applyMatrix4(mill.matrix);
      // A long portrait camera arm would pass through the stream bank.
      const distance=2.48;
