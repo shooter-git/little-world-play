@@ -8,6 +8,9 @@ import {rigWinch} from '../../chapter-two/coast/ratchet-rig.mjs';const V=T.Vecto
 export function mountBeach(source,ground,site,winch,kit){
  const group=new T.Group(),up=new V(...COAST.beach),along=new V(...tangentBasis(COAST.beach,COAST.arch).forward);
  const right=up.clone().cross(along);
+ // The landing streams asynchronously between simulation and draw. Keep each
+ // duplicate LOD out of the first draw until update has selected a single copy.
+ group.visible=false;
  group.name='Quiet Landing';group.matrixAutoUpdate=false;
  group.matrix.makeBasis(right,up,along).setPosition(up.clone().multiplyScalar(WORLD_RADIUS));
  const inverse=group.matrix.clone().invert();

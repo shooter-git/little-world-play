@@ -1,5 +1,5 @@
 import {createGlassfins} from './glassfin.mjs';
-import {gardenPart,gardenInstance,finishGarden,openFlower} from '../../story/chapter-one/tideglass/reef-garden.mjs';
+import {gardenPart,gardenInstance,finishGarden,openFlower,colonyMaterial} from '../../story/chapter-one/tideglass/reef-garden.mjs';
 import {bindTide,strokePhase,tideDetail} from '../../story/chapter-one/tideglass/pelagic.mjs';
 import {dressShoal} from '../../characters/cast-portraits.mjs';
 import {createShoal} from '../../wildlife/wildlife-motion.mjs';
@@ -67,7 +67,7 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
    for(const part of b.parts){part.mesh.count=count;part.mesh.instanceMatrix.needsUpdate=true;}
   }
  }
- function clear(z){z.lastCull=null;z.surfaces?.dispose();z.surfaces=null;for(let i=cameraObjects.length-1;i>=0;i--)if(cameraObjects[i].userData.zone===z.name)cameraObjects.splice(i,1);for(const b of z.batches)for(const part of b.parts){part.mesh.dispose();part.bank?.dispose();}z.group.clear();for(const g of z.geometry)g.dispose();for(const m of z.materials)m.dispose();z.geometry.clear();z.materials.clear();z.batches=[];z.motion=[];z.kelp=null;z.asset=null;}
+ function clear(z){z.lastCull=null;z.surfaces?.dispose();z.surfaces=null;for(let i=cameraObjects.length-1;i>=0;i--)if(cameraObjects[i].userData.zone===z.name)cameraObjects.splice(i,1);for(const b of z.batches)for(const part of b.parts){part.mesh.dispose();part.bank?.dispose();}z.group.clear();for(const g of z.geometry)g.dispose();for(const m of z.materials)m.dispose();z.geometry.clear();z.materials.clear();z.batches=[];z.motion=[];z.kelp=null;z.tide=null;z.asset=null;}
  function makeBatch(z,key,placements,animate=null){
   const source=z.asset.getObjectByName('living-'+key);if(!source)throw Error('Missing living landscape model '+key);const placement=livingPlacement(source,key);
   // Loose boulders and low alpine patches belong on ledges, not ravine walls.
@@ -77,7 +77,7 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
   source.traverse(o=>{if(!o.isMesh)return;const batch=new T.InstancedMesh(o.geometry,o.material,placements.length);batch.castShadow=false;batch.receiveShadow=true;batch.frustumCulled=!animate;z.group.add(batch);const part={mesh:batch,local:o.matrixWorld.clone(),name:o.name};bindTide(part,o,placements.length,z.geometry);parts.push(part);});
   const transforms=placements.map(p=>p.matrix||ground.matrix(p.normal,p.yaw||0,p.scale||1,placement.bounds,placement.align,.08));
   if(['rock','cavern','shelter','lamp-rest','summit'].includes(key))for(const transform of transforms)for(const part of parts){const proxy=new T.Mesh(part.mesh.geometry,part.mesh.material);proxy.matrixAutoUpdate=false;proxy.matrix.multiplyMatrices(transform,part.local);proxy.updateMatrixWorld(true);proxy.userData.zone=z.name;cameraObjects.push(proxy);}
-  const garden=gardenPart(z,key,placements.length);
+  const garden=gardenPart(z,key,placements.length,transforms[0]);
   if(garden){
    for(const {mesh} of parts){z.group.remove(mesh);mesh.dispose();}
    parts.length=0;parts.push(garden);
@@ -85,13 +85,15 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
   // Decorative solids inherit the precise support transform of the masonry,
   // not its bounding box. No contact, occluder or moving-joint changes.
   const fittingName={shelter:'windbreak',summit:'cairn',cavern:'vaultSides',kelp:garden?null:'ribbons'}[key];
-  const fitting=fittingName&&decor?.getObjectByName(fittingName);
+  const fitting=fittingName&&(key==='cavern'?z.asset:decor)?.getObjectByName(fittingName);
   if(fitting?.isMesh){
-   const mesh=new T.InstancedMesh(fitting.geometry,fitting.material,placements.length);
+   const finish=key==='cavern'?colonyMaterial(z.tide,z.surfaces.textures.get('slate')):fitting.material;
+   if(key==='cavern')z.materials.add(finish);
+   const mesh=new T.InstancedMesh(fitting.geometry,finish,placements.length);
    mesh.name='Dressed '+key;mesh.receiveShadow=true;
    mesh.frustumCulled=!animate;
-   // The painted source belongs to the global kit. clear() releases only this
-   // instance buffer, so independent scenery loads still share the geometry.
+   // The reef owns these colonies. Other fittings remain in the shared
+   // kit. Their geometry and materials survive individual zone unloads.
    z.group.add(mesh);
    parts.push({mesh,local:new T.Matrix4(),name:fitting.name});
   }
@@ -129,9 +131,10 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
   }
   await prepare(z.group);
  }catch(e){z.error=e.message;clear(z);console.error('Living landscape artwork',e);}finally{z.loading=false;}}
- function update(sim,p,time,mapBlend=0,reduced=false,allowLoad=true,quality=null,lamp=null){if(!p)return;const pos=observer.fromArray(p.position);
+ function update(sim,p,time,mapBlend=0,reduced=false,allowLoad=true,quality=null,lamp=null,day=1){if(!p)return;const pos=observer.fromArray(p.position);
   for(const z of zones){const distance=landscapeLocal(p.normal,z.anchor).distance;if(distance<z.range&&mapBlend<.3&&allowLoad){z.lastNear=time;void load(z);}z.group.visible=!!z.asset&&!z.loading&&distance<z.range+25&&mapBlend<.3;
    if(!z.group.visible){if(z.asset&&!z.loading&&distance>z.range+65&&time-z.lastNear>15)clear(z);continue;}
+   if(z.tide)z.tide.value.set(reduced?0:time,day);
    if(z.kelp){
     const {surge,company,guests}=z.kelp;
     surge.value.set(pos.x,pos.y,pos.z,reduced?-1:time);

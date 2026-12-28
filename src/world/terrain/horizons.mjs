@@ -25,10 +25,26 @@ export function finishes(kit){
    totalEmissiveRadiance+=diffuseColor.rgb*(.10+1.13*smoothstep(.43,.93,diffuseColor.g));
   `);
  };
+ // Pearl stems bow back to their holdfast when the camera skims the vault.
+ // Use the nearest point on each pendant's own axis for a smooth response.
+ const pearls=phosphor.clone();
+ pearls.customProgramCacheKey=()=>'mantle-pearls';
+ pearls.onBeforeCompile=s=>{
+  phosphor.onBeforeCompile(s);
+  s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',`
+   #include <begin_vertex>
+   vec3 fromEye=(modelViewMatrix*instanceMatrix[3]).xyz;
+   vec3 strand=mat3(modelViewMatrix)*instanceMatrix[1].xyz;
+   float rise=clamp(dot(fromEye,strand)/dot(strand,strand),0.,1.75);
+   float nearEye=smoothstep(.88,2.37,length(fromEye-strand*rise));
+   transformed.y=mix(.29,transformed.y,nearEye);
+   transformed.xz*=nearEye;
+  `);
+ };
  const polished=new T.MeshStandardMaterial({vertexColors:true,roughness:.36,metalness:.19});
  for(const part of kit.children){
   if(!part.geometry?.attributes.color)throw Error('Missing painted geometry for '+part.name);
-  part.material=part.name.startsWith('agave')?petals:['vault','seaLace','vaultSides','tideTrim'].includes(part.name)?phosphor:['fairing','driveTrim','outfitter','quartz'].includes(part.name)?polished:paint;
+  part.material=part.name.startsWith('agave')?petals:part.name==='vault'?pearls:['seaLace','tideTrim'].includes(part.name)?phosphor:['fairing','driveTrim','outfitter','quartz'].includes(part.name)?polished:paint;
   part.receiveShadow=true;
  }
  return kit;

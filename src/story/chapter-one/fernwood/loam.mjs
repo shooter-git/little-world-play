@@ -53,7 +53,7 @@ function armPose(g,s,t,rest,wipe){
  if(right)palm.lerp(aim.set(-.67,-.52,-.43),rest*(1-wipe));
  if(!right)palm.lerp(aim.set(.23,-.88,-.35),rest);
  if(wipe){
-  point.lerp(aim.set(-.124,1.369,.254),wipe);
+  point.lerp(aim.set(-.124,1.369,.258),wipe);
   point.z+=.13*Math.sin(wipe*Math.PI);
   palm.lerp(aim.set(0,.08,-1),wipe);
  }

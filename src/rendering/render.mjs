@@ -34,8 +34,9 @@ import {placeWader,placeSurfaceSwimmer,SURFACE_SWIM_PITCH} from '../movement/sur
 import {strokeContact} from '../movement/stroke-contact.mjs';
 import {createSwimmerContact} from '../movement/swimmer-contact.mjs';
 import {createTerrainGeometry} from '../world/terrain/terrain-geometry.mjs';
+import {poolLight} from '../story/chapter-one/tideglass/reef-garden.mjs';
 import {createLivingScene} from '../world/terrain/living-render.mjs';
-import {landscapeLocal,HIGH_MOUNTAIN} from '../world/terrain/living-landscape.mjs';
+import {DEEP_REEF,landscapeLocal,HIGH_MOUNTAIN} from '../world/terrain/living-landscape.mjs';
 import {createTerrainContact} from '../world/terrain/terrain-contact.mjs';
 import {createObservatoryScene} from '../story/chapter-two/observatory/observatory-render.mjs';
 import {createHeightsScene} from '../story/chapter-two/heights/heights-render.mjs';
@@ -144,10 +145,13 @@ export function makeTerrain(texture,trailMask=null,brush=null,watch=null){
  const material=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,map:texture,roughness:.94,metalness:0});
  material.onBeforeCompile=shader=>{
   shader.uniforms.bankGrain=material.userData.bankGrain??={value:null};
+  const b=tangentBasis(DEEP_REEF);
+  shader.uniforms.grotto={value:new THREE.Matrix4().makeBasis(V(b.right),V(DEEP_REEF),V(b.forward).negate()).setPosition(V(DEEP_REEF).multiplyScalar(WORLD_RADIUS-43)).invert()};
+  shader.uniforms.grottoTime={value:0};
   shader.uniforms.tidalTime={value:0};shader.uniforms.tidalLight={value:0};const route=material.userData.route||trailMask;shader.uniforms.trailMask={value:route};shader.uniforms.hasTrails={value:route?1:0};shader.uniforms.hazeColor=material.userData.haze??={value:new THREE.Color('#c2dfe1')};material.userData.shader=shader;
   shader.vertexShader='varying vec2 vTrailUV; attribute vec4 substrate; varying vec4 vSubstrate; varying vec3 vGroundPosition; varying vec3 vGroundNormal;\n'+shader.vertexShader;
   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvTrailUV=uv;vSubstrate=substrate;vGroundPosition=position;vGroundNormal=normal;');
-  shader.fragmentShader='uniform sampler2D bankGrain;uniform float tidalTime,tidalLight;uniform sampler2D trailMask;uniform float hasTrails;varying vec2 vTrailUV;uniform vec3 hazeColor; varying vec4 vSubstrate; varying vec3 vGroundPosition; varying vec3 vGroundNormal;\n'+shader.fragmentShader;
+  shader.fragmentShader=poolLight+'uniform mat4 grotto;uniform float grottoTime;uniform sampler2D bankGrain;uniform float tidalTime,tidalLight;uniform sampler2D trailMask;uniform float hasTrails;varying vec2 vTrailUV;uniform vec3 hazeColor; varying vec4 vSubstrate; varying vec3 vGroundPosition; varying vec3 vGroundNormal;\n'+shader.fragmentShader;
   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
    vec3 gN=pow(abs(normalize(vGroundNormal)),vec3(5.0));gN/=max(dot(gN,vec3(1.0)),0.001);
    vec3 terrainTex=vec3(0.0);
@@ -238,6 +242,56 @@ export function makeTerrain(texture,trailMask=null,brush=null,watch=null){
    diffuseColor.rgb*=mix(vec3(.77,.86,.91),vec3(1.21,1.12,.98),smoothstep(-.9,.9,fleck));
   `);
   paintPath(shader,brush);
+  // Paint directly on the actual seabed. Keep this pass off the shelves,
+  // land and the other hemisphere, including while the vault is streamed.
+  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+   float windowLight=0.;
+   if(altitude < -14. && length(vViewPosition)<76.){
+    vec3 q=(grotto*vec4(vGroundPosition,1.)).xyz;
+    if(abs(q.x)<20. && abs(q.z)<45.){
+     float cut=(1.-smoothstep(19.,29.,abs(q.z)))*(1.-smoothstep(10.5,15.,abs(q.x)))*(1.-smoothstep(2.,7.,abs(q.y)));
+     if(cut>0.){
+      float edge=smoothstep(2.,10.8,abs(q.x)+.76*sin(1.45*q.z));
+      float sunray=pool(q.xz*.94+.3*q.y,grottoTime);
+      float field=cut*(1.-smoothstep(32.,51.,length(vViewPosition)));
+      vec3 gleam=mix(vec3(1.46,1.11,.41),vec3(.12,1.36,1.77),smoothstep(-12.,11.,q.z));
+      outgoingLight*=mix(vec3(1.),mix(vec3(.48,.52,.83),vec3(.061,.204,.41),edge),field*tidalLight);
+      outgoingLight+=field*(1.-.94*edge)*((.083+sunray)*gleam*tidalLight+vec3(.005,.029,.048)*(.61+sunray)*(1.-tidalLight));
+     }
+     // Light in the water above the rising bed. It narrows naturally with
+     // distance and disappears when leaving a mouth or looking from above.
+     vec3 eye=(grotto*vec4(cameraPosition,1.)).xyz;
+     float inside=(1.-smoothstep(11.,18.,abs(eye.x)))*(1.-smoothstep(21.,32.,abs(eye.z)))*(1.-smoothstep(14.,20.,eye.y));
+     float side=inside*smoothstep(18.,29.,abs(q.z))*(1.-smoothstep(38.,45.,abs(q.z)))
+               *(1.-smoothstep(14.,20.,abs(q.x)))*(1.-smoothstep(-20.,-14.,altitude));
+     if(side>0.){
+      // Sunlight enters from above. Break up the rising shelf with three
+      // currents at different scales, one sliding across the other two.
+      float t=grottoTime*.48;
+      float slant=(q.x-.36*q.y)*(1.+.019*q.y)+.43*sin(.48*q.x+.16*q.y+t*.4)+.19*terrainTex.r;
+      float rays=sin(2.48*slant+.94*sin(.92*slant-t*.32)+t*.27);
+      float shaft=smoothstep(-.44,1.,rays)*(.26+.74*smoothstep(-1.,1.,cos(1.17*slant+.29*q.y-t*.38)));
+      float rise=smoothstep(.8,10.,q.y);
+      float edge=abs(q.x+.34*(q.y-10.)+1.77*sin(.28*q.y+.11*q.z)+.57*sin(.52*q.x+.14*q.y));
+      float shaftWidth=(1.-smoothstep(.17,13.-1.73*rise,edge));
+      float ripples=pool(vec2(q.x*.92+.12*q.y,1.39*q.y+.27*abs(q.z))+.61*terrainTex.r,t);
+      float chatter=sin(q.y*3.1+.49*q.x+3.8*terrainTex.r+.87*sin(1.13*q.x));
+      float grain=clamp(terrainTex.g*2.1,.11,.88);
+      float sparkle=shaftWidth*(.46+.074*chatter+.22*shaft+.48*ripples+.16*grain);
+      windowLight=side*clamp(.097+.28*rise*shaftWidth+sparkle*(.66+.19*rise),0.,.94);
+      outgoingLight*=mix(vec3(1.),vec3(.035,.17,.33),side*tidalLight);
+      outgoingLight+=side*vec3(.023,.13,.18)*(ripples*(.51+grain)+.27*shaft+.36*grain)*(.06+.94*tidalLight);
+     }
+    }
+   }
+   #include <opaque_fragment>`);
+  shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',`#include <fog_fragment>
+   if(windowLight>0.){
+    vec3 opening=mix(vec3(.034,.43,.59),vec3(.01,1.,.96),tidalLight);
+    gl_FragColor.rgb=mix(gl_FragColor.rgb,opening,windowLight);
+   }
+  `);
+
   shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
    float detailHeight=dot(terrainTex,vec3(.2126,.7152,.0722))*.017;
    vec3 tx=dFdx(-vViewPosition),ty=dFdy(-vViewPosition);vec3 rx=cross(ty,normal),ry=cross(normal,tx);float determinant=dot(tx,rx);
@@ -399,6 +453,8 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
  const auroraGeo=new THREE.BufferGeometry();auroraGeo.setAttribute('position',new THREE.Float32BufferAttribute(auroraVertices,3));auroraGeo.setAttribute('uv',new THREE.Float32BufferAttribute(auroraUV,2));auroraGeo.setIndex(auroraIndices);
  const aurora=new THREE.Mesh(auroraGeo,new THREE.ShaderMaterial({transparent:true,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{time:{value:0},strength:{value:0}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec2 vUv;uniform float time;uniform float strength;void main(){float ribbons=.5+.5*sin(vUv.x*100.+sin(vUv.x*31.-time*.09)*3.+time*.07);float veil=pow(ribbons,2.)*sin(vUv.y*3.14159);vec3 c=mix(vec3(.12,.82,.57),vec3(.38,.25,.83),vUv.y);gl_FragColor=vec4(c,veil*.27*strength);}' }));aurora.visible=false;scene.add(aurora);
  const ground=createTerrainContact(terrain.geometry),scatter=createScatter(scene,kit,world,ground);const contacts=meadowContacts();const groundCover=createGroundCover(scene,world,fieldAtlas,ground,finds.getObjectByName('daisy'),meadow,contacts,!!harvest);
+ const vaultCentre=V(DEEP_REEF).multiplyScalar(WORLD_RADIUS-35);
+ const vaultSky=new THREE.Color('#0aafbd'),vaultShade=new THREE.Color('#074766'),vaultEye=new THREE.Vector3();
  const horizons=createHorizons(scene,ground,world,decor,canopy,wildflowers,atlas,meadow,loom,contacts,sight);
  groundCover.setBlooms(horizons.blooms);
  terrain.material.userData.route=createTrailMask(world,horizons.roots);
@@ -820,7 +876,7 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
   }else testOrbit=null;
   camera.position.copy(cameraPosition);camera.up.copy(up).lerp(UP,mapBlend).normalize();camera.lookAt(cameraTarget);
   mapMarkers.visible=mapBlend>.65;if(mapMarkers.visible)for(const marker of mapMarkers.children){marker.visible=V(marker.userData.normal).dot(camera.position.clone().normalize())>.1;marker.userData.worldLabel.unlocked=sim.unlocked.includes(marker.userData.worldLabel.waystoneId);}
-  const time=Number.isFinite(sim.time)?sim.time:visualTime,environment=sampleEnvironment(biomeAt(up.toArray()).id,sim.players?campTime(sim,localId):time,up.toArray()),sunDir=V(environment.sunDirection),localDay=environment.daylight,light=lightingFor(environment,mapBlend);sun.position.copy(pos).addScaledVector(sunDir,100);sun.target.position.copy(pos);sun.intensity=light.sun;setShadowQuality(sun,quality.profile.shadows&&mapBlend<.35&&light.sun>=.02);ambient.intensity=light.ambient;ambient.position.copy(up).lerp(UP,mapBlend);moonFill.position.copy(pos).addScaledVector(sunDir,-120);moonFill.target.position.copy(pos);moonFill.intensity=light.moon;sunDisc.position.fromArray(celestialPosition('home-sun',time));sunCore.position.copy(sunDisc.position);moon.position.fromArray(celestialPosition('pale-moon',time));stars.material.opacity=light.stars;scene.background.set('#081323').lerp(new THREE.Color('#c2dfe1'),localDay*(1-mapBlend));scene.background.lerp(new THREE.Color('#798d99'),environment.cloudiness*localDay*.32*(1-mapBlend));if(terrain.material.userData.shader){const u=terrain.material.userData.shader.uniforms;u.hazeColor.value.copy(scene.background);u.tidalTime.value=visualTime;u.tidalLight.value=localDay;}scene.fog??=new THREE.FogExp2('#779daf',.002);scene.fog.color.copy(scene.background);scene.fog.density=(.0045+environment.cloudiness*.003)*Math.max(0,1-(camera.position.length()-WORLD_RADIUS)/160);renderer.toneMappingExposure=light.exposure;oceanUniforms.time.value=time;oceanUniforms.sunDirection.value.copy(sunDir);oceanUniforms.daylight.value=localDay;sky.update(camera,sunDir,environment.cloudiness,time,quality.profile.id);
+  const time=Number.isFinite(sim.time)?sim.time:visualTime,environment=sampleEnvironment(biomeAt(up.toArray()).id,sim.players?campTime(sim,localId):time,up.toArray()),sunDir=V(environment.sunDirection),localDay=environment.daylight,light=lightingFor(environment,mapBlend);sun.position.copy(pos).addScaledVector(sunDir,100);sun.target.position.copy(pos);sun.intensity=light.sun;setShadowQuality(sun,quality.profile.shadows&&mapBlend<.35&&light.sun>=.02);ambient.intensity=light.ambient;ambient.position.copy(up).lerp(UP,mapBlend);moonFill.position.copy(pos).addScaledVector(sunDir,-120);moonFill.target.position.copy(pos);moonFill.intensity=light.moon;sunDisc.position.fromArray(celestialPosition('home-sun',time));sunCore.position.copy(sunDisc.position);moon.position.fromArray(celestialPosition('pale-moon',time));stars.material.opacity=light.stars;scene.background.set('#081323').lerp(new THREE.Color('#c2dfe1'),localDay*(1-mapBlend));scene.background.lerp(new THREE.Color('#798d99'),environment.cloudiness*localDay*.32*(1-mapBlend));if(terrain.material.userData.shader){const u=terrain.material.userData.shader.uniforms;u.hazeColor.value.copy(scene.background);u.tidalTime.value=visualTime;u.grottoTime.value=options.reducedMotion?0:time;u.tidalLight.value=localDay;}scene.fog??=new THREE.FogExp2('#779daf',.002);scene.fog.color.copy(scene.background);scene.fog.density=(.0045+environment.cloudiness*.003)*Math.max(0,1-(camera.position.length()-WORLD_RADIUS)/160);renderer.toneMappingExposure=light.exposure;oceanUniforms.time.value=time;oceanUniforms.sunDirection.value.copy(sunDir);oceanUniforms.daylight.value=localDay;sky.update(camera,sunDir,environment.cloudiness,time,quality.profile.id);
   // The daytime title scene needs no stars. Fetch on the first real
   // expedition frame, even in daylight, so sunset needs no new request.
   if(localId!=='preview')sky.prepareNight(loadRiver);if(!coverPrepared){groundCover.prepare(pos);coverPrepared=true;}
@@ -1049,12 +1105,20 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
   const route=typeof options.routeTarget==='string'?world.pois.find(p=>p.id===options.routeTarget):options.routeTarget;const routeKey=route?`${route.id||'point'}:${(route.position||route.normal).map(v=>Math.round(v*(route.position?1/3:1000))).join(',')}:${Math.round(pos.x/3)}:${Math.round(pos.z/3)}`:'';if(routeKey!==lastRoute){lastRoute=routeKey;if(route){const destination=V(route.normal||route.position).normalize(),points=[],arc=new THREE.Quaternion().setFromUnitVectors(up,destination);for(let i=0;i<=64;i++){const n=up.clone().applyQuaternion(new THREE.Quaternion().slerp(arc,i/64)).normalize();points.push(n.multiplyScalar(WORLD_RADIUS+Math.max(WATER_LEVEL,sampleSurface(n.toArray()))+.35));}routeGeometry.setFromPoints(points);routeLine.computeLineDistances();}routeLine.visible=!!route;}
   const plume=pearl?.water(scene,actors.get(localId),local,camera,dt,time,localDay,options,quality.profile.id==='performance',mapBlend>.1||!!options.reel||sim.quests.tideglass!==4);
   airCurrents.update(pos,time,mapBlend,quality.profile,options.reducedMotion);marine.update(pos,time,mapBlend,Object.values(players),options.reducedMotion,quality.profile.id,nets.open,plume);updateMoorings(pos,time,options.reducedMotion,environment.wind,mapBlend,quality.profile.id,localDay);
-  for(const model of workbenches)updateSailboardWorkbench(model,sim,vBench.setFromMatrixPosition(model.matrix).distanceTo(pos));chapterVisual.update(sim,actors,pos,time,mapBlend,options.reducedMotion,camera.position,localDay,players,loader,lighthouse,watchBuoy,options.reel?null:local.mode);departureScene.update(sim,players[localId],time,options.reducedMotion,options.field?.gustGesture);whisperScene.update(sim,pos,time,mapBlend,options.reducedMotion,localId!=='preview',players[localId]?.lanternOn,dt,players[localId]?.mode==='glide');observatoryScene.update(sim,sim.players[localId],time,mapBlend,localId!=='preview');heightsScene.update(sim,sim.players[localId],time,mapBlend,options.reducedMotion,localId!=='preview',options.field?.atChime);const depths=secretsScene.update(sim,localId,camera,mapBlend,time,actors,quality.profile,options.reducedMotion,!!(options.field?.atReef||options.field?.atMill),!!kindling);livingScene.update(sim,sim.players[localId],time,mapBlend,options.reducedMotion,localId!=='preview',quality.profile.id,depths.heldLamp);coastalScene.update(sim,sim.players[localId],time,mapBlend,options.reducedMotion,localId!=='preview',!options.map&&!options.reel&&options.field?.atReef,depths.heldLamp,localDay);setOceanLanterns(oceanUniforms,depths.lanterns);const underwater=depths.underwater&&mapBlend<.2;
+  for(const model of workbenches)updateSailboardWorkbench(model,sim,vBench.setFromMatrixPosition(model.matrix).distanceTo(pos));chapterVisual.update(sim,actors,pos,time,mapBlend,options.reducedMotion,camera.position,localDay,players,loader,lighthouse,watchBuoy,options.reel?null:local.mode);departureScene.update(sim,players[localId],time,options.reducedMotion,options.field?.gustGesture);whisperScene.update(sim,pos,time,mapBlend,options.reducedMotion,localId!=='preview',players[localId]?.lanternOn,dt,players[localId]?.mode==='glide');observatoryScene.update(sim,sim.players[localId],time,mapBlend,localId!=='preview');heightsScene.update(sim,sim.players[localId],time,mapBlend,options.reducedMotion,localId!=='preview',options.field?.atChime);const depths=secretsScene.update(sim,localId,camera,mapBlend,time,actors,quality.profile,options.reducedMotion,!!(options.field?.atReef||options.field?.atMill),!!kindling);livingScene.update(sim,sim.players[localId],time,mapBlend,options.reducedMotion,localId!=='preview',quality.profile.id,depths.heldLamp,localDay);coastalScene.update(sim,sim.players[localId],time,mapBlend,options.reducedMotion,localId!=='preview',!options.map&&!options.reel&&options.field?.atReef,depths.heldLamp,localDay);setOceanLanterns(oceanUniforms,depths.lanterns);const underwater=depths.underwater&&mapBlend<.2;
   if(underwater&&!veilTask)veilTask=import('./sunveil.mjs').then(({createVeil})=>{
    if(!disposed)veil=createVeil(scene);
   }).catch(e=>console.warn('Sea light unavailable',e));
   veil?.update(underwater,pos,sunDir,localDay,visualTime,options.reducedMotion,quality.profile.id,local.lanternOn);
-  sunDisc.visible=sunCore.visible=moon.visible=!underwater;if(underwater){const deep=smooth(5,43,WORLD_RADIUS-camera.position.length());scene.background.set('#05283d').lerp(new THREE.Color('#078891'),localDay).lerp(new THREE.Color('#061d3a'),deep*.88);scene.fog.color.copy(scene.background);scene.fog.density=.032+deep*.014;if(terrain.material.userData.shader)terrain.material.userData.shader.uniforms.hazeColor.value.copy(scene.background);sky.dome.visible=false;sky.clouds.visible=false;stars.visible=false;}else{sky.dome.visible=true;sky.clouds.visible=true;stars.visible=true;}for(const marker of markers){const d=marker.sprite.position.distanceTo(camera.position);if(marker.sprite.visible&&d<4)marker.sprite.visible=false;marker.sprite.scale.set(4.8,1.2,1).multiplyScalar(clamp(d/20,.3,1));}nets.update(pos,sim,localId,options,camera,dt,visualTime,quality.profile.id,localDay);
+  sunDisc.visible=sunCore.visible=moon.visible=!underwater;if(underwater){const deep=smooth(5,43,WORLD_RADIUS-camera.position.length());scene.background.set('#05283d').lerp(new THREE.Color('#078891'),localDay).lerp(new THREE.Color('#061d3a'),deep*.88);
+   // Clearer water where the two mouths meet. Fade it out before the surface.
+   const pool=localDay*deep*(1-smooth(17,36,camera.position.distanceTo(vaultCentre)));
+   const basin=terrain.material.userData.shader?.uniforms.grotto.value;
+   if(basin)vaultEye.copy(camera.position).applyMatrix4(basin);
+   const clear=basin?(1-smooth(11,18,Math.abs(vaultEye.x)))*(1-smooth(20,31,Math.abs(vaultEye.z)))*(1-smooth(15,20,vaultEye.y)):0;
+   scene.background.lerp(vaultSky,.74*pool).lerp(vaultShade,.92*clear*localDay);
+   scene.fog.color.copy(scene.background);scene.fog.density=(.032+deep*.014-.011*pool)*(1-clear)+.021*clear;
+   if(terrain.material.userData.shader)terrain.material.userData.shader.uniforms.hazeColor.value.copy(scene.background);sky.dome.visible=false;sky.clouds.visible=false;stars.visible=false;}else{sky.dome.visible=true;sky.clouds.visible=true;stars.visible=true;}for(const marker of markers){const d=marker.sprite.position.distanceTo(camera.position);if(marker.sprite.visible&&d<4)marker.sprite.visible=false;marker.sprite.scale.set(4.8,1.2,1).multiplyScalar(clamp(d/20,.3,1));}nets.update(pos,sim,localId,options,camera,dt,visualTime,quality.profile.id,localDay);
   sights.update(pos,sim,localId,options,camera,visualTime,quality.profile.id,localDay,mapBlend);
   salt?.draw(sim,pos,options,camera,dt,actors.get(localId)?.coat?.material);
   if(options.reel?.bench)options.reel.draw(workbenches[0],kit,camera,options.reducedMotion);

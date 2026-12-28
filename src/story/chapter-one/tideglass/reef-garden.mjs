@@ -1,8 +1,55 @@
 import * as T from '../../../../vendor/three.module.min.js';
 
+// Light focused by the pools at the two mouths, sampled in local metres.
+// Two crossed, sheared currents keep a coherent weave on the rock and sand.
+export const poolLight=`
+ float pool(vec2 q,float t){
+  vec2 w=q+sin(q.yx*1.21+t*vec2(.33,-.44))*.28+sin(q*.88+q.yx*.76-.23*t)*.34;
+  w+=.095*sin(3.65*w.yx+.92*q+t*.45);
+  vec2 warp=sin(w*vec2(1.64,1.36)+w.yx*vec2(.51,-.36)+t*vec2(-.21,.19));
+  float d=abs(warp.x+.92*warp.y);
+  float facet=.68+.32*sin(q.x+.87*q.y+t*.41);
+  return .89*facet*(1.-smoothstep(.0,.115,d))+.26*(1.-smoothstep(.0,.38,d))+.17*(1.-smoothstep(.0,.88,d));
+ }
+`;
+
+// Owned by one streamed zone. Teardown releases both the paint and the
+// decorated geometry through the same registry as the cavern LOD pair.
+export function colonyMaterial(tide={value:new T.Vector2(0,1)},grain){
+ const shell=new T.MeshStandardMaterial({vertexColors:true,roughness:.62});
+ shell.customProgramCacheKey=()=>'mantle-gold-'+!!grain;
+ shell.onBeforeCompile=s=>{
+  s.uniforms.tide=tide;
+  // Reuse the streamed limestone wash on the pillars and relief of the lips.
+  if(grain){
+   s.uniforms.vein={value:grain};
+   s.fragmentShader='uniform sampler2D vein;\n'+s.fragmentShader;
+  }
+  s.vertexShader='varying vec3 form;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   form=position;`);
+  s.fragmentShader='uniform vec2 tide;varying vec3 form;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+   float edge=1.-abs(dot(normal,normalize(vViewPosition)));
+   float warm=smoothstep(.03,.24,vColor.r-vColor.b);
+   float gold=step(.61,vColor.a);
+   float wash=${grain?'clamp(.21+6.6*texture2D(vein,vec2(form.z+.41*form.x,form.y-.17*form.z)*.58).g,.46,1.48)':'1.'};
+   float strokes=.86+.14*sin(21.*form.y+8.*form.z+sin(5.*form.x)+sin(7.*form.z));
+   vec3 pigment=mix(vec3(1.14,.35,.44),vec3(1.49,1.12,.35),gold)*strokes;
+   outgoingLight*=mix(vec3(.81,.85,.86),pigment,warm*tide.y);
+   outgoingLight+=diffuseColor.rgb*(.12+1.42*smoothstep(.43,.93,diffuseColor.g));
+   outgoingLight+=warm*(diffuseColor.rgb*(.58+.49*edge)*pigment+mix(vec3(.265,.005,.002),vec3(.088,.043,.003),gold))*(.13+.87*tide.y);
+   outgoingLight*=mix(1.,wash,.68*(1.-smoothstep(.5,.95,vColor.g)));
+   if(gold<.5){
+    vec3 paint=diffuseColor.rgb*vec3(1.21,.46,.61);
+    outgoingLight=mix(paint*(.18+.64*tide.y),outgoingLight,.38);
+   }
+   #include <opaque_fragment>`);
+ };
+ return shell;
+}
+
 // The stone and rest have a separate, fixed sight obstruction. Read it before
 // replacing the visible pieces so a detail transition never nudges the camera.
-export function gardenPart(zone,key,capacity){
+export function gardenPart(zone,key,capacity,station){
  const view=zone.asset.getObjectByName('bed-'+key);
  if(!view)return;
  const outer=zone.asset.getObjectByName('bed-'+key+'-outer').geometry;
@@ -11,7 +58,9 @@ export function gardenPart(zone,key,capacity){
  // Reuse the cavern slate. Project in local metres so nearby shelves keep
  // their brushwork through a mesh change. The warm lip and brass stay clean.
  const slate=(key==='rock'||key==='lamp-rest'||key==='cavern')&&zone.surfaces.textures.get('slate');
- material.customProgramCacheKey=()=>slate?'reef-slate-1':'reef-bounce-1';
+ const cavern=key==='cavern';
+ if(cavern)zone.tide={value:new T.Vector2()};
+ material.customProgramCacheKey=()=>cavern?'grotto-'+!!slate:slate?'reef-slate-1':'reef-bounce-1';
  material.onBeforeCompile=shader=>{
   let bounce='vColor.rgb';
   if(slate){
@@ -30,9 +79,31 @@ export function gardenPart(zone,key,capacity){
   }
   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',
     'outgoingLight += '+bounce+'*vec3(.36,.39,.41);\n#include <opaque_fragment>');
+  if(cavern){
+   shader.uniforms.grottoTide=zone.tide;
+   shader.vertexShader='varying vec3 arch;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    arch=position;
+   `);
+   shader.fragmentShader=poolLight+'varying vec3 arch;uniform vec2 grottoTide;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    float aperture=1.-smoothstep(2.,9.,abs(arch.x+.91*sin(.68*arch.z)));
+    float sky=smoothstep(10.,15.,arch.y)*(1.-smoothstep(18.,21.,arch.y));
+    float inner=(1.-smoothstep(.55,1.55,arch.y-10.-7.*cos(min(1.,abs(arch.x)/15.)*1.571)-.35*cos(.3*arch.z)))
+               *(1.-smoothstep(15.1,16.2,abs(arch.x)));
+    float outer=1.-smoothstep(3.,12.,abs(arch.x+.91*sin(.68*arch.z)));
+    float wet=grottoTide.y*mix(outer,aperture,inner)*sky;
+    float ochre=smoothstep(.015,.22,vColor.r-vColor.b);
+    float rim=mix(smoothstep(.24,.65,vColor.r),ochre,inner);
+    float lightPath=pool(arch.xz*.83+.24*arch.y,grottoTide.x);
+    outgoingLight*=mix(vec3(.77,.74,.81)+.64*wet,vec3(.21,.33,.44)+.29*wet,inner);
+    outgoingLight+=wet*(lightPath+.102)*vec3(.043,.9,.93)*(1.-.61*inner);
+    outgoingLight+=rim*mix(vec3(.52,.26,.05)*(.38+.62*grottoTide.y),vec3(.89,.44,.05)*(.09+.91*grottoTide.y),inner);
+    #include <opaque_fragment>`);
+  }
  };
  zone.materials.add(material);
  const mesh=new T.InstancedMesh(view.geometry,material,capacity);
+ if(cavern&&station)innerLane(mesh,station,zone.geometry);
  mesh.receiveShadow=true;mesh.name='Tideglass '+key;
  const part={mesh,vault:key==='cavern',local:new T.Matrix4(),name:view.name,detail:view.geometry,outer};
  zone.group.add(mesh);
@@ -65,6 +136,38 @@ export function gardenPart(zone,key,capacity){
   if(key==='kelp')installKelp(part);
  }
  return part;
+}
+
+// The detailed shell wraps both sides of the swimming lane. When looking
+// from well inside it, the entire reverse of the buttresses is occluded.
+// Sort only this draw's index once. Keep the source, contact and camera
+// proxies intact, sharing all vertex attributes with the original batch.
+function innerLane(mesh,station,registry){
+ const source=mesh.geometry,{position:p}=source.attributes;
+ const input=source.index.array,index=new input.constructor(input.length);
+ let front=0,back=input.length;
+ const exterior=i=>Math.abs(p.getX(i))>15.67&&Math.abs(p.getZ(i))<20.72;
+ for(let i=0;i<input.length;i+=3){
+  const a=input[i],b=input[i+1],c=input[i+2];
+  const hidden=exterior(a)&&exterior(b)&&exterior(c);
+  if(hidden)back-=3;
+  const slot=hidden?back:front;
+  index[slot]=a;index[slot+1]=b;index[slot+2]=c;
+  if(!hidden)front+=3;
+ }
+ const draw=new T.BufferGeometry();
+ for(const [key,value] of Object.entries(source.attributes))draw.setAttribute(key,value);
+ draw.setIndex(new T.BufferAttribute(index,1));
+ mesh.geometry=draw;registry.add(draw);
+ const inverse=station.clone().invert(),eye=new T.Vector3(),axis=new T.Vector3().setFromMatrixColumn(station,2).normalize();
+ mesh.onBeforeRender=(renderer,scene,camera,geometry)=>{
+  if(geometry!==draw)return;
+  eye.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(inverse);
+  // Side-on views between folds can glimpse the far side of a seam.
+  const inside=Math.abs(eye.x)<4&&Math.abs(eye.z)<19.5&&eye.y<10;
+  const along=inside&&Math.abs(eye.setFromMatrixColumn(camera.matrixWorld,2).dot(axis))>.87;
+  draw.setDrawRange(0,along?front:index.length);
+ };
 }
 
 export function gardenInstance(part,pose,index,distance2){

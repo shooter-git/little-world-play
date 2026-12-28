@@ -58,7 +58,7 @@ export function furnishCottage(obj,poi,atlas,print,crests){
    #endif
    // Stonecrop rosettes in the dry valleys, shorter foliage above
    // the snow line. The bearing points stay inside the window boxes.
-   if(position.z>3.355 && abs(position.x)>1.575 && position.y<1.965 && position.y>.52){
+   if(position.z>3.355 && abs(position.x)>1.56 && position.y<1.965 && position.y>.52){
     float dry=(paneIndex==2.||paneIndex==5.) ? 1. : (paneIndex==6. ? .73 : 0.);
     if(position.z>3.536 || position.y>1.27 || position.y<.99)
      transformed.y=mix(position.y,1.27+(position.y-1.27)*.57,dry);

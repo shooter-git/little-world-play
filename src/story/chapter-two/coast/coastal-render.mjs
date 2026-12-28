@@ -10,10 +10,14 @@ export function createCoastalScene(scene,world,loader,atlas,prepare=async()=>{},
  const stations=new Map();
  const ravine=sites.find(p=>p.model==='ravine'),leeCenter=bases[sites.indexOf(ravine)];
  let lee,pendingLee,leeError;
+ // The stream can finish between simulation and draw. Give streamed kits
+ // the latest visible frame before attaching them, including LOD and light.
+ let shorePos,shoreTime,shoreReduced,shoreDay,shorePlayer,shoreFlow,shoreLight,shorePassage;
  let road,loadingRoad,roadError,enamel,customWinch=false,customSpring=false;
  function free(){
   lee?.dispose();lee=pendingLee=leeError=null;
   road?.dispose();road=loadingRoad=roadError=null;
+  shorePos=shorePlayer=shoreFlow=shoreLight=null;
   for(const r of stations.values()){r.lights?.dispose();r.dots?.dispose();r.flow?.dispose();r.flow?.material.dispose()}
   stations.clear();
   enamel?.map?.dispose();enamel?.dispose();enamel=null;
@@ -39,9 +43,12 @@ export function createCoastalScene(scene,world,loader,atlas,prepare=async()=>{},
  }catch(e){failed=e;console.error('Coast and reef artwork could not load',e);}finally{loading=false;}}
  const up=new THREE.Vector3(0,1,0);let siltAmount=0,visibilityReduced=false,lastPreference=0;
  function update(sim,p,time,mapBlend=0,reduced=false,allowLoad=true,operating=null,light=null,day=1){if(!p)return;const pos=V(p.position),distance=Math.min(...bases.map(b=>b.distanceTo(pos)));if(allowLoad&&distance<65&&mapBlend<.3){lastNear=time;void load();}group.visible=!!asset&&distance<100&&mapBlend<.3;if(!group.visible){if(asset&&distance>145&&time-lastNear>12)free();return;}
+ if(!lee||!road){shorePos=pos;shoreTime=time;shoreReduced=reduced;shoreDay=day;}
  if(allowLoad&&ravine&&!pendingLee&&!leeError&&pos.distanceToSquared(leeCenter)<40*40){
   const pending=pendingLee=import('./lee.mjs').then(m=>m.shelter(loader,frame(ravine),ground)).then(value=>{
    if(disposed||pendingLee!==pending){value.dispose();return}
+   value.update(shorePos,shoreTime,shoreReduced,shoreDay);
+   for(const item of models)if(item.poi===ravine)item.model.visible=false;
    lee=value;group.add(value.root);
   }).catch(e=>{if(pendingLee===pending)leeError=e;});
  }
@@ -50,7 +57,10 @@ export function createCoastalScene(scene,world,loader,atlas,prepare=async()=>{},
  if(channel&&allowLoad&&!loadingRoad&&!roadError&&pos.distanceToSquared(V(channel.position))<42*42){
   const pending=loadingRoad=import('./lode.mjs').then(m=>m.gallery(loader,channel,ground)).then(value=>{
    if(disposed||loadingRoad!==pending){value.dispose();return}
-   road=value;group.add(road.root);
+   value.update(shorePlayer,shoreTime,shoreReduced,shoreFlow,shoreLight,shoreDay,shorePassage);
+   for(const item of models)if(item.poi===channel)item.model.visible=false;
+   road=value;group.add(value.root);ribbon.visible=false;
+   shorePlayer=shoreFlow=shoreLight=null;
   }).catch(e=>{if(loadingRoad===pending)roadError=e});
  }
  const c=sim.coastal||{};for(const item of models){const {poi,model,mechanical:a,base}=item;model.visible=!(lee&&poi===ravine)&&!(road&&poi.id==='salt-channel')&&!(customSpring&&poi.id==='salt-float')&&!(customWinch&&poi.id==='salt-winch')&&base.distanceTo(pos)<46;if(!model.visible)continue;const station=stations.get(poi.id);
@@ -62,7 +72,9 @@ export function createCoastalScene(scene,world,loader,atlas,prepare=async()=>{},
  }
  const well=models.find(m=>m.poi.id==='reef-well');if(time-lastPreference>1){lastPreference=time;try{visibilityReduced=localStorage.getItem('little-world.silt')==='reduced';}catch{}}
  const nearWell=well.base.distanceTo(pos)<9&&p.mode==='dive';siltAmount=THREE.MathUtils.lerp(siltAmount,nearWell&&Math.hypot(...p.velocity)>2?.16:0,.025);silt.visible=nearWell;silt.material.opacity=visibilityReduced||reduced?Math.min(.025,siltAmount):siltAmount;
- const flow=coastalCurrent(sim,p);road?.update(p,time,reduced,flow,!operating&&c.nori&&p.lanternOn?light:null,day,c.passage);
+ const flow=coastalCurrent(sim,p),held=!operating&&c.nori&&p.lanternOn?light:null;
+ if(!road&&loadingRoad){shorePlayer=p;shoreFlow=flow;shoreLight=held;shorePassage=c.passage;}
+ road?.update(p,time,reduced,flow,held,day,c.passage);
  ribbon.visible=!road&&!operating&&!!c.nori&&!!p.lanternOn&&!!flow;if(ribbon.visible){const side=V(p.heading).cross(V(p.normal)).normalize();ribbon.position.copy(pos).addScaledVector(side,.45).addScaledVector(V(p.normal),.15);ribbon.quaternion.setFromUnitVectors(up,V(flow).normalize().negate());if(!reduced)ribbon.rotateY(Math.sin(time*2)*.14);}
  }
  return {group,stations,update,coverSpring(){customSpring=true},coverWinch(){customWinch=true},dispose(){disposed=true;free();scene.remove(group);},stats:()=>({loaded:!!asset,loading,error:failed?.message||roadError?.message||leeError?.message||null,resources:geometries.size+materials.size,visibleProps:models.filter(m=>m.model.visible).length,prepareMs,maxTaskMs,siltOpacity:silt?.material.opacity||0})};

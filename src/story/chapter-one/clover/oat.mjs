@@ -270,7 +270,7 @@ export async function outfit({loader,root,kit,ground,material}){
    const rub=reduced?0:.008*Math.sin(t*6);
    const ridge=j===3||j===4?1:0;
    g.left[3]=worry;
-   if(worry)reach(g,'L',-.198,1.393+rub,-.197,.3,.21,1,worry);
+   if(worry)reach(g,'L',-.198,1.404+rub,-.2015-.18*rub,.3,.21,1,worry);
    if(j===1||j===2)reach(g,'L',-.269,.965,.427,0,.86,.34,1);
    if(j===7)reach(g,'R',.4,1.29,.524,0,.76,.5,1);
    pan=-.59*ridge+.29*worry+(j===7?.83:0);nod=(j===7?.41-.63*ease(t/.8):0)-.16*ridge-.13*laugh+.17*worry+(j===1||j===2?.32:0);

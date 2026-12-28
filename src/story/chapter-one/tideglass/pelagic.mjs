@@ -68,6 +68,13 @@ export function tideMaterial(material,kind){
    float glint=max(0.,1.-dot(lip-vec2(.28,.11),lip-vec2(.28,.11))*23.);
    outgoingLight*=1.+strength*(.23*wash-.31*rim);
    outgoingLight+=strength*(wash*vec3(.031,.043,.036)+glint*vec3(.12,.09,.04));
+   ${kind==='lanternfish'?`
+   // Blue bodies stay in the water's shadow. Preserve bright turquoise
+   // photophores while rolling back white glare along the body and fins.
+   float bead=smoothstep(.8,.98,vColor.g)*(1.-smoothstep(.36,.65,vColor.r));
+   outgoingLight*=mix(vec3(.56,.65,.71),vec3(.92),bead);
+   outgoingLight*=mix(vec3(1.),vec3(.43,.52,.65)+.41*vColor.rgb,smoothstep(.31,.98,outgoingLight.g));
+   `:''}
    // Keep the enamel visible in the bright pool below a close dive lamp.
    vec3 shoulder=max(vec3(0.),outgoingLight-.47);
    outgoingLight=min(outgoingLight,vec3(.47))+shoulder/(1.+shoulder*1.08);
