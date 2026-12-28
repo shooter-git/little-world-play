@@ -207,7 +207,7 @@ export function drawField(c,m,W,H,t,a,g,since){
   for(let n=0;n<4;n++)tick(cx,cy,tau*n/4,6,18,gold,2);
   hit(m.actions[0],cx,cy,r*2,r*2);
  }
- if(mode==='rubbing')drawRubbing(c,m,W,H,g,image);
+ if(mode==='rubbing'&&!m.hardware)drawRubbing(c,m,W,H,g,image);
  if(mode==='winch'&&m.mount){
   const {x,y,r}=m.mount;
   if(!m.raised){

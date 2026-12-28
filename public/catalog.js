@@ -1,5 +1,5 @@
 const catalog={
-  "version": "a4c15140bfd20844",
+  "version": "30987cfe74a7932e",
   "paths": [
     "achievement-audio.mjs",
     "actor-art.mjs",
@@ -126,6 +126,7 @@ const catalog={
     "assets/folio/wayfarer.webp",
     "assets/forming-jig.task",
     "assets/forming-stock.task",
+    "assets/frottage.task",
     "assets/ground-botanicals-v2.webp",
     "assets/ground-botanicals.png",
     "assets/gust.task",
@@ -336,6 +337,7 @@ const catalog={
     "assets/stream/469deedcc5f83a17.task",
     "assets/stream/47454953df712b73.webp",
     "assets/stream/4768bae200ad1955.task",
+    "assets/stream/47a0659be4b7f4f6.task",
     "assets/stream/4807c725cb2ce4bd.task",
     "assets/stream/483b1f33fc515bcc.task",
     "assets/stream/4b7cd6032c732487.webp",
@@ -738,6 +740,8 @@ const catalog={
     "flight.mjs",
     "folio.css",
     "folio.mjs",
+    "frottage-art.mjs",
+    "frottage.mjs",
     "garden-art.mjs",
     "graphics-quality.mjs",
     "graphics-startup.mjs",

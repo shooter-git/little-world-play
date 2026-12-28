@@ -265,10 +265,10 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    }
    if(site==='whisperfall-panel'){
     m.mode='rubbing';m.sheet=page;m.lit=!!s.players[id]?.lanternOn&&s.investigation.opened;
-    m.copied=s.investigation.rubbing;m.title='The sheltered inlet';
+    m.copied=s.investigation.rubbing;m.title='The survey wall';
     if(m.copied&&!page.ready){page.ready=true;page.dirty=true}
-    m.hint=m.copied?'Rowan’s three stones mark the crossing.':!s.investigation.opened?'The water still covers the panel.':!m.lit?'Light your tide lantern beside the panel.':page.ready?'The charcoal caught the whole route.':'Rub across the paper to lift the hidden lines.';
-    m.status=m.copied?'Saved in your journal · Show Nori the route.':m.lit?charcoalStatus(page):'';
+    m.hint=m.copied?'The river bends, then runs straight to the coast.':!s.investigation.opened?'The water still covers the panel.':!m.lit?'Light your tide lantern beside the panel.':page.ready?'Three stones, a bend and a straight line to the sea.':'Rub charcoal across the paper to copy the carving.';
+    m.status=m.copied?'In your journal · Show Nori the route.':m.lit?charcoalStatus(page):'';
     m.actions=m.copied&&has('evidence:route')?['evidence:route']:m.copied||!m.lit?['exit']:page.ready?['record']:[];
    }
    if(site==='whisperfall-outlet'){
@@ -459,6 +459,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
     canvas.width=Math.round(w*r);canvas.height=Math.round(h*r);
     canvas.getContext('2d').setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
    }
+   if(mode==='rubbing')state.hardware=!!page.slate;
    if(state.pump)state.hardware=!!mount;
    if(mode==='crown'){
     state.hardware=!!mount;
@@ -679,7 +680,10 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   }
   if(mode==='paper'&&Math.abs(dx)>28){act(state.actions[0]);return}
   if(mode==='winch'&&g.moved){if(wind>=.8)act('raise');return}
-  if(mode==='rubbing')return;
+  if(mode==='rubbing'){
+   if(state.lit&&!page.ready&&(g.moved||Math.hypot(dx,dy)>=7)&&stroke(page,{x:g.prev,y:g.py},p,sheet(width,height)))dirty=true;
+   return;
+  }
   if(mode==='water'||mode==='sluice'){
    dirty=true;
    if(!millCurrent(mode,g,read().investigation))return;
@@ -920,16 +924,21 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
      return lens;
     }
    }
-   if(mode==='rubbing'&&mill?.visible){
-    const route=mill.getObjectByName('route');
-    if(route){
-     v.copy(route.position).applyMatrix4(mill.matrix);
+   if(mode==='rubbing'&&width&&height){
+    const route=mill?.visible&&mill.getObjectByName('route');
+    page.slate=!!(route?.visible&&route.userData.desk);
+    if(page.slate){
+     const box=keys.getBoundingClientRect(),layout=sheet(width,height);
+     route.userData.desk.show(page,state.lit,gesture,layout);
+     v.copy(route.position);v.y+=.075;v.z-=.014;v.applyMatrix4(mill.matrix);
      lens.up.setFromMatrixColumn(mill.matrix,1);
-     lens.position.copy(v).addScaledVector(millAxis.setFromMatrixColumn(mill.matrix,2),-2.05);
+     const distance=2.38;
+     lens.position.copy(v).addScaledVector(millAxis.setFromMatrixColumn(mill.matrix,2),-distance);
      lens.lookAt(v);
-     const fov=360/Math.PI*Math.atan(1.58/Math.min(1.35,camera.aspect)/2.05);
-     if(lens.fov!==fov||lens.aspect!==camera.aspect){
-      lens.fov=fov;lens.aspect=camera.aspect;lens.updateProjectionMatrix();
+     const fov=360/Math.PI*Math.atan(.9*innerHeight/layout.width/distance);
+     const ox=(innerWidth-width)/2-box.left,oy=(innerHeight-height)/2-box.top;
+     if(lens.fov!==fov||lens.aspect!==camera.aspect||!lens.view||lens.view.offsetX!==ox||lens.view.offsetY!==oy||lens.view.fullHeight!==innerHeight){
+      lens.fov=fov;lens.setViewOffset(innerWidth,innerHeight,ox,oy,innerWidth,innerHeight);
      }
      return lens;
     }

@@ -2,6 +2,7 @@ import * as T from '../../../../vendor/three.module.min.js';
 import {unpackPigment} from '../../../characters/atelier-cloth.mjs';
 import {id,map,wash} from './cascade-art.mjs';
 import {loadSculpture} from '../../../rendering/packed-sculpture.mjs';
+import {loadSlate,mountSlate} from './frottage.mjs';
 import {assemble,loadFittings} from './sluice.mjs';
 import {sampleEnvironment} from '../../../world/environment.mjs';
 
@@ -135,8 +136,8 @@ export function treadLift(mesh,inverse){
 
 export async function buildMill(loader,group,resources,ground,normal){
  const textures=new T.TextureLoader();
- const jobs=await Promise.allSettled([loadSculpture(loader,id,'whisperfall-fit-v1.task'),textures.loadAsync('./assets/'+map),textures.loadAsync('./assets/whisperfall-route-rubbing.webp'),fetch('./assets/stream/'+wash+'.task').then(r=>r.arrayBuffer()).then(bytes=>unpackPigment(bytes,128)),loadFittings(loader,resources)]);
- const [asset,sheet,rubbing,pigment,parts]=jobs.map(j=>j.value);
+ const jobs=await Promise.allSettled([loadSculpture(loader,id,'whisperfall-fit-v1.task'),textures.loadAsync('./assets/'+map),textures.loadAsync('./assets/whisperfall-route-rubbing.webp'),fetch('./assets/stream/'+wash+'.task').then(r=>r.arrayBuffer()).then(bytes=>unpackPigment(bytes,128)),loadFittings(loader,resources),loadSlate(loader,resources)]);
+ const [asset,sheet,rubbing,pigment,parts,slate]=jobs.map(j=>j.value);
  for(const item of [sheet,rubbing])if(item){resources.add(item);item.colorSpace=T.SRGBColorSpace;item.flipY=false;}
  const stone=new T.MeshStandardMaterial({map:sheet,alphaTest:.41,vertexColors:true,roughness:.88,side:T.DoubleSide});
  // Wave only the upper edge of the three meadow paintings. Keep the
@@ -169,9 +170,7 @@ export async function buildMill(loader,group,resources,ground,normal){
  }
  if(pigment){resources.add(pigment);pigment.wrapS=pigment.wrapT=T.MirroredRepeatWrapping;}
  for(const j of jobs)if(j.status==='rejected')throw j.reason;
- rubbing.flipY=true;
- const panel=new T.Mesh(new T.PlaneGeometry(2.45,1.63),new T.MeshBasicMaterial({map:rubbing,toneMapped:false}));
- panel.rotation.y=Math.PI;panel.position.set(0,1.25+ground(0,14.79),14.79);panel.name='route';
+ const panel=mountSlate(slate,resources,ground,rubbing);
  const fittings=assemble(parts,group,detail,ground,resources);
  group.userData.fittings=fittings;
  const water=streams(ground,pigment),u=water.material.uniforms;
@@ -203,7 +202,7 @@ export async function buildMill(loader,group,resources,ground,normal){
   if(far?.visible){fittings.update(c,1,false);first=true;return;}
   for(const [wheel,key] of wheels)wheel.rotation.z+=((c[key]||0)*Math.PI/3-wheel.rotation.z)*f;
   fittings.update(c,f,lamp);
-  panel.material.color.setScalar(lamp?.97:.24+day*.41);
+  panel.userData.desk.update(lamp&&c.opened,f);
   first=false;
  }};
 }

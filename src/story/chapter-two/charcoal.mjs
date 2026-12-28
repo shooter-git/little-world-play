@@ -2,7 +2,7 @@
 // never by pointer travel, so repeated strokes and resizing cannot fill it.
 const cols=42,rows=28,total=cols*rows;
 export function sheet(w,h){
- const width=Math.min(820,w*.988,h*1.38),height=width/1.5;
+ const width=Math.min(820,w*.747,h*1.18),height=width/1.5;
  return {left:(w-width)/2,top:(h-height)/2,width,height};
 }
 export function paper(){
@@ -36,12 +36,12 @@ export function stroke(a,from,to,box){
  return true;
 }
 export function charcoalStatus(a){
- if(a.ready)return 'Three stones and a sheltered inlet. The route is clear.';
- if(a.count===0)return 'Find the three stones in Rowan’s sketch.';
+ if(a.ready)return 'The river reaches the coast. Keep the rubbing.';
+ if(a.count===0)return 'Start anywhere on the carved lines.';
  if(!(a.landmarks&1))return 'Try the lower left, near the crossing.';
- if(!(a.landmarks&2))return 'Follow the reef through the middle.';
+ if(!(a.landmarks&2))return 'Follow the river bend through the middle.';
  if(!(a.landmarks&4))return 'Trace the inlet at the upper right.';
- return 'Shade the gaps around the reef.';
+ return 'Shade the gaps between the banks.';
 }
 function buffer(){
  const b=document.createElement('canvas');b.width=900;b.height=600;

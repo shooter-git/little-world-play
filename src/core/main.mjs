@@ -559,7 +559,13 @@ function soundSignal(d,id){
  if(r>=0&&r!==lastRidge&&RIDGE.some(x=>x>lastRidge&&x<=r&&r-x<.2))sound.cue('reef-vane');
  lastTape=t;lastRidge=r;
 }
-function onResult(result){if(result?.kind==='departure'){if(result.silent||panelMode==='story'&&result.ok)return;if(result.milestone==='rowans-trail'){
+function onResult(result){
+ // A newly confirmed record should survive a reload before the next simulation tick.
+ if(result?.ok&&(result.milestone||result.changed&&result.evidence)){
+  saveClock=0;
+  void saveState().catch(error=>toast(error.message));
+ }
+ if(result?.kind==='departure'){if(result.silent||panelMode==='story'&&result.ok)return;if(result.milestone==='rowans-trail'){
  // Older hosts echo the previous milestone when the player starts Chapter Three.
  if(sim.departure?.begun){journal();$('panel-content').scrollTop=0;}
  else{closePanel();toast(result.message);}
