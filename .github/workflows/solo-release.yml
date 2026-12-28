@@ -1,8 +1,10 @@
 name: Solo release
+run-name: Verify Little World Solo · ${{ github.run_number }}
 on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, edited, synchronize, reopened]
   workflow_dispatch:
 
 permissions:
@@ -24,6 +26,9 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
+      - name: Check pull request wording
+        if: github.event_name == 'pull_request'
+        run: node tools/public-text.mjs --pull-request
       - name: Build, check the offline catalog and test the game
         env:
           PREVIOUS: ${{ github.event.pull_request.base.sha || github.event.before }}

@@ -27,7 +27,7 @@ export function describe(stamp,catalog,readme,previous,sha){
  const title='Little World Solo '+tag+' · '+entry[1].trim();
  const notes=[entry[2].trim(),'[Play Little World](https://shooter-git.github.io/little-world-play/)',
   'Installed game showing an older version? Go online, close all game windows and reopen. Keep your site data to preserve your save.',
-  'Solo build `'+build+'` · [Source '+sha.slice(0,7)+'](https://github.com/shooter-git/little-world-play/commit/'+sha+')'].join('\n\n');
+  'Solo build `'+build+'`'].join('\n\n');
  return {tag,title,notes,sha,build};
 }
 

@@ -11,7 +11,9 @@ test('The release describes the playable HEAD, even after a docs-only change',()
  const item=plan();
  assert.equal(item.build,JSON.parse(readFileSync('public/catalog.js','utf8').trim().slice(14,-1)).version);
  assert.match(item.title,/^Little World Solo v/);
- assert.ok(item.notes.includes(item.sha)&&item.notes.includes(item.build));
+ assert.match(item.sha,/^[a-f0-9]{40}$/);
+ assert.ok(item.notes.includes(item.build));
+ assert.doesNotMatch(item.notes,/\/commit\/|\bSource\b/);
 });
 test('Require a single matching release entry and the exact cache ID',()=>{
  for(const s of ['','**1.3.0 · Garden** — Dive in.','**1.4.0 · A** — A\n**1.4.0 · B** — B'])assert.throws(()=>sample(undefined,undefined,s),/README/);
