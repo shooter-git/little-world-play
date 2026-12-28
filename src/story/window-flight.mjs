@@ -35,6 +35,12 @@ export function poseKeeper(g,w,reduced){
  if(g.eyes?.morphTargetInfluences)g.eyes.morphTargetInfluences[0]=mix(g.eyes.morphTargetInfluences[0],.52*study);
 }
 
+// Share a factory, never a renderer, actor or expedition.
+let openNursery;
+export async function prepareNursery(){
+ try{openNursery=(await import('./chapter-one/fernwood/loam.mjs')).opening;}catch{}
+}
+
 export function createVisits(objects,scene,loader,glow,kit){
  let art,dead=false,first,coat,loading;
  const site=objects.find(a=>a.poi?.id==='fernwood-landmark');
@@ -64,10 +70,12 @@ export function createVisits(objects,scene,loader,glow,kit){
   basin?.set(q,distance,options.map,w);
 
   if(!first&&!loading&&(!q||w?.intro)){
-   loading=import('./chapter-one/fernwood/loam.mjs').then(({opening})=>{
+   const mount=()=>{
     const guide=guides.get('fernwood-npc');
-    if(!dead&&guide)first=opening(guide.obj,actors,loader,glow,kit,coat);
-   }).catch(()=>{});
+    if(!dead&&guide&&openNursery)first=openNursery(guide.obj,actors,loader,glow,kit,coat);
+   };
+   if(openNursery)mount();
+   else loading=prepareNursery().then(mount);
   }
   first?.set(q,w);
   if((q===3||w?.returnBook)&&distance<50&&!returning&&site){

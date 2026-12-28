@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.46 · First impressions** — Refined character models and a smoother first meeting when scenery is still loading.
+
 **1.7.45 · Light on the water** — Richer underwater scenery, more natural hand gestures and new details along the trail.
 
 **1.7.44 · Familiar faces** — More expressive conversations, hand-carved cottages and a lighter first download.

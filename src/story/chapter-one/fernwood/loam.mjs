@@ -159,7 +159,9 @@ export function opening(root,actors,loader,glow,kit,coat=trailCoat(actors)){
   if(q&&!(w?.intro&&w.mode==='talk')){if(active)clear();else coat.clear();return}
   active=true;
   coat.unpack();
-  if(material&&!field.parent)root.add(field);
+  // The coat, pack and kneeling rig already exist. Stream the bed and
+  // stump directly into this group without switching Mira's stance.
+  if(!field.parent)root.add(field);
  },draw(w,camera,reduced,time=w?.clock||0){
   if(!active||!field.parent)return;
   const g=root.userData.guideRig;
