@@ -56,7 +56,7 @@ export function previousAssets(previous,paths,read,put){
  return {count,bytes};
 }
 
-export function checkSite(){
+export function checkSite({stage=true}={}){
  const item=plan(),versions=tags();
  if(!versions.length)throw Error('Fetch the release tags before shipping');
  if(versions.includes(item.tag)){
@@ -73,18 +73,22 @@ export function checkSite(){
  if(catalog.version!==item.build)throw Error('Build differs from the release commit');
  const total=checkAssets(catalog.paths,read);
  console.log('Checked',catalog.paths.length,'catalog entries and',total,'unique artwork hashes');
- if(!prior)return;
+ const retired=new Map();
+ if(!prior)return {prior,retired};
  const previous=git('show',prior+':public/catalog.js');
  const tree=JSON.parse(previous.slice(14,-1)).paths;
  const {count,bytes}=previousAssets(tree,catalog.paths,
   path=>execFileSync('git',['show',prior+':'+path],{maxBuffer:32*1024*1024}),
   (path,data)=>{
+   retired.set(path,data);
+   if(!stage)return;
    const dest=resolve(dist,path);
    if(existsSync(dest)&&!read(path).equals(data))throw Error('Conflicting asset URL');
    mkdirSync(dirname(dest),{recursive:true});
    writeFileSync(dest,data);
   });
  console.log('Previous release',prior,'·',count,'retired URLs ·',bytes,'bytes on Pages only');
+ return {prior,retired};
 }
 
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))checkSite();

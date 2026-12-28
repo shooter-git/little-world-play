@@ -85,6 +85,10 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
+      - name: Verify the deployed game before publishing release notes
+        run: |
+          node tools/build.mjs
+          node tools/live-site.mjs
       - name: Publish the stamped solo build once
         env:
           GH_TOKEN: ${{ github.token }}
