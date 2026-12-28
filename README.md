@@ -24,6 +24,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 ### Solo release history
 
+**1.7.13 · Half a degree** — Meet Safa at Sunstone. Watch her nudge the brass rim, follow the light across the canal and see what she notices about your pack.
+
 **1.7.12 · Light across the canal** — In Sunstone, sweep each mirror’s beam across the irrigation channel. Tap a carved sun or drag to aim, wait for the light to settle and press the brass lever.
 
 **1.7.11 · Quiet Landing** — Find the leaning palms by the sea arch. At the Saltbound tide gate, wind the brass wheel clockwise or tap it to raise the barrier. Follow the current to the float well.

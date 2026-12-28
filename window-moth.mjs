@@ -13,6 +13,8 @@ const keepers={
 export function linesFor(guide,sim,message){
  const region=guide.region,stage=sim.quests[region],notes=keepers[region];
  let text=message.replace(new RegExp('^'+guide.name+':\\s*'),'');
+ if(region==='sunstone'&&text.startsWith('Half a degree here,'))
+  return text.split(/ (?=People blame|So that’s where|Never mind|Dawn, Zenith|Align them)/);
  if(region==='fernwood'&&text.startsWith('You’ve got clean boots.'))return text.split(/ (?=I’m Mira\.|Take Rowan’s|The old Trailwing|Rowan left|If you run)/);
  if(region==='fernwood'&&text.startsWith('There. Even the conservatory'))return text.replace('ready—Jun','ready— Jun').split(/ (?=Keep the book\.|Head east to|Jun’s mill|And remember that stone\.)/);
  // Give the interrupted reach and the pause before Rowan's absence their

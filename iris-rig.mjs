@@ -7,14 +7,16 @@ const point=new Vector3();
 
 // Stream only the kit belonging to the nearby instrument. Collisions and
 // shared progress still belong to the original work site.
-export function prepareSights(objects,loader,glow){
+export function prepareSights(objects,loader,glow,kit){
  const rigs=[],owned=new Set();
  function keep(asset){owned.add(asset);return asset;}
  const brass=keep(new MeshStandardMaterial({vertexColors:true,side:DoubleSide,metalness:.15,roughness:.58}));
  const enamel=keep(new MeshBasicMaterial({vertexColors:true,side:DoubleSide}));
  const dust=keep(new PointsMaterial({size:.116,map:glow,transparent:true,color:0xffefbc,opacity:.86,depthWrite:false}));
  const mist=keep(new PointsMaterial({size:.23,map:glow,transparent:true,color:0xc0faff,opacity:.63,depthWrite:false}));
- let source,canal,dead=false;
+ let source,canal,dead=false,lesson,waiting;
+ const safa=objects.find(x=>x.poi?.id==='sunstone-npc');
+ const channel=()=>canal??=import('./sunrun.mjs').then(m=>m.cutChannel(loader,keep,()=>dead,glow));
  for(const {obj,position,poi} of objects){
   if(!Object.hasOwn(axes,poi?.model))continue;
   const axis=obj.getObjectByName(axes[poi.model]);
@@ -44,7 +46,7 @@ export function prepareSights(objects,loader,glow){
  }
  function request(q){
   if(q.kind==='mirror'){
-   canal??=import('./sunrun.mjs').then(m=>m.cutChannel(loader,keep,()=>dead,glow));
+   channel();
    q.obj.irisReady=q.obj.rillReady=canal.then(create=>{if(!dead)q.channel=create(q)}).catch(()=>{q.offline=true});
    return;
   }
@@ -57,6 +59,11 @@ export function prepareSights(objects,loader,glow){
  function update(pos,sim,id,options,camera,t,tier,day,map){
   brass.emissive.setRGB(.057,.034,.022).multiplyScalar(Math.max(0,1-day*3));
   const focus=options.reel;
+  if(!waiting&&safa&&id!=='preview'&&(focus?.bezel||safa.position.distanceToSquared(pos)<22**2)){
+   waiting=Promise.all([channel(),import('./bezel.mjs')]).then(([attach,m])=>{
+    if(!dead)lesson=m.demonstration(safa.obj,attach,kit);
+   }).catch(e=>{console.warn('Sunstone demonstration unavailable',e)});
+  }
   for(const q of rigs){
    const active=focus?.id===q.id?focus:null,d=q.position.distanceToSquared(pos);
    if(!q.obj.irisReady&&id!=='preview'&&(active||d<(q.kind==='mirror'?46:33)**2))request(q);
@@ -107,5 +114,5 @@ export function prepareSights(objects,loader,glow){
    }
   }
  }
- return {update,dispose(){dead=true;for(const item of owned)item.dispose();}};
+ return {update,demonstrate:(w,c,r,d)=>lesson?.draw(w,c,r,d),dispose(){dead=true;lesson?.dispose();for(const item of owned)item.dispose();}};
 }

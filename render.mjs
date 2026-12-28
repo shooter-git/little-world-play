@@ -604,7 +604,7 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
   }catch(error){retryFirebell=visualTime+30;console.warn('Ember scree unavailable',error)}
   finally{pendingFirebell=false;}
  }
- const sights=prepareSights(staticObjects,loader,glow);
+ const sights=prepareSights(staticObjects,loader,glow,kit);
  const visits=createVisits(staticObjects,scene,loader,glow,kit);const offstage=[];
  const nets=prepareNets(staticObjects,ground,loader,glow);
  const updateMoorings=prepareMoorings(floating,scene,kit,ground);
@@ -1038,7 +1038,14 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
   pearl?.dress(actors,players,localId,sim.quests.tideglass===4);
   const passing=pearl?.draw(options.reel,camera,options.reducedMotion,sim.quests.tideglass===4,dt);
   const showing=jetty?.draw(options,pos,mapBlend,camera,time,local,localDay,quality.profile.id==='performance');
-  const giving=!!(passing||showing||jetty&&options.reel?.handoff&&options.reel.mode==='talk');
+  const teaching=sights.demonstrate(options.reel,camera,options.reducedMotion,localDay);
+  if(teaching){
+   moonFill.position.copy(camera.position).addScaledVector(up,.68);
+   moonFill.target.position.copy(pos);
+   moonFill.color.set('#ffdc9a');moonFill.intensity=1.55*(1-smooth(.24,.78,localDay));
+   ambient.intensity=Math.max(2.14,ambient.intensity);ambient.color.set('#ffe5c5');ambient.groundColor.set('#dac4d1');
+  }
+  const giving=!!(teaching||passing||showing||jetty&&options.reel?.handoff&&options.reel.mode==='talk');
   if(giving&&options.reel.handoff&&options.reel.page===4)marl?.update(camera.position,sim.chapterOne?.markers||0,time,options.reducedMotion,localDay);
   if((giving&&(!options.reel.handoff||options.reel.page!==4)||options.reel?.bench)&&localDay<.7){
    ambient.intensity=Math.max(ambient.intensity,1.68);

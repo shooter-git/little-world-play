@@ -1,5 +1,5 @@
 const catalog={
-  "version": "5c2ce6c67b382c4d",
+  "version": "31a1221a1050924a",
   "paths": [
     "achievement-audio.mjs",
     "actor-art.mjs",
@@ -586,6 +586,7 @@ const catalog={
     "bell-art.mjs",
     "bellows-art.mjs",
     "bellows.mjs",
+    "bezel.mjs",
     "brine-art.mjs",
     "brine.mjs",
     "burl.mjs",

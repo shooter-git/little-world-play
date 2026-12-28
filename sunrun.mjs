@@ -61,7 +61,9 @@ export async function cutChannel(loader,keep,dead,glow){
  return q=>{
   // Old LOD callbacks still update the original parts. Nest them under a
   // hidden parent instead of toggling their visibility every tick.
-  const old=new T.Group();old.visible=false;old.add(...q.obj.children);q.obj.add(old);
+  if(q.obj.children.length){
+   const old=new T.Group();old.visible=false;old.add(...q.obj.children);q.obj.add(old);
+  }
   const group=new T.Group();group.name='Sunstone Channels';q.obj.add(group);
   const part=(model,mat,parent=group)=>{
    const mesh=new T.Mesh(typeof model==='string'?kit.getObjectByName(model).geometry:model,mat);
@@ -121,7 +123,8 @@ export async function cutChannel(loader,keep,dead,glow){
    const latch=done&&w&&t?w.latched:done?1:0;
    lever.rotation.x=latch*latch*(3-2*latch)*.98;
    lever.material=w?.ready&&!done?gold:brass;
-   if(w)view(camera,w);
+   if(q.lesson)mirror.rotation.y=work.angle;
+   else if(w)view(camera,w);
    glimmer.visible=near&&!done;
    pin.visible=ray.visible=spot.visible=shine.visible=near||done;
    if(!ray.visible){spray.visible=false;return}
