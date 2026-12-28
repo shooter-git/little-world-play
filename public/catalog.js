@@ -1,5 +1,5 @@
 const catalog={
-  "version": "7cafe1bddfdf984c",
+  "version": "b17cf32c8bfa6763",
   "paths": [
     "achievement-audio.mjs",
     "actor-art.mjs",
@@ -831,6 +831,7 @@ const catalog={
     "render.mjs",
     "ridge-feedback.mjs",
     "ridgeline-art.mjs",
+    "rotor.mjs",
     "sail-rider.mjs",
     "sailboard.mjs",
     "salt-knee.mjs",

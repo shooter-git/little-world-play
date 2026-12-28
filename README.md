@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.24 · In the air** — Flight controls now let you conserve power while gliding. Equipment animation and sound respond to the controls, with gentler motion available in settings.
+
 **1.7.23 · A personal touch** — A new close-up lets you handle equipment directly with touch, mouse or keyboard. Revised hand poses and short mechanical sounds follow your movements.
 
 **1.7.22 · A change of perspective** — New equipment models, a painted landscape and a subtle vocal reaction give conversations more expression. Close-ups fit narrow screens more comfortably.

@@ -1,3 +1,21 @@
+import {motorState} from '../flight/flight.mjs';
+
+// Keep the same touch target through lift-off. Clear its presentation
+// before handing control to the pilot HUD or bringing back the jump.
+export function wingSwitch(button,player,craft){
+ const wing=!craft&&player.mode==='glide'&&player.flight;
+ const drive=motorState(wing);
+ const label=wing?.gear===1?'Brake':drive==='empty'?'Empty':drive==='off'?'Start':drive?'Cut':'';
+ const hint=drive==='empty'?'Cell empty, gliding':drive==='off'?'Start motor':drive?'Cut power and glide':label?'Hold to brake and land':'';
+ if((button.dataset.wing||'')!==label){
+  if(label)button.dataset.wing=label;else delete button.dataset.wing;
+  button.querySelector('.button-label').textContent=label||'Jump';
+  button.title=hint||'Jump';
+  if(drive==='empty')button.setAttribute('aria-disabled','true');
+  else button.removeAttribute('aria-disabled');
+ }
+ return hint;
+}
 export function activityControls(player,{charm=false,wingActive=false,craft}={}){
  if(craft){
   const instruments=['E / G','Flight instruments'];
@@ -11,7 +29,7 @@ export function activityControls(player,{charm=false,wingActive=false,craft}={})
  const move=['WASD / ↑ ↓ ← →',water?'Swim':'Move'];
  if(diving)return [move,['Shift','Swim faster'],['Hold G','Descend'],['Hold Space','Rise'],['Tap G',player.surfacing?'Cancel auto-rise':'Auto-surface'],['E','Interact']];
  if(water)return [move,['Shift','Swim faster'],['Space','Jump out'],...(charm?[['G','Dive · hold to descend']]:[]),['E','Interact']];
- if(player.mode==='glide')return [['A D / ← →','Bank'],['W / ↑','Lift · nose up'],['S / ↓','Dive · nose down'],['Hold Shift','Flare in a turn'],...(player.flight?.gear===1?[['Hold Space','Brake to land']]:[]),['G','Fold wing'],['E','Interact']];
+ if(player.mode==='glide')return [['A D / ← →','Bank'],['W / ↑','Lift · nose up'],['S / ↓','Dive · nose down'],['Hold Shift','Flare in a turn'],...(player.flight?.gear===1?[['Hold Space','Brake to land']]:player.flight?.gear===2&&player.flight.energy>0?[['Space',player.flight.cut?'Start motor':'Cut power']]:[]),['G','Fold wing'],['E','Interact']];
  return [player.mode==='jump'?[move[0],'Air steer']:move,...(player.mode==='jump'?[]:[['Shift','Run'],['Space','Jump']]),['G',wingActive?'Cancel launch / fold':player.equippedTransport==='none'?'Choose flight gear':player.mode==='jump'?'Deploy wing':'Run, jump & fly'],['E','Interact']];
 }
 const legends=new WeakMap();
@@ -19,9 +37,9 @@ export function updateDesktopControls(root,player,options={}){
  if(!root)return;
  const {mode,diving,surfacing,equippedTransport}=player,{charm,wingActive}=options;
  const craft=options.craft?.mode,folded=options.craft?.packFolded;
- const gear=player.flight?.gear,old=legends.get(root);
- if(old&&gear===old.gear&&old.craft===craft&&old.folded===folded&&old.mode===mode&&old.diving===diving&&old.surfacing===surfacing&&old.equippedTransport===equippedTransport&&old.charm===charm&&old.wingActive===wingActive)return;
- legends.set(root,{gear,craft,folded,mode,diving,surfacing,equippedTransport,charm,wingActive});
+ const gear=player.flight?.gear,drive=motorState(player.flight),old=legends.get(root);
+ if(old&&drive===old.drive&&gear===old.gear&&old.craft===craft&&old.folded===folded&&old.mode===mode&&old.diving===diving&&old.surfacing===surfacing&&old.equippedTransport===equippedTransport&&old.charm===charm&&old.wingActive===wingActive)return;
+ legends.set(root,{drive,gear,craft,folded,mode,diving,surfacing,equippedTransport,charm,wingActive});
  const hints=activityControls(player,options);root.dataset.controls=JSON.stringify(hints);
  const row=root.querySelector('[data-activity-controls]');row.replaceChildren(...hints.map(([key,label])=>{const span=document.createElement('span'),kbd=document.createElement('kbd');kbd.textContent=key;span.append(kbd,document.createTextNode(label));return span;}));
 }

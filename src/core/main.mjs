@@ -9,7 +9,7 @@ function prepareRig(){
 }
 let openSight,instrumentContext,openWinch;
 import {haulContext} from '../story/chapter-three/workshop/haul-feedback.mjs';
-let paintTelemetry,flightLocation,showFlightControls;
+let paintTelemetry,flightLocation,showFlightControls,updateDesktopControls,updateFlightInstrument,wingSwitch;
 import {dressPanel,refreshInstrument,rememberInstrumentTap} from '../interface/folio.mjs';
 import {trailGuide,idleHeartbeat,inputEdge} from '../interface/trail-guide.mjs';
 import {createDeparturePanelUpdates,departurePanelKey} from '../story/chapter-three/departure-panel-updates.mjs';
@@ -36,7 +36,6 @@ import {campsiteMarkup,createRestUI} from '../backpack/campsite-ui.mjs';
 import {createDiscoveryUI} from '../interface/discovery-ui.mjs';
 import {BODY_BY_ID,bodyVisibility,celestialDirection} from '../world/celestial-model.mjs';
 import {createPerformanceDiagnostics,diagnosticsDevice,diagnosticsMarkup,requestKind} from '../rendering/performance-diagnostics.mjs';
-import {updateDesktopControls} from '../controls/desktop-controls.mjs';
 import {playerWaypointId,resolveWaypoint} from '../interface/waypoints.mjs';
 import {askExplorer} from '../interface/social-ui.mjs';
 import {readProfile,rememberProfile,expeditionMetadata} from '../characters/explorer-profile.mjs';
@@ -46,7 +45,6 @@ import {viewportReport,displayCheckMarkup} from '../controls/viewport-report.mjs
 import {installViewportSizing} from '../controls/viewport.mjs';
 import {campMenuMarkup,menuBack} from '../backpack/camp-menu.mjs';
 import {createMiniMap} from '../interface/mini-map.mjs';
-import {updateFlightInstrument} from '../flight/flight-hud.mjs';
 import {panScope,centreScope} from '../story/chapter-one/scope-controls.mjs';
 import {createBackpackFlow} from '../backpack/backpack-flow.mjs';
 import {graphicsSettingsMarkup} from '../rendering/graphics-quality.mjs';
@@ -634,7 +632,7 @@ if(withSound){sound.mute(false);void sound.unlock().then(()=>sound.load());}else
  try{
   const [sights,winch,keepers,cockpit]=await Promise.all([import('../instruments/iris-play.mjs'),import('../instruments/reef-winch.mjs'),import('../story/cove-talk.mjs'),import('../story/chapter-three/flight/cockpit.mjs')]);
   ({openSight,instrumentContext}=sights);
-  ({paintTelemetry,flightLocation,showFlightControls}=cockpit);
+  ({paintTelemetry,flightLocation,showFlightControls,updateDesktopControls,updateFlightInstrument,wingSwitch}=cockpit);
   openWinch=winch.openWinch;meetKeeper=keepers.meetKeeper;
   restore();
   flightScenes(sim.departure.flags,true);
@@ -718,18 +716,9 @@ function updateHud(){
   trimButton.dataset.travel=trimMode;
   trimButton.querySelector('.button-label').textContent=trimMode||'Run';
  }
- const jumpControl=$('jump-touch'),landingBrake=!craft&&p.mode==='glide'&&p.flight?.gear===1;
- if(jumpControl.hasAttribute('data-brake')&&!landingBrake){
-  jumpControl.removeAttribute('data-brake');
-  jumpControl.querySelector('.button-label').textContent='Jump';
-  jumpControl.title='Jump';
- }
+ const jumpControl=$('jump-touch');
+ const wingAction=wingSwitch(jumpControl,p,craft);
  showFlightControls($('hud'),craft);
- if(landingBrake&&!jumpControl.hasAttribute('data-brake')){
-  jumpControl.setAttribute('data-brake','');
-  jumpControl.querySelector('.button-label').textContent='Brake';
-  jumpControl.title='Hold to brake and land';
- }
  if(craft&&!burnTask)burnTask=import('../story/chapter-three/workshop/firstfire.mjs').then(m=>{pulse=m.pulseDrive();burnMeter=m.firstInstrument($('hud'),burnAction,sound)}).catch(()=>{burnTask=null});
  burnMeter?.(craft?sim.departure:null,network.id);
  updateDesktopControls($('desktop-controls'),p,{craft,charm:ownsTool(sim,'charm'),wingActive:$('glide-touch').getAttribute('aria-pressed')==='true'});
@@ -768,7 +757,7 @@ function updateHud(){
   p.equippedTransport==='none'?'Choose flight gear':wingActive?'Fold wing':gear.name;
  setHudAttribute(wingButton,'title',title);
  setHudAttribute(wingButton,'aria-label',underwaterControl?'Dive or hold to descend':title===gear.name?'Fly with '+title:title);
- setHudAttribute(jumpControl,'aria-label',landingBrake?'Hold to brake and land':p.sail?.active?'Hop over a wave':underwaterControl?'Hold to rise to the surface':'Jump');
+ setHudAttribute(jumpControl,'aria-label',wingAction||(p.sail?.active?'Hop over a wave':underwaterControl?'Hold to rise to the surface':'Jump'));
  const fuel=$('flight-charge'),energy=p.flight?.energy??1;
  if(fuel){
   const hidden=p.mode!=='glide'||gear.tier!==2;

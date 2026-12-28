@@ -62,3 +62,5 @@ Finer motion. Original Blender models, painted surfaces, animation and synthesiz
 A change of perspective. Original Blender models, generated landscape artwork, animation and a synthesized nonverbal sound effect are covered by the MIT license.
 
 A personal touch. Original Blender models, hand poses, interactive effects and synthesized mechanical sounds are covered by the MIT license.
+
+In the air. Original motion effects, sound synthesis and equipment artwork are covered by the MIT license.

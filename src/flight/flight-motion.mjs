@@ -7,7 +7,7 @@ function spring(s,key,target,frequency,damping,dt){
  for(let i=0;i<steps;i++){s[v]+=(frequency*frequency*(target-s[key])-2*damping*frequency*s[v])*h;s[key]+=s[v]*h;}
 }
 export function createFlightMotion(){return {bank:0,bankVelocity:0,pitch:0,pitchVelocity:0,sway:0,swayVelocity:0,legSway:0,propSpeed:0,turnRate:0,active:false,up:new Vector3(0,1,0),heading:new Vector3(0,0,1),transport:new Quaternion(),previous:new Vector3(),cross:new Vector3(),time:0};}
-export function updateFlightMotion(s,{mode,gear=0,speed=0,verticalVelocity=0,clearance=Infinity,normal=[0,1,0],heading=[0,0,1],wind=0,energy=1,reducedMotion=false,teleported=false},dt){
+export function updateFlightMotion(s,{mode,gear=0,speed=0,verticalVelocity=0,clearance=Infinity,normal=[0,1,0],heading=[0,0,1],wind=0,energy=1,drive=true,reducedMotion=false,teleported=false},dt){
  dt=clamp(finite(dt),0,.08);speed=clamp(finite(speed),0,40);wind=clamp(finite(wind),0,1);s.time+=dt;
  const up=s.cross.fromArray(normal).normalize(),forward=s.previous.fromArray(heading).projectOnPlane(up).normalize();
  const active=mode==='glide',reset=teleported||!active||!s.active||s.gear!==gear||up.dot(s.up)<.98;
@@ -34,7 +34,8 @@ export function updateFlightMotion(s,{mode,gear=0,speed=0,verticalVelocity=0,cle
  // A suspended canopy leads a turn slightly; the hanging legs lag behind it.
  spring(s,'sway',reducedMotion?0:clamp(-s.turnRate*.055+gust*2,-.11,.11),4.5,.65,dt);
  s.legSway+=(clamp(reducedMotion?0:s.bankVelocity*.075-gust*2,-.13,.13)-s.legSway)*(1-Math.exp(-dt*4));
- const powered=gear===2&&finite(energy)>0,target=gear===2?(powered?48+clamp(speed/22,0,1)*42:Math.min(15,speed*.55)):0;
+ const powered=drive&&gear===2&&finite(energy)>0,target=gear===2?(reducedMotion?(powered?2:.32):powered?48+clamp(speed/22,0,1)*42:Math.min(15,speed*.55)):0;
+ if(reducedMotion)s.propSpeed=Math.min(2,s.propSpeed);
  s.propSpeed+=(target-s.propSpeed)*(1-Math.exp(-dt*(powered?2.5:1.3)));
  return s;
 }

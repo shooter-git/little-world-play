@@ -40,5 +40,5 @@ export function inputEdge(now,previous){
  return moving(now)!==moving(previous)||
   now.moveX*previous.moveX+now.moveY*previous.moveY<-.04||
   Math.sign(now.vertical||0)!==Math.sign(previous.vertical||0)||
-  !!now.glide!==!!previous.glide||!!now.sprint!==!!previous.sprint;
+  now.motorOff!==previous.motorOff||!!now.glide!==!!previous.glide||!!now.sprint!==!!previous.sprint;
 }

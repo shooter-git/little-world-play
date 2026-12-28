@@ -1,3 +1,4 @@
+import {motorState} from '../flight/flight.mjs';
 import {WORK_RECIPES} from '../world/world-data.mjs';
 import {DEEP_REEF,HIGH_MOUNTAIN,landscapeLocal} from '../world/terrain/living-landscape.mjs';
 import {whisperLocal} from '../story/chapter-two/investigation.mjs';
@@ -83,15 +84,29 @@ export function sparSound(rate){
  }
  return out;
 }
+// A contact snap followed by increasingly spaced pawl ticks.
+export function driveClick(rate){
+ const out=new Float32Array(Math.ceil(1.16*rate));
+ for(const t of [0,.105,.202,.317,.462,.648,.874,1.11]){
+  const first=Math.floor(t*rate);
+  for(let j=0;j<.048*rate;j++){
+   const d=j/rate,k=d*(13800-1400*t);
+   out[first+j]=Math.exp(-d*150)*(1-Math.exp(-d*4100))*(t?.21-.095*t:.45)*
+    (Math.sin(k)+.48*Math.sin(k*1.82)+.32*Math.sin(k*.24));
+  }
+ }
+ return out;
+}
 export function createAudio(){
  let ctx,master,buffers={},sources=[],muted=false,loadPromise,lastStep=0,mode='walk',activeVoices=0,lastRegion='',nextCall=0,lastJumpAt=0,rollVariant=0,rollUntil=0,lastChat=-Infinity;
  const waterState=createSwimmingSoundState();
+ let driving=false;
  let lastRub=-Infinity,rubIndex=0;
  let afloat=false,lastBoardTime=-1;
  function tune(id,rate){
   const v=loops.get(id);
   if(!v||Math.abs((v.rate??1)-rate)<.018)return;
-  v.rate=rate;v.source.playbackRate?.setTargetAtTime?.(rate,ctx.currentTime,.09);
+  v.rate=rate;v.source.playbackRate?.setTargetAtTime?.(rate,ctx.currentTime,id==='motor'?.22:.09);
  }
  const pending=new Map(),retry=new Map(),loops=new Map();
  let disposed=false,stride=0,lastMix=-Infinity,previousMix;
@@ -112,6 +127,8 @@ export function createAudio(){
  const buses={},levels={music:.23,ambience:.57,effects:.6};
  function unlock(){if(!ctx){const AC=globalThis.AudioContext||globalThis.webkitAudioContext;if(!AC)return Promise.resolve(false);ctx=new AC();master=ctx.createGain();master.gain.value=muted?0:.75;master.connect(ctx.destination);for(const key of Object.keys(levels)){buses[key]=ctx.createGain();buses[key].gain.value=levels[key];buses[key].connect(master);}
   if(ctx.createBuffer&&ctx.sampleRate){
+   const click=driveClick(ctx.sampleRate),buffer=ctx.createBuffer(1,click.length,ctx.sampleRate);
+   buffer.getChannelData(0).set(click);buffers['drive-switch']=buffer;
    const samples=sparSound(ctx.sampleRate),b=ctx.createBuffer(1,samples.length,ctx.sampleRate);
    b.getChannelData(0).set(samples);buffers['trailwing-open']=b;
   }
@@ -278,7 +295,23 @@ export function createAudio(){
    if(afloat&&!air&&time>=lastBoardTime&&time-lastBoardTime<.3)play('water-entry','effects',.19+.24*drive,false,1.15+.13*drive,bank*.51);
    afloat=air;lastBoardTime=time;
   }else afloat=false;
-  bed('motor',player?.mode==='glide'&&player.flight?.gear===2&&player.flight.energy>0?.24:0,.16);
+  const drive=player?.mode==='glide'&&motorState(player.flight)==='on';
+  bed('motor',drive?.24:0,drive?.12:.29);
+  if(drive!==driving){
+   if(player?.mode==='glide'&&player.flight?.gear===2){
+    if(drive){
+     loops.get('motor')?.source.playbackRate?.setValueAtTime?.(.42,ctx.currentTime);
+     const click=play('drive-switch','effects',.43,false,1);
+     if(click)click.gain.gain.setTargetAtTime(0,ctx.currentTime+.06,.012);
+    }else play('drive-switch','effects',.46);
+   }
+   const voice=loops.get('motor');if(voice)voice.rate=0;
+   driving=drive;
+  }
+  if(drive){
+   const [x,y,z]=player.velocity,n=player.normal;
+   tune('motor',.98+.16*Math.max(-1,Math.min(1,(x*n[0]+y*n[1]+z*n[2])/5)));
+  }else tune('motor',.32);
   const flying=player?.mode==='glide',rush=flying?Math.min(1,Math.hypot(...player.velocity)/26):0;
   if(flying&&mode==='jump'&&player.flight?.gear===0&&!extra.underwater)
    play('trailwing-open','effects',.58,false,1,-.36);

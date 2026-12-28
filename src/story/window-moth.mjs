@@ -77,7 +77,7 @@ export function advance(w,dt){
 export function meetKeeper({guide,sim,message,cue,leave,heardMill=false,fitting=false}){
  const [code,intro,thanks]=keepers[guide.region],role=BIOMES.find(b=>b.id===guide.region).role;
  const w={id:guide.id,keeper:true,epoch:sim.epoch,code,clock:0,time:0,mode:'talk',beat:-1,pulse:0,matches:0};
- const lines=fitting?['The cage holds firm.','The crystal catches the light.', 'Don’t lean back when the prop bites. Let the wing lift first.', 'Sunspindle packed for everyone. Equip it from your backpack. Push up to climb. It still glides when the charge runs out.']:linesFor(guide,sim,message);
+ const lines=fitting?['The cage holds firm.','The crystal catches the light.', 'Don’t lean back when the prop bites. Let the wing lift first.', 'Sunspindle packed for everyone. Equip it from your backpack. Power starts after a short glide. Push up to climb. Tap Cut or press Space to coast, then Start or Space to restart.']:linesFor(guide,sim,message);
  const dialog=document.createElement('dialog');
  dialog.id='reef-winch';dialog.className='keeper';dialog.setAttribute('aria-labelledby','keeper-name');
  dialog.innerHTML=`<div class="winch-top"><div><small>${role}</small><h2 id="keeper-name">${guide.name}</h2></div><button aria-label="Leave conversation" data-exit>×</button></div>

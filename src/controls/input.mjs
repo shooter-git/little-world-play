@@ -11,7 +11,7 @@ export function createInput({target,canvas,joystick,jumpButton,actionButton,glid
   if(pace!==value){pace=value;joystick?.setAttribute('data-pace',value)}
  }
  function resetStick(){wingX=wingY=0;coasting=false;indicate('')}
- let queuedUntil=0,travel='',armed=false;
+ let motorOff,queuedUntil=0,travel='',armed=false;
  let blocked=true,keepFlightWhileBlocked=false,lookEnabled=false,jumpPending=false,glide=false,running=false,latched=null,reframe=true;
  const pointers=new Map(),buttonPointers=new Map(),held=new Set();
  const hasTouch=(touches,id)=>{for(let i=0;i<touches.length;i++)if(touches[i].identifier===id)return true;return false;};
@@ -23,7 +23,7 @@ export function createInput({target,canvas,joystick,jumpButton,actionButton,glid
  for(const surface of [canvas,joystick,jumpButton,actionButton,glideButton,runButton,cameraButton]){
   for(const event of ['contextmenu','selectstart'])bind(surface,event,e=>e.preventDefault());
  }
- const clear=(preserveFlight=false)=>{for(const [id,button]of buttonPointers){button.setAttribute('data-held','false');try{button.releasePointerCapture?.(id);}catch{}}buttonPointers.clear();held.clear();for(const [el,id]of [[canvas,look.id],[joystick,stick.id]]){if(id!==null){try{el?.releasePointerCapture?.(id);}catch{}}}for(const id of pointers.keys()){try{canvas.releasePointerCapture?.(id);}catch{}}pointers.clear();look.id=null;airborneKeys.clear();resetStick();travel='';stick.id=null;stick.touchId=null;armed=false;running=false;if(preserveFlight!==true)setGlide(false);runButton?.setAttribute('aria-pressed','false');keys.clear();jumpButton?.setAttribute('data-key-held','false');actionButton?.setAttribute('data-key-held','false');stick.x=stick.y=0;queuedUntil=0;jumpPending=false;latched=null;reframe=true;if(joystick)joystick.style.setProperty('--stick-transform','translate(0px,0px)');};
+ const clear=(preserveFlight=false)=>{for(const [id,button]of buttonPointers){button.setAttribute('data-held','false');try{button.releasePointerCapture?.(id);}catch{}}buttonPointers.clear();held.clear();for(const [el,id]of [[canvas,look.id],[joystick,stick.id]]){if(id!==null){try{el?.releasePointerCapture?.(id);}catch{}}}for(const id of pointers.keys()){try{canvas.releasePointerCapture?.(id);}catch{}}pointers.clear();look.id=null;airborneKeys.clear();resetStick();travel='';motorOff=undefined;stick.id=null;stick.touchId=null;armed=false;running=false;if(preserveFlight!==true)setGlide(false);runButton?.setAttribute('aria-pressed','false');keys.clear();jumpButton?.setAttribute('data-key-held','false');actionButton?.setAttribute('data-key-held','false');stick.x=stick.y=0;queuedUntil=0;jumpPending=false;latched=null;reframe=true;if(joystick)joystick.style.setProperty('--stick-transform','translate(0px,0px)');};
  const syncKeys=()=>{jumpButton?.setAttribute('data-key-held',String(keys.has('Space')));actionButton?.setAttribute('data-key-held',String(keys.has('KeyE')));runButton?.setAttribute('aria-pressed',String((travel?armed:running)||keys.has('ShiftLeft')||keys.has('ShiftRight')));};
  const editable=e=>['INPUT','TEXTAREA','SELECT'].includes(e.target?.tagName);
  bind(target,'keydown',e=>{
@@ -32,7 +32,7 @@ export function createInput({target,canvas,joystick,jumpButton,actionButton,glid
   if((blocked||e.target?.tagName==='BUTTON'||e.target?.tagName==='SUMMARY')&&['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))return;
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
   if(e.repeat)return;
-  if(e.code==='Escape'){e.preventDefault();onMenu();return;}
+  if(e.code==='Escape'){onMenu();return;}
   if(e.code==='KeyB'){onBackpack();return;}
   if(e.code==='KeyM'){onMap();return;}
   if(blocked)return;
@@ -147,6 +147,7 @@ export function createInput({target,canvas,joystick,jumpButton,actionButton,glid
     running=false;syncKeys();
    }
    const radius=Math.hypot(stick.x,stick.y);
+   const leftWing=travel==='glide'&&mode!=='glide';
    if(mode!==travel){
     if(travel==='glide'&&!mode&&walker&&!work){
      // Carry a forward approach into the next stride along the flight
@@ -203,7 +204,12 @@ export function createInput({target,canvas,joystick,jumpButton,actionButton,glid
    // stride. Send one normal jump pulse on contact. No replay of a
    // held key or stored command across a wing, swim, ship or menu.
    // A brake press arriving one tick after touchdown must not jump again.
-   let jump=jumpPending&&!(walker?.mode==='glide'&&walker.flight?.gear===1);jumpPending=false;
+   // Repeat the desired state while airborne so a lost packet cannot
+   // invert the switch. Never send a power tap as a jump across touchdown.
+   const motor=mode==='glide'&&walker.flight?.gear===2;
+   if(!motor||!glide)motorOff=undefined;
+   else if(jumpPending&&walker.flight.energy>0)motorOff=!(motorOff??walker.flight.cut);
+   let jump=jumpPending&&!leftWing&&!(mode==='glide'&&walker.flight?.gear>0);jumpPending=false;
    const landing=walker&&walker.mode==='jump'&&!glide&&walker.flight?.phase==='idle'
      &&walker.flight.reason!=='cancelled'&&dot(walker.velocity,normal)<0;
    if(landing&&jump){
@@ -213,7 +219,9 @@ export function createInput({target,canvas,joystick,jumpButton,actionButton,glid
       &&(walker.mode==='walk'||walker.mode==='run'))jump=true;
     queuedUntil=0;
    }
-   return{moveX:x,moveY:y,forward:latched||forward,jump,glide,vertical:(keys.has('Space')||held.has(jumpButton)?1:0)-(keys.has('KeyG')||held.has(glideButton)?1:0),sprint:!travel&&(!!fast||keys.has('ShiftLeft')||keys.has('ShiftRight')||running)};
+   const sample={moveX:x,moveY:y,forward:latched||forward,jump,glide,vertical:(keys.has('Space')||held.has(jumpButton)?1:0)-(keys.has('KeyG')||held.has(glideButton)?1:0),sprint:!travel&&(!!fast||keys.has('ShiftLeft')||keys.has('ShiftRight')||running)};
+   if(motorOff!==undefined)sample.motorOff=motorOff;
+   return sample;
   },finishGlide(){if(!glide)return false;setGlide(false);return true;},bindActionButton:actionButtonBinding,setBlocked(value,allowLook=false,preserveFlight=false){const nextLook=!value||allowLook;if(value!==blocked||nextLook!==lookEnabled){clear(preserveFlight||keepFlightWhileBlocked);}keepFlightWhileBlocked=value&&preserveFlight;blocked=value;lookEnabled=nextLook;},clear,dispose(){clear();bindings.forEach(f=>f());},get blocked(){return blocked;}
  };
 }

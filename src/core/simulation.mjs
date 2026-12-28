@@ -15,7 +15,7 @@ import {TOOLS,STORY,SECRET_TEXT,ownsTool,newSecrets,secretRequirement,expedition
 import {traceStar,skyAvailable} from '../story/chapter-one/astronomy.mjs';
 import {TRANSPORTS,ownsTransport,equippedTransport} from '../backpack/backpack.mjs';
 import {WINGS,upgradeStatus,validWingTier} from '../flight/wing-upgrades.mjs';
-import {FLIGHT,newFlight,validFlight,prepareFlight,endFlight} from '../flight/flight.mjs';
+import {FLIGHT,newFlight,validFlight,motorState,prepareFlight,endFlight} from '../flight/flight.mjs';
 import {createWildlife,stepWildlife,validWildlife,wildlifePosition,SPECIES} from '../wildlife/wildlife.mjs';
 import {WORLD_RADIUS,WATER_LEVEL,FLIGHT_CLIFF,BIOMES,WORK_RECIPES,add,sub,scale,dot,cross,length,normalize,tangentBasis,sampleSurface,samplePreviousSurface,samplePreObservatorySurface,sampleBaseSurface,positionAt,offsetNormal} from '../world/world-data.mjs';
 export const FIXED_STEP=1/60, INTERACTION_RANGE=8, PLAYER_HEIGHT=1, MAX_PLAYERS=4;
@@ -31,7 +31,7 @@ export function setInput(sim,id,input,seq) {
  if(!hasPlayer(sim,id)||!input||typeof input!=='object'||!finiteVec(input.forward)||length(input.forward)<.01||length(input.forward)>2)return false;
  if(!Number.isFinite(input.moveX)||!Number.isFinite(input.moveY)||Math.abs(input.moveX)>1.001||Math.abs(input.moveY)>1.001)return false;
  if(input.vertical!==undefined&&(!Number.isFinite(input.vertical)||Math.abs(input.vertical)>1))return false;const previous=sim._inputs.get(id);const sequence=seq??((previous?.seq??-1)+1);if(!Number.isSafeInteger(sequence)||sequence<0||sequence<=(previous?.seq??-1))return false;
- for(const k of ['jump','glide','sprint'])if(input[k]!==undefined&&typeof input[k]!=='boolean')return false;
+ for(const k of ['jump','glide','sprint','motorOff'])if(input[k]!==undefined&&typeof input[k]!=='boolean')return false;
  sim._inputs.set(id,{...input,forward:normalize(input.forward),seq:sequence,at:sim.time,jumpPending:!!previous?.jumpPending||(!!input.jump&&!previous?.jump),jump:!!input.jump});return true;
 }
 // Same chord metric as length(sub(a,b)), without allocating a vector per obstacle.
@@ -88,7 +88,7 @@ function tick(sim,dt,localOnly=null) {
   if(gliding){
    if(p.flight.gear===1&&input.vertical>0)p.flight.braking=true;
    else if(p.flight.braking)delete p.flight.braking;
-   const response=advanceFlight({gear:p.flight.gear||0,speed:length(tangentVelocity),vertical:radialVelocity,altitude,normal:up,time:sim.time,pitch:input.moveY,bank:input.moveX,
+   const response=advanceFlight({gear:motorState(p.flight)==='on'?2:Math.min(p.flight.gear||0,1),speed:length(tangentVelocity),vertical:radialVelocity,altitude,normal:up,time:sim.time,pitch:input.moveY,bank:input.moveX,
     brake:p.flight.braking,clearance:altitude-Math.max(WATER_LEVEL,surface),energy:p.flight.energy,level:sim.gliderLevel},dt);
    tangentVelocity=scale(desiredDirection,response.speed);radialVelocity=response.vertical;p.flight.energy=response.energy;
   }else radialVelocity-=surfaceGravity('little-world')*dt;
