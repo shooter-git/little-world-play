@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability. Story details and puzzle solutions stay in the game.
 
+**1.7.19 · Mountain light** — New layered rock formations sit more naturally on steep slopes. Distant scenery blends into the landscape more smoothly, with a smaller scenery download.
+
 **1.7.18 · A better grip** — Rotating controls now follow your hand more closely. Rebuilt equipment has clearer markings, responsive sound and movement, and simpler keyboard controls.
 
 **1.7.17 · A clearer view** — Night scenes have new artwork and a clearer view on small screens. The field journal now keeps illustrated records of your observations.

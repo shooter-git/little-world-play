@@ -14,7 +14,7 @@ export function firebellBank({root,map},post,haze){
  if(haze)mat.onBeforeCompile=shader=>{
   shader.uniforms.hazeColor=haze;
   shader.fragmentShader='uniform vec3 hazeColor;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',
-   'outgoingLight=mix(outgoingLight,hazeColor,(1.-exp(-length(vViewPosition)*.0056))*clamp((450.-length(cameraPosition))/180.,0.,1.));\n#include <opaque_fragment>');
+   'outgoingLight=mix(outgoingLight,hazeColor,(1.-exp(-length(vViewPosition)*.0056*(.12+.88*smoothstep(40.,150.,length(vViewPosition)))))*clamp((450.-length(cameraPosition))/180.,0.,1.));\n#include <opaque_fragment>');
  };
  const near=root.getObjectByName('Firebell').geometry,far=root.getObjectByName('Firebell-far').geometry;
  // Painted roots stay fixed. Bake a per-tuft wind pose once, reusing

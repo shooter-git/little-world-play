@@ -139,7 +139,7 @@ function add(entries,key,matrix,color){
 // positions. Crossing a tier or distance threshold never changes a root.
 function rosettes(zone,mesh,geometry,herb=false,hollow=false){
  const near=new T.InstancedMesh(geometry,mesh.material,mesh.count);
- near.receiveShadow=true;near.name=herb?mesh.name+' · unfurled':'Aloe · carved veins';near.visible=false;
+ near.receiveShadow=true;near.name=mesh.name==='Horizon cinder'?'Basalt shelves':herb?mesh.name+' · unfurled':'Aloe · carved veins';near.visible=false;
  near.boundingSphere=mesh.boundingSphere.clone();
  const poses=mesh.instanceMatrix.array.slice(),tints=mesh.instanceColor.array.slice();
  const last=new T.Vector3(0,0,0),close=new Uint8Array(mesh.count);
@@ -147,12 +147,13 @@ function rosettes(zone,mesh,geometry,herb=false,hollow=false){
  let mode,crowded;
  zone.root.add(near);
  return {near,select(position,tier,partySize=1){
-  const thin=herb&&tier==='performance'&&partySize>=3;
+  const rock=mesh.userData.form==='cinder';
+  const thin=herb&&!rock&&tier==='performance'&&partySize>=3;
   if(mode===tier&&thin===crowded&&position.distanceToSquared(last)<.36)return;
   crowded=thin;
   mode=tier;last.copy(position);
-  const low=tier==='performance',med=tier==='balanced',range=herb?(low?10:med?15:19):med?6:12;
-  const count=hollow&&close.length<30?close.length:Math.ceil(close.length*(herb?(low?.49:med?.84:1):(low?.199:med?.58:1)));
+  const low=tier==='performance',med=tier==='balanced',range=rock?(low?6:med?10:13):herb?(low?10:med?15:19):med?6:12;
+  const count=rock||hollow&&close.length<30?close.length:Math.ceil(close.length*(herb?(low?.49:med?.84:1):(low?.199:med?.58:1)));
   // Keep real fruit on nearby shrubs on phones as well. Reuse the
   // same split and hysteresis as the other two meadow species.
   let a=0,b=0;
@@ -340,6 +341,7 @@ export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,
  const entrance=gateMaterial(loom,clock,day,hero);
  const vergeHeight=orchardVerge(world,ground);
  const distantGate=kit.getObjectByName('festoon-far');
+ const basalt=stoneFace(new T.MeshStandardMaterial({vertexColors:true,roughness:1}),atlas);
  const simpler={
   agave:'agaveSoft',ice:'iceSoft',sandspire:'sandspireSoft',cinder:'cinderSoft'
  };
@@ -405,6 +407,12 @@ export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,
    for(let i=0;i<mesh.count;i++){
     mesh.getMatrixAt(i,matrix);bounds.copy(g.boundingSphere).applyMatrix4(matrix);
     mesh.boundingSphere.union(bounds);
+   }
+   if(key==='cinder'){
+    // Select shelves from the viewer's location, even on the far edge of a zone.
+    mesh.material=basalt;
+    zone.cinder=rosettes(zone,mesh,mesh.geometry,true);
+    mesh.geometry=g;
    }
    if(key==='agave'){
     zone.aloe=rosettes(zone,mesh,mesh.geometry);
@@ -523,7 +531,7 @@ export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,
      const q=offsetNormal(site.normal,x+rand(),z+rand()*2);
      if(Math.hypot(...ground.sample(q).position)<240.3)continue;
      const key=j===0?(site.region==='ember'?'cinder':'agave'):j===1?'bracken':'poppy';
-     plant(key,q,j?.38+rand()*.53:.52+rand()*1.06,rand()*tau,1,color(j?'ffa767':'ffffff',.9),j!==0,.14);
+     plant(key,q,j?.38+rand()*.53:.52+rand()*1.06,rand()*tau,1,color(j?'ffa767':'ffffff',.9),true,.14);
     }
    }
   });
@@ -596,6 +604,7 @@ export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,
     if(mesh.userData.select){mesh.userData.select(position,quality,partySize);continue;}
     if(mesh.userData.gate){selectGate(mesh,position,quality);continue;}
     if((form==='bracken'||form==='lupine'||form==='oak'||form==='poppy'||form==='flowers')&&z[form]){z[form].select(position,quality,partySize);continue;}
+    if(form==='cinder'){z.cinder.select(position,quality);continue;}
     if(form==='agave'){z.aloe.select(position,quality);continue;}
     if(coarse)mesh.geometry=low||medium&&(n>32||distance>(mesh.geometry===coarse?49:57))?coarse:fine;
     mesh.visible=true;
@@ -642,6 +651,26 @@ function revealWalker(material,viewer){
  return material;
 }
 
+function stoneFace(basalt,atlas){
+ // Borrow the same iron-rich stratum as the ground without another texture.
+ const previous=basalt.onBeforeCompile;
+ if(atlas)basalt.onBeforeCompile=function(s,r){
+  previous.call(this,s,r);
+  s.uniforms.rock={value:atlas};
+  s.vertexShader='varying vec3 ledge;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   ledge=position+instanceMatrix[3].xyz*.061;
+  `);
+  s.fragmentShader='varying vec3 ledge;uniform sampler2D rock;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   vec2 wall=vec2(ledge.x+.61*ledge.z,ledge.y-.46*ledge.z);
+   vec3 grit=texture2D(rock,.013+.474*(1.-abs(2.*fract(wall*.56)-1.))).rgb;
+   float fissure=abs(fract(ledge.y*5.4+ledge.x*.73+grit.r*1.7)-.5);
+   diffuseColor.rgb*=mix(.49,1.48,smoothstep(.024,.32,grit.g))*(.66+.34*smoothstep(.005,.073,fissure));
+  `);
+ };
+ if(atlas)basalt.customProgramCacheKey=()=>previous===T.Material.prototype.onBeforeCompile?'lava':'lava-walker';
+ return basalt;
+}
+
 export function crystalCoast(terrain,kit,viewer={value:new T.Vector3()},atlas=null){
  const rows=new Map(),rand=sequence(702),shelf=sequence(401);
  // A ring of mineral spines outside the shelf and flight apron.
@@ -668,10 +697,25 @@ export function crystalCoast(terrain,kit,viewer={value:new T.Vector3()},atlas=nu
   add(rows,i%3?'quartz':'cinder',m,new T.Color(i%4?'#b0e3fc':'#ffbd9b'));
  }
  // Flight may unload this body while the shared kit remains in use.
- return batches(terrain,rows,k=>{
+ const banks=batches(terrain,rows,k=>{
   const template=kit.getObjectByName(k);
   const material=k==='glint'?distant:template.material.clone();
   if(viewer.walking&&k!=='glint')revealWalker(material,viewer);
+  if(k==='cinder')stoneFace(material,atlas);
   return {geometry:template.geometry.clone(),material};
  });
+ if(viewer.walking){
+  const rock=banks.find(o=>o.name==='Horizon cinder');
+  rock.userData.form='cinder';
+  const fine=rock.geometry;
+  rock.geometry=kit.getObjectByName('cinderSoft').geometry.clone();
+  const matrix=new T.Matrix4(),b=new T.Sphere();
+  if(!rock.geometry.boundingSphere)rock.geometry.computeBoundingSphere();
+  for(let i=0;i<rock.count;i++){
+   rock.getMatrixAt(i,matrix);
+   rock.boundingSphere.union(b.copy(rock.geometry.boundingSphere).applyMatrix4(matrix));
+  }
+  viewer.shelves=rosettes({root:terrain},rock,fine,true);
+ }
+ return banks;
 }

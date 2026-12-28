@@ -1,5 +1,5 @@
 const catalog={
-  "version": "fb3171868820c3e7",
+  "version": "a07032d182ab1f04",
   "paths": [
     "achievement-audio.mjs",
     "actor-art.mjs",
@@ -295,7 +295,6 @@ const catalog={
     "assets/stream/17b25a3f88783238.task",
     "assets/stream/18c7aec0b3f056ae.task",
     "assets/stream/19262ce3be9eb21c.task",
-    "assets/stream/19fe62dfd36b524d.task",
     "assets/stream/1b30892277c25c64.task",
     "assets/stream/1eac5c20de7dea3f.task",
     "assets/stream/2170237debc6a64b.task",
@@ -375,6 +374,7 @@ const catalog={
     "assets/stream/9b2516c6bc85aabd.task",
     "assets/stream/9cb1f3558b30a895.task",
     "assets/stream/9d52038c2741bd6c.task",
+    "assets/stream/9de7d789c055571d.task",
     "assets/stream/9ed801781d349361.webp",
     "assets/stream/9edbd7158fc255e3.task",
     "assets/stream/9efbd3e74711ebb9.webp",
@@ -400,7 +400,6 @@ const catalog={
     "assets/stream/ba607e54b6f47900.task",
     "assets/stream/bb0a878b137864e0.webp",
     "assets/stream/bb694e98067135a8.task",
-    "assets/stream/bbe9a78fdd8a716b.task",
     "assets/stream/bcc45a87bd61be04.task",
     "assets/stream/bce2dedc0cce4cff.task",
     "assets/stream/bd0ca0db6c84b6a0.task",
@@ -444,6 +443,7 @@ const catalog={
     "assets/stream/eca1bcf6bf4bc141.task",
     "assets/stream/ede389ae0a25fde6.webp",
     "assets/stream/ef8d8adef0aaaf29.task",
+    "assets/stream/f2458104ea84788c.task",
     "assets/stream/f69df4fc5140591a.webp",
     "assets/stream/f7947b6d076bca41.task",
     "assets/stream/f98b424591e7257c.webp",

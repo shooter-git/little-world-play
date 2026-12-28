@@ -243,7 +243,7 @@ export function makeTerrain(texture,trailMask=null,brush=null,watch=null){
    vec3 seam=abs(fract(vGroundPosition*.075)-.5);float detailWeight=(1.-smoothstep(.43,.495,max(seam.x,max(seam.y,seam.z))))*(1.-smoothstep(30.,110.,length(vViewPosition)));
    normal=normalize(abs(determinant)*normal-sign(determinant)*(dFdx(detailHeight)*rx+dFdy(detailHeight)*ry)*detailWeight);
   `);
-  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>','outgoingLight=mix(outgoingLight,hazeColor,(1.-exp(-length(vViewPosition)*.0056))*clamp((450.-length(cameraPosition))/180.,0.,1.));\n#include <opaque_fragment>');
+  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>','outgoingLight=mix(outgoingLight,hazeColor,(1.-exp(-length(vViewPosition)*.0056*mix(1.,.12+.88*smoothstep(40.,150.,length(vViewPosition)),vSubstrate.z)))*clamp((450.-length(cameraPosition))/180.,0.,1.));\n#include <opaque_fragment>');
  };
  const mesh=new THREE.Mesh(geo,material);mesh.receiveShadow=true;mesh.name='Continuous sculpted terrain';return mesh;
 }

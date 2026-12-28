@@ -100,7 +100,7 @@ export async function createFlightView(canvas,world,options={}){
  const distant=new Map();for(const b of BODIES){const globe=b.id==='aster'?gyre:orbitalAven(b);if(globe===gyre)globe.position.fromArray(b.centre);else scene.add(globe);distant.set(b.id,globe);}
  const localViewer={value:new T.Vector3(),walking:{value:0}};
  let signal=null,surface=null,sea=null,terrain=null,contact=null,terrainBody=null,avenScene=null,shore=null,receiver=null;const vehicles=new Map(),avatars=new Map(),markers=new Map();let target=new T.Vector3(),lastForward=[0,0,1],lastCourse=[0,0,1],first=true;
- function changeWorld(id){if(id===terrainBody)return;surface=null;
+ function changeWorld(id){if(id===terrainBody)return;surface=null;localViewer.shelves=null;
   if(terrainBody==='aster'&&sea){
    // The orbital mesh owns these shared textures across re-entry and ascent.
    sea.mesh.material.map=sea.mesh.material.emissiveMap=null;
@@ -189,7 +189,7 @@ export async function createFlightView(canvas,world,options={}){
   actor.shadow.quaternion.setFromUnitVectors(discAxis,slope);
  }
  function update(sim,id,dt,opts={}){if(disposed)return;const local=sim.departure.flight.players[id];if(!local)return;const e=environment(local.position);changeWorld(e.world);const centre=V(local.position),up=V(e.up),heading=V(local.heading);ambient.position.copy(up);const detailed=e.world==='little-world'||e.world==='aster';scene.background.set(detailed&&e.density>.08?(e.world==='aster'?'#1d3036':'#699cba'):'#030c1a');
-  if(terrain)localViewer.value.copy(centre).sub(terrain.position);
+  if(terrain)localViewer.value.copy(centre).sub(terrain.position);localViewer.shelves?.select(localViewer.value,quality.profile.id);
   // Less scattered daylight on air-poor Aster, with a cooler ground bounce.
   const aster=terrainBody==='aster';
   ambient.color.set(aster?'#97ddf4':'#c7dced');ambient.groundColor.set(aster?'#6d678a':'#696156');
