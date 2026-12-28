@@ -38,6 +38,8 @@ jobs:
           node --test --test-reporter=./tools/public-report.mjs tests/*.test.mjs
           node tools/release.mjs
           node tools/check-site.mjs
+      - name: Test an installed update and offline restart in Chrome
+        run: node tools/browser-update.mjs
       - name: Verify published history before changing Pages
         if: github.event_name != 'pull_request' && github.repository == 'shooter-git/little-world-play'
         env:

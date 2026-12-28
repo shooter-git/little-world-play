@@ -24,6 +24,12 @@ Use normal relative paths in static imports, lazy imports and `new URL(..., impo
 
 Check cold start and a returning save, touch and keyboard controls, and the changed scene. For character changes review the dressed figure in motion from the front, back, both sides and above. Check fingers against props, heel and toe contact, clothing and gaze. Repeat on a small phone layout. Test the installed game offline in a separate browser profile.
 
+Before uploading the Pages artifact, CI runs `node tools/browser-update.mjs` in headless Chrome. To run it locally, build first and set `CHROMIUM` to your Chrome executable if it is not `google-chrome`. The test uses a temporary profile on loopback, the complete catalog, a synthetic older build and one failed request. It checks the open tab, activation and an offline restart.
+
+For update testing with an actual save, serve the latest tag locally. Play and save, then complete the offline download. Switch the server to the candidate at the **same path, origin and service worker scope**. Trigger an update and wait for the new worker to finish installing. Verify that the two caches coexist and the original game still runs. Close all game windows and wait for activation. Disconnect before reopening, then verify the new build ID, saved expedition and journal. Repeat with an interrupted transfer and stale content. An incomplete install must leave the previous game playable. For a visitor who has never downloaded the full game, confirm only the small shell is precached.
+
+The generated catalog includes a truncated SHA-256 digest of each deployed file. The worker only carries verified bytes forward and records a completed download in its scoped cache. Pre-marker releases are detected by their known cache sizes. Keep the marker out of the catalog. Do not change the scope or clear site storage to test the transition.
+
 ## Keep public text spoiler-free
 
 Write for someone who has just installed the game. This applies to commit subjects and bodies, PR titles and descriptions, release titles, changelogs and screenshots. Describe the system and player benefit. Keep character reveals, locations of secrets, prerequisites, timing, solutions, counts, rewards and story outcomes in private design notes. Check filenames in public links and avoid automated commit summaries.

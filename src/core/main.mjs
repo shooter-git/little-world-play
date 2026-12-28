@@ -140,7 +140,7 @@ function prepareField(kind){
  import('../instruments/field-play.mjs').then(async mod=>{
   await mod.ready;
   if(fieldKey!==key||field||!$('panel').open)return;
-  field=mod.play({panel:$('panel'),site,kind,read:()=>sim,id:network.id,exit:dismissPanel,cue:k=>sound.cue(k),hear:key=>sound.listenReef(key),surveyView,refreshSurvey:()=>showHeights('ridge-survey'),takeSurvey:k=>network.action('interact',site+':'+k),aimCrown:k=>network.action('interact',site+':'+k),scratch:speed=>sound.charcoal(speed)});
+  field=mod.play({panel:$('panel'),site,kind,read:()=>sim,id:network.id,exit:dismissPanel,cue:(k,make)=>sound.cue(k,make),hear:key=>sound.listenReef(key),surveyView,refreshSurvey:()=>showHeights('ridge-survey'),takeSurvey:k=>network.action('interact',site+':'+k),aimCrown:k=>network.action('interact',site+':'+k),scratch:speed=>sound.charcoal(speed)});
   camera.field=field;
  }).catch(error=>{console.warn('Field instrument unavailable',error);if(fieldKey===key)leaveField();});
 }

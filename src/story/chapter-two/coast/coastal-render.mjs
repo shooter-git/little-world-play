@@ -8,7 +8,7 @@ export function createCoastalScene(scene,world,loader,atlas,prepare=async()=>{},
  const group=new THREE.Group();group.visible=false;scene.add(group);const sites=world.pois.filter(p=>p.kind==='coastal');let asset=null,loading=false,disposed=false,failed=null,lastNear=0,prepareMs=0,maxTaskMs=0;const models=[],geometries=new Set(),materials=new Set();let silt=null,fish=null,ribbon=null;
  const bases=sites.map(p=>V(p.position));
  const stations=new Map();
- let enamel,customWinch=false;
+ let enamel,customWinch=false,customSpring=false;
  function free(){
   for(const r of stations.values()){r.lights?.dispose();r.dots?.dispose();r.flow?.dispose();r.flow?.material.dispose()}
   stations.clear();
@@ -36,7 +36,7 @@ export function createCoastalScene(scene,world,loader,atlas,prepare=async()=>{},
  }catch(e){failed=e;console.error('Coast and reef artwork could not load',e);}finally{loading=false;}}
  const m4=new THREE.Matrix4(),temp=new THREE.Object3D(),up=new THREE.Vector3(0,1,0);let siltAmount=0,visibilityReduced=false,lastPreference=0;
  function update(sim,p,time,mapBlend=0,reduced=false,allowLoad=true,operating=null){if(!p)return;const pos=V(p.position),distance=Math.min(...bases.map(b=>b.distanceTo(pos)));if(allowLoad&&distance<65&&mapBlend<.3){lastNear=time;void load();}group.visible=!!asset&&distance<100&&mapBlend<.3;if(!group.visible){if(asset&&distance>145&&time-lastNear>12)free();return;}
- const c=sim.coastal||{};for(const item of models){const {poi,model,mechanical:a,base}=item;model.visible=!(customWinch&&poi.id==='salt-winch')&&base.distanceTo(pos)<46;if(!model.visible)continue;const station=stations.get(poi.id);
+ const c=sim.coastal||{};for(const item of models){const {poi,model,mechanical:a,base}=item;model.visible=!(customSpring&&poi.id==='salt-float')&&!(customWinch&&poi.id==='salt-winch')&&base.distanceTo(pos)<46;if(!model.visible)continue;const station=stations.get(poi.id);
  if(station){if(operating!==poi.id)pose(station,c.vanes?c:{vanes:[0,0,0],baffle:0,bypass:false,response:false},null,-1,-1,performance.now(),reduced);continue}
  const part=name=>Object.entries(a).find(([n])=>n===name||n.startsWith(name+'.'))?.[1];const shift=(name,value,axis='z')=>{const o=part(name);if(!o)return;o.userData.rest??=o.position.clone();o.position[axis]=o.userData.rest[axis]+value;};
  if(poi.model==='winch'){shift('barrier',c.winch?1.4:0);shift('counterweight',c.winch?1.2:0);const o=part('winch-wheel');if(o)o.rotation.z=c.winch?1.4:0;}
@@ -48,5 +48,5 @@ export function createCoastalScene(scene,world,loader,atlas,prepare=async()=>{},
  const fishBase=sites.find(q=>q.id==='reef-ravine-observation');fish.visible=false /* Authored glassfins now live in the streamed deep-reef kit. */;for(let i=0;fish.visible&&i<8;i++){temp.position.set(Math.sin(time*.28+i)*1.7,.6+i%3*.25,Math.cos(time*.2+i)*2);temp.rotation.y=-time*.2-i;temp.scale.set(1.8,.7,.6);temp.updateMatrix();m4.multiplyMatrices(fish.userData.base,temp.matrix);fish.setMatrixAt(i,m4);}if(fish.visible)fish.instanceMatrix.needsUpdate=true;
  const flow=coastalCurrent(sim,p);ribbon.visible=!operating&&!!c.nori&&!!p.lanternOn&&!!flow;if(ribbon.visible){const side=V(p.heading).cross(V(p.normal)).normalize();ribbon.position.copy(pos).addScaledVector(side,.45).addScaledVector(V(p.normal),.15);ribbon.quaternion.setFromUnitVectors(up,V(flow).normalize().negate());if(!reduced)ribbon.rotateY(Math.sin(time*2)*.14);}
  }
- return {group,stations,update,coverWinch(){customWinch=true},dispose(){disposed=true;free();scene.remove(group);},stats:()=>({loaded:!!asset,loading,error:failed?.message||null,resources:geometries.size+materials.size,visibleProps:models.filter(m=>m.model.visible).length,prepareMs,maxTaskMs,siltOpacity:silt?.material.opacity||0})};
+ return {group,stations,update,coverSpring(){customSpring=true},coverWinch(){customWinch=true},dispose(){disposed=true;free();scene.remove(group);},stats:()=>({loaded:!!asset,loading,error:failed?.message||null,resources:geometries.size+materials.size,visibleProps:models.filter(m=>m.model.visible).length,prepareMs,maxTaskMs,siltOpacity:silt?.material.opacity||0})};
 }

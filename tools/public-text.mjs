@@ -182,6 +182,10 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const message=readFileSync(process.argv[3],'utf8');
   const entered=process.env.GIT_EDITOR===':'?message:message.split(/^# Please enter the commit message for your changes\./m,1)[0];
   checkPublicText(entered);
+  // The push check reads each historical README. Reject a draft while it
+  // can still be fixed in the index, even if the working copy has changed.
+  if(git('diff','--cached','--name-only','--diff-filter=ACMRT','--','README.md').trim())
+   checkHistory(git('show',':README.md'));
  }
  else if(process.argv[2]==='--pre-push')checkPush(process.argv[3]);
  else if(process.argv[2]==='--commits'){

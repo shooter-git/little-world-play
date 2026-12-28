@@ -73,7 +73,11 @@ export function build({stamp = false} = {}) {
   }
   const version = hash.digest('hex').slice(0, 16);
   const stamped = template.replace(pattern, 'build:"' + version + '"');
-  const index = 'const catalog=' + JSON.stringify({version, paths:urls}, null, 2) + ';\n';
+  // Hash the bytes the player receives, including the final release stamp.
+  const hashes = urls.map(url => createHash('sha256')
+    .update(url === 'release.mjs' ? stamped : modules.get(url) ?? readFileSync(sourceByURL.get(url)))
+    .digest('hex').slice(0, 32));
+  const index = 'const catalog=' + JSON.stringify({version, paths:urls, hashes}, null, 2) + ';\n';
   if (stamp) {
     writeFileSync(label, stamped);
     writeFileSync(catalog, index);

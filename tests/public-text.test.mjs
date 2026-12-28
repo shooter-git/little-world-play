@@ -102,7 +102,14 @@ test('Pre-push checks outgoing history, release entries and tags before publicat
  check(later,safe,false);
  writeFileSync(join(cwd,'README.md'),'**1.2.3 · Example** — '+example+'\n');
  git('add','README.md');
+ const message=join(cwd,'message');
+ writeFileSync(message,'Improve touch feedback');
+ const inspect=()=>spawnSync(process.execPath,[resolve('tools/public-text.mjs'),'--message-file',message],{cwd,env,encoding:'utf8'});
+ writeFileSync(join(cwd,'README.md'),'**1.2.3 · Example** — Improve touch feedback.\n');
+ assert.match(inspect().stderr,/spoilers/);
  check(commit('Edit release notes'),later,false);
+ git('add','README.md');
+ assert.equal(inspect().status,0);
 });
 
 test('An abbreviated location still needs editorial review',()=>{

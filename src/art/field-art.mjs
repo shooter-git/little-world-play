@@ -1,3 +1,4 @@
+import {latchAt} from '../story/chapter-two/coast/ratchet.mjs';
 import {paintWatch} from '../instruments/nightwatch.mjs';
 import {paintGust} from '../story/chapter-two/heights/gust.mjs';
 import {paintPump} from '../story/chapter-three/workshop/bellows.mjs';
@@ -186,6 +187,21 @@ export function drawField(c,m,W,H,t,a,g,since){
   circ(cx,cy+r,r*.2,'#477766',cream,2);circ(cx,cy-r,r*.14,'#4598bb',mint,2);
   type('Aster',cx,cy-r-30);type('Aven',cx,cy+r+35);
  }
+ if(mode==='spring'){
+  if(m.done||m.locked)return targets;
+  const {x,y,r}=m.mount||{x:cx,y:cy,r:44};
+  if(!m.mount)type('Lift ↑',x,y,19,cream);
+  const u=g?clamp((g.sy-g.y)/Math.min(89,Math.max(54,H*.123)),0,1):0;
+  if(!g){
+   const py=y-r*.86-(t?Math.sin(t*.005)*3:0);
+   line([[x-8,py],[x,py-8],[x+8,py]],ink,6);
+   line([[x-8,py],[x,py-8],[x+8,py]],gold,3);
+  }else{
+   c.beginPath();c.arc(x,y,r,-tau/4,-tau/4+tau*u);c.strokeStyle=u>=.78?mint:gold;c.lineWidth=3;c.stroke();
+  }
+  hit('free',x,y,2*r,2*r,'Lift the red bindings');
+  return targets;
+ }
  if(mode==='release'||mode==='rig'&&m.stage<2){
   const up=mode==='rig'?m.stage===0:m.up;
   const dy=g?clamp((g.y-g.sy)*(up?-1:1),0,105):0;
@@ -212,11 +228,11 @@ export function drawField(c,m,W,H,t,a,g,since){
   const {x,y,r}=m.mount;
   if(!m.raised){
    const a=m.wind*tau;
-   c.beginPath();c.arc(x,y,r+.5,0,a);c.strokeStyle=m.wind>=.8?mint:gold;c.lineWidth=3;c.stroke();
-   if(m.wind<.8){
+   c.beginPath();c.arc(x,y,r+.5,0,a/3);c.strokeStyle=m.wind>=latchAt?mint:gold;c.lineWidth=3;c.stroke();
+   if(m.wind<latchAt){
     const q=t?.45+.14*Math.sin(t*.004):.52;
     c.globalAlpha=q;
-    circ(x+Math.cos(a)*r*.80,y+Math.sin(a)*r*.80,r*.155,null,gold,2);
+    circ(m.mount.pinX,m.mount.pinY,r*.155,null,gold,2);
     c.globalAlpha=1;
    }
    hit('raise',x,y,2*r,2*r,'Turn the winch clockwise');
@@ -227,7 +243,7 @@ export function drawField(c,m,W,H,t,a,g,since){
   const r=Math.min(w*.32,h*.34);
   c.save();c.translate(cx,cy);c.rotate(m.wind*tau);
   draw(image('sounding/winder'),0,0,r*3,r*3);c.restore();
-  c.beginPath();c.arc(cx,cy,r*1.18,-Math.PI/2,-Math.PI/2+tau*(m.raised?1:m.wind));c.strokeStyle=m.raised?mint:gold;c.lineWidth=5;c.stroke();hit('raise',cx,cy,2*r,2*r);
+  c.beginPath();c.arc(cx,cy,r*1.18,-Math.PI/2,-Math.PI/2+tau*(m.raised?1:m.wind/3));c.strokeStyle=m.raised?mint:gold;c.lineWidth=5;c.stroke();hit('raise',cx,cy,2*r,2*r);
  }
  if(mode==='reference'){
   m.actions.forEach((k,i)=>{

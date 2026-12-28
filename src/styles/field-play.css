@@ -68,11 +68,11 @@ body #panel[data-field]>.panel-shell,body #panel[data-field]::before,body #panel
  #instrument .commands{gap:4px}
 }
 
-#instrument:is([data-scene=winch],[data-scene=vane],[data-scene=well],[data-scene=gallery],[data-scene=intake]){
+#instrument:is([data-scene=winch],[data-scene=spring],[data-scene=vane],[data-scene=well],[data-scene=gallery],[data-scene=intake]){
  background:linear-gradient(#011820ed,#02243770 13%,transparent 27%,transparent 79%,#031926cc 94%,#031926);
 }
 @media(orientation:landscape) and (max-height:545px){
- #instrument:is([data-scene=winch],[data-scene=vane],[data-scene=well],[data-scene=gallery],[data-scene=intake]){
+ #instrument:is([data-scene=winch],[data-scene=spring],[data-scene=vane],[data-scene=well],[data-scene=gallery],[data-scene=intake]){
   background:linear-gradient(90deg,transparent 44%,#02233572 63%,#011925f0 76%);
  }
 }

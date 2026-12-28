@@ -241,7 +241,7 @@ export function createAudio(){
  },chatAlert(){if(!ctx||ctx.state!=='running'||muted||levels.effects<=0||ctx.currentTime-lastChat<2.5)return false;
  if(!buffers['chat-alert']){const samples=chatChimeSamples(ctx.sampleRate);const buffer=ctx.createBuffer(1,samples.length,ctx.sampleRate);buffer.getChannelData(0).set(samples);buffers['chat-alert']=buffer;}
  const voice=play('chat-alert','effects',.42);if(!voice)return false;lastChat=ctx.currentTime;return true;},landingRoll(strength=0){if(!ctx)return;const bounded=Math.max(0,Math.min(1,Number.isFinite(strength)?strength:0));rollVariant=rollVariant%3+1;play(`landing-roll-${rollVariant}`,'effects',.72+bounded*.18);rollUntil=ctx.currentTime+1.02;for(const voice of sources)if(voice.id.startsWith('step-'))voice.gain.gain.setTargetAtTime(0,ctx.currentTime,.015);},cue(id,make){
-  if(make&&ctx&&(id==='vent-clack'||id==='vellum')){
+  if(make&&ctx&&(id==='vent-clack'||id==='vellum'||id==='salt-chain'||id==='tide-rush')){
    if(!buffers[id]){
     const data=make(ctx.sampleRate);
     buffers[id]=ctx.createBuffer(1,data.length,ctx.sampleRate);

@@ -4,8 +4,8 @@ import {tangentBasis,WORLD_RADIUS} from '../../../world/world-data.mjs';
 import {COAST} from '../../../world/coast-data.mjs';
 import {SICKLE} from './sickle-art.mjs';
 import {loadSculpture} from '../../../rendering/packed-sculpture.mjs';
-const V=T.Vector3;
-export function mountBeach(source,ground,site,winch){
+import {rigWinch} from '../../chapter-two/coast/ratchet-rig.mjs';const V=T.Vector3;
+export function mountBeach(source,ground,site,winch,kit){
  const group=new T.Group(),up=new V(...COAST.beach),along=new V(...tangentBasis(COAST.beach,COAST.arch).forward);
  const right=up.clone().cross(along);
  group.name='Quiet Landing';group.matrixAutoUpdate=false;
@@ -72,12 +72,11 @@ export function mountBeach(source,ground,site,winch){
  group.add(stand);
  const housing=single('capstan',stand),gate=single('floodgate',stand),weight=single('ballast',stand),wheel=single('turnspoke',stand);
  wheel.position.set(1.09,1.31,.465);
- const cables=batch('hemp',[[0,0,0,1],[0,0,0,1],[0,0,0,1]]);
- stand.add(cables);cables.frustumCulled=false;
+ const wind=rigWinch({kit,stand,source,single,wheel,gate,weight,paint,batches});
  // Make a sightline through the gantry on foot. Leave its silhouette intact
  // from the beach and keep the whole mechanism solid while operating it.
  const timber=paint.clone(),focus={value:new V()};
- for(const item of stand.children)item.material=timber;
+ for(const item of stand.children)if(item.isMesh)item.material=timber;
  timber.customProgramCacheKey=()=> 'landing-gantry';
  timber.onBeforeCompile=sh=>{
   sh.uniforms.quietEye=focus;
@@ -93,58 +92,49 @@ export function mountBeach(source,ground,site,winch){
    }
    #include <map_fragment>`);
  };
- let phase=-1,sway=0;
- function hang(i,x,z,size){
-  cables.setMatrixAt(i,m.makeScale(1,size,1).setPosition(x,2.89,z));
- }
+ let sway=0;
  function update(d,raised,dt,reduced,compact,map,preview,hero){
   group.visible=d<112**2&&map<.4;
-  if(!group.visible){phase=-1;return}
+  if(!group.visible){wind(raised,0,true,null,false);return}
   if(hero&&preview==null&&d<16**2)focus.value.copy(hero).addScaledVector(base,.94);
   else focus.value.set(0,0,0);
   const near=d<((compact?27:34)+(high.visible?4:0))**2;
-  high.visible=roots.visible=near;low.visible=banks.visible=!near;
+  high.visible=near;low.visible=!near;
+  // The root banks are behind the operating face and fill a few pixels.
+  roots.visible=near&&!(compact&&preview!=null);banks.visible=!roots.visible;
   sign.visible=d<46**2;
   stand.visible=d<65**2;
   blooms.visible=wrack.visible=d<24**2;
   high.castShadow=housing.castShadow=near&&(!compact||d<20**2);
   if(!reduced)sway+=dt*1.27;
   clock.value=sway;
-  // A partial turn is personal until the existing command is accepted.
-  const partial=!raised&&preview>0;
-  const target=raised?1:partial?Math.min(1,preview):0;
-  if(target===phase)return;
-  phase=reduced||phase<0||partial?target:phase+Math.min(dt*1.32,Math.max(-dt*1.32,target-phase));
-  const lift=phase*phase*(3-2*phase);
-  gate.position.y=1.4*lift;weight.position.y=1.2*lift;
-  wheel.rotation.z=-phase*Math.PI*2;
-  hang(0,-.56,-.26,1.47-gate.position.y);
-  hang(1,.56,-.26,1.47-gate.position.y);
-  hang(2,-1.536,-.415,1.975-weight.position.y);
-  cables.instanceMatrix.needsUpdate=true;
+  wind(raised,dt,reduced,preview,near);
  }
  const old=site.obj.children.map(o=>[o,o.visible]);
  for(const [o] of old)o.visible=false;
  const dial={};
  function frame(lens,rect,width,height){
   // Project the spindle onto the same centre used for the drag and tap zones.
-  stand.updateWorldMatrix(true,false);
-  const size=Math.min(rect.width/4.10,rect.height/3.54,209);
-  const x=rect.width*.5+1.09*size,y=rect.height*.5+.19*size;
-  const distance=4.65;
+  wheel.updateWorldMatrix(true,false);
+  const size=Math.min(rect.width/5.94,rect.height/5.04,209);
+  const x=rect.width*.5+.91*size,y=rect.height*.5+.58*size;
+  const distance=5.5,rise=1.04,side=-2.32;
   lens.up.setFromMatrixColumn(stand.matrixWorld,1);
   pt.copy(wheel.position).applyMatrix4(stand.matrixWorld);
-  lens.position.copy(pt).addScaledVector(axis.setFromMatrixColumn(stand.matrixWorld,2),distance);
+  lens.position.copy(pt).addScaledVector(axis.setFromMatrixColumn(stand.matrixWorld,2),distance).addScaledVector(axis.setFromMatrixColumn(stand.matrixWorld,0),side).addScaledVector(lens.up,rise);
   lens.lookAt(pt);
-  const fov=360/Math.PI*Math.atan(height/(2*size*distance));
+  const fov=360/Math.PI*Math.atan(height/(2*size*Math.hypot(distance,rise,side)));
   const ox=width/2-rect.left-x,oy=height/2-rect.top-y;
   if(lens.fov!==fov||!lens.view||lens.view.offsetX!==ox||lens.view.offsetY!==oy||lens.view.fullWidth!==width||lens.view.fullHeight!==height){
    lens.fov=fov;lens.setViewOffset(width,height,ox,oy,width,height);
   }
-  dial.x=x;dial.y=y;dial.r=.78*size;return dial;
+  dial.x=x;dial.y=y;dial.r=Math.max(32,.84*size);lens.updateMatrixWorld();
+  pt.set(.32,0,.391).applyMatrix4(wheel.matrixWorld).project(lens);
+  dial.pinX=(1+pt.x)*width*.5-rect.left;dial.pinY=(1-pt.y)*height*.5-rect.top;
+  return dial;
  }
  return {group,update,frame,dispose(){
-  group.removeFromParent();
+  wind.dispose();group.removeFromParent();
   for(const [o,v] of old)o.visible=v;
   for(const o of originals)o.geometry.dispose();
   for(const b of batches)b.dispose();

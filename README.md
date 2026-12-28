@@ -33,7 +33,7 @@ Open the link in a browser with WebGL 2 enabled. On touchscreens, push the left 
 - **Android** — Open in Chrome. Choose Install game when offered, or open the browser menu and choose Install app or Add to Home screen.
 - **Desktop** — Use the install icon in Chrome or Edge. Fullscreen is requested when launched as an app. System bars and window behavior depend on the device.
 
-For offline play, open the expedition menu, choose **Download for offline play** and wait for **Ready to play offline**. Allow about 115 MB for the game plus browser storage overhead. Repeat after an update. If the download is interrupted, retry to finish the remaining files.
+For offline play, open the expedition menu, choose **Download for offline play** and wait for **Ready to play offline**. Allow about 121 MB plus browser storage overhead. Updates to a fully downloaded game need temporary space for a second copy. Keep the game online while the update downloads, then close all game windows and reopen. If the download is interrupted, reconnect to retry. Keep your site data to preserve your save.
 
 ## Check your build
 
@@ -42,6 +42,8 @@ The title screen and Settings show the solo version and an eight-character build
 ### Solo release history
 
 These notes cover changes to play, presentation and stability without giving away the story.
+
+**1.7.37 · A steadier journey** — Downloaded games keep their offline copy during updates. New coastal animations and sound give clearer feedback on touchscreens and keyboards.
 
 **1.7.36 · A closer look** — An illustrated conversation brings the field journal into your hands. Revisiting your notes is easier on touchscreens and keyboards.
 
