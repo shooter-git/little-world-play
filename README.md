@@ -24,6 +24,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 ### Solo release history
 
+**1.7.9 · A light across the swell** — After restoring the lighthouse, sail home from the Outer Reef Lookout at night. Watch for the brass lamp at the buoy and a streak of gold through the arch.
+
 **1.7.8 · Thirty seconds in the dark** — Dive at the Outer Reef Lookout by night. Turn off your lantern and float still for half a minute. Watch for a flash of amber below you.
 
 **1.7.7 · The first breath** — Dip below the waves with the Reef Siphon. Watch your reflection break, listen for the first breath and let the reef fish come back to the bubbles.

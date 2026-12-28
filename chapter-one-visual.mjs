@@ -2,11 +2,11 @@ import {dressRig,setRig,sailSwell,createWake,trail} from './sunskate.mjs';
 import {sailDeckMotion} from './sail-rider.mjs';
 import * as THREE from './vendor/three.module.min.js';
 import {mergeGeometries} from './vendor/BufferGeometryUtils.mjs';
-import {WORLD_RADIUS,positionAt,tangentBasis,sampleSurface} from './world-data.mjs';
+import {WORLD_RADIUS,positionAt,tangentBasis} from './world-data.mjs';
 import {parkedBoardHeading} from './sailboard.mjs';
-const up=new THREE.Vector3(0,1,0),v=new THREE.Vector3(),q=new THREE.Quaternion(),m=new THREE.Matrix4();
+const v=new THREE.Vector3(),m=new THREE.Matrix4(),point=[];
 // Consolidate the Blender kit by material: detailed silhouettes without one draw per scale or plank.
-export function installChapterArt(kit,source){source.updateMatrixWorld(true);for(const original of [...source.children]){if(original.name==='foldaway-sailboard'&&original.getObjectByName('sunskate')){
+export function installChapterArt(kit,source){source.updateMatrixWorld(true);for(const original of [...source.children]){if(original.name==='foldaway-sailboard'){
  const board=new THREE.Group();board.name=original.name;
  for(const part of original.children){
   const model=part.clone();
@@ -21,7 +21,7 @@ export function installChapterArt(kit,source){source.updateMatrixWorld(true);for
  }
  kit.add(board);continue;
 }
-if(original.name==='sailboard-stand'&&original.getObjectByName('workbench-board-canvas')){
+if(original.name==='sailboard-stand'){
  // Four Blender pieces already have one surface each. Keep the authored
  // draw ranges for the fin, buckles and winding and share the sail print.
  const stand=original.clone(true);
@@ -35,29 +35,37 @@ if(original.name==='sailboard-stand'&&original.getObjectByName('workbench-board-
  }
  kit.add(stand);continue;
 }
-const root=new THREE.Group();root.name=original.name;const parts=new Map(),inverse=original.matrixWorld.clone().invert();original.traverse(o=>{if(!o.isMesh)return;const key=o.name==='board-sail'?'sail':(o.name.startsWith('workbench-board-')?'workbench-board:':'')+o.material.uuid;if(!parts.has(key))parts.set(key,{material:o.material,geometries:[]});parts.get(key).geometries.push(o.geometry.clone().applyMatrix4(m.multiplyMatrices(inverse,o.matrixWorld)));});for(const [key,part]of parts){const geometry=mergeGeometries(part.geometries);part.geometries.forEach(g=>g.dispose());geometry.computeBoundingSphere();const mesh=new THREE.Mesh(geometry,part.material);mesh.name=key==='sail'?'board-sail':original.name+'-'+part.material.name;mesh.userData.workbenchBoard=key.startsWith('workbench-board:');mesh.castShadow=mesh.receiveShadow=true;root.add(mesh);}kit.add(root);}}
+const root=new THREE.Group();root.name=original.name;const parts=new Map(),inverse=original.matrixWorld.clone().invert();original.traverse(o=>{if(!o.isMesh)return;const key=o.material;if(!parts.has(key))parts.set(key,[]);parts.get(key).push(o.geometry.clone().applyMatrix4(m.multiplyMatrices(inverse,o.matrixWorld)));});for(const [mat,gs]of parts){const geometry=mergeGeometries(gs);gs.forEach(g=>g.dispose());geometry.computeBoundingSphere();const mesh=new THREE.Mesh(geometry,mat);mesh.name=original.name+'-'+mat.name;mesh.castShadow=mesh.receiveShadow=true;root.add(mesh);}kit.add(root);}}
 function align(obj,normal,position,heading){const basis=tangentBasis(normal,heading);m.makeBasis(v.fromArray(basis.right).negate().clone(),new THREE.Vector3().fromArray(normal),new THREE.Vector3().fromArray(basis.forward));obj.quaternion.setFromRotationMatrix(m);obj.position.fromArray(position);}
 export function createChapterVisual(scene,kit,world,glow){
  const boardProto=kit.getObjectByName('foldaway-sailboard'),boats=new Map();
  const archData=world.structures.find(s=>s.id==='coastal-stone-arch'),arch=kit.getObjectByName('coastal-stone-arch').clone(true);align(arch,archData.normal,archData.position,archData.forward);scene.add(arch);
- const lighthouse=world.pois.find(p=>p.id==='shell-landmark'),beacon=new THREE.Group();align(beacon,lighthouse.normal,positionAt(lighthouse.normal,kit.getObjectByName('beacon_lens')?.position.y??8.85));const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:glow,color:'#ffe1a0',transparent:true,opacity:.8,depthWrite:false,blending:THREE.AdditiveBlending}));halo.scale.set(9,9,1);beacon.add(halo);scene.add(beacon);beacon.updateMatrixWorld(true);
+ const lighthouse=world.pois.find(p=>p.id==='shell-landmark'),beacon=new THREE.Group();align(beacon,lighthouse.normal,positionAt(lighthouse.normal,kit.getObjectByName('beacon_lens')?.position.y??8.85));const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:glow,color:'#ffe1a0',transparent:true,opacity:.8,depthWrite:false,blending:THREE.AdditiveBlending}));halo.scale.set(9,9,1);beacon.add(halo);scene.add(beacon);beacon.updateMatrixWorld(true);let glint,closed,wait=0;
  function boat(id){if(boats.has(id))return boats.get(id);const root=new THREE.Group(),model=boardProto.clone(true),wake=createWake();root.add(model,wake);scene.add(root);const b={root,model,wake,track:wake.userData.track,sail:model.getObjectByName('board-sail'),frame:model.getObjectByName('sunskate'),far:model.getObjectByName('sunskate-far'),cloth:model.getObjectByName('distant-sail')};boats.set(id,b);return b;}
- return {arch,beacon,update(sim,actors,local,time,mapBlend,reducedMotion,eye=local,day=1,shown=sim.players){
-  for(const [id,p]of Object.entries(shown)){
+ return {arch,beacon,update(sim,actors,local,time,mapBlend,reducedMotion,eye=local,day=1,shown=sim.players,loader,site,buoy,mode){
+  for(const id in shown){const p=shown[id];
    const actor=actors?.get(id);
    if(actor)actor.sunskate=null;
-   const s=p.sail;if(!s?.active&&!s?.parked){const old=boats.get(id);if(old){old.root.visible=false;old.track.count=0;old.track.air=false;old.track.impact=-1;}continue;}const b=boat(id),normal=s.active?p.normal:s.parked,position=normal.map(x=>x*(WORLD_RADIUS-.05+(s.active?s.hop:0)));b.root.visible=mapBlend<.4&&new THREE.Vector3().fromArray(position).distanceTo(local)<100;if(!b.root.visible){b.track.count=0;b.track.air=false;b.track.impact=-1;continue;}align(b.root,normal,position,s.active?p.heading:parkedBoardHeading(s));const rock=sailDeckMotion(s,time,reducedMotion);b.model.rotation.set(rock.pitch,0,rock.roll);if(b.frame){
+   const s=p.sail;if(!s?.active&&!s?.parked){const old=boats.get(id);if(old){old.root.visible=false;old.track.count=0;old.track.air=false;old.track.impact=-1;}continue;}const b=boat(id),normal=s.active?p.normal:s.parked,position=v.fromArray(normal).multiplyScalar(WORLD_RADIUS-.05+(s.active?s.hop:0));b.root.visible=mapBlend<.4&&position.distanceToSquared(local)<1e4;if(!b.root.visible){b.track.count=0;b.track.air=false;b.track.impact=-1;continue;}align(b.root,normal,position.toArray(point),s.active?p.heading:parkedBoardHeading(s));const rock=sailDeckMotion(s,time,reducedMotion);b.model.rotation.set(rock.pitch,0,rock.roll);
    const small=b.root.position.distanceToSquared(eye)>(b.far.visible?16*16:20*20);
    setRig(b,small,time,Math.min(1,s.speed/15),reducedMotion,s.bank);
    b.model.position.y=sailSwell(normal,time);
    if(actor)actor.sunskate=s.active?b.model:null;
-  }
    trail(b,s,time,reducedMotion,day);
   }
   function drop(b){scene.remove(b.root);b.wake.geometry.dispose();b.wake.material.dispose();}
   for(const [id,b]of boats)if(!shown[id]){drop(b);boats.delete(id);}
-  arch.visible=mapBlend<.6&&arch.position.distanceTo(local)<170;beacon.visible=sim.quests.shell>=3&&mapBlend<.4&&beacon.position.distanceTo(local)<220;if(beacon.visible)halo.position.copy(eye).sub(beacon.position).normalize().applyQuaternion(q.copy(beacon.quaternion).invert()).multiplyScalar(1.18);halo.material.opacity=(.26+.64*(1-day))*(reducedMotion?1:.89+Math.sin(time*.8)*.11);
- },dispose(){for(const b of boats.values()){scene.remove(b.root);b.wake.geometry.dispose();b.wake.material.dispose();}boats.clear();}};
+  arch.visible=mapBlend<.6&&arch.position.distanceTo(local)<170;beacon.visible=sim.quests.shell>=3&&mapBlend<.4&&beacon.position.distanceTo(local)<112;if(beacon.visible)halo.position.copy(beacon.worldToLocal(v.copy(eye))).setLength(1.18);halo.material.opacity=(.26+.64*(1-day))*(reducedMotion?1:.89+Math.sin(time*.8)*.11);
+  const sea=mode==='swim'||mode==='sail';
+  const active=sea&&mapBlend<.1&&sim.quests.shell>=3;
+  if(!glint&&loader&&site&&active&&day<.46&&time>=wait&&local.distanceToSquared(beacon.position)<260**2){
+   wait=Infinity;
+   import('./soundings.mjs').then(m=>m.lamplight(loader,scene,site,buoy,glow)).then(g=>{
+    if(closed)g.dispose();else glint=g;
+   }).catch(()=>wait=time+6);
+  }
+  glint?.draw(eye,local,time,day,reducedMotion,active);
+ },dispose(){closed=true;glint?.dispose();halo.material.dispose();beacon.removeFromParent();for(const b of boats.values()){scene.remove(b.root);b.wake.geometry.dispose();b.wake.material.dispose();}boats.clear();}};
 }
 
 // Shared quest state also restores the empty workbench when joining a kept world.
