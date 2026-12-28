@@ -21,6 +21,11 @@ const words=text=>` ${text.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()} `;
 const protectedNames=[...new Set(names.filter(Boolean).map(words))];
 
 const risks=[
+ /\b(?:the trick is|the key is|the clue is|how to (?:solve|beat|finish|reach)|hidden in|points? (?:at|to) the|opens? (?:if|when|with)|leads? to (?:the|a|an)|(?:reward|solution|hint|spoiler)s?\s*[:=])/i,
+ /\b(?:north|west|south|east|left|right|up|down)(?:\s*(?:[,→>\/\-]|then)\s*(?:north|west|south|east|left|right|up|down)){2,}\b/i,
+ /\b(?:first|start by)\b[^.!?]{1,80}\b(?:next|then|finally)\b/i,
+ /\b(?:password|pin|code|combination|answer|order|pattern|sequence)\s+(?:of\s+)?\d{3,}\b/i,
+ /\b(?:\d+\s+(?:then\s+)?){2,}\d+\b/i,
  /\b(?:the answer is|is found (?:at|in|near)|can be found|must first|prerequisite|requires? (?:a|an|the|you)|in exchange for|as a reward|receive(?:s|d)? the|gives? (?:the player|the explorer)|hand(?:s|ed)? (?:the player|the explorer))\b/i,
  /\b(?:sequence|pattern|combination|order|solution|code|pin|answer)\s+(?:is|was|goes|should be)\b/i,
  /\b\d+(?:\s*[,→\-–>/·]+\s*\d+){2,}\b/,
@@ -40,8 +45,12 @@ const risks=[
 export function checkPublicText(message){
  const lines=message.normalize('NFKC').replace(/[\u200b-\u200d\ufeff*_`~]/g,'')
   .split(/\r?\n/).map(line=>line.trim().replace(/^(?:(?:[-+#>]+|\d+[.)])\s+)+/,'').replace(/\s+/g,' ')).filter(Boolean);
- const text=words(lines.join(" "));
- if(!lines.length||protectedNames.some(name=>text.includes(name))||[...lines,lines.join(' ')].some(text=>risks.some(r=>r.test(text))))throw Error('Review public wording for spoilers. Describe the improvement without describing how to play through it.');
+ // Scan the rendered words too. Inline links, code spans and emphasis
+ // should not break a warning across Markdown boundaries.
+ const plain=lines.join(' ').replace(/\[([^\]]+)\]\([^)]+\)/g,'$1')
+  .replace(/`|~~/g,'').replace(/\s+/g,' ').trim();
+ const text=words(lines.join(" ")+' '+plain);
+ if(!lines.length||protectedNames.some(name=>text.includes(name))||[...lines,lines.join(' '),plain].some(text=>risks.some(r=>r.test(text))))throw Error('Review public wording for spoilers. Describe the improvement without describing how to play through it.');
 }
 // Check committed objects, including intermediate commits, even if the
 // working tree is on a different branch. Never echo a rejected message.
@@ -54,7 +63,7 @@ function checkRange(refs){
   if(!git('ls-tree',sha,'--','README.md'))continue;
   for(const line of git('show',sha+':README.md').split(/\r?\n/)){
    const entry=line.match(/^\*\*\d+\.\d+\.\d+ · ([^*]+)\*\* — (.+)$/);
-   if(entry){checkPublicText(entry[1]);checkPublicText(entry[2]);}
+   if(entry){checkPublicText(entry[1]);checkPublicText(entry[2]);checkPublicText(entry[1]+' '+entry[2]);}
   }
  }
 }
@@ -85,6 +94,6 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  }else if(process.argv[2]==='--pull-request'){
   const {pull_request:pr}=JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,'utf8'));
   checkPublicText(pr.title);
-  if(pr.body?.trim())checkPublicText(pr.body);
+  if(pr.body?.trim()){checkPublicText(pr.body);checkPublicText(pr.title+' '+pr.body);}
  }else checkPublicText(process.argv.slice(process.argv[2]==='--message'?3:2).join(' '));
 }

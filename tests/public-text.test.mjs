@@ -12,6 +12,9 @@ test('Editorial checks cover formatted instructions, counts and combinations',()
  for(const message of [
   'Improve input\n\n- **Press** the example button.',
   'Improve input\n\n1. Hold the example button.',
+  'Mock input north / south / east', 'Example 88 99 77', 'Example code 999',
+  'Example gate opens with a placeholder', 'The trick is to test a sample',
+  'First example, then another', '`Press` the placeholder', '[Press](example) the placeholder',
   'Wait\nfor the sample.', 'Add three example icons',
   'Mock code: 999', 'Sample input ← ↑ →', 'Example left, right, left',
   'Show the correct order', 'Mock passcode = 999', 'Un\u200block a sample'

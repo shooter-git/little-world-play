@@ -28,6 +28,9 @@ export function describe(stamp,catalog,readme,previous,sha){
  const notes=[entry[2].trim(),'[Play Little World](https://shooter-git.github.io/little-world-play/)',
   'Installed game showing an older version? Go online, close all game windows and reopen. Keep your site data to preserve your save.',
   'Solo build `'+build+'`'].join('\n\n');
+ checkPublicText(entry[1]+' '+entry[2]);
+ checkPublicText(title);
+ checkPublicText(notes);
  return {tag,title,notes,sha,build};
 }
 
