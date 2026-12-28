@@ -94,7 +94,7 @@ function bodyScope(id){const p=sim.players[network.id],body=BODY_BY_ID[id],sight
 let observatoryTarget=null,observatoryMessage='',observationView=defaultObservationView(),observatoryMilestoneEpoch=null;
 function celebrateObservatory(){if(observatoryMilestoneEpoch===sim.epoch)return;observatoryMilestoneEpoch=sim.epoch;sound.cue('another-dawn');tellStory('Northlight · Another dawn',[["Eira", "Aster. The old surveys named it once, then forgot it was anything more than a bright pebble in the upper dark. Now we know where the answer is coming from."], ["Eira", "Rowan stood right here when they finished writing that last page. Told me if anyone brought their pack all the way to the snow, not to let them stop at the shore. I asked them how anyone was supposed to cross empty sky."], ["Eira", "Rowan just smiled and told me to ask Rook what’s buried under Ember Heights."]],()=>showChapterMilestone('rowans-trail'));}
 function paintScope(){if(panelMode==='telescope'&&scopeView.mode==='bodies'&&renderer&&sim.players[network?.id]){if(scopeView.tracking)scopeView.centre=celestialDirection(scopeView.bodyId,sim.time,sim.players[network.id].position);renderer.renderCelestialLens($('celestial-lens'),scopeView,sim.players[network.id].position,sim.time);if($('scope-status'))$('scope-status').textContent=(scopeView.tracking?'Following this body as time passes.':'Free aim · Centre follows this body again.')+(bodyVisibility(scopeView.bodyId,sim.time,sim.players[network.id].position).visible?'':' The planet blocks the view from here. Try another region or wait for it to rise.');}}
-function refreshScope(){if(panelMode==='telescope'&&$('panel').open&&sim.players[network?.id]){scopeNight=sampleEnvironment(biomeAt(sim.players[network.id].normal).id,sim.time,sim.players[network.id].normal).night;const focus=document.activeElement?.dataset||{},scroll=$('panel-content').scrollTop;$('panel-content').innerHTML=telescopeMarkup(sim,network.id,scopeView);$('panel-content').scrollTop=scroll;paintScope();for(const key of ['skyPan','skyZoom','skyPattern','scopeBody','scopeMode'])if(focus[key])$('panel-content').querySelector(`[data-${key.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())}="${focus[key]}"]`)?.focus({preventScroll:true});}}
+function refreshScope(){if(panelMode==='telescope'&&$('panel').open&&sim.players[network?.id]){scopeNight=sampleEnvironment(biomeAt(sim.players[network.id].normal).id,campTime(sim,network.id),sim.players[network.id].normal).night;const focus=document.activeElement?.dataset||{},scroll=$('panel-content').scrollTop;$('panel-content').innerHTML=telescopeMarkup(sim,network.id,scopeView);$('panel-content').scrollTop=scroll;paintScope();for(const key of ['skyPan','skyZoom','skyPattern','scopeBody','scopeMode'])if(focus[key])$('panel-content').querySelector(`[data-${key.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())}="${focus[key]}"]`)?.focus({preventScroll:true});}}
 function dismissPanel(){if(panelMode==='field-record'){openFieldRecords(fieldRecordCategory);return;}if(panelMode==='field-records'){returnToFieldJournal();return;}if(journalReturn){journal();return;}if(panelBackpackReturn){panelBackpackReturn=false;openPanel('Your backpack','backpack',backpackMarkup(sim,network.id,network.role==='owner',packSelected,packFeedback,packPocket));$('panel-content').querySelector('[data-pack-back]')?.focus({preventScroll:true});return;}closePanel();}
 function closePanel(){
  if(panelMode==='story'&&exchange){
@@ -178,7 +178,7 @@ const packFlow=createBackpackFlow({
  busy:value=>{if(value){packFeedback='';const notice=$('backpack-feedback');if(notice){notice.textContent='';notice.hidden=true;}}$('panel-content').classList.toggle('pack-busy',value);$('panel-content').setAttribute('aria-busy',String(value));},
  feedback:showPackFeedback,
  close:()=>{if(panelMode==='backpack')closePanel();},
- dispatch(id,kind){if(kind==='inspect'){selectPackItem(id);return;}if(kind==='equip'){network.action('equip',id);return;}if(id==='journal'){journal();return;}if(id==='atlas'){atlas();return;}if(id==='cell'){targetId='ember-secret';keeperTarget=targetId;closePanel();toast('Following the Deep Resonator.');return;}if(id==='telescope'){scopeView=centreScope(CONSTELLATIONS[0],sim.players[network?.id]?.position||[0,0,0],sim.time);openPanel('Rowan’s telescope','telescope',telescopeMarkup(sim,network.id,scopeView));if(!skyAvailable(sim,sim.players[network.id]))return;}const sail=sim.players[network.id]?.sail;network.action('interact',id==='sailboard'&&(sail?.active||sail?.parked)?'tool:sailboard-pack':'tool:'+id);}
+ dispatch(id,kind){if(kind==='inspect'){selectPackItem(id);return;}if(kind==='equip'){network.action('equip',id);return;}if(id==='journal'){journal();return;}if(id==='atlas'){atlas();return;}if(id==='cell'){targetId='ember-secret';keeperTarget=targetId;closePanel();toast('Following the Deep Resonator.');return;}if(id==='telescope')return watchSky();const sail=sim.players[network.id]?.sail;network.action('interact',id==='sailboard'&&(sail?.active||sail?.parked)?'tool:sailboard-pack':'tool:'+id);}
 });
 function choosePackItem(id){const item=inventoryItems(sim,network.id).find(item=>item.id===id);if(!item)return;void packFlow.start(id,'inspect');}
 function backpack(){if(!launched||$('confirm-dialog').open)return;if(panelMode==='backpack'&&$('panel').open){closePanel();return;}packSelected=null;packGridScroll=0;packFeedback='';packPocket='all';openPanel('Your backpack','backpack',backpackMarkup(sim,network.id,network.role==='owner'));}
@@ -270,12 +270,19 @@ $('confirm-cancel').onclick=()=>$('confirm-dialog').close('no');$('confirm-ok').
 $('panel-close').onclick=dismissPanel;$('panel').addEventListener('cancel',e=>{e.preventDefault();dismissPanel();});
 $('panel').addEventListener('close',()=>{document.body.classList.remove('modal');updateBlock();});
 $('notes-btn').onclick=toggleFieldNotes;$('map-fit').onclick=()=>{const r=$('world').getBoundingClientRect();camera.mapDistance=fitMapDistance(r.width,r.height);};$('backpack-btn').onclick=backpack;$('journal-btn').onclick=()=>journal();$('map-btn').onclick=openWorld;$('map-return').onclick=()=>setWorldView(false);$('map-regions').onclick=()=>journal(true);$('map-minus').onclick=()=>adjustCamera(camera,0,0,3);$('map-plus').onclick=()=>adjustCamera(camera,0,0,-3);$('menu-btn').onclick=()=>menu();$('track-btn').onclick=()=>{keeperTarget=null;updateHud();if(!targetId)journal();else toast('Following your chapter trail.');};
+function watchSky(){
+ const p=sim.players[network.id],trace=sim.secrets?.traces[network.id];
+ scopeView=centreScope(CONSTELLATIONS.find(c=>c.id===trace?.id)||CONSTELLATIONS[0],p.position,sim.time);
+ openPanel('Safa’s telescope','telescope',telescopeMarkup(sim,network.id,scopeView));
+ if(skyAvailable(sim,p))network.action('interact','tool:telescope');
+}
 function openCampsite(owner){
  if(camera.reel)return;
  if(camera.kindling?.ready(owner)){
   camera.reel=camera.kindling.open(sim.epoch,network.id,owner,
    action=>network.action('interact',action),
-   ()=>{camera.reel=null;updateBlock();$('world').focus({preventScroll:true})});
+   ()=>{camera.reel=null;updateBlock();$('world').focus({preventScroll:true})},
+   skyAvailable(sim,sim.players[network.id])?watchSky:null);
   updateBlock();
  }else openPanel('At the campsite','campsite',campsiteMarkup(sim,network.id,owner));
 }
@@ -418,7 +425,18 @@ $('panel-content').addEventListener('click',async e=>{
  if(button.dataset.skyPattern){const c=CONSTELLATIONS.find(c=>c.id===button.dataset.skyPattern);scopeView=centreScope(c,sim.players[network.id].position,sim.time);refreshScope();return;}
  if(button.dataset.skyPan){const offset={left:[-14,0],right:[14,0],up:[0,14],down:[0,-14]}[button.dataset.skyPan];scopeView=panScope(scopeView,...offset);scopeView.tracking=false;refreshScope();return;}
  if(button.dataset.skyZoom){scopeView.zoom=Math.max(.5,Math.min(scopeView.mode==='bodies'?100:3,scopeView.zoom*(button.dataset.skyZoom==='in'?1.25:.8)));refreshScope();return;}
- if(button.dataset.tool){const tool=button.dataset.tool;if(panelMode==='backpack'){void packFlow.start(tool,'tool',!['journal','atlas','cell'].includes(tool),{keepOpen:button.hasAttribute('data-pack-quick')});return;}if(tool==='journal'){journal();return;}if(tool==='atlas'){atlas();return;}if(tool==='cell'){targetId='ember-secret';keeperTarget=targetId;closePanel();toast('Following the Deep Resonator.');return;}network.action('interact','tool:'+tool);return;}
+ if(button.hasAttribute('data-watch'))return watchSky();
+ if(button.dataset.tool){const tool=button.dataset.tool;if(panelMode==='backpack'){void packFlow.start(tool,'tool',!['journal','atlas','cell'].includes(tool),{keepOpen:button.hasAttribute('data-pack-quick')});return;}if(tool==='journal'){
+  const sky=panelMode==='telescope';
+  journal();
+  const leaf=sky&&$('panel-content').querySelector('.watch-leaf');
+  if(leaf){
+   const section=leaf.closest('details');section.open=true;
+   section.querySelector('summary').focus({preventScroll:true});
+   leaf.scrollIntoView({block:'center'});
+  }
+  return;
+ }if(tool==='atlas'){atlas();return;}if(tool==='cell'){targetId='ember-secret';keeperTarget=targetId;closePanel();toast('Following the Deep Resonator.');return;}network.action('interact','tool:'+tool);return;}
  if(button.dataset.rest){network.action('interact','camp:'+button.dataset.rest+':'+(button.dataset.campOwner||network.id));closePanel();return;}
  if(button.hasAttribute('data-camp-leave')){closePanel();return;}
  if(button.dataset.campPack){network.action('interact','camp:pack:'+button.dataset.campPack);return;}
@@ -774,7 +792,7 @@ function frame(now){if(ended)return;const diagnosticStart=diagnostics.active?per
   const valid=launched&&network&&!network.stale&&sim.epoch===epoch&&!$('panel').open&&!$('confirm-dialog').open&&!camera.map;
   camera.reel.tick(dt,sim.workProgress[id]?.phase,valid);
  }
- if(renderer&&launched&&!document.hidden){camera.performanceCapture=diagnostics.active?diagnostics:null;const localId=network?.id||'preview';camera.identities=network?.social.identities()||[];renderer.update(sim,localId,dt,camera);}if(diagnostics.active)diagnostics.frame(rawDt*1000,performance.now()-diagnosticStart,launched&&!document.hidden&&!$('panel').open&&!$('confirm-dialog').open&&!chat?.composing&&!camera.map&&!network?.stale);raf=requestAnimationFrame(frame);
+ if(renderer&&launched&&!document.hidden&&!(field&&panelMode==='telescope'&&$('panel').open)){camera.performanceCapture=diagnostics.active?diagnostics:null;const localId=network?.id||'preview';camera.identities=network?.social.identities()||[];renderer.update(sim,localId,dt,camera);}if(diagnostics.active)diagnostics.frame(rawDt*1000,performance.now()-diagnosticStart,launched&&!document.hidden&&!$('panel').open&&!$('confirm-dialog').open&&!chat?.composing&&!camera.map&&!network?.stale);raf=requestAnimationFrame(frame);
 }catch(error){void saveState().catch(()=>{});launched=false;sceneReady=false;camera.reel?.close();input.setBlocked(true);sound.duck(true);$('hud').hidden=true;$('launch').hidden=false;$('play').disabled=$('silent-play').disabled=true;$('boot-status').textContent='The graphics session was interrupted. Reload to recover your expedition.';$('retry').hidden=false;diagnostics.event('render-error');diagnostics.stop();console.error('Living Wilds rendering interrupted',error);}
 }
 input=createInput({target:window,canvas:$('world'),joystick:$('joystick'),jumpButton:$('jump-touch'),actionButton:$('action-touch'),glideButton:$('glide-touch'),runButton:$('run-touch'),cameraButton:$('camera-lock'),onCameraToggle:toggleFollowCamera,onGlideChange(ready){if(departureActive(sim,network?.id)){if(ready)showDeparture();return;}const p=sim.players[network?.id];if(p?.sail?.active){if(!ready)return;input?.finishGlide();network.action('interact','tool:sailboard');return;}if(ready&&p&&['swim','dive'].includes(p.mode)&&ownsTool(sim,'charm')){network.action('interact','tool:charm');input?.finishGlide();return;}if(ready&&p?.equippedTransport==='none'){input?.finishGlide();backpack();toast('Equip a wing to take off.');return;}$('glide-touch').title=ready?'Fold glider':'Run, jump and glide';$('glide-touch').setAttribute('aria-label',ready?'Fold glider':`Run, jump and launch the ${equippedTransport(sim,network?.id).name}`);if(ready)toast('↑ Lift · ↓ Dive · Steer sideways to bank.');},onAction:()=>doInteraction(),onMenu:()=>{if(chat?.open){chat.close();return;}if(launched)menu();},onJournal:()=>journal(),onBackpack:backpack,onMap:openWorld,onLook(dx,dy,dz){const changed=!camera.map&&!camera.follow&&dx!==0;adjustCamera(camera,dx,dy,dz);return changed;}});

@@ -1,8 +1,9 @@
+import {skyAvailable} from '../story/chapter-one/astronomy.mjs';
 import {campNearby} from './campsite.mjs';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function campsiteMarkup(sim,id,owner){
  if(!campNearby(sim,id,owner))return '<p>The campsite is no longer within reach.</p><button data-camp-leave>Leave camp</button>';
- return `<p>Wait for dusk, night or dawn at your tent.</p><div class="campsite-actions"><button data-rest="dusk" data-camp-owner="${esc(owner)}">Wait until dusk</button><button data-rest="night" data-camp-owner="${esc(owner)}">Wait until night</button><button data-rest="morning" data-camp-owner="${esc(owner)}">Wait until morning</button>${id===owner?`<button data-camp-pack="${esc(owner)}">Pack away</button>`:''}<button data-camp-leave>Leave camp</button></div>`;
+ return `<p>Wait for dusk, night or dawn at your tent.</p><div class="campsite-actions"><button data-rest="dusk" data-camp-owner="${esc(owner)}">Wait until dusk</button><button data-rest="night" data-camp-owner="${esc(owner)}">Wait until night</button><button data-rest="morning" data-camp-owner="${esc(owner)}">Wait until morning</button>${skyAvailable(sim,sim.players[id])?'<button data-watch>Watch the stars</button>':''}${id===owner?`<button data-camp-pack="${esc(owner)}">Pack away</button>`:''}<button data-camp-leave>Leave camp</button></div>`;
 }
 export function createRestUI({getSim,getNetwork,isReady,isObscured}){
  const root=document.createElement('section');root.className='rest-invitation';root.hidden=true;root.setAttribute('aria-label','Campsite rest invitation');

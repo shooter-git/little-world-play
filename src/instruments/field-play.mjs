@@ -1,3 +1,4 @@
+import {watchState,prepareWatch,watchAction} from './nightwatch.mjs';
 import {benchState,pumpAction,pumpPull,pumpView} from '../story/chapter-three/workshop/bellows.mjs';
 import {terrace,prepareSight,sightCamera,pan,slide,geometry} from '../story/chapter-two/heights/swallow.mjs';
 import {glassState,prepareGlass,linkGlass,indexRim,pressGlass,moveRim} from '../story/chapter-one/starglass.mjs';
@@ -47,6 +48,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
  const reef=isReef(site);
  const sight=site==='ridge-survey'?terrace(read().world,surveyView||{angle:170,reference:'ridge'}):null;
  const crown=site==='northlight-secret'?sessionCrown(read().world):null;
+ const watch=kind==='telescope'?watchState():null;
  const glass=site==='sunstone-secret'?glassState():null;
  const chime=chimeMode(site),ram={peg:Math.max(0,read().heights?.sent??0),wait:0,replyAt:0};
  if(chime)root.dataset.chime='';
@@ -89,7 +91,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   if(k.startsWith('set:')&&b.getAttribute('aria-pressed')==='true')return;
   if(glass&&k.startsWith('obsPlate:'))cue('observatory-fit');
   if(state?.gust||state?.pump)cue(k.startsWith('work:')?'departure-rig':k==='fit-cooler'?'departure-fit':'heights-mechanism');
-  else if(!sight&&!glass&&!crown&&!reef&&kind!=='investigation'&&!k.startsWith('coastListen'))cue('reef-vane');
+  else if(!watch&&!sight&&!glass&&!crown&&!reef&&kind!=='investigation'&&!k.startsWith('coastListen'))cue('reef-vane');
   flash=performance.now();
   b.click();dirty=true;
  }
@@ -201,6 +203,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    m.screen=one('#celestial-lens');m.stars=all('.sky-star');m.hint=words(one('.scope-clue'));m.status=words(one('#scope-status,.scope-empty'));
    m.actions=take((k,b)=>k.startsWith('scopeMode:')&&!selected(b)||/^(scopeCentre|skyZoom|locatePlanet|track|tool)/.test(k));
    m.actions.sort((a,b)=>Number(b.startsWith('tool:'))-Number(a.startsWith('tool:')));
+   if(!m.screen)prepareWatch(m,watch,s,id,one('.sky-field')?.dataset.night==='true',performance.now());
   }else if(crown&&o?.eira){
    prepareCrown(m,o,crown,performance.now(),hear);
   }else if(glass&&o?.safa&&(has('mount')||one('#observation-chart'))){
@@ -293,6 +296,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
  }
 
  function act(k){
+  if(watch&&watchAction(k,watch,fire)){dirty=true;return}
   if(k==='raise'&&mode==='winch'&&read().coastal.winch)return;
   if(k==='release-jet'||k==='unlock-jet')return unclip();
   if(sight&&k==='shutter'){
@@ -312,7 +316,15 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   if(k==='cycle'){const a=state.tabs;fire(a[(a.findIndex(t=>by(t)?.getAttribute('aria-pressed')==='true')+1)%a.length]);return}
   fire(k);
  }
- function title(k){if(k==='release-jet')return 'Release the catch';if(k==='exit'&&state.exitName)return state.exitName;if(sight){if(k==='shutter')return 'Record view';if(k==='cycle')return 'Other landmark';if(k==='sight')return 'Look through';if(k==='unlock')return 'Pull pin'}
+ function title(k){
+  if(watch){
+   if(k==='lowerGlass')return 'Lower glass';
+   if(k==='raiseGlass')return 'Raise glass';
+   if(k==='notes')return 'Field journal';
+   if(k==='scopeCentre:')return 'Centre lens';
+   if(k==='tool:telescope')return 'Raise glass';
+  }
+  if(k==='release-jet')return 'Release the catch';if(k==='exit'&&state.exitName)return state.exitName;if(sight){if(k==='shutter')return 'Record view';if(k==='cycle')return 'Other landmark';if(k==='sight')return 'Look through';if(k==='unlock')return 'Pull pin'}
   return k==='obsLens:archive'?'Look closer':k.startsWith('obsFrame:')?'Try '+text(state.sources.get(k)).toLowerCase():k==='exit'&&mode==='door'?'Back to the falls':k==='record'&&page?'Keep the rubbing':k==='exit'?(state.mode==='flight'?'Take controls':'Return'):k==='chart'?'Compare plates':k==='left'?'Turn left':k==='right'?'Turn right':k==='cycle'?'Next setting':state.sources.has(k)?text(state.sources.get(k)):k}
  function button(k,label=title(k)){
   const b=document.createElement('button');b.type='button';b.textContent=label;
@@ -336,7 +348,14 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   if(key===listKey)return;
   const focused=commands.contains(document.activeElement)?document.activeElement.dataset.play:null;
   listKey=key;commands.replaceChildren();
-  if(m.tabs.length)commands.append(wheel(m.tabs,true));
+  if(m.watch){
+   const row=document.createElement('div');row.className='patterns';
+   for(const k of m.tabs){
+    const b=button(k,title(k).replace('The ',''));
+    b.setAttribute('aria-pressed',by(k).getAttribute('aria-pressed'));row.append(b);
+   }
+   commands.append(row);
+  }else if(m.tabs.length)commands.append(wheel(m.tabs,true));
   const a=m.actions;
   if(a.length>2){
    if(commandIndex>=a.length)commandIndex=0;
@@ -399,6 +418,12 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
     if((fresh.saved||fresh.block)&&gesture?.k==='record')gesture=null;
     if(gesture&&fresh.dials[0]&&fresh.dials[0].value!==gesture.origin)gesture=null;
    }
+   if(watch){
+    root.toggleAttribute('data-canvas',!!fresh.watch?.atCamp);
+    root.toggleAttribute('data-open-sky',!!fresh.watch?.wide);
+    root.toggleAttribute('data-dawn',!!fresh.watch&&!fresh.watch.night);
+    if(fresh.watch?.ink&&fresh.watch.ink!==state?.watch?.ink)scratch?.(.68);
+   }
    state=fresh;dirty=false;next=t+150;
    set(el('.name'),state.title);set(el('.region'),state.region);set(el('.hint'),state.hint);
    const alert=!(mode==='winch'&&state.raised)&&(!state.pump&&!state.gust||notice.startsWith('Move beside'))&&(!chime||/^(Move beside|Show Rook|Show Jun|Share the reef)/.test(notice))&&(!reef||/^(Move beside|Pause beside|Silt visibility|Normal silt|Dive beside|Share the coastal)/.test(notice))&&until>t&&notice&&(!state.dials.length||['level','phase','switch','tension','vane','water','gallery','intake'].includes(mode))&&!['paper','water','sluice','rubbing'].includes(mode)&&(!sight||/^(Keep turning|Move beside|Free the)/.test(notice))&&
@@ -439,6 +464,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
      b=button(k,'');b.setAttribute('data-pointer-release','');keys.append(b);
      b.onclick=ev=>{if(ev.detail===0)trigger(k)};
     }
+    if(state.watch)b.style.zIndex=wanted.size;
     const name=label||title(k);
     if(b.getAttribute('aria-label')!==name)b.setAttribute('aria-label',name);
     const layout=`left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
@@ -589,6 +615,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    }
    g.prev=p.x;g.py=p.y;
   }else if(mode==='scope'){
+   if(state.watch?.wide||state.watch?.slip)return;
    const ax=p.x-g.prev,ay=p.y-g.py;
    if(Math.max(Math.abs(ax),Math.abs(ay))>18){
     fire('skyPan:'+(Math.abs(ax)>Math.abs(ay)?ax>0?'left':'right':ay>0?'up':'down'));g.prev=p.x;g.py=p.y;
@@ -674,6 +701,10 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   if(e.key==='Escape'&&!guide.hidden){e.preventDefault();e.stopPropagation();guideOpen(false);return}
   if(!guide.hidden)return;
   if(e.key==='?'||e.key==='h')guideOpen(true);
+  else if(state.watch&&e.key==='e'&&!e.repeat){
+   const w=state.watch,k='star:'+w.c.id+':'+w.step;
+   act(w.ready&&!w.wide&&!w.done&&!w.slip&&keys.querySelector('[data-play="'+k+'"]')?k:state.actions[0]);
+  }
   else if(state.pump&&e.key==='e'&&!e.repeat)trigger(keys.contains(document.activeElement)?document.activeElement.dataset.play:state.pump.fit?'fit-cooler':'turbine');
   else if(state.gust&&e.key==='e'&&!e.repeat&&!state.gust.walk)trigger(keys.contains(document.activeElement)?document.activeElement.dataset.play:'rotor');
   else if((state.pump||state.gust)&&e.key.startsWith('Arrow')){

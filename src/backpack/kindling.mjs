@@ -232,7 +232,7 @@ export function kindling(model,ground,cover,kit){
   for(const p of model.children)p.geometry.dispose();
   for(const m of mats)m.dispose();
  }
- function open(epoch,id,owner,send,leave){
+ function open(epoch,id,owner,send,leave,watch){
   const d=document.createElement('dialog'),header=document.createElement('header'),dock=document.createElement('div');
   d.id='reef-winch';d.className='camp-fire';d.setAttribute('aria-label','At the campsite');
   header.textContent='Rowan’s pinecone';
@@ -246,10 +246,11 @@ export function kindling(model,ground,cover,kit){
   }
   function action(label,kind){
    const b=document.createElement('button');b.textContent=label;b.type='button';
-   b.onclick=()=>{if(closed)return;close();if(kind)send('camp:'+kind+':'+owner)};
+   b.onclick=()=>{if(closed)return;close();if(kind==='watch')return watch();if(kind)send('camp:'+kind+':'+owner)};
    dock.append(b);
   }
   action('Dusk','dusk');action('Night','night');action('Dawn','morning');
+  if(watch)action('Watch the stars','watch');
   if(id===owner)action('Pack up','pack');
   action('Leave');
   const help=document.createElement('span');

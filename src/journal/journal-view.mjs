@@ -12,7 +12,7 @@ import {BIOMES,dot,WORLD_RADIUS} from '../world/world-data.mjs';
 import {CHAPTER_ONE_ORDER,chapterOneComplete} from '../story/chapter-one/chapter-one.mjs';
 import {questInfo} from '../core/simulation.mjs';
 import {journalRegions} from './journal-progress.mjs';
-import {secretsJournal} from '../story/secrets-view.mjs';
+import {secretsJournal,nightLeaf} from '../story/secrets-view.mjs';
 import {UPGRADES,upgradeStatus} from '../flight/wing-upgrades.mjs';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function workshop(sim,mode){const entries=UPGRADES.flatMap(u=>{const s=upgradeStatus(sim,u.tier);if(s.complete)return mode==='completed'?[completedJournalEntry(esc(u.title),`<p>${esc(u.benefit)}</p><button data-keeper="${u.npc}">Visit ${esc(u.keeper)} ↗</button>`,'Built')]:[];if(!s.ready||mode==='completed')return [];return [`<article><h4>A visit to ${esc(u.keeper)}</h4><p>${esc(u.keeper)} mentioned working on your wing. Drop by when you feel like it.</p><button data-keeper="${u.npc}">Visit ${esc(u.keeper)} ↗</button></article>`];});return entries.length?`<section class="journal-workshop"><h4>At the workshop</h4>${entries.join('')}</section>`:'';}
@@ -89,4 +89,4 @@ function sideTrails(sim){
  const heights=sim.heights?.jun?area('ember','High country','The path beside the resonator climbs through a garden to a sheltered saddle. Follow the switchbacks or land with your wing.','mountain-garden-observation','Find the mountain path'):'';
  return `<section class="chapter journal-landscapes"><span class="eyebrow">Optional fieldwork</span><h3>Beyond the instruments</h3>${reef}${heights}</section>`;
 }
-export function journalMarkup(sim,map=false,id){if(map)return worldMap(sim,id);const landscapes=sideTrails(sim);const optional=chapterActivitiesMarkup(sim,'active')+workshop(sim,'active')+secretsJournal(sim,'active');return `${currentTrail(sim,id)}${fieldRecordsSummary(sim)}${landscapes}${optional?`<section class="chapter journal-optional"><h3>Along the way</h3>${fold('Other things to explore',optional,'Optional')}</section>`:''}${pastAdventures(sim)}${peopleDirectory(sim)}`;}
+export function journalMarkup(sim,map=false,id){if(map)return worldMap(sim,id);const landscapes=sideTrails(sim);const optional=chapterActivitiesMarkup(sim,'active')+workshop(sim,'active')+secretsJournal(sim,'active');return `${currentTrail(sim,id)}${fieldRecordsSummary(sim)}${sim.secrets?.constellations.length?`<details class="chapter"><summary>Night watch · ${sim.secrets.constellations.length}/3</summary>${nightLeaf(sim)}</details>`:''}${landscapes}${optional?`<section class="chapter journal-optional"><h3>Along the way</h3>${fold('Other things to explore',optional,'Optional')}</section>`:''}${pastAdventures(sim)}${peopleDirectory(sim)}`;}

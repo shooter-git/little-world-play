@@ -1,3 +1,4 @@
+import {campTime} from '../backpack/campsite.mjs';
 import {underDeck} from './chapter-one/shell/pier-layout.mjs';
 import {lampAssembly,lampDetail,placeLamp,clipLamp} from './chapter-one/shell/tide-lantern.mjs';
 import {celestialPosition,CHART_STARS} from '../world/celestial-model.mjs';
@@ -55,7 +56,25 @@ export function createSecretsScene(scene,kit,world,atlas,glowMap=null,paint=null
  }
  const reef=world.pois.find(p=>p.id==='tideglass-secret');const chamber=model('waterfall-grotto',reef.normal,positionAt(reef.normal),.6);chamber.traverse(o=>{if(o.isMesh){const original=o.material;o.material=original.clone();o.material.color.set('#748d83');o.material.onBeforeCompile=original.onBeforeCompile;o.material.customProgramCacheKey=original.customProgramCacheKey;}});for(let i=0;i<7;i++){const obj=model(i===0?'reef-ray':'moon-jelly',reef.normal,reef.position,i===0?1:.65);fauna.push({obj,index:i});}
  aster.position.fromArray(celestialPosition('aster',0));scene.add(aster);const stars=[];for(const s of CHART_STARS){const star=new THREE.Mesh(new THREE.SphereGeometry(s.radius,8,6),new THREE.MeshBasicMaterial({color:s.color,fog:false,transparent:true,opacity:1,toneMapped:false}));star.position.fromArray(celestialPosition(s.id,0));scene.add(star);stars.push(star);}
- function update(sim,localId,camera,mapBlend,time,actors=null,graphics={},quiet=false,hideLocal=false,canvasReady=false){const p=sim.players[localId];if(!p)return;const pos=V(p.position),day=sampleSunlight(time,p.normal).daylight;for(const item of clones){item.obj.visible=mapBlend<.4&&item.position.distanceTo(pos)<(item.range||100);if(item.lamp&&!item.carried)lampDetail(item.lamp,camera.position.distanceTo(item.position),true);}
+ // One shared line batch. Stars retain the same true positions as the lens.
+ const wire=new THREE.BufferGeometry(),pins=new THREE.LineSegments(wire,new THREE.LineBasicMaterial({color:0xc1e6ff,transparent:true,depthWrite:false,toneMapped:false,fog:false}));
+ wire.setAttribute('position',new THREE.Float32BufferAttribute(CHART_STARS.flatMap(s=>s.position),3));
+ const recorded=new Set(),edges=new THREE.Uint16BufferAttribute(new Uint16Array(24),1);
+ wire.setIndex(edges);
+ pins.visible=false;scene.add(pins);
+ function constellations(ids,night){
+  if(ids.length!==recorded.size||ids.some(k=>!recorded.has(k))){
+   recorded.clear();let n=0;
+   for(const k of ids){
+    recorded.add(k);
+    const i=CHART_STARS.findIndex(s=>s.id===k+':0');
+    if(i>=0)for(let k=i;k<i+4;k++){edges.setX(n++,k);edges.setX(n++,k+1)}
+   }
+   edges.needsUpdate=true;wire.setDrawRange(0,n);
+  }
+  pins.visible=!!ids.length&&night>0;pins.material.opacity=.47*night;
+ }
+ function update(sim,localId,camera,mapBlend,time,actors=null,graphics={},quiet=false,hideLocal=false,canvasReady=false){const p=sim.players[localId];if(!p)return;const pos=V(p.position),day=sampleSunlight(p.campSun?campTime(sim,localId):time,p.normal).daylight;for(const item of clones){item.obj.visible=mapBlend<.4&&item.position.distanceTo(pos)<(item.range||100);if(item.lamp&&!item.carried)lampDetail(item.lamp,camera.position.distanceTo(item.position),true);}
  // The camera can face out to sea while the entire bank is behind it.
  const cull=!!camera?.projectionMatrix&&!hideLocal;
  if(cull)camera.updateMatrixWorld();
@@ -73,7 +92,9 @@ export function createSecretsScene(scene,kit,world,atlas,glowMap=null,paint=null
   mesh.count=n;mesh.visible=n>0;if(n)mesh.instanceMatrix.needsUpdate=true;
  }
  workshop?.update(time,quiet);
- const submerged=camera.position.length()<WORLD_RADIUS-.1&&mapBlend<.2;aster.position.fromArray(celestialPosition('aster',time));aster.visible=!submerged;for(const star of stars)star.visible=!submerged&&(day<.5||mapBlend>.5);
+ const submerged=camera.position.length()<WORLD_RADIUS-.1&&mapBlend<.2;aster.position.fromArray(celestialPosition('aster',time));aster.visible=!submerged;const light=mapBlend>.5?1:Math.max(0,Math.min(1,(.25-day)*6));
+ for(const star of stars){star.visible=!submerged&&light>0;star.material.opacity=light}
+ constellations(sim.secrets?.constellations||[],submerged?0:light);
  for(const [id,player]of Object.entries(sim.players)){
   let item=lights.get(id);
   if(!item){
@@ -133,5 +154,5 @@ export function createSecretsScene(scene,kit,world,atlas,glowMap=null,paint=null
  for(const f of fauna){const a=time*.10+f.index,n=offsetNormal(reef.normal,Math.sin(a)*(3+f.index),Math.cos(a)*(3+f.index)),floor=sampleSurface(n);const h=Math.max(floor+1.1,Math.min(-1.2,floor+2.4+Math.sin(time*.4+f.index)*.3));f.obj.visible=mapBlend<.2&&floor< -2.3&&V(positionAt(n)).distanceTo(pos)<70;const next=V(offsetNormal(reef.normal,Math.sin(a+.01)*(3+f.index),Math.cos(a+.01)*(3+f.index))),up=V(n),forward=next.sub(up).projectOnPlane(up).normalize(),right=new THREE.Vector3().crossVectors(up,forward).normalize();if(f.index===0){const home={normal:n,position:up.clone().multiplyScalar(WORLD_RADIUS+h).toArray(),heading:forward.toArray()};f.motion||=createMarineMotion(home);const state=stepMarineMotion(f.motion,home,time,Object.values(sim.players),'ray'),nose=V(state.heading),side=new THREE.Vector3().crossVectors(V(state.normal),nose).normalize(),back=new THREE.Vector3().crossVectors(nose,side).normalize();f.obj.matrix.makeBasis(side,back,nose).setPosition(V(state.position));}else f.obj.matrix.makeBasis(right,up,forward).scale(new THREE.Vector3().setScalar(.65+Math.sin(time*2+f.index)*.025)).setPosition(up.multiplyScalar(WORLD_RADIUS+h));if(f.index===0)f.obj.traverse(o=>{if(o.name.startsWith('ray-wing'))o.rotation.z=(o.name.endsWith('R')||o.name.endsWith('.001')?-1:1)*Math.sin(time*1.8)*.12;});}
  return {underwater:camera.position.length()<WORLD_RADIUS-.1,lanterns:[...lights.values()].map(item=>item.light)};
  }
- return {update,plantBeds,dispose:()=>workshop?.dispose(),celestial:{aster,stars},architecture:[chamber],stats:()=>({flora:plants.length,fauna:fauna.length,lights:lights.size})};
+ return {update,plantBeds,dispose:()=>{pins.removeFromParent();pins.geometry.dispose();pins.material.dispose();workshop?.dispose()},celestial:{aster,stars},architecture:[chamber],stats:()=>({flora:plants.length,fauna:fauna.length,lights:lights.size})};
 }

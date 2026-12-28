@@ -17,7 +17,6 @@ body #panel[data-field]>.panel-shell,body #panel[data-field]::before,body #panel
  font:500 clamp(14px,2.1vh,18px)/1.35 system-ui,sans-serif;
  background:linear-gradient(#02151df5, #001922bb 13%,transparent 36%,transparent 46%,#001522a8 70%,#041421 100%),radial-gradient(ellipse,#00172200 30%,#000c1966);
 }
-#instrument[data-night]{background:linear-gradient(#01101cec,#072537a8,#021621f5),url('./assets/river-of-stars.webp') center/cover}
 #instrument [hidden]{display:none!important}
 #instrument .head{padding:0 47px;position:relative}
 #instrument .region{color:var(--gold);text-transform:uppercase;font-size:11px;letter-spacing:.18em;font-weight:750}
@@ -109,4 +108,36 @@ body #panel[data-field]>.panel-shell,body #panel[data-field]::before,body #panel
 #instrument[data-pump] .hint{min-height:4.1em}
 @media(orientation:landscape) and (max-height:545px){
  #instrument[data-pump]{background:linear-gradient(90deg,transparent 42%,#160f2388 58%,#0e101fee 70%)}
+}
+
+/* Safa's glass. Leave the centre of the canvas clear for the open sky. */
+#instrument[data-night]{
+ background:linear-gradient(#00061bc9,transparent 36% 62%,#020923de),url('./assets/river-of-stars.webp') center/cover,#091640;
+}
+#instrument[data-canvas]{
+ background:linear-gradient(#030624a8,transparent 34% 60%,#06091ec9),url('./assets/nightwatch.webp') center/100% 100%,#0a1440;
+}
+@media(orientation:portrait){
+ #instrument[data-canvas]{background:linear-gradient(#030624a8,transparent 34% 60%,#06091ece),url('./assets/nightwatch-tall.webp') center/100% 100%,#0a1440}
+}
+#instrument[data-dawn]{background:linear-gradient(#223650,#f7bea2 57%,#2c4866 90%)}
+#instrument[data-night] .name{color:#fff5d7;font-style:italic}
+#instrument[data-night] .read{color:#ffebb7;letter-spacing:.045em}
+#instrument[data-night] .commands{gap:6px 18px}
+#instrument[data-night] .patterns{display:flex;justify-content:center;gap:8px;flex:1 0 100%}
+#instrument[data-night] .patterns button{
+ padding:0 .9em;border-bottom:2px solid transparent;color:#cbdaef;font-weight:500
+}
+#panel #instrument[data-night] .patterns [aria-pressed=true]{color:#ffe4a4;border-color:#ffd27d;box-shadow:none;background:linear-gradient(transparent,#b991432e)}
+#instrument[data-night] .commands .trigger{padding:8px 23px}
+@media(max-width:450px),(max-height:480px){
+ #instrument[data-night] .commands{gap:3px 10px}
+ #instrument[data-night] .patterns{gap:0}
+ #instrument[data-night] .patterns button{padding:0 8px}
+}
+@media(max-height:445px) and (orientation:landscape){
+ #instrument[data-night] .hint{font-size:13px;padding:0;margin:auto}
+ #instrument[data-night] .patterns button{font-size:13px;padding:0 5px}
+ #instrument[data-night] .commands .trigger{min-height:44px;padding:6px 18px}
+ #instrument[data-night] .commands{column-gap:6px}
 }

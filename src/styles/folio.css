@@ -808,3 +808,16 @@ dialog.explorer-dialog.compact header img{height:42px;width:42px}
 #hud #joystick[data-pace=fast]{border-color:#ffe7a5;box-shadow:0 0 0 3px #59341380,inset 0 0 0 3px #efb956,0 0 12px #ed9d466b}
 #hud #joystick[data-pace=coast] span{transform:none;background:#123339b8;border:2px solid #ffe8af;box-shadow:inset 0 0 0 5px #91693382}
 #hud #joystick[data-pace=coast]::after{mask:none;-webkit-mask:none;background:none;content:"Recenter";inset:10% 0 auto;margin:auto;width:fit-content;padding:2px 7px;background:#0d3038ed;border-radius:12px;color:#fff3d1;font:600 11px/14px system-ui}
+
+#panel .watch-leaf{
+ width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;
+ padding:8% 5% 12%;margin:14px auto;background:#f7e2bd url('./assets/nightleaf.webp') center/100% 100%;
+ color:#402d20;font:italic clamp(14px,2.2vw,22px)/1.2 Georgia,serif;text-shadow:none;border-radius:6px
+}
+#panel .watch-leaf .constellation-sketch{width:100%;height:auto;margin:0;display:block}
+#panel .watch-leaf [data-faint]{opacity:.18}
+#panel .watch-leaf small{font:500 12px/1.25 system-ui;display:block;color:#674833;margin:6px auto 0;max-width:12ch}
+@media(max-width:440px){
+ #panel .watch-leaf{padding:8% 3% 18%;font-size:14px}
+ #panel .watch-leaf small{font-size:11px;max-width:8ch}
+}

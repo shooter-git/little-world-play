@@ -48,3 +48,5 @@ Coast and Reef (2026-09-12): original Blender kit, current ribbon and listening 
 Flight journal artwork. The eleven field illustrations and their thumbnails are original image-generation work based on Little World models and landscapes. The Wayfarer emblem is rendered from the Blender flight model. These illustrations and the emblem are provided under the project’s MIT license.
 
 Aven atlas and natural history. The seven regional vignettes and pocket compass in assets/folio, and all 27 discovery studies and their previews in assets/field-records, are original Little World artwork generated with OpenAI image generation using references from this game. Distributed under the project MIT license.
+
+The night watch. The two views from the tent and the field paper are original generated illustrations. The brass eyepiece was modelled and rendered in Blender. The three charcoal charts use the game’s star coordinates and a custom drawing routine. These project assets are included under the MIT license.

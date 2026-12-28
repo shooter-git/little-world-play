@@ -1,3 +1,4 @@
+import {paintWatch} from '../instruments/nightwatch.mjs';
 import {paintGust} from '../story/chapter-two/heights/gust.mjs';
 import {paintPump} from '../story/chapter-three/workshop/bellows.mjs';
 import {paintSight} from '../story/chapter-two/heights/swallow.mjs';
@@ -152,20 +153,7 @@ export function drawField(c,m,W,H,t,a,g,since){
   hit(m.actions[0],cx,cy,sw,sh);
  }
  if(mode==='scope'){
-  const r=Math.min(w*.44,h*.455);
-  if(m.screen)lens(m.screen,cx,cy,2*r,2*r);
-  else{
-   circ(cx,cy,r,null,'#f8dda077',2);
-   let last;
-   for(const b of m.stars){
-    const x=cx+(parseFloat(b.style.left)-50)*r*.019,y=cy+(parseFloat(b.style.top)-50)*r*.019;
-    if(b.matches('.is-charted')){if(last)line([last,[x,y]],mint);last=[x,y]}
-    sparkle(x,y,9,b.style.getPropertyValue('--star-color')||cream);
-    type(b.title,x,y+22,12);hit(b.dataset.star?'star:'+b.dataset.star:'planet:',x,y,44,44,b.title);
-   }
-  }
-  for(let i=0;i<48;i++)tick(cx,cy,tau*i/48,r*.99,r*(i%3?1.02:1.06),gold,1);
-  for(let i=0;i<4;i++)tick(cx,cy,tau*i/4,5,13,'#fff9',1);
+  paintWatch(c,m,W,H,t,{hit,circ,line,fade,sparkle,image,draw,lens});return targets;
  }
  if(mode==='chart'){
   paintGlass(c,m,W,H,t,g,{hit,fade,circ,line,type,sparkle,image,lens});
