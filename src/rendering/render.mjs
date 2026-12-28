@@ -1019,7 +1019,7 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
    }
    sprite.userData.lookout=sprite.visible?observation:null;
   }
-  if(localId!=='preview')visits.opening(sim.quests.fernwood,actors,options,pos);
+  if(localId!=='preview')visits.opening(sim.quests.fernwood,actors,options,pos,sim.completed&&!sim.investigation?.sketch);
   for(const item of staticObjects)if(item.poi?.kind==='npc'&&item.obj.visible&&updateGuideDetail(item.obj,item.position.distanceTo(pos)*(quality.profile.id==='performance'?1.65:1)))animateGuide(item.obj,visualTime,pos,dt,options.reducedMotion,options.reel?.id===item.poi.id||item===iona&&!!pearl?.rail);
   for(const m of markers){if(m.poi.kind==='secret'&&!sim.completed&&!sim.secrets?.echoes.includes(m.poi.region)){m.sprite.visible=m.ring.visible=false;continue;}if(m.poi.kind==='observation'){const selected=observation?.id===m.poi.id;if(!m.poi.waterFeature)welcomeObserver(m.obj,selected,dt,options.reducedMotion);m.sprite.visible=V(m.poi.position).distanceTo(pos)<18&&mapBlend<.2;m.ring.visible=selected&&mapBlend<.2;m.ring.material.color.set('#ffe2a2');m.ring.material.opacity=.85;continue;}m.ring.material.opacity=options.reducedMotion?.64:.64+Math.sin(visualTime*1.6)*.09;const restored=sim.restored?.includes?.(m.poi.id)||sim.landmarks?.[m.poi.id]?.restored||sim.quests?.[m.poi.region]>=3;const work=sim.workProgress?.[m.poi.id];m.ring.material.color.set(restored||work?.complete?'#85ffd0':m.poi.kind==='npc'?'#ffe2a2':'#9bf2d4');if(work?.complete)m.ring.material.opacity=.8;}
   const region=biomeAt(up.toArray()).id;weather.visible=!diving&&environment.intensity>.035&&mapBlend<.1;
@@ -1044,7 +1044,7 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
    moonFill.color.set('#fff0c5');moonFill.intensity=1.23*(1-localDay);
   }
   if(options.reel?.bench||options.reel?.salt||options.reel?.keeper||options.reel?.basin||options.reel?.sheaf)ambient.intensity=Math.max(ambient.intensity,1.95);
-  visits.update(options.reel,camera,options.reducedMotion,visualTime);
+  const atDesk=visits.update(options.reel,camera,options.reducedMotion,visualTime);
   pearl?.dress(actors,players,localId,sim.quests.tideglass===4);
   const passing=pearl?.draw(options.reel,camera,options.reducedMotion,sim.quests.tideglass===4,dt);
   const showing=jetty?.draw(options,pos,mapBlend,camera,time,local,localDay,quality.profile.id==='performance');
@@ -1065,7 +1065,7 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
    moonFill.color.set('#ffdc9a');moonFill.intensity=1.55*(1-smooth(.24,.78,localDay));
    ambient.intensity=Math.max(2.14,ambient.intensity);ambient.color.set('#ffe5c5');ambient.groundColor.set('#dac4d1');
   }
-  const giving=!!(teaching||passing||showing||jetty&&options.reel?.handoff&&options.reel.mode==='talk');
+  const giving=!!(atDesk||teaching||passing||showing||jetty&&options.reel?.handoff&&options.reel.mode==='talk');
   if(giving&&options.reel.handoff&&options.reel.page===4)marl?.update(camera.position,sim.chapterOne?.markers||0,time,options.reducedMotion,localDay);
   if((giving&&!options.reel.sunkey&&!options.reel.barometer&&!options.reel.fleche&&(!options.reel.handoff||options.reel.page!==4)||options.reel?.bench)&&localDay<.7){
    ambient.intensity=Math.max(ambient.intensity,1.68);

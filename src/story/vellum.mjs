@@ -24,7 +24,7 @@ export function rustle(rate){
 
 // Roll the forearm about its own axis. Flex just the palm beyond the cuff
 // around the anatomical wrist, preserving normals and all duplicate UV seams.
-function prepareHand(mesh){
+export function prepareHand(mesh){
  const original=mesh.geometry,copy=original.clone();
  const {regions:r,splitStart,parents}=mesh.userData,indices=[];
  const palm=v(),normal=v(),local=new T.Quaternion(),rotation=new T.Quaternion();
@@ -33,15 +33,20 @@ function prepareHand(mesh){
  const {position:out,normal:norm}=copy.attributes;
  const previous=new T.Quaternion();let changed=false;
  return {
-  aim(orient){
+  aim(orient,point=0){
    mesh.geometry=copy;
    rotation.copy(local).invert().multiply(orient);
-   if(changed&&Math.abs(rotation.dot(previous))>.999999999)return;
+   if(changed&&Math.abs(rotation.dot(previous))>.999999999&&point===this.point)return;
+   this.point=point;
    previous.copy(rotation);changed=true;
    for(const i of indices){
     palm.fromBufferAttribute(p,i);palm.y+=.32;
     // Adduct the thumb from its greeting pose into the page plane.
     const k=i<splitStart?i:parents[i-splitStart];
+    if(point&&k>=r.finger1&&k<r.thumb){
+     const f=ease((-palm.y-.087)/.09)*point;
+     palm.z-=.024*f;palm.y+=.014*f;
+    }
     if(k>=r.thumb)palm.z-=Math.min(.027,Math.max(0,(palm.x-.026)*.58));
     palm.applyQuaternion(rotation);palm.y-=.32;
     normal.fromBufferAttribute(n,i).applyQuaternion(rotation);

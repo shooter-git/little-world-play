@@ -243,3 +243,6 @@
 #reef-winch.fleche [data-ice]:focus-visible{outline:2px solid #ffeb98;outline-offset:4px}
 #reef-winch.fleche .winch-top{align-self:flex-start;padding-inline:0;width:100%}
 @media(max-height:460px){#reef-winch.fleche .winch-top{padding-block:0}}
+#reef-winch.keeper [data-scrap]{position:absolute;transform:translate(-50%,-50%);aspect-ratio:1;background:transparent;box-shadow:none;touch-action:none;padding:0;border:none;cursor:grab}
+#reef-winch.keeper [data-scrap]:active{cursor:grabbing}
+#reef-winch.survey .winch-desk,#reef-winch.survey .winch-top{z-index:1}

@@ -20,7 +20,7 @@ export function trailGuide(sim,id,region){
  }
  const hint=sim.heights?.reported?observatoryHint(sim):sim.coastal?.reported?heightsHint(sim):coastalHint(sim);
  const [title,text,targetId]=hint||(sim.investigation?.sketch?
-  ['Rowan’s unfinished sketch','Look for the bent tree and the doorway behind Whisperfall.','fernwood-secret']:
+  ['Rowan’s unfinished sketch','Follow the stream at Whisperfall. Compare the cedar with the sketch.','fernwood-secret']:
   ['A visit to Mira','Mira has found another page among the potting notes.','fernwood-npc']);
  return {chapter:2,title,text,targetId};
 }

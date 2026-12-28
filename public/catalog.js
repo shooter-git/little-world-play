@@ -1,5 +1,5 @@
 const catalog={
-  "version": "f37fc29fd7eb62e7",
+  "version": "db038a13d52f4c3d",
   "paths": [
     "achievement-audio.mjs",
     "actor-art.mjs",
@@ -258,6 +258,7 @@ const catalog={
     "assets/sky-silk.task",
     "assets/skyfold.task",
     "assets/skyfold.webp",
+    "assets/slip.task",
     "assets/smith.task",
     "assets/sounding/board.webp",
     "assets/sounding/case.webp",
@@ -420,6 +421,7 @@ const catalog={
     "assets/stream/be4f81fb7d98c222.task",
     "assets/stream/bee091d2e96e35ee.task",
     "assets/stream/bfb8ff4cada7f5d3.webp",
+    "assets/stream/bfead2fd81d981ae.task",
     "assets/stream/c2dff1b3fe8131d1.task",
     "assets/stream/c33160cf0c4455cb.task",
     "assets/stream/c349775645180f49.task",
@@ -864,6 +866,8 @@ const catalog={
     "sky.mjs",
     "skyfold-art.mjs",
     "skyfold.mjs",
+    "slip-art.mjs",
+    "slip.mjs",
     "slipstream.mjs",
     "smith-art.mjs",
     "smith.mjs",

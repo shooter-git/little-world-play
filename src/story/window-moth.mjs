@@ -76,10 +76,10 @@ export function advance(w,dt){
  w.mode='answer';
 }
 
-export function meetKeeper({guide,sim,message,cue,leave,heardMill=false,fitting=false,finale=false}){
+export function meetKeeper({guide,sim,message,cue,leave,heardMill=false,fitting=false,finale=false,slip=false}){
  const [code,intro,thanks]=keepers[guide.region],role=BIOMES.find(b=>b.id===guide.region).role;
  const w={id:guide.id,keeper:true,finale,epoch:sim.epoch,code,clock:0,time:0,mode:'talk',beat:-1,pulse:0,matches:0};
- const lines=fitting?['The cage holds firm.','The crystal catches the light.', 'Don’t lean back when the prop bites. Let the wing lift first.', 'Sunspindle packed for everyone. Equip it from your backpack. Power starts after a short glide. Push up to climb. Tap Cut or press Space to coast, then Start or Space to restart.']:linesFor(guide,sim,message);
+ const lines=slip?[...message.replace(/^Mira: /,'').split(/ (?=I took it|Showed it|That’s the bent|I remember when|Said they|I wrote the date|If Rowan)/),'The lines look like planting rows. Try turning the paper.','Contours. And there’s the cedar, bent over the stream.']:fitting?['The cage holds firm.','The crystal catches the light.', 'Don’t lean back when the prop bites. Let the wing lift first.', 'Sunspindle packed for everyone. Equip it from your backpack. Power starts after a short glide. Push up to climb. Tap Cut or press Space to coast, then Start or Space to restart.']:linesFor(guide,sim,message);
  const dialog=document.createElement('dialog');
  dialog.id='reef-winch';dialog.className='keeper';dialog.setAttribute('aria-labelledby','keeper-name');
  dialog.innerHTML=`<div class="winch-top"><div><small>${role}</small><h2 id="keeper-name">${guide.name}</h2></div><button aria-label="Leave conversation" data-exit>×</button></div>
@@ -102,6 +102,23 @@ export function meetKeeper({guide,sim,message,cue,leave,heardMill=false,fitting=
  // Local listeners can still step back. Skips, late arrivals and old saves
  // always retain the full exchange.
  if(heardMill&&w.orchard==='wing')page=1;
+ if(slip){
+  w.slip=true;w.chime=cue;
+  const last=lines.length-1;
+  dialog.classList.add('survey');
+  w.sketch=(_,i)=>{
+   const study=i>=last-1;
+   dialog.querySelector('small').textContent=study?'Field journal':role;
+   dialog.querySelector('h2').textContent=study?'The torn sketch':guide.name;
+   find('moth').hidden=true;
+   if(i===last-2)find('next').textContent='Take a closer look';
+   if(i===last-1)find('next').textContent=w.noSheet?'Read the sketch':'Turn the paper';
+   if(i===last-1&&w.noSheet)text.textContent='The paper is in your field journal. The handwriting is easier to read from the other side.';
+   if(i===last)find('stop').textContent='Keep exploring';
+   w.sheet?.layout(i,last);
+  };
+  w.finishTurn=()=>{if(!closed&&page===last-1)find('next').click()};
+ }
  function paint(){
   w.page=page;
   const talk=w.mode==='talk',end=page===lines.length-1,listen=w.mode==='watch',answer=w.mode==='answer',visit=w.mode==='visit';
@@ -143,7 +160,7 @@ export function meetKeeper({guide,sim,message,cue,leave,heardMill=false,fitting=
  }
  function close(accepted=true){
   if(closed)return;
-  closed=true;assembly?.dispose();cancelHold();window.removeEventListener('blur',cancelHold);document.removeEventListener('visibilitychange',cancelHold);window.removeEventListener('resize',layout);window.removeEventListener('keydown',key,true);
+  closed=true;w.sheet?.dispose();assembly?.dispose();cancelHold();window.removeEventListener('blur',cancelHold);document.removeEventListener('visibilitychange',cancelHold);window.removeEventListener('resize',layout);window.removeEventListener('keydown',key,true);
   dialog.close();dialog.remove();document.body.classList.remove('at-winch');leave(accepted);
  }
  const lamp=find('lamp'),caption=lamp.querySelector('span');
