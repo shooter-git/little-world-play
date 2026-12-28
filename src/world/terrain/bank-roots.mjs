@@ -30,17 +30,23 @@ export function fitBankRoots(chunk,scene,source,ground){
    // The upper splice lies inside the trunk. Roots peel apart on the
    // outer bank. The buried tips still follow the fall line at bends.
    const stem=T.MathUtils.smoothstep(z,.08,.72);
+   const bed=T.MathUtils.smoothstep(Math.hypot(x,z),.21,.74);
    v.copy(centre).addScaledVector(side,(x+skew*z*stem)*scale).addScaledVector(travel,z*scale*run);
    const d=v.length();
    const floor=ground.radiusAt(v.normalize().toArray(axis));
-   v.multiplyScalar(T.MathUtils.lerp(d,floor,stem)+(y-stem*.071)*scale);
+   // Embed the belly of each sweep, including the sideways forks.
+   // Keep a wider patch of daylight on the mossy side of the knee.
+   const turf=uv.getX(i)>.94&&uv.getX(i)<.98;
+   const knee=.047*Math.cos(x*8+z*3+skew)*Math.sin(uv.getY(i)*Math.PI);
+   v.multiplyScalar(turf?floor+y*scale:T.MathUtils.lerp(d,floor,bed)+(y-bed*(.105+knee))*scale);
    xyz.setXYZ(at,v.x,v.y,v.z);
    brush.setXY(at,uv.getX(i),uv.getY(i));
    paint.copyAt(at,color,i);
   }
  }
  geo.setAttribute('position',xyz);geo.setAttribute('uv',brush);geo.setAttribute('color',paint);
- const buffer=new T.BufferAttribute(new Uint16Array(indices.length*roots.length),1).setUsage(T.DynamicDrawUsage);
+ const Index=total>65535?Uint32Array:Uint16Array;
+ const buffer=new T.BufferAttribute(new Index(indices.length*roots.length),1).setUsage(T.DynamicDrawUsage);
  function put(slot,offset){
   for(let j=0;j<indices.length;j++)buffer.array[offset+j]=slot*size+indices[j];
  }
@@ -51,21 +57,24 @@ export function fitBankRoots(chunk,scene,source,ground){
  mesh.name='Clover · Bank roots';mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;
  mesh.visible=false;scene.add(mesh);
  const cost=indices.length/3;
- let last=0;
+ geo.setDrawRange(0,0);
+ const shown=new Uint8Array(roots.length);
  chunk.bank={mesh,roots,cost,count:0,
-  shown(matrix){const i=roots.indexOf(matrix);return i>=0&&!!(last&(1<<i))},
+  shown(matrix){const i=roots.indexOf(matrix);return i>=0&&!!shown[i]},
   select(near){
-   let mask=0,count=0;
-   for(let i=0;i<roots.length;i++)if(near.includes(roots[i])){
-    mask|=1<<i;count++;
+   let changed=false,count=0;
+   for(let i=0;i<roots.length;i++){
+    const present=+near.includes(roots[i]);
+    if(shown[i]!==present){shown[i]=present;changed=true;}
+    count+=present;
    }
-   if(mask!==last){
+   if(changed){
     let n=0;
-    for(let i=0;i<roots.length;i++)if(mask&(1<<i)){put(i,n);n+=indices.length;}
+    for(let i=0;i<roots.length;i++)if(shown[i]){put(i,n);n+=indices.length;}
     if(n){
      buffer.clearUpdateRanges();buffer.addUpdateRange(0,n);buffer.needsUpdate=true;
     }
-    mesh.visible=!!n;geo.setDrawRange(0,n);last=mask;this.count=count;
+    mesh.visible=!!n;geo.setDrawRange(0,n);this.count=count;
    }
    return count*cost;
   }

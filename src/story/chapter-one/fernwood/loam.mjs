@@ -151,11 +151,14 @@ export function opening(root,actors,loader,glow,kit,coat=trailCoat(actors)){
   if(lift&&pack&&lift.draw(w,camera,pack,reduced))return true;
   const matrix=field.matrixWorld,tan=Math.tan(camera.fov*Math.PI/360),aspect=camera.aspect;
   const short=!w.side&&aspect>.86;
-  const span=Math.max(short?1.42:1.12,.96/(aspect*(w.side?.51:1)))*(1-(short?.03:.08)*focus);
+  // At 320 × 568 the bun must stay below the name when she turns
+  // towards the pack. Leave room for the outer toe at the same time.
+  const compact=!w.side&&w.shift>.22;
+  const span=Math.max(short?1.42:1.12,(compact?1.029:.96)/(aspect*(w.side?.51:1)))*(1-(short?.03:compact?.035:.08)*focus);
   const x=.34+.135*focus+(w.side?span*aspect*.45:0);
   camera.up.copy(up).transformDirection(matrix);
   camera.position.set(x+.27,1.15,span/tan+.23).applyMatrix4(matrix);
-  camera.lookAt(aim.set(x,short?.55:.718-(w.side?0:span*(w.shift-.021)),.21).applyMatrix4(matrix));
+  camera.lookAt(aim.set(x,short?.55:.718-(w.side?0:span*(w.shift-(compact?.069:.021))),.21).applyMatrix4(matrix));
   camera.updateMatrixWorld(true);
   return true;
  },dispose(){

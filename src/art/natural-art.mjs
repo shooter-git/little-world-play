@@ -143,8 +143,11 @@ function dressOak(shader,leaves){
      // planted rim, the shelf collar and shallow plantings in place.
      float bank=smoothstep(.20,.32,length(forkFit.zw));
      float drop=bank*foot*smoothstep(.0,.18,grade);
-     transformed.xz*=1.-.26*drop;
-     transformed.y-=.22*drop;
+     transformed.xz*=1.-.32*drop;
+     transformed.y-=.37*drop;
+     #ifdef USE_COLOR
+      vColor.rgb*=1.-.34*drop;
+     #endif
     }
     #ifdef USE_COLOR
      float hollow=max(0.,-dot(position.xz,forkFit.xy));
@@ -164,7 +167,7 @@ function dressOak(shader,leaves){
      float phase=dot(base,vec3(.11,.17,.08));
      float wave=sin(natureTime*1.35+phase+position.y*.7);
      #ifdef USE_COLOR
-      vColor.rgb*=mix(vec3(.58,.87,1.),vec3(1.22,1.,.84),.5+.5*sin(phase*7.31));
+      vColor.rgb*=mix(vec3(.63,.93,1.18),vec3(1.36,1.08,.81),.5+.5*sin(phase*7.31));
      #endif
      transformed.x+=wave*natureWind*.145;
      transformed.y+=sin(natureTime*1.82+position.x*1.8+phase)*natureWind*.075;
@@ -292,7 +295,7 @@ export function installNaturalArt(kit,nature,foliage,terrain,sight){
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
      #ifdef USE_MAP
       // Mirror at each repeat so no texture seam crosses a root.
-      vec2 grainUv=1.-abs(fract(vMapUv*vec2(1.,1.62))*2.-1.);
+      vec2 grainUv=1.-abs(fract(vMapUv*vec2(1.,2.19))*2.-1.);
       float rill=texture2D(map,grainUv).r;
       if(fan.z>.5){
        float v=fan.y,u=fan.x;
@@ -314,7 +317,7 @@ export function installNaturalArt(kit,nature,foliage,terrain,sight){
         dots*=1.-smoothstep(.44,1.,poreScale);
         diffuseColor.rgb*=vec3(1.04,.86,.71)*(1.-.39*dots);
        }
-      }else diffuseColor.rgb*=clamp(.04+2.54*rill,.28,1.95);
+      }else diffuseColor.rgb*=clamp(-.38+3.82*rill,.23,1.88);
      #endif
     `).replace('#include <opaque_fragment>',`
      outgoingLight+=diffuseColor.rgb*(.04+.24*natureDay);
@@ -333,7 +336,7 @@ export function installNaturalArt(kit,nature,foliage,terrain,sight){
     shader.fragmentShader='#define SUNLEAF 1\nuniform float natureDay,natureSeason;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
      // Keep broad highlights on the tuft. A grazing view of a leaf
      // card edge should never have the solid rim of polished metal.
-     outgoingLight=diffuseColor.rgb*vec3(.89,.98,1.)*(.046+.55*natureDay)
+     outgoingLight=diffuseColor.rgb*vec3(.89,.98,1.)*(.046+.63*natureDay)
        +reflectedLight.directDiffuse*.7+reflectedLight.indirectDiffuse*.8;
      #include <opaque_fragment>`);
     // Treat the entire tuft as a round volume on both sides. Avoid
@@ -414,7 +417,7 @@ export function installNaturalArt(kit,nature,foliage,terrain,sight){
   };m.customProgramCacheKey=()=>`natural-v1-${m.name}-${m.userData.natureSeason||0}`;
  });kit.updateMatrixWorld(true);return kit;
 }
-export function regionalFoliage(kit,kind,region,lod=false){const root=kit.getObjectByName(kind+(lod?'-lod':''))?.clone(true);if(!root)return null;const art=REGION_ART[region]||REGION_ART.fernwood;root.traverse(o=>{if(!o.isMesh||!/natural-(leaves|needles|palm)/.test(o.material.name))return;const original=o.material,m=original.clone();m.color.set(art.leaf);m.userData={natureSeason:kind==='tree'?art.season:0};m.onBeforeCompile=shader=>{original.onBeforeCompile(shader);shader.uniforms.natureSeason.value=m.userData.natureSeason;};m.customProgramCacheKey=()=>`regional-nature-${kind}-${region}`;o.material=m;});return root;}
+export function regionalFoliage(kit,kind,region,lod=false){const root=kit.getObjectByName(kind+(lod?'-lod':''))?.clone(true);if(!root)return null;const art=REGION_ART[region]||REGION_ART.fernwood;root.traverse(o=>{if(!o.isMesh||!/natural-(leaves|needles|palm)/.test(o.material.name))return;const original=o.material,m=original.clone();m.color.set(kind==='tree'&&region==='fernwood'?'#f4e5c2':art.leaf);m.userData={natureSeason:kind==='tree'?art.season:0};m.onBeforeCompile=shader=>{original.onBeforeCompile(shader);shader.uniforms.natureSeason.value=m.userData.natureSeason;};m.customProgramCacheKey=()=>`regional-nature-${kind}-${region}`;o.material=m;});return root;}
 // Architectural materials are scoped to buildings; skin, clothing and quest instruments retain their own surfaces.
 export function installArchitectureMaterials(kit,atlas){atlas.colorSpace=THREE.SRGBColorSpace;atlas.anisotropy=4;const roots=['cottage','pavilion','lighthouse','bridge','windmill','conservatory','shrine','orrery','weather-station','tide-beacon'];let count=0;
  for(const name of roots){const root=kit.getObjectByName(name);if(!root)continue;const copies=new Map();root.traverse(o=>{if(!o.isMesh||!o.material||Array.isArray(o.material))return;const old=o.material,key=old.name;if(!/wood|bark|cream|stone|roof/.test(key))return;if(copies.has(old)){o.material=copies.get(old);return;}const tile=/roof/.test(key)?[0,0]:/wood|bark/.test(key)?[0,.5]:/cream/.test(key)?[.5,.5]:[.5,0];const m=old.clone();copies.set(old,m);o.material=m;m.roughness=.9;m.color.set(/roof/.test(key)?'#adb8ca':/stone/.test(key)?'#c2bbaa':'#dedad0');count++;

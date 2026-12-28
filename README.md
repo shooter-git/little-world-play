@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.42 · A closer look** — More expressive faces, updated portraits and richer details in the forest and sea.
+
 **1.7.41 · In a new light** — More natural character poses, tailored outfits and changing light beneath the waves.
 
 **1.7.40 · Still waters** — New reef scenery, more natural wildlife movement and clearer action controls.
