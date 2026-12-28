@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.44 · Familiar faces** — More expressive conversations, hand-carved cottages and a lighter first download.
+
 **1.7.43 · Out on the trail** — A more expressive explorer, clearer camera framing, new woodland plants and livelier sea creatures.
 
 **1.7.42 · A closer look** — More expressive faces, updated portraits and richer details in the forest and sea.

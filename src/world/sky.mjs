@@ -147,7 +147,26 @@ export function createSky(paint=null,river=null){
  // A proxy at the physical shell clipped against the camera near plane, then
  // changed culling sides at 314, exposing a visible boundary across the sky.
  const clouds=new THREE.Mesh(new THREE.SphereGeometry(8000,48,24),cloudMaterial);clouds.frustumCulled=false;clouds.name='Wind-shaped atmospheric cloud field';clouds.renderOrder=3;
- return {dome,clouds,material,dispose:()=>{volume.dispose();paint?.dispose();river?.dispose();},update(camera,sun,cloudiness,time=0,quality='high'){uniforms.cloudSteps.value=quality==='performance'?12:quality==='balanced'?16:24;uniforms.skyTime.value=time;dome.position.copy(camera.position);clouds.position.copy(camera.position);uniforms.sunDirection.value.copy(sun);uniforms.cloudiness.value=cloudiness;}};
+ let pending=false,disposed=false,retryAfter=0;
+ function prepareNight(load){
+  if(disposed||river||pending||performance.now()<retryAfter)return;
+  pending=true;
+  load().then(texture=>{
+   pending=false;
+   if(disposed){texture.dispose();return}
+   texture.colorSpace=THREE.SRGBColorSpace;
+   texture.wrapS=THREE.RepeatWrapping;
+   river=uniforms.skyMap.value=texture;
+   uniforms.stellarWash.value=1;
+  },()=>{
+   pending=false;
+   retryAfter=performance.now()+30000;
+  });
+ }
+ return {dome,clouds,material,prepareNight,dispose(){
+  if(disposed)return;
+  disposed=true;volume.dispose();paint?.dispose();river?.dispose();
+ },update(camera,sun,cloudiness,time=0,quality='high'){uniforms.cloudSteps.value=quality==='performance'?12:quality==='balanced'?16:24;uniforms.skyTime.value=time;dome.position.copy(camera.position);clouds.position.copy(camera.position);uniforms.sunDirection.value.copy(sun);uniforms.cloudiness.value=cloudiness;}};
 }
 
 // Keep terrain, water, clouds and the celestial backdrop on the same solar clock.

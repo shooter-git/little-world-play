@@ -3,7 +3,7 @@ import {natureUniforms} from '../../art/natural-art.mjs';
 
 // Shingle colours are local to the settlement. Field stations carry a compass,
 // trail lodges carry twin peaks. Both keep the common walkable shell.
-const tiles={fernwood:0x2b8189,clover:0x994443,sunstone:0xbc6242,shell:0x4270a2,tideglass:0x238980,ember:0x654771,northlight:0x4d6297};
+const tiles={fernwood:0x488f95,clover:0x994443,sunstone:0xbc6242,shell:0x4270a2,tideglass:0x238980,ember:0x654771,northlight:0x4d6297};
 // Fixed to the order of the eight paintings on lanternlight.png.
 const doors=['fernwood','clover','sunstone','shell','tideglass','ember','northlight'];
 const flowers=[0xf85136,0xffb323,0xfb7231,0xff4784,0xdf68ff,0xf28618,0x96d6ff];
@@ -17,7 +17,7 @@ export function furnishCottage(obj,poi,atlas,print,crests){
  obj.getObjectByName(lodge?'hearth-compass':'hearth-peaks')?.removeFromParent();
  const finish=new MeshStandardMaterial({map:atlas||null,vertexColors:true,roughness:.88,side:DoubleSide,name:'Hearth · '+poi.region});
  const dye=new Color(tiles[poi.region]||tiles.fernwood);
- if(lodge)dye.multiplyScalar(.78);
+ if(lodge)dye.multiplyScalar(.88);
  const cell=Math.max(0,doors.indexOf(poi.region));
  const bloom=new Color(flowers[cell]);
  const shutter=new Color(tiles[poi.region]||tiles.fernwood);

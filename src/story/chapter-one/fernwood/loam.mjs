@@ -81,12 +81,17 @@ function stage(root,g){
   o.geometry=work;
   return ()=>{o.geometry=geo;work.dispose()};
  });
+ let lastPage=-1,fromStrap=false;
  return {pose(w,reduced,time){
   const page=w?.page??-1,t=reduced?0:w?.clock||0;
   const rest=page<1?0:page===1&&!reduced?ease(t/.52):1;
   const wipe=page===1&&!reduced?ease((t-.18)/.65)*(1-ease((t-1.2)/.61)):0;
   const look=page<0?0:page===0&&!reduced?ease((t-.19)/.64):1;
-  const pack=page===2?(reduced?1:ease(t/.65)):page===3?1:page===4&&!reduced?1-ease((t-.44)/.71):0;
+  if(lastPage!==page){
+   fromStrap=lastPage===3;
+   lastPage=page;
+  }
+  const pack=page===2?(reduced?1:ease(t/.65)):page===3?1:page===4&&fromStrap&&!reduced?1-ease((t-.44)/.71):0;
   g.wave=0;g.pending=false;g.stepping=-1;g.planted.fill(yaw);g.pivot.rotation.y=yaw;
   g.soles.fill(0);g.soles[0]=rest;
   for(let i=0;i<3;i++){
@@ -94,6 +99,22 @@ function stage(root,g){
    p.x=homes[i].x*(i?.873:1);p.y=.405+h*(.66746+.32131*rest);p.z=-.085+h*(.74464-.5952*rest)+(i?.016:0);
   }
   g.head.rotation.set(.72-.65*look+.39*pack+.006*wipe,-.05+1.05*pack,-.055+.052*look);
+  // She follows the strap with her eyes, then looks back to the
+  // visitor as she remembers when Rowan was last here.
+  if(page===4||page===5){
+   const pause=page===4;
+   const glint=reduced||(pause&&!fromStrap)?1:ease((t-.38)/.73);
+   const nod=reduced?0:Math.sin(Math.PI*t/.94)*ease(t/.32)*(1-ease((t-.42)/.52));
+   g.head.rotation.x+=.068*nod+.034*pause*glint;
+   g.head.rotation.z+=glint*(pause?-.075:.083);
+   g.head.rotation.y+=glint*(pause?.09:.03);
+   const gaze=g.eyes?.morphTargetInfluences,face=g.face?.morphTargetInfluences;
+   if(gaze)gaze[0]=pause?.55*(1-glint):-.16;
+   if(face){
+    face[1]=(pause?.85:.25)*glint;
+    face[2]=pause?-.79*glint:-.79+1.25*glint;
+   }
+  }
   const knead=reduced?0:time;
   armPose(g,-1,knead,rest,0);armPose(g,1,knead,rest,wipe);
   if(!reduced&&g.eyes&&page===0)g.eyes.scale.y*=1-.39*Math.sin(Math.PI*ease((t-.23)/.97));
@@ -105,7 +126,7 @@ function stage(root,g){
  }};
 }
 export function opening(root,actors,loader,glow,kit,coat=trailCoat(actors)){
- let lift,rig,dead=false,active=false,material;
+ let lift,rig,dead=false,active=false,material,portrait=0,lastTime=0,session;
  const field=new Group(),shelf=coat.shelf;
  // The performance profile omits solar shadows. Anchor the knees and the pack.
  const occlusion=glow&&new MeshBasicMaterial({map:glow,color:0x301929,transparent:true,opacity:.65,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});
@@ -118,7 +139,7 @@ export function opening(root,actors,loader,glow,kit,coat=trailCoat(actors)){
   lift?.reset();
   rig?.restore();rig=null;
   coat.clear();
-  field.removeFromParent();active=false;
+  field.removeFromParent();active=false;portrait=lastTime=0;session=null;
  }
  const detail=kit?unfold(kit,field,shelf,loader).then(value=>{
   if(dead)value.dispose();else lift=value;
@@ -148,17 +169,28 @@ export function opening(root,actors,loader,glow,kit,coat=trailCoat(actors)){
   if(!w?.intro)return;
   field.updateWorldMatrix(true,false);
   const pack=coat.pack;
+  // Keep the same focus across page turns. A fast tap or a step back
+  // reverses the dolly from its current position instead of restarting.
+  const close=w.page===4||w.page===5;
+  if(session!==w){portrait=lastTime=0;session=w}
+  const dt=Math.max(0,Math.min(.1,(w.time||0)-lastTime));
+  lastTime=w.time||0;
+  portrait=reduced||w.lifting?0:Math.max(0,Math.min(1,portrait+dt*(close?1.04:-1.75)));
+  const dolly=ease(portrait);
   if(lift&&pack&&lift.draw(w,camera,pack,reduced))return true;
   const matrix=field.matrixWorld,tan=Math.tan(camera.fov*Math.PI/360),aspect=camera.aspect;
   const short=!w.side&&aspect>.86;
   // At 320 × 568 the bun must stay below the name when she turns
   // towards the pack. Leave room for the outer toe at the same time.
   const compact=!w.side&&w.shift>.22;
-  const span=Math.max(short?1.42:1.12,(compact?1.029:.96)/(aspect*(w.side?.51:1)))*(1-(short?.03:compact?.035:.08)*focus);
-  const x=.34+.135*focus+(w.side?span*aspect*.45:0);
+  const wide=Math.max(short?1.42:1.12,(compact?1.029:.96)/(aspect*(w.side?.51:1)))*(1-(short?.03:compact?.035:.08)*focus);
+  const span=wide+(Math.max(.64,.356/(aspect*(w.side?.51:1)))-wide)*dolly;
+  const x=(.34+.135*focus)*(1-dolly)+(w.side?span*aspect*.45:0);
+  const y=short?.55:.718-(w.side?0:wide*(w.shift-(compact?.069:.021)));
+  const target=w.side?1.069:1.105-span*(compact?.134:.112);
   camera.up.copy(up).transformDirection(matrix);
-  camera.position.set(x+.27,1.15,span/tan+.23).applyMatrix4(matrix);
-  camera.lookAt(aim.set(x,short?.55:.718-(w.side?0:span*(w.shift-(compact?.069:.021))),.21).applyMatrix4(matrix));
+  camera.position.set(x+.27-.206*dolly,1.15+.036*dolly,span/tan+.23+.096*dolly).applyMatrix4(matrix);
+  camera.lookAt(aim.set(x,y+(target-y)*dolly,.21+.088*dolly).applyMatrix4(matrix));
   camera.updateMatrixWorld(true);
   return true;
  },dispose(){
