@@ -15,7 +15,8 @@ export function prepareSights(objects,loader,glow,kit){
  const dust=keep(new PointsMaterial({size:.116,map:glow,transparent:true,color:0xffefbc,opacity:.86,depthWrite:false}));
  const mist=keep(new PointsMaterial({size:.23,map:glow,transparent:true,color:0xc0faff,opacity:.63,depthWrite:false}));
  let source,canal,dead=false,lesson,waiting;
- let key,returning,glass,glazing;
+ let key,returning,glass,glazing,smith,forge;
+ const rook=objects.find(x=>x.poi?.id==='ember-npc');
  const court=objects.find(x=>x.poi?.id==='sunstone-landmark');
  const safa=objects.find(x=>x.poi?.id==='sunstone-npc');
  const channel=()=>canal??=import('../story/chapter-one/sunstone/sunrun.mjs').then(m=>m.cutChannel(loader,keep,()=>dead,glow));
@@ -60,6 +61,10 @@ export function prepareSights(objects,loader,glow,kit){
  function update(pos,sim,id,options,camera,t,tier,day,map){
   brass.emissive.setRGB(.057,.034,.022).multiplyScalar(Math.max(0,1-day*3));
   const focus=options.reel;
+  if(!forge&&rook&&id!=='preview'&&(focus?.smith||rook.position.distanceToSquared(pos)<22**2)){
+   forge=import('../story/chapter-one/ember/smith.mjs').then(m=>!dead&&m.workshop(rook.obj,loader,keep,()=>dead,kit,glow))
+    .then(value=>{if(value)smith=value}).catch(e=>console.warn('Workshop detail unavailable',e));
+  }
   if(!returning&&court&&id!=='preview'&&sim.quests?.sunstone>=2&&court.position.distanceToSquared(pos)<43**2){
    returning=Promise.all([channel(),import('../story/chapter-one/sunstone/sunkey.mjs')]).then(async([,m])=>{
     if(dead)return;
@@ -118,5 +123,5 @@ export function prepareSights(objects,loader,glow,kit){
    }
   }
  }
- return {update,returnLight:(w,c,r,s,p,m)=>key&&key.draw(w,c,r,s,p,m),demonstrate(w,c,r,d){const a=lesson?.draw(w,c,r,d);return glass?.draw(w,c,r,d)||a},dispose(){dead=true;glass?.dispose();lesson?.dispose();for(const item of owned)item.dispose();}};
+ return {update,returnLight:(w,c,r,s,p,m)=>key&&key.draw(w,c,r,s,p,m),demonstrate(w,c,r,d){const a=lesson?.draw(w,c,r,d),b=smith?.draw(w,c,r,d);return glass?.draw(w,c,r,d)||a||b},dispose(){dead=true;smith?.dispose();glass?.dispose();lesson?.dispose();for(const item of owned)item.dispose();}};
 }

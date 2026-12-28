@@ -13,6 +13,10 @@ const keepers={
 export function linesFor(guide,sim,message){
  const region=guide.region,stage=sim.quests[region],notes=keepers[region];
  let text=message.replace(new RegExp('^'+guide.name+':\\s*'),'');
+ if(region==='ember'&&text.startsWith('Tell me Safa sent'))
+  return text.split(/ (?=Good\. Because|Lower, ridge|or you’ll blow)/);
+ if(region==='ember'&&text.startsWith('Keep that. Old survey'))
+  return text.split(/ (?=Plenty of stations|And since Safa|I can bolt|Won’t fly|Leave yourself)/);
  if(region==='sunstone'&&text.startsWith('Half a degree here,'))
   return text.split(/ (?=People blame|So that’s where|Never mind|Dawn, Zenith|Align them)/);
  if(region==='fernwood'&&text.startsWith('You’ve got clean boots.'))return text.split(/ (?=I’m Mira\.|Take Rowan’s|The old Trailwing|Rowan left|If you run)/);

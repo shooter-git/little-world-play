@@ -223,7 +223,16 @@ export function createAudio(){
   play('rub','effects',.14+.21*speed,false,.78+.36*speed+.08*(rubIndex++%3));
  },chatAlert(){if(!ctx||ctx.state!=='running'||muted||levels.effects<=0||ctx.currentTime-lastChat<2.5)return false;
  if(!buffers['chat-alert']){const samples=chatChimeSamples(ctx.sampleRate);const buffer=ctx.createBuffer(1,samples.length,ctx.sampleRate);buffer.getChannelData(0).set(samples);buffers['chat-alert']=buffer;}
- const voice=play('chat-alert','effects',.42);if(!voice)return false;lastChat=ctx.currentTime;return true;},landingRoll(strength=0){if(!ctx)return;const bounded=Math.max(0,Math.min(1,Number.isFinite(strength)?strength:0));rollVariant=rollVariant%3+1;play(`landing-roll-${rollVariant}`,'effects',.72+bounded*.18);rollUntil=ctx.currentTime+1.02;for(const voice of sources)if(voice.id.startsWith('step-'))voice.gain.gain.setTargetAtTime(0,ctx.currentTime,.015);},cue(id){if(HEIGHTS_AUDIO.includes(id)){void ensureHeights(id).then(()=>play(id,'effects',.58));return;}if(id==='dive')return;/* Water transitions supply the actual submerge sound once. */play(id,'effects',id==='restore'?.48:id==='step'?.25:.7);},stroke(p,t,speed){
+ const voice=play('chat-alert','effects',.42);if(!voice)return false;lastChat=ctx.currentTime;return true;},landingRoll(strength=0){if(!ctx)return;const bounded=Math.max(0,Math.min(1,Number.isFinite(strength)?strength:0));rollVariant=rollVariant%3+1;play(`landing-roll-${rollVariant}`,'effects',.72+bounded*.18);rollUntil=ctx.currentTime+1.02;for(const voice of sources)if(voice.id.startsWith('step-'))voice.gain.gain.setTargetAtTime(0,ctx.currentTime,.015);},cue(id,make){
+  if(make&&ctx&&id==='vent-clack'){
+   if(!buffers[id]){
+    const data=make(ctx.sampleRate);
+    buffers[id]=ctx.createBuffer(1,data.length,ctx.sampleRate);
+    buffers[id].getChannelData(0).set(data);
+   }
+   return play(id,'effects',.62);
+  }
+  if(HEIGHTS_AUDIO.includes(id)){void ensureHeights(id).then(()=>play(id,'effects',.58));return;}if(id==='dive')return;/* Water transitions supply the actual submerge sound once. */play(id,'effects',id==='restore'?.48:id==='step'?.25:.7);},stroke(p,t,speed){
   if(!ctx||waterState.mode!==p.mode||t-waterState.lastTransition<.32||t-waterState.lastStroke<.35)return;
   const e=strokeSample(waterState,p.mode,speed,t);
   play(e.id,'effects',e.volume,false,e.rate);

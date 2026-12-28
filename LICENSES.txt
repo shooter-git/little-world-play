@@ -54,3 +54,5 @@ The night watch. The two views from the tent and the field paper are original ge
 Workshop equipment. Original Blender models, vertex painting, animations and lower-detail variants in the instrument kit are covered by the MIT license.
 
 Volcanic outcrops. Original Blender models, mineral bands, vertex painting and both levels of detail are covered by the MIT license.
+
+Working hands. Original Blender props, hand poses, particle motion and synthesized mechanical sound effect are covered by the MIT license.
