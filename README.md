@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.38 · Setting out** — Refined controls and dialogue.
+
 **1.7.37 · A steadier journey** — Downloaded games keep their offline copy during updates. New coastal animations and sound give clearer feedback on touchscreens and keyboards.
 
 **1.7.36 · A closer look** — An illustrated conversation brings the field journal into your hands. Revisiting your notes is easier on touchscreens and keyboards.

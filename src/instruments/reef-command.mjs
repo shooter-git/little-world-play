@@ -4,6 +4,13 @@ import {WORK_RECIPES} from '../world/world-data.mjs';
 import {interact} from '../core/simulation.mjs';
 
 export function interactOnce(sim,id,target,nonce){
+ // The intro runs locally. Only lifting the pack commits the shared handoff.
+ // A second player accepting it later must never advance a later quest stage.
+ if(target==='fernwood-npc:pack'){
+  if(sim.quests.fernwood>0)return {ok:true,changed:false,kind:'handoff'};
+  const result=interact(sim,id,'fernwood-npc',nonce);
+  return {...result,kind:'handoff'};
+ }
  // Apply the selected detent through the same quest and range checks as
  // the legacy controls. No transient intermediate turn is broadcast.
  const align=typeof target==='string'&&/^((?:sunstone|ember|northlight)-resource(?:-[23])?):align:([0-3])$/.exec(target);

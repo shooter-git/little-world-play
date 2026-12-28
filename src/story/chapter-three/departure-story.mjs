@@ -45,7 +45,7 @@ export const DEPARTURE_STORY=[
     },
     "dialogue": {
       "speaker": "Iona",
-      "text": "Saw your sketch from the vault wall. Smart design—runs closed-circuit off the cabin tank. Remember what I told you about the reef siphon? It’s useless if Aster’s air is thin. This mantle carries your own sky on your back. Someone moved that bracket inside the flooded works to clear a heavy load—recently enough that barnacles haven’t grown over the bolt holes. A mark tells you where someone worked. It still doesn’t tell us how they got past the sky without a yard full of friends."
+      "text": "Saw your sketch from the vault wall. Smart design—runs closed-circuit off the cabin tank. Remember what I told you about the reef siphon? It’s useless if Aster’s air is thin. This mantle carries your own sky on your back. Someone moved that bracket inside the flooded works to clear a heavy load—recently enough that barnacles haven’t grown over the bolt holes. A mark tells you where someone worked. It still doesn’t tell us how anyone got past the sky without a yard full of friends."
     }
   },
   {
@@ -102,18 +102,18 @@ export const DEPARTURE_STORY=[
     "investigation": {
       "question": "Did Rowan reach this stone?",
       "encounter": "Seat the Tide Lantern in the hollow and lift out the fern-stamped bail.",
-      "earned": "Above the tide line, someone cut a flat seat for a lamp—and wedged under the rock lip was the brass bail off Mira’s spare lantern. Rowan didn’t stop at Northlight. They made it all the way to this shore. How they crossed without Wayfarer, I still don’t know—but the receiver is pulling straight inland.",
+      "earned": "Above the tide line, someone cut a flat seat for a lamp—and wedged under the rock lip was the brass bail off Mira’s spare lantern. Rowan didn’t stop at Northlight. He made it all the way to this shore. How he crossed without Wayfarer, I still don’t know—but the receiver is pulling straight inland.",
       "unknown": "Who is on the ridge?",
       "next": "Explore the arrival shelf, then return to Wayfarer before the light fails.",
       "journal": "Explore the arrival shelf, then return to Wayfarer before the light fails."
     },
     "dialogue": {
       "speaker": "Explorer’s journal",
-      "text": "It wasn’t a machine. Someone inland just answered Mira’s lantern—and they’re waiting for us to come up the ridge."
+      "text": "It wasn’t a machine. Someone inland just answered Mira’s lantern. We’re expected up on the ridge."
     }
   }
 ];
-export const DAWNWELL=[["Mira", "Wait. Look at those last two dashes. Short, short."], ["Safa", "That’s not a Builder calibration tone. And an automated relay doesn’t improvise new cadence out of thin air."], ["Mira", "It’s my window moth’s hello. Rowan spent an entire morning in the conservatory learning how to flash it back on their palm."], ["Rook", "You heard it shifting before the needle even settled. Well—looks like Safa finally got her proof."], ["Safa", "Somebody on that shore knows Fernwood’s moth code. Which means we aren’t guessing anymore."]];
-export const FAREWELL=[["Mira", "Bring Rowan home if you find them. If they’re stubborn—tell them the coffee tin is officially empty."], ["Jun", "Remember—thin air, light boots. Don’t try to show off on your first hop."], ["Iona", "Two slow breaths before you crack the hatch. Let the seals tell you they’re holding."], ["Safa", "Don’t jump to conclusions before you measure twice. Write everything down—especially the parts that don’t make sense."], ["Nori", "Shellsong stays burning till your hull touches back down on this pad. Don’t make me waste lamp oil."], ["Eira", "The chart can carry you to the shore. Nothing on paper can promise what you’ll find past the surf."], ["Rook", "She’s sound. Don’t bend my landing struts, kid."]];
+export const DAWNWELL=[["Mira", "Wait. Look at those last two dashes. Short, short."], ["Safa", "That’s not a Builder calibration tone. And an automated relay doesn’t improvise new cadence out of thin air."], ["Mira", "It’s my window moth’s hello. Rowan spent an entire morning in the conservatory learning how to flash it back on his palm."], ["Rook", "You heard it shifting before the needle even settled. Well—looks like Safa finally got her proof."], ["Safa", "Somebody on that shore knows Fernwood’s moth code. Which means we aren’t guessing anymore."]];
+export const FAREWELL=[["Mira", "Bring Rowan home if you find him. If he’s stubborn—tell him the coffee tin is officially empty."], ["Jun", "Remember—thin air, light boots. Don’t try to show off on your first hop."], ["Iona", "Two slow breaths before you crack the hatch. Let the seals tell you they’re holding."], ["Safa", "Don’t jump to conclusions before you measure twice. Write everything down—especially the parts that don’t make sense."], ["Nori", "Shellsong stays burning till your hull touches back down on this pad. Don’t make me waste lamp oil."], ["Eira", "The chart can carry you to the shore. Nothing on paper can promise what you’ll find past the surf."], ["Rook", "She’s sound. Don’t bend my landing struts, kid."]];
 export const FIRST_YARD="So Eira wasn’t exaggerating. Rowan really did point you at the sky. You’re not reaching that on a canvas wing. Come on—there’s an old pre-settlement service yard cut into the canyon below the station. Same builders who dug Iona’s reef channels and my resonator. Folks up here haven’t touched it in fifty years. Before we dream about leaving the ground, let’s see if the old gantry can still lift dead weight without snapping.";
 export const WRIST_TEST="Good. Hate to watch you get stuck halfway out your own door on another planet.";

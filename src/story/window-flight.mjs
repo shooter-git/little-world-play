@@ -1,5 +1,6 @@
 import {Group,Vector3,MeshBasicMaterial,DoubleSide,Sprite,SpriteMaterial,AdditiveBlending,Color} from '../../vendor/three.module.min.js';
 import {loadSculpture} from '../rendering/packed-sculpture.mjs';
+import {opening as nursery} from './chapter-one/fernwood/loam.mjs';
 import {MOTH} from '../art/window-art.mjs';
 
 const clamp=x=>Math.max(0,Math.min(1,x));
@@ -35,7 +36,7 @@ export function poseKeeper(g,w,reduced){
 }
 
 export function createVisits(objects,scene,loader,glow,kit){
- let art,dead=false,first,loading;
+ let art,dead=false,first;
  const site=objects.find(a=>a.poi?.id==='fernwood-landmark');
  let slip,slipLoad,slipRetry=0,request;
  let basin,budding,retry=0,returning,folio;
@@ -57,10 +58,10 @@ export function createVisits(objects,scene,loader,glow,kit){
   options.basin=basin;
   basin?.set(q,distance,options.map,w);
 
-  if((!q||w?.intro)&&!loading)loading=import('./chapter-one/fernwood/loam.mjs').then(m=>{
-   const site=guides.get('fernwood-npc');
-   if(!dead&&site)first=m.opening(site.obj,actors,loader,glow,kit);
-  }).catch(()=>{});
+  if(!first&&(!q||w?.intro)){
+   const guide=guides.get('fernwood-npc');
+   if(guide)first=nursery(guide.obj,actors,loader,glow,kit);
+  }
   first?.set(q,w);
   if((q===3||w?.returnBook)&&distance<50&&!returning&&site){
    returning=import('./chapter-one/fernwood/ink.mjs').then(m=>dead?null:m.doorway(kit,site,loader,glow)).then(stage=>{

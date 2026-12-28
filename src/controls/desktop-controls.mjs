@@ -16,7 +16,7 @@ export function wingSwitch(button,player,craft){
  }
  return hint;
 }
-export function activityControls(player,{charm=false,wingActive=false,craft}={}){
+export function activityControls(player,{charm=false,wingActive=false,craft,hasWing=true}={}){
  if(craft){
   const instruments=['E / G','Flight instruments'];
   if(craft.mode==='pod')return [instruments];
@@ -30,16 +30,16 @@ export function activityControls(player,{charm=false,wingActive=false,craft}={})
  if(diving)return [move,['Shift','Swim faster'],['Hold G','Descend'],['Hold Space','Rise'],['Tap G',player.surfacing?'Cancel auto-rise':'Auto-surface'],['E','Interact']];
  if(water)return [move,['Shift','Swim faster'],['Space','Jump out'],...(charm?[['G','Dive · hold to descend']]:[]),['E','Interact']];
  if(player.mode==='glide')return [['A D / ← →','Bank'],['W / ↑','Lift · nose up'],['S / ↓','Dive · nose down'],['Hold Shift','Flare in a turn'],...(player.flight?.gear===1?[['Hold Space','Brake to land']]:player.flight?.gear===2&&player.flight.energy>0?[['Space',player.flight.cut?'Start motor':'Cut power']]:[]),['G','Fold wing'],['E','Interact']];
- return [player.mode==='jump'?[move[0],'Air steer']:move,...(player.mode==='jump'?[]:[['Shift','Run'],['Space','Jump']]),['G',wingActive?'Cancel launch / fold':player.equippedTransport==='none'?'Choose flight gear':player.mode==='jump'?'Deploy wing':'Run, jump & fly'],['E','Interact']];
+ return [player.mode==='jump'?[move[0],'Air steer']:move,...(player.mode==='jump'?[]:[['Shift','Run'],['Space','Jump']]),...(hasWing?[['G',wingActive?'Cancel launch / fold':player.equippedTransport==='none'?'Choose flight gear':player.mode==='jump'?'Deploy wing' :'Run, jump & fly']]:[]),['E','Interact']];
 }
 const legends=new WeakMap();
 export function updateDesktopControls(root,player,options={}){
  if(!root)return;
- const {mode,diving,surfacing,equippedTransport}=player,{charm,wingActive}=options;
+ const {mode,diving,surfacing,equippedTransport}=player,{charm,wingActive,hasWing}=options;
  const craft=options.craft?.mode,folded=options.craft?.packFolded;
  const gear=player.flight?.gear,drive=motorState(player.flight),old=legends.get(root);
- if(old&&drive===old.drive&&gear===old.gear&&old.craft===craft&&old.folded===folded&&old.mode===mode&&old.diving===diving&&old.surfacing===surfacing&&old.equippedTransport===equippedTransport&&old.charm===charm&&old.wingActive===wingActive)return;
- legends.set(root,{drive,gear,craft,folded,mode,diving,surfacing,equippedTransport,charm,wingActive});
+ if(old&&drive===old.drive&&gear===old.gear&&old.craft===craft&&old.folded===folded&&old.mode===mode&&old.diving===diving&&old.surfacing===surfacing&&old.equippedTransport===equippedTransport&&old.charm===charm&&old.wingActive===wingActive&&old.hasWing===hasWing)return;
+ legends.set(root,{drive,gear,craft,folded,mode,diving,surfacing,equippedTransport,charm,wingActive,hasWing});
  const hints=activityControls(player,options);root.dataset.controls=JSON.stringify(hints);
  const row=root.querySelector('[data-activity-controls]');row.replaceChildren(...hints.map(([key,label])=>{const span=document.createElement('span'),kbd=document.createElement('kbd');kbd.textContent=key;span.append(kbd,document.createTextNode(label));return span;}));
 }

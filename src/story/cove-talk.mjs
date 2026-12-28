@@ -2,7 +2,7 @@
 import {meetKeeper as meet} from './window-moth.mjs';
 import {CHAPTER_ONE_STORY} from './chapter-one/chapter-one.mjs';
 export const paginate=message=>message.replaceAll('. ','.\n').replace('thumb, those','thumb,\nthose');
-export const reefPages=message=>message.replace(/ (?=Folks call|Keep your breath|Just don’t|Go slowly|Rowan swore|I told them|I didn’t)/g,'\n');
+export const reefPages=message=>message.replace(/ (?=Folks call|Keep your breath|Just don’t|Go slowly|Rowan swore|I told him|I didn’t)/g,'\n');
 export function meetKeeper(options){
  const {guide}=options;
  if(options.coast&&guide.id==='clover-npc'&&options.message.startsWith('Jun: 18 Rainmoot?')){

@@ -48,10 +48,10 @@ import {createMiniMap} from '../interface/mini-map.mjs';
 import {panScope,centreScope} from '../story/chapter-one/scope-controls.mjs';
 import {createBackpackFlow} from '../backpack/backpack-flow.mjs';
 import {graphicsSettingsMarkup} from '../rendering/graphics-quality.mjs';
-import {ownsTool} from '../story/secrets.mjs';
+import {ownsTool,STORY} from '../story/secrets.mjs';
 import {CONSTELLATIONS,skyAvailable} from '../story/chapter-one/astronomy.mjs';
 import {telescopeMarkup,starAtlasMarkup} from '../story/secrets-view.mjs';
-import {equippedTransport,loadoutPreference,rememberLoadout} from '../backpack/backpack.mjs';
+import {hasPack,equippedTransport,loadoutPreference,rememberLoadout} from '../backpack/backpack.mjs';
 import {backpackMarkup,inventoryItems,backpackStateKey} from '../backpack/backpack-view.mjs';
 
 import {adjustCamera,inputAvailability,fitMapDistance} from '../controls/camera-controls.mjs';
@@ -90,7 +90,7 @@ function setWorldView(enabled){camera.map=enabled;document.body.classList.toggle
 let collectionScroll=0;let fieldRecordCategory='all',fieldRecordSelected=null,fieldJournalScroll=0;let panelBackpackReturn=false;let scopeNight=null;let scopeView=centreScope(CONSTELLATIONS[0],sim.players[network?.id]?.position||[0,0,0],sim.time);
 function bodyScope(id){const p=sim.players[network.id],body=BODY_BY_ID[id],sight=bodyVisibility(id,sim.time,p.position);return {mode:'bodies',bodyId:id,id:'lantern',centre:celestialDirection(id,sim.time,p.position),zoom:Math.max(2,Math.min(100,sight.distance/(body.rings?.outer||body.radius)*.12)),tracking:true};}
 let observatoryTarget=null,observatoryMessage='',observationView,observatoryMilestoneEpoch=null;
-function celebrateObservatory(){if(observatoryMilestoneEpoch===sim.epoch)return;observatoryMilestoneEpoch=sim.epoch;sound.cue('another-dawn');tellStory('Northlight · Another dawn',[["Eira", "Aster. The old surveys named it once, then forgot it was anything more than a bright pebble in the upper dark. Now we know where the answer is coming from."], ["Eira", "Rowan stood right here when they finished writing that last page. Told me if anyone brought their pack all the way to the snow, not to let them stop at the shore. I asked them how anyone was supposed to cross empty sky."], ["Eira", "Rowan just smiled and told me to ask Rook what’s buried under Ember Heights."]],()=>showChapterMilestone('rowans-trail'));}
+function celebrateObservatory(){if(observatoryMilestoneEpoch===sim.epoch)return;observatoryMilestoneEpoch=sim.epoch;sound.cue('another-dawn');tellStory('Northlight · Another dawn',[["Eira", "Aster. The old surveys named it once, then forgot it was anything more than a bright pebble in the upper dark. Now we know where the answer is coming from."], ["Eira", "Rowan stood right here when he finished writing that last page. Told me whoever brought his pack all the way to the snow had to go beyond the shore. I asked him how anyone was supposed to cross empty sky."], ["Eira", "Rowan just smiled and told me to ask Rook what’s buried under Ember Heights."]],()=>showChapterMilestone('rowans-trail'));}
 function paintScope(){if(panelMode==='telescope'&&scopeView.mode==='bodies'&&renderer&&sim.players[network?.id]){if(scopeView.tracking)scopeView.centre=celestialDirection(scopeView.bodyId,sim.time,sim.players[network.id].position);renderer.renderCelestialLens($('celestial-lens'),scopeView,sim.players[network.id].position,sim.time);if($('scope-status'))$('scope-status').textContent=(scopeView.tracking?'Following this body as time passes.':'Free aim · Centre follows this body again.')+(bodyVisibility(scopeView.bodyId,sim.time,sim.players[network.id].position).visible?'':' The planet blocks the view from here. Try another region or wait for it to rise.');}}
 function refreshScope(){if(panelMode==='telescope'&&$('panel').open&&sim.players[network?.id]){scopeNight=sampleEnvironment(biomeAt(sim.players[network.id].normal).id,campTime(sim,network.id),sim.players[network.id].normal).night;const focus=document.activeElement?.dataset||{},scroll=$('panel-content').scrollTop;$('panel-content').innerHTML=telescopeMarkup(sim,network.id,scopeView);$('panel-content').scrollTop=scroll;paintScope();for(const key of ['skyPan','skyZoom','skyPattern','scopeBody','scopeMode'])if(focus[key])$('panel-content').querySelector(`[data-${key.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())}="${focus[key]}"]`)?.focus({preventScroll:true});}}
 function dismissPanel(){if(panelMode==='field-record'){openFieldRecords(fieldRecordCategory);return;}if(panelMode==='field-records'){returnToFieldJournal();return;}if(journalReturn){journal();return;}if(panelBackpackReturn){panelBackpackReturn=false;openPanel('Your backpack','backpack',backpackMarkup(sim,network.id,network.role==='owner',packSelected,packFeedback,packPocket));$('panel-content').querySelector('[data-pack-back]')?.focus({preventScroll:true});return;}closePanel();}
@@ -179,7 +179,7 @@ const packFlow=createBackpackFlow({
  dispatch(id,kind){if(kind==='inspect'){selectPackItem(id);return;}if(kind==='equip'){network.action('equip',id);return;}if(id==='journal'){journal();return;}if(id==='atlas'){atlas();return;}if(id==='cell'){targetId='ember-secret';keeperTarget=targetId;closePanel();toast('Following the Deep Resonator.');return;}if(id==='telescope')return watchSky();const sail=sim.players[network.id]?.sail;network.action('interact',id==='sailboard'&&(sail?.active||sail?.parked)?'tool:sailboard-pack':'tool:'+id);}
 });
 function choosePackItem(id){const item=inventoryItems(sim,network.id).find(item=>item.id===id);if(!item)return;void packFlow.start(id,'inspect');}
-function backpack(){if(!launched||$('confirm-dialog').open)return;if(panelMode==='backpack'&&$('panel').open){closePanel();return;}packSelected=null;packGridScroll=0;packFeedback='';packPocket='all';openPanel('Your backpack','backpack',backpackMarkup(sim,network.id,network.role==='owner'));}
+function backpack(){if(!launched||$('confirm-dialog').open)return;if(!hasPack(sim))return toast('Meet Mira in Fernwood to receive the pack.');if(panelMode==='backpack'&&$('panel').open){closePanel();return;}packSelected=null;packGridScroll=0;packFeedback='';packPocket='all';openPanel('Your backpack','backpack',backpackMarkup(sim,network.id,network.role==='owner'));}
 function atlas(){openPanel('Your star atlas','atlas',starAtlasMarkup(sim));}
 let journalReturn=false,journalView={epoch:null,scroll:0,open:[]};
 function journalDetails(){return [...$('panel-content').querySelectorAll('details')];}
@@ -197,6 +197,7 @@ function appendCompanions(){
  $('panel-content').querySelector('.journal-current')?.after(section);
 }
 function journal(map=false){
+ if(!map&&!hasPack(sim))return toast('Mira has the field journal. Look for her by the cedar shoots.');
  const backToCard=panelMode==='milestone'&&journalReturn?$('panel-content').querySelector('.chapter-milestone')?.dataset.memory:null;
  openPanel(map?'Regions & travel':'The field journal',map?'map':'journal',journalMarkup(sim,map,network.id));if(!map){
  const trail=$('panel-content').querySelector('.journal-current');
@@ -253,7 +254,7 @@ function refreshFieldRecords(){if(!['field-record','field-records'].includes(pan
 
 
 
-function menu(force=false){if($('confirm-dialog').open)return;if($('panel').open&&!force){dismissPanel();return;}if(camera.map){setWorldView(false);if(!force)return;}openPanel('Your expedition','menu',campMenuMarkup({previous:hasPrevious(),notesOpen:!$('mission').hidden,count:network.peers.length}));if(lastSaveError)$('menu-feedback').textContent=lastSaveError;}
+function menu(force=false){if($('confirm-dialog').open)return;if($('panel').open&&!force){dismissPanel();return;}if(camera.map){setWorldView(false);if(!force)return;}openPanel('Your expedition','menu',campMenuMarkup({packed:hasPack(sim),previous:hasPrevious(),notesOpen:!$('mission').hidden,count:network.peers.length}));if(lastSaveError)$('menu-feedback').textContent=lastSaveError;}
 function settings(){openPanel('Make yourself at home','settings',`${menuBack()}<section class="social-settings"><p>Your explorer: <strong>${esc(explorerProfile.name)}</strong></p><button data-do="rename-explorer">Change explorer name</button>${network.role==='owner'?`<p>Expedition: <strong>${esc(expedition.name)}</strong></p><button data-do="rename-expedition">Rename expedition</button>`:''}</section><div class="settings-columns"><section class="settings"><h3>Soundscape</h3><label class="setting"><span>Sound</span><input id="sound-toggle" type="checkbox" ${sound.muted?'':'checked'}></label>${['music','ambience','effects'].map(k=>`<label class="setting"><span>${k[0].toUpperCase()+k.slice(1)}</span><input data-volume="${k}" type="range" min="0" max="1" step=".05" value="${sound.getLevel(k)}"></label>`).join('')}</section><section class="settings"><h3>World & camera</h3>${graphicsSettingsMarkup(renderer.getQuality())}<label class="setting"><span>Gentle camera</span><input id="motion-toggle" type="checkbox" ${camera.reducedMotion?'checked':''}></label><label class="setting"><span>Camera distance</span><input id="camera-distance" type="range" min="5" max="32" step="1" value="${camera.distance}"></label></section></div><p class="settings-caption">Changes apply to this device.<span class="settings-version" data-game-version>${esc(RELEASE_LABEL)}</span></p><div class="settings-diagnostics" aria-label="Diagnostics"><button class="text-button" data-do="display-check">Display check</button><button class="text-button" data-do="performance-check">Performance check</button></div>`);paintSettings();}
 function paintSettings(){for(const e of $('panel-content').querySelectorAll('input[type=range]')){const fraction=(Number(e.value)-Number(e.min))/(Number(e.max)-Number(e.min));e.style.setProperty('--fill',`${fraction*100}%`);}}
 async function help(){
@@ -315,6 +316,14 @@ function doInteraction(secondary=false){if(camera.reel||!launched||camera.map||n
   return;
  }
  context=nearby();if(!context){toast('Move closer to a keeper, work site, or landmark.');return;}if(context.kind==='departure'){showDeparture(context.id,'');return;}const target=secondary?context.secondary?.id:context.id;if(!target)return;
+ if(target==='fernwood-npc'&&!hasPack(sim)){
+  const guide=world.pois.find(p=>p.id===target);
+  input.clear();chat?.close();
+  camera.reel=meetKeeper({guide,sim,message:STORY.fernwood[0],cue:(k,make)=>sound.cue(k,make),
+   takePack:()=>network.action('interact','fernwood-npc:pack'),
+   leave(){camera.reel=null;updateBlock();updateHud();$('world').focus({preventScroll:true});}});
+  updateBlock();return;
+ }
  const cargo=target.startsWith('shell-resource')&&sim.quests.shell===1;
  const stage=cargo?camera.salt:camera.terraces;
  if((cargo||target.startsWith('clover-resource')&&sim.quests.clover===1)&&!sim.workProgress[target].complete&&stage!==false){
@@ -560,6 +569,12 @@ function soundSignal(d,id){
  lastTape=t;lastRidge=r;
 }
 function onResult(result){
+ if(result?.kind==='handoff'){
+  if(!result.ok){camera.reel?.close();toast(result.message);return;}
+  if(result.changed){saveClock=0;void saveState().catch(error=>toast(error.message));}
+  return;
+ }
+
  // A newly confirmed record should survive a reload before the next simulation tick.
  if(result?.ok&&(result.milestone||result.changed&&(result.evidence||result.kind==='coastal'&&result.entityId?.endsWith('-npc')))){
   saveClock=0;
@@ -647,7 +662,7 @@ function celebrate(result){
   }});
   updateBlock();return;
  }
- tellStory('Northlight Orrery',[["Eira", "Your journal remembers where you’ve stood. Rowan’s atlas maps how those places talk to each other."], ["Eira", "Everyone down the mountain thinks Rowan just wandered off on a long survey. They didn’t. The night Rowan left these pages, they stood right where you’re standing, looked past the aurora, and didn’t come back down for breakfast."], ["Eira", "Go back to Mira when morning breaks. She’s been pretending she isn’t worried for a week. Now that all seven stones are awake, Fernwood isn’t far."]],()=>showChapterMilestone('seven-lights'));
+ tellStory('Northlight Orrery',[["Eira", "Your journal remembers where you’ve stood. Rowan’s atlas maps how those places talk to each other."], ["Eira", "Everyone down the mountain thinks Rowan just wandered off on a long survey. He didn’t. The night Rowan left these pages, he stood right where you’re standing, looked past the aurora, and didn’t come back down for breakfast."], ["Eira", "Go back to Mira when morning breaks. She’s been pretending she isn’t worried for a week. Now that all seven stones are awake, Fernwood isn’t far."]],()=>showChapterMilestone('seven-lights'));
 }
 function savedPayload(){
  const state=getSnapshot(sim);
@@ -793,7 +808,14 @@ function updateHud(){
  showFlightControls($('hud'),craft);
  if(craft&&!burnTask)burnTask=import('../story/chapter-three/workshop/firstfire.mjs').then(m=>{pulse=m.pulseDrive();burnMeter=m.firstInstrument($('hud'),burnAction,sound)}).catch(()=>{burnTask=null});
  burnMeter?.(craft?sim.departure:null,network.id);
- updateDesktopControls($('desktop-controls'),p,{craft,charm:ownsTool(sim,'charm'),wingActive:$('glide-touch').getAttribute('aria-pressed')==='true'});
+ const packed=hasPack(sim);
+ const hideWing=!craft&&!packed&&!p.sail?.active&&!(ownsTool(sim,'charm')&&['swim','dive'].includes(p.mode));
+ if($('glide-touch').hidden!==hideWing)$('glide-touch').hidden=hideWing;
+ if($('backpack-btn').hidden===packed){
+  $('backpack-btn').hidden=$('journal-btn').hidden=!packed;
+  for(const key of document.querySelectorAll('[data-pack-shortcut]'))key.hidden=!packed;
+ }
+ updateDesktopControls($('desktop-controls'),p,{craft,hasWing:packed,charm:ownsTool(sim,'charm'),wingActive:$('glide-touch').getAttribute('aria-pressed')==='true'});
  if(craft){
   sound.departure(sim,network.id);soundSignal(sim.departure,network.id);
   const nav=pilotGuidance(sim.departure,network.id),place=flightLocation(craft);
@@ -866,7 +888,7 @@ function frame(now){if(ended)return;const diagnosticStart=diagnostics.active?per
  if(renderer&&launched&&!document.hidden&&!(now<dissolveUntil&&panelMode==='milestone'&&$('panel').open)&&!(field&&panelMode==='telescope'&&$('panel').open)){camera.performanceCapture=diagnostics.active?diagnostics:null;const localId=network?.id||'preview';camera.identities=network?.social.identities()||[];renderer.update(sim,localId,dt,camera);}if(diagnostics.active)diagnostics.frame(rawDt*1000,performance.now()-diagnosticStart,launched&&!document.hidden&&!$('panel').open&&!$('confirm-dialog').open&&!chat?.composing&&!camera.map&&!network?.stale);raf=requestAnimationFrame(frame);
 }catch(error){void saveState().catch(()=>{});launched=false;sceneReady=false;camera.reel?.close();input.setBlocked(true);sound.duck(true);$('hud').hidden=true;$('launch').hidden=false;$('play').disabled=$('silent-play').disabled=true;$('boot-status').textContent='The graphics session was interrupted. Reload to recover your expedition.';$('retry').hidden=false;diagnostics.event('render-error');diagnostics.stop();console.error('Living Wilds rendering interrupted',error);}
 }
-input=createInput({target:window,canvas:$('world'),joystick:$('joystick'),jumpButton:$('jump-touch'),actionButton:$('action-touch'),glideButton:$('glide-touch'),runButton:$('run-touch'),cameraButton:$('camera-lock'),onCameraToggle:toggleFollowCamera,onGlideChange(ready){if(departureActive(sim,network?.id)){if(ready)showDeparture();return;}const p=sim.players[network?.id];if(p?.sail?.active){if(!ready)return;input?.finishGlide();network.action('interact','tool:sailboard');return;}if(ready&&p&&['swim','dive'].includes(p.mode)&&ownsTool(sim,'charm')){network.action('interact','tool:charm');input?.finishGlide();return;}if(ready&&p?.equippedTransport==='none'){input?.finishGlide();backpack();toast('Equip a wing to take off.');return;}$('glide-touch').title=ready?'Fold glider':'Run, jump and glide';$('glide-touch').setAttribute('aria-label',ready?'Fold glider':`Run, jump and launch the ${equippedTransport(sim,network?.id).name}`);if(ready)toast('↑ Lift · ↓ Dive · Steer sideways to bank.');},onAction:()=>doInteraction(),onMenu:()=>{if(chat?.open){chat.close();return;}if(launched)menu();},onJournal:()=>journal(),onBackpack:backpack,onMap:openWorld,onLook(dx,dy,dz){const changed=!camera.map&&!camera.follow&&dx!==0;adjustCamera(camera,dx,dy,dz);return changed;}});
+input=createInput({target:window,canvas:$('world'),joystick:$('joystick'),jumpButton:$('jump-touch'),actionButton:$('action-touch'),glideButton:$('glide-touch'),runButton:$('run-touch'),cameraButton:$('camera-lock'),onCameraToggle:toggleFollowCamera,onGlideChange(ready){if(departureActive(sim,network?.id)){if(ready)showDeparture();return;}const p=sim.players[network?.id];if(p?.sail?.active){if(!ready)return;input?.finishGlide();network.action('interact','tool:sailboard');return;}if(ready&&p&&['swim','dive'].includes(p.mode)&&ownsTool(sim,'charm')){network.action('interact','tool:charm');input?.finishGlide();return;}if(ready&&!hasPack(sim)){input?.finishGlide();return;}if(ready&&p?.equippedTransport==='none'){input?.finishGlide();backpack();toast('Equip a wing to take off.');return;}$('glide-touch').title=ready?'Fold glider':'Run, jump and glide';$('glide-touch').setAttribute('aria-label',ready?'Fold glider':`Run, jump and launch the ${equippedTransport(sim,network?.id).name}`);if(ready)toast('↑ Lift · ↓ Dive · Steer sideways to bank.');},onAction:()=>doInteraction(),onMenu:()=>{if(chat?.open){chat.close();return;}if(launched)menu();},onJournal:()=>journal(),onBackpack:backpack,onMap:openWorld,onLook(dx,dy,dz){const changed=!camera.map&&!camera.follow&&dx!==0;adjustCamera(camera,dx,dy,dz);return changed;}});
 let scopeDrag=null;const scopePanel=$('panel-content');scopePanel.addEventListener('pointerdown',e=>{if(panelMode==='telescope'&&e.target.closest('.sky-field')&&!e.target.closest('button')){scopeDrag={id:e.pointerId,x:e.clientX,y:e.clientY};scopePanel.setPointerCapture?.(e.pointerId);}});scopePanel.addEventListener('pointermove',e=>{if(scopeDrag?.id!==e.pointerId)return;scopeView=panScope(scopeView,(scopeDrag.x-e.clientX)*.5,(e.clientY-scopeDrag.y)*.5);scopeView.tracking=false;scopeDrag.x=e.clientX;scopeDrag.y=e.clientY;refreshScope();});scopePanel.addEventListener('pointerup',()=>scopeDrag=null);scopePanel.addEventListener('pointercancel',()=>scopeDrag=null);
 window.addEventListener('resize',()=>{renderer?.resize();renderer?.resetQuality();});
 // CSS viewport units can settle after standalone launch, rotation or resume.

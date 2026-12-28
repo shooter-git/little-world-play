@@ -2,7 +2,7 @@ import {BIOMES} from '../world/world-data.mjs';
 
 // Local encounters are repeatable. Only the original talk action advances a quest.
 const keepers={
- "fernwood":["SS", "Hold still a second—she likes the warmth off my palm. Watch how cleanly her wings hold the glow.", "There—that’s her hello. Rowan burned an entire Tuesday morning right on this porch learning how to flash it back. Told me they were weeding.", "Already feels cooler down by the creek. The canopy clearing’s next—sun hits harder up there, so give that shoot an extra pour.", "Those roots will hold through August. Bring the dew seeds back to Heartwood’s basin—she’s been waiting all morning.", "Start down by the brook where the soil’s packed hardest. Break the crust first or the water just runs off downhill and leaves the roots thirsty.", "Even the ferns on my windowsill perked up when that second root took. One last bed up on the hillside and we’re ahead of the heat."],
+ "fernwood":["SS", "Hold still a second—she likes the warmth off my palm. Watch how cleanly her wings hold the glow.", "There—that’s her hello. Rowan burned an entire Tuesday morning right on this porch learning how to flash it back. Told me he was weeding.", "Already feels cooler down by the creek. The canopy clearing’s next—sun hits harder up there, so give that shoot an extra pour.", "Those roots will hold through August. Bring the dew seeds back to Heartwood’s basin—she’s been waiting all morning.", "Start down by the brook where the soil’s packed hardest. Break the crust first or the water just runs off downhill and leaves the roots thirsty.", "Even the ferns on my windowsill perked up when that second root took. One last bed up on the hillside and we’re ahead of the heat."],
  "clover":["LS", "Look at that gold trim along his wingtips. He’s been answering my orchard lamps since dusk—thinks he owns the place.", "Oh, great—now you’ve formally invited him to supper. Fair warning, he eats the bruised plums first, bless him.", "Ha—I could smell fresh grain all the way from the mill door! Orchard terrace is next, right below the old plum trees.", "That’s plenty to wake the stones. Haul that load up to Copperwind and let’s give the mill a proper turn.", "East terrace first—it’s the driest patch on the hill. Get seed in the furrow and water behind it; you’ll know sungrain’s ripe the second the heads bow over.", "Two terraces green and the wind’s finally shifting uphill. Hit the windmill terrace and we’ll actually hear those copper sails earn their keep."],
  "shell":["SSL", "First winter I kept this tower, I swore there was a skiff signalling off the point every evening. Took me a week to realize it had wings. Watch the cove.", "Tracked your glass straight back to the pier. Keep a steady hand like that and I’ll hand you my keys next winter.", "One less crate banging holes in my rocks. Coral chest’s wedged farther round the point—watch your footing on the kelp.", "That’s the lot. Carry them up to Shellsong before the mist thickens.", "Start with the driftwood chest before the wash drags it back out. Break the salt crust off the iron clasp first or you’ll snap a nail trying to pry it.", "Good timing—tide’s just starting to turn back in. Grab the shoreline chest while your knees are still dry."],
  "tideglass":["LSL", "People think the reef is quiet just because it doesn’t shout. Even this little night-skimmer speaks the local tongue.", "Glassfins do something like that in deep water. One flash for a stranger, twice when they decide you belong.", "Did you see that? Didn’t take five seconds for a silver shoal to slip through the gap you opened. Reef- edge net is next.", "Water’s clear all the way to the drop. Bring the tumbled sea glass up to the beacon.", "Start at the lagoon net. Unknot the stone anchors underneath before you lift—yank it straight up and you’ll tear the young staghorn right off the rock.", "The current’s already running cleaner past the pilings. Clear that last net out of the tidepool and the shallows can breathe again."],
@@ -18,7 +18,7 @@ export function linesFor(guide,sim,message){
  if(region==='shell'&&text.startsWith('18 Rainmoot.'))
   return text.split(/ (?=Look here|Now look|Forty minutes|There’s a rusted|Clip this|Currents lie)/);
  if(region==='northlight'&&(text.startsWith('I wondered how long')||text.startsWith('Your journal remembers')))
-  return text.split(/ (?=Rowan left these pages with me|Told me|Before we|Rowan’s atlas|Everyone down|They didn’t|The night|looked past|Go back|Now that)/);
+  return text.split(/ (?=Rowan left these pages with me|Told me|Before we|Rowan’s atlas|Everyone down|He didn’t|The night|looked past|Go back|Now that)/);
  if(region==='ember'&&text.startsWith('Tell me Safa sent'))
   return text.split(/ (?=Good\. Because|Lower, ridge|or you’ll blow)/);
  if(region==='ember'&&text.startsWith('Keep that. Old survey'))
@@ -30,9 +30,9 @@ export function linesFor(guide,sim,message){
  // Give the interrupted reach and the pause before Rowan's absence their
  // own beats. Keep the lines intact when stepping back through the exchange.
  if(region==='clover'&&text.startsWith('Hold on—is that Rowan’s old canvas?'))
-  return text.split(/ (?=I told them last autumn|Actually, hang on|Mira’s fibres|and I’d love|Help me wake)/);
+  return text.split(/ (?=I told him last autumn|Actually, hang on|Mira’s fibres|and I’d love|Help me wake)/);
  if(region==='clover'&&text.startsWith('Now listen to her.'))
-  return text.replace('cliffs—and','cliffs— and').split(/ (?=Wing’s balanced|Find flat ground|Rowan used to|Told me the view|\.\.\.they didn’t|If you feel|and if you head)/);
+  return text.replace('cliffs—and','cliffs— and').split(/ (?=Wing’s balanced|Find flat ground|Rowan used to|Told me the view|\.\.\.he didn’t|If you feel|and if you head)/);
  if(!notes)return [text];
  if(text.startsWith('Help all three ')){
   const work=sim.world.resources.filter(x=>x.region===region);
@@ -80,10 +80,10 @@ export function advance(w,dt){
  w.mode='answer';
 }
 
-export function meetKeeper({guide,sim,message,cue,leave,heardMill=false,fitting=false,finale=false,slip=false,overlay=false}){
+export function meetKeeper({guide,sim,message,cue,leave,takePack,heardMill=false,fitting=false,finale=false,slip=false,overlay=false}){
  const [code,intro,thanks]=keepers[guide.region],role=BIOMES.find(b=>b.id===guide.region).role;
  const w={id:guide.id,keeper:true,finale,epoch:sim.epoch,code,clock:0,time:0,mode:'talk',beat:-1,pulse:0,matches:0};
- const lines=overlay?['Lay the rubbing over the sketch.',...message.replace(/^Mira: /,'').split(/ (?=They didn’t|Keep both sheets)/)]:slip?[...message.replace(/^Mira: /,'').split(/ (?=I took it|Showed it|That’s the bent|I remember when|Said they|I wrote the date|If Rowan)/),'The lines look like planting rows. Try turning the paper.','Contours. And there’s the cedar, bent over the stream.']:fitting?['The cage holds firm.','The crystal catches the light.', 'Don’t lean back when the prop bites. Let the wing lift first.', 'Sunspindle packed for everyone. Equip it from your backpack. Power starts after a short glide. Push up to climb. Tap Cut or press Space to coast, then Start or Space to restart.']:linesFor(guide,sim,message);
+ const lines=overlay?['Lay the rubbing over the sketch.',...message.replace(/^Mira: /,'').split(/ (?=He didn’t|Keep both sheets)/)]:slip?[...message.replace(/^Mira: /,'').split(/ (?=I took it|Showed it|That’s the bent|I remember when|Said he|I wrote the date|If Rowan)/),'The lines look like planting rows. Try turning the paper.','Contours. And there’s the cedar, bent over the stream.']:fitting?['The cage holds firm.','The crystal catches the light.', 'Don’t lean back when the prop bites. Let the wing lift first.', 'Sunspindle packed for everyone. Equip it from your backpack. Power starts after a short glide. Push up to climb. Tap Cut or press Space to coast, then Start or Space to restart.']:linesFor(guide,sim,message);
  const dialog=document.createElement('dialog');
  dialog.id='reef-winch';dialog.className='keeper';dialog.setAttribute('aria-labelledby','keeper-name');
  dialog.innerHTML=`<div class="winch-top"><div><small>${role}</small><h2 id="keeper-name">${guide.name}</h2></div><button aria-label="Leave conversation" data-exit>×</button></div>
@@ -101,6 +101,9 @@ export function meetKeeper({guide,sim,message,cue,leave,heardMill=false,fitting=
  }
  layout();window.addEventListener('resize',layout);
  w.intro=guide.region==='fernwood'&&lines[0].startsWith('You’ve got clean boots.');
+ // Make the handoff available even when the close-up art is still streaming.
+ if(w.intro)lines.push('Heavier than it looks. The weight settles evenly between your hands.',
+  'A hand-stitched journal, half blank. A brass survey pin. One dry pinecone.');
  w.returnBook=guide.region==='fernwood'&&lines[0].startsWith('There. Even the conservatory');
  if(guide.region==='clover')w.orchard=lines[0].startsWith('Hold on—is that Rowan’s old canvas?')?'grain':lines[0].startsWith('Now listen to her.')?'wing':null;
  // Local listeners can still step back. Skips, late arrivals and old saves
@@ -154,7 +157,14 @@ export function meetKeeper({guide,sim,message,cue,leave,heardMill=false,fitting=
    find('next').textContent=['Fit the crystal','Shoulder the harness','Flying tips'][page]||'';
   }
   assembly?.refresh();
-  w.pack?.(dialog,page,lines);
+  if(w.intro&&talk){
+   if(page===5)find('next').textContent='Lift Rowan’s pack';
+   if(page===6)find('next').textContent='Open the flap';
+   dialog.querySelector('#keeper-name').textContent=page>=6?'Rowan’s pack':guide.name;
+   dialog.querySelector('small').textContent=page<6?role:page===6?'In your hands':'Under the flap';
+   w.lifting=page>=6;
+   w.pack?.();
+  }
   w.sketch?.(dialog,page,lines);
   if(w.returnBook&&w.inkReady){
    if(lines.length===5){
@@ -224,11 +234,16 @@ export function meetKeeper({guide,sim,message,cue,leave,heardMill=false,fitting=
  find('exit').onclick=()=>close();
  dialog.oncancel=e=>{e.preventDefault();close();};
  find('stop').onclick=()=>{
-  if(w.mode==='watch'||w.mode==='answer'){if(w.pack){lines.length=6;page=5}w.intro=false;w.lower=w.time;w.mode='talk';w.clock=0;w.beat=-1;paint();}
+  if(w.mode==='watch'||w.mode==='answer'){if(w.intro){lines.length=6;page=5}w.intro=false;w.lower=w.time;w.mode='talk';w.clock=0;w.beat=-1;paint();}
   else close();
  };
  find('back').onclick=()=>{if(!page)return;page--;w.clock=0;paint();};
- find('next').onclick=()=>{if(page>=lines.length-1||assembly?.play())return;page++;w.clock=0;paint();};
+ find('next').onclick=()=>{if(page>=lines.length-1||assembly?.play())return;
+  if(w.intro&&page===5&&!w.taken){
+   w.taken=true;takePack?.();
+   if(closed)return;
+  }
+  page++;w.clock=0;paint();};
  find('moth').onclick=()=>{beginSignal(w);paint();};
  find('short').onclick=()=>flash('S');find('long').onclick=()=>flash('L');
  w.tick=(dt,phase,valid)=>{

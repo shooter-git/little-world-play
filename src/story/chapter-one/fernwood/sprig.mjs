@@ -123,25 +123,13 @@ export async function unfold(kit,field,shelf,loader){
   if(part===lining){part.rotation.x=Math.PI;hinge.add(part)}
   else shelf.add(part);
  }
- let added=false,lid,coat,session;
+ let lid,coat,session;
  function reset(){
   reader.visible=false;shelf.position.set(.865,-.012,.023);shelf.rotation.x=hinge.rotation.x=0;
  }
- function page(dialog,i,lines){
-  if(!added){
-   lines.push('Heavier than it looks. The weight settles evenly between your hands.',
-    'A hand-stitched journal, half blank. A brass survey pin. One dry pinecone.');
-   added=true;session.paint();return;
-  }
+ function page(){
   if(session.page===6&&session.inspected)session.clock=2.54;
-  session.inspected=i===7;
-  const here=session.intro&&session.mode==='talk'&&i>=6;
-  const next=dialog.querySelector('[data-next]');
-  if(session.intro&&i===5)next.textContent='Lift Rowan’s pack';
-  if(here&&i===6)next.textContent='Open the flap';
-  dialog.querySelector('#keeper-name').textContent=here?'Rowan’s pack':'Mira';
-  dialog.querySelector('small').textContent=here?(i===6?'In your hands':'Under the flap'):'Forest keeper';
-  session.lifting=here;
+  session.inspected=session.page===7;
  }
  return {actor,reset,draw(w,camera,pack,reduced){
   if(!lid){
@@ -151,7 +139,7 @@ export async function unfold(kit,field,shelf,loader){
    coat=scarf.geometry.clone();coat.setDrawRange(0,13314);scarf.geometry=coat;
   }
   if(session!==w){
-   session=w;added=false;w.pack=page;w.paint?.();
+   session=w;w.pack=page;w.paint?.();
   }
   if(!w.lifting){reset();return false}
   const over=w.page===7,t=w.clock;

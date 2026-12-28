@@ -160,7 +160,8 @@ export function opening(root,actors,loader,glow,kit){
    o.material=material;(o.name==='splinter'?shelf:field).add(o);
   }
   if(dead)material.dispose();
- }).catch(()=>{clear();dead=true});
+ // If scenery cannot stream, still keep every explorer in the right coat.
+ }).catch(()=>{});
  return {ready,detail,set(q,w){
   if(dead)return;
   if(q&&!(w?.intro&&w.mode==='talk')){if(active)clear();return}
