@@ -1,4 +1,6 @@
-// Read the original notes and stamp from the commit that introduced the catalog.
+// Allow editorial corrections on the current branch. Keep the original
+// stamp and tag target even if only the release text changes.
+import {checkPublicText} from './public-text.mjs';
 // Tooling-only commits must never move a tag, including on a workflow retry.
 import {execFileSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
@@ -19,6 +21,8 @@ export function describe(stamp,catalog,readme,previous,sha){
  const lines=readme.split(/\r?\n/).filter(line=>line.startsWith('**'+version+' · '));
  const entry=lines[0]?.match(/^\*\*[\d.]+ · ([^*]+)\*\* — (.+)$/);
  if(lines.length!==1||!entry?.[1].trim()||!entry[2].trim())throw Error('Add one matching Solo release history entry in README.md');
+ checkPublicText(entry[1]);
+ checkPublicText(entry[2]);
  const tag='v'+version;
  const title='Little World Solo '+tag+' · '+entry[1].trim();
  const notes=[entry[2].trim(),'[Play Little World](https://shooter-git.github.io/little-world-play/)',
@@ -41,7 +45,7 @@ export function plan(ref='HEAD'){
   const item=at(sha);
   if(current&&item.catalog!==current.catalog){
    const previous=item.stamp.match(/version:"([^"]+)"/)?.[1];
-   return describe(current.stamp,current.catalog,git('show',current.sha+':README.md'),previous,current.sha);
+   return describe(current.stamp,current.catalog,git('show',ref+':README.md'),previous,current.sha);
   }
   current=item;
  }

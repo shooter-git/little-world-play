@@ -27,3 +27,18 @@ test('A retry can use the same commit but never retarget a release',()=>{
  assert.equal(checkTarget(new Map([[item.tag,sha]]),item),true);
  assert.throws(()=>checkTarget(new Map([[item.tag,'b'.repeat(40)]]),item),/already/);
 });
+
+test('Player-facing titles and summaries both pass the editorial check',()=>{
+ for(const [title,body] of [['The secret','Better lighting.'],['A clearer view','Wait for the bell.'],['Small changes','Tap the symbol twice.'],['Motion','Count three turns.']]){
+  assert.throws(()=>sample('1.4.0','1.3.0','**1.4.0 · '+title+'** — '+body),/spoilers/);
+ }
+});
+test('All public history entries are reviewed independently',async()=>{
+ const {checkPublicText}=await import('../tools/public-text.mjs');
+ const notes=readFileSync('README.md','utf8').split('\n').filter(line=>/^\*\*\d/.test(line));
+ assert(notes.length>0);
+ for(const note of notes){
+  const [,title,body]=note.match(/^\*\*[\d.]+ · ([^*]+)\*\* — (.+)$/);
+  checkPublicText(title);checkPublicText(body);
+ }
+});

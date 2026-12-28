@@ -4,7 +4,9 @@
 
 ![Aven from the overlook](assets/cover-landscape.webp)
 
-Start in Fernwood. Restore the seven landmarks of Aven, explore below the reef, take to the air and follow the clues Rowan left behind. This is the single-player browser edition of Part One.
+Explore Aven on foot, in the air and beneath the waves. Keep a field journal and get to know the people along the way. This is the single-player browser edition of Part One.
+
+The source, asset files and older commit history may contain story and puzzle spoilers.
 
 ## Finding the code
 
@@ -15,7 +17,7 @@ Edit modules in [src](src/) and the browser shell in [public](public/). The [bui
 | Launch and game loop | [Page](public/index.html) · [Entry point](src/core/main.mjs) · [Renderer](src/rendering/render.mjs) |
 | Expedition and saves | [Solo storage](src/core/solo.mjs) · [Simulation](src/core/simulation.mjs) · [World](src/world/) |
 | Movement | [Input](src/controls/input.mjs) · [Explorer](src/characters/) · [Traversal](src/movement/) · [Flight](src/flight/) |
-| Story | [A Pack for the Road](src/story/chapter-one/) · [The World Between the Paths](src/story/chapter-two/) · [Another Shore Ahead](src/story/chapter-three/) |
+| Story | [Chapter 1](src/story/chapter-one/) · [Chapter 2](src/story/chapter-two/) · [Chapter 3](src/story/chapter-three/) |
 | Interface | [HUD](src/interface/) · [Journal](src/journal/) · [Backpack](src/backpack/) · [Styles](src/styles/) |
 | Presentation | [Wildlife](src/wildlife/) · [Artwork](assets/) · [Audio](audio/) · [Libraries](vendor/) |
 | Installation and updates | [Manifest](public/little-world.manifest.json) · [Installer](public/install.mjs) · [Offline cache](public/sw.js) |
@@ -39,59 +41,61 @@ The title screen and Settings show the solo version and an eight-character build
 
 ### Solo release history
 
-**1.7.17 · The night watch** — Once Safa hands you the telescope, choose Watch the stars at your tent after dark. Follow the Lantern, the Wing and the Gate. Lower the glass to find a missing star and keep charcoal sketches in your field journal.
+These notes cover changes to play, presentation and stability. Story details and puzzle solutions stay in the game.
 
-**1.7.16 · A steadier start** — If a file briefly fails to download, Little World can retry it in place while you enter Aven or save the world for offline play.
+**1.7.17 · A clearer view** — Night scenes have new artwork and a clearer view on small screens. The field journal now keeps illustrated records of your observations.
 
-**1.7.15 · The far bank** — Return to Safa after restoring Dawnwell. Watch her unfold the brass telescope and listen for what Rowan left out. Raise the glass to the far bank, then lower it to look up.
+**1.7.16 · A steadier start** — The game can retry interrupted downloads during startup and offline installation.
 
-**1.7.14 · The prism ring** — Bring the three shards to Dawnwell. Trace a half turn around the brass ring, tap it three times or press E at each stop. Watch the ceiling and the water outside.
+**1.7.15 · A closer look** — New close-up animation brings more expression to a conversation. Small details stay legible on narrow screens.
 
-**1.7.13 · Half a degree** — Meet Safa at Sunstone. Watch her nudge the brass rim, follow the light across the canal and see what she notices about your pack.
+**1.7.14 · Moving parts** — A rebuilt mechanism responds to touch, mouse and keyboard with clearer movement and sound.
 
-**1.7.12 · Light across the canal** — In Sunstone, sweep each mirror’s beam across the irrigation channel. Tap a carved sun or drag to aim, wait for the light to settle and press the brass lever.
+**1.7.13 · Personal touches** — New hand gestures and reaction shots make conversations feel more natural.
 
-**1.7.11 · Quiet Landing** — Find the leaning palms by the sea arch. At the Saltbound tide gate, wind the brass wheel clockwise or tap it to raise the barrier. Follow the current to the float well.
+**1.7.12 · In the sunlight** — Reflections and flowing water respond to your movements. Direct manipulation now works alongside the simpler controls.
 
-**1.7.10 · Ink on the tide** — Once both beacons are restored and the sailboard is yours, visit Nori at night. Choose **Show the sketch** to turn the wet pages toward the light.
+**1.7.11 · Along the shore** — New coastal scenery and responsive machinery give the shoreline more character.
 
-**1.7.9 · A light across the swell** — After restoring the lighthouse, sail home from the Outer Reef Lookout at night. Watch for the brass lamp at the buoy and a streak of gold through the arch.
+**1.7.10 · On the page** — A journal illustration now appears in a conversation, with new page animation and lighting.
 
-**1.7.8 · Thirty seconds in the dark** — Dive at the Outer Reef Lookout by night. Turn off your lantern and float still for half a minute. Watch for a flash of amber below you.
+**1.7.9 · After dark** — Better contrast and spatial sound make night travel easier to follow.
 
-**1.7.7 · The first breath** — Dip below the waves with the Reef Siphon. Watch your reflection break, listen for the first breath and let the reef fish come back to the bubbles.
+**1.7.8 · Beneath the surface** — New underwater wildlife animation and a field illustration reward exploration.
 
-**1.7.6 · Where the tide turns** — Watch Iona’s grip on the carved rail as she remembers Rowan. The explorer lifts the Reef Siphon from an open glove and fastens it to the coat. You can step back through the conversation or head straight for the water.
+**1.7.7 · At the waterline** — Underwater transitions have new sound and animation. The camera keeps your swim stroke in view.
 
-**1.7.5 · A breath from the reef** — After lighting Tideglass Beacon, visit Iona. Watch her unclip the Reef Siphon and place it in your palm. Look for the little spiral at your collar and in your pack.
+**1.7.6 · Small gestures** — Reworked hand placement and character animation make close interactions more convincing.
 
-**1.7.4 · Three pieces of the tide** — Watch for sea glass in the nets. When the shoal gathers, follow the oak boards up to Tideglass Beacon. Tap the pieces, sweep across them or press E to set each one. Follow the light to the tips of the fins.
+**1.7.5 · A helping hand** — New character poses and a detailed equipment model bring a conversation to life.
 
-**1.7.3 · A way through the reef** — Slip both rope loops off the anchor stones, then turn the wheel to raise each net. Ease off when the line goes taut. The catch holds your progress while the rope slackens. Watch for the shoal coming through the gap. Tap, drag or use E. Assist can work the wheel for you.
+**1.7.4 · Coastal craft** — New materials and lighting make a coastal landmark more expressive.
 
-**1.7.2 · Through the Narrows** — Sail between the limestone stacks on the way to Tideglass. Look for sea stars on the tide line and coral fans below. The Follow camera now keeps the channel ahead of you in view, even on a narrow phone.
+**1.7.3 · Hands at work** — Underwater equipment now responds directly to touch, with clearer feedback and optional assistance.
 
-**1.7.1 · A breath in the bay** — Catch a wave at speed and listen for the water to go quiet, then watch the spray on landing. After securing both channel markers, pack the board in Shell Cove and close your backpack. Look out over open water for a visitor.
+**1.7.2 · Through the waves** — Coastal rock formations have more detail and the sailing view fits narrow screens better.
 
-**1.7.0 · When the crossing opens** — Meet Nori on the jetty after lighting Shellsong. Follow the Tide Lantern’s glint out to the bay. Tap or lift the fin and mast on the folding sailboard, then wade in and launch with the hand control or E. Right both leaning markers and return to Nori for a lead on the next stretch of coast.
+**1.7.1 · Sea air** — Sailing has new movement, ambient sound and water effects.
 
-**1.6.0 · The light at Shellsong** — Help Nori bring the lighthouse back to life. Pull the saltbound rings on three crates, turn the hoist wheel and follow the cargo up the spiral stair. Open the oil feed and strike a spark to see the light sweep across Shell Cove. On a keyboard, use E to operate each part. Existing expeditions keep their progress.
+**1.7.0 · On the water** — New animation, lighting and responsive controls improve the transition into sailing.
 
-**1.5.3 · Up for lift** — Push up on the stick or hold W or ↑ for lift. Press down, S or ↓ to dive. Stay on up to run straight ahead after landing, even when the camera is turned. Dive and bank inputs still release on touchdown.
+**1.6.0 · By the sea** — A coastal location has been rebuilt with new scenery, character animation and interactive equipment.
 
-**1.5.2 · A softer landing** — Hold back for lift without turning around on touchdown. Release, recenter or steer in a new direction to move again. On touch, push to the gold rim to sprint or swim faster. Jump, wing and interact stay in reach.
+**1.5.3 · Flight controls** — Up or W now maintains lift. Down or S descends. Holding forward during landing continues your movement on foot.
 
-**1.5.1 · A place by the lamp** — Pitch your tent in the clearing at dusk. Watch the poles rise and the explorer lay Rowan’s pinecone beside the lantern. Listen for the sea beyond the canvas.
+**1.5.2 · Smoother landings** — Landing handles held inputs more predictably. The outer edge of the touch stick controls sprinting and faster swimming.
 
-**1.5.0 · A sail above the flowers** — Work the reef winch, tend the rows at Clover Fields and take the controls on the flight deck. Hold Space or Brake to flare the wing before landing. At dusk, pitch your tent and look for a trace of Rowan beside the lantern.
+**1.5.1 · A quiet evening** — New campsite scenery, lighting and animation make rest stops feel more personal.
 
-**1.4.0 · The reef garden** — Tide anemones fold when you swim close and unfurl when you give them room. Look for gold-tipped branches and amber shelves on the basalt. At the lamp rest, follow the blue strap from the old hook down to the repair.
+**1.5.0 · Hands-on exploration** — More activities respond to direct input, with updates to flight, character movement and environmental detail.
 
-**1.3.0 · Beneath Tideglass** — Swim with gold-striped glassfins and watch a wave travel along each ray’s wings. In the cavern, look for the lanternfish’s four blue lights and the trailing ribbons of the moonbells. Each animal keeps its own rhythm. Reduced motion quiets the new fin and bell movements.
+**1.4.0 · Living waters** — Underwater habitats respond to your approach with new movement and colour.
 
-**1.2.0 · Familiar faces** — The keepers beyond Fernwood have new hand-shaped faces, animated eyes and individual greetings. Look for the wheat in Jun’s hat, Nori’s woven braid and the brass ring on Rook’s cap. Their dialogue portraits come from the characters you meet on the trail.
+**1.3.0 · In motion** — Aquatic wildlife has individual swimming rhythms and a quieter reduced-motion setting.
 
-**1.1.0 · Atlas of Aven** — Open the world map and choose Regions. Each illustration shows the landmark you will find there. Set waypoint tracks your next stop and keeps a selected waystone on the compass. When some waystones are awake, Fast travel lists only those destinations. Once all seven are awake, every region offers Travel.
+**1.2.0 · Familiar faces** — Characters have more expressive faces, individual greetings and new portraits.
+
+**1.1.0 · Illustrated map** — New regional artwork, clearer waypoints and a more useful travel list make the map easier to read.
 
 For the original 1.0 builds, use the build ID to distinguish updates. The hosted multiplayer game has its own version history.
 

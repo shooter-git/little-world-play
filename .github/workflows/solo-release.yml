@@ -25,7 +25,10 @@ jobs:
         with:
           node-version: 22
       - name: Build, check the offline catalog and test the game
+        env:
+          PREVIOUS: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
+          node tools/public-text.mjs --commits "$PREVIOUS"
           node tools/build.mjs
           node --test tests/*.test.mjs
           node tools/release.mjs

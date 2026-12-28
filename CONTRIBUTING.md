@@ -24,6 +24,12 @@ Use normal relative paths in static imports, lazy imports and `new URL(..., impo
 
 Check cold start and a returning save, touch and keyboard controls, and the changed scene. For character changes review the dressed figure in motion from the front, back, both sides and above. Check fingers against props, heel and toe contact, clothing and gaze. Repeat on a small phone layout. Test the installed game offline in a separate browser profile.
 
+## Keep public text spoiler-free
+
+Write for someone who has just installed the game. This applies to commit subjects and bodies, PR titles and descriptions, release titles, changelogs and screenshots. Describe the system and player benefit. Keep character reveals, locations of secrets, prerequisites, timing, solutions, counts, rewards and story outcomes in private design notes. Check filenames in public links and avoid automated commit summaries.
+
+For example, use `Improve touch accuracy on rotating controls`. Before committing, run `node tools/public-text.mjs "Your proposed message"`. The same check runs against release entries. It catches common mistakes. Read the text yourself for subtler clues.
+
 ## Ship
 
 For a playable change bump the version in [release.mjs](public/release.mjs) and add a matching entry to the [release history](README.md). Run the stamp command, inspect the catalog changes and commit the source, notes and both metadata files together. After committing, rerun the checks above and `node tools/release.mjs`. Check the preview tag and target SHA. Documentation or tooling changes that leave the playable bytes unchanged retain the previous build and tag.
