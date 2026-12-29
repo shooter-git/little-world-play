@@ -4,7 +4,7 @@ import {BufferGeometry,Color,Float32BufferAttribute,Group,Mesh} from '../../vend
 const limit=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const follow=(x,y,w)=>x+(y-x)*w;
 const sin=Math.sin;
-// Two stitched ends tied into the left pack strap. The major folds
+// The two loose ends belong to the collar, even under the pack. Folds
 // share bones with their neighbour and draw with the gloves and buckles.
 export function tieKerchief(rig,parts){
  const palette=WEAVE.palette.map(v=>new Color('#'+v));
@@ -25,11 +25,7 @@ export function tieKerchief(rig,parts){
    const joint=new Group();
    joint.name='Kerchief-'+i+'-'+j;
    if(j)joint.position.y=i?-.069:-.098;
-   else{
-    joint.position.set(-.144+(i?.013:-.013),.241,-.411);
-    joint.keeper=joint.position.clone();
-    joint.collar=()=>joint.position.set(-.159+(i?.018:-.018),.377,-.135);
-   }
+   else joint.position.set(-.132+(i?.018:-.018),.405,-.132);
    (j?chain[j-1]:rig.chest).add(joint);
    chain.push(joint);
   }
@@ -142,7 +138,7 @@ export function followThrough(actor,t,mode,dt,impact,tuck,reduced,fresh){
  }
  if(rig.scarf)rig.scarf.morphTargetInfluences[1]=reduced?0:flow+.16*s.tip;
  if(actor.coat?.morphTargetInfluences)actor.coat.morphTargetInfluences[0]=reduced?0:flow+.21*s.tip;
- // The bedroll is the contact surface. The first fold clears it, then
+ // The loose ends clear the collar before the pack is issued. Then
  // each span falls towards gravity, independently of the chest's pitch.
  // Integrate absolute directions, subtract the parent only for skinning.
  const tuckIn=fold?1:limit(tuck*1.2);

@@ -9,11 +9,6 @@ const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
 const up=new Vector3(0,1,0),down=new Vector3(0,-1,0),right=new Vector3(1,0,0);
 const joint=new Vector3(),dir=new Vector3(),target=new Vector3(),tip=new Vector3();
 const q=new Quaternion(),inv=new Quaternion(),palm=new Quaternion();
-// Before Mira hands it over, the ends are tucked into the collar instead
-// of the loop at the back of the bedroll.
-export function collar(rig){
- for(const chain of rig.ties||[])chain[0].collar();
-}
 const grip=new Quaternion().setFromAxisAngle(right,-Math.PI/2);
 // In the actor's local frame, solve the nearer joint and then the distal one.
 // Both hands and both soles keep their own world orientations.
@@ -40,7 +35,6 @@ export function gather(actor,shelf,clock,reduced){
  root.position.set(0,y-.92,z);chest.rotation.x=tilt;
  head.rotation.x=.36-.26*crouch+.41*load-.1*read;
  head.rotation.y=.045*Math.sin(read*Math.PI);
- collar(rig);
  for(const chain of rig.ties){
   chain[0].rotation.set(.32,.19,-.12);
   chain[1].rotation.x=-.21;
@@ -106,13 +100,14 @@ export async function unfold(kit,field,shelf,loader){
  const hide=root.children.filter(o=>o.visible&&o!==actor.trim&&!o.name.includes('-arm-'));
  const g=actor.trim.geometry,ids=g.attributes.skinIndex,bones=actor.trim.skeleton.bones;
  const full=g.index,gripIndices=[];
+ g.setDrawRange(0,full.count); // The reader has yet to put the pack on.
  for(let i=0;i<full.count;i+=3){
   const joint=bones[ids.getX(full.getX(i))];
   if(actor.rig.sides.some(l=>joint===l.hand||joint===l.knuckle||joint===l.tip||joint===l.thumb||joint===l.elbow)){
    gripIndices.push(full.getX(i),full.getX(i+1),full.getX(i+2));
   }
  }
- const hands=g.clone().setIndex(gripIndices);
+ const hands=g.clone().setIndex(gripIndices);hands.setDrawRange(0,gripIndices.length);
  const reader=new Group();reader.name='Rowan-reader';reader.position.set(.865,-.009,.023);
  reader.visible=false;reader.add(root);field.add(reader);root.rotation.y=Math.PI;
  const hinge=new Group();hinge.name='Satchel-hinge';hinge.position.set(0,.337,.264);shelf.add(hinge);

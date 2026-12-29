@@ -32,6 +32,7 @@ export function createSwimmerContact(actor){
   if(parts.length)folds.push({node,hull,rest:hull.clone(),parts});
  }
  fold(actor.rig?.chest,(actor.rig?.ties||[]).flat());
+ const ends=folds[0]; // Only refit the loose ends while visible.
  for(const l of actor.rig?.sides||[])if(l.tip)fold(l.tip,l.tip.children);
  const bounds=[...groups].map(([node,b])=>({node,points:Array.from({length:8},()=>new Vector3())}));
  function corners({points},b){
@@ -43,7 +44,8 @@ export function createSwimmerContact(actor){
   for(const f of folds){
    inverse.copy(f.node.matrixWorld).invert();
    f.hull.copy(f.rest);
-   for(const {node,b} of f.parts){
+   const trim=actor.trim?.geometry;
+   if(f!==ends||!trim||trim.drawRange.count>=trim.index.count)for(const {node,b} of f.parts){
     transform.multiplyMatrices(inverse,node.matrixWorld);
     f.hull.union(box.copy(b).applyMatrix4(transform));
    }

@@ -7,7 +7,7 @@ export function trailCoat(actors){
  let pack;
  function release(mesh,entry){
   if(mesh.geometry===entry.fit)mesh.geometry=entry.geo;
-  if(entry.ties)for(const chain of entry.ties)chain[0].position.copy(chain[0].keeper);
+  if(entry.trim)entry.trim.setDrawRange(0,entry.tucked);
   delete mesh.worn;entry.fit.dispose();saved.delete(mesh);
  }
  function unpack(){
@@ -39,8 +39,10 @@ export function trailCoat(actors){
      trim.push(a,geo.index.array[i+1],geo.index.array[i+2]);
     }
     const fit=geo.clone().setIndex(trim);fit.setDrawRange(0,trim.length);
-    o.worn=geo;for(const chain of actor.rig.ties||[])chain[0].collar();
-    saved.set(o,{geo:o.geometry,fit,ties:actor.rig.ties});
+    o.worn=geo;
+    const detail=actor.trim?.geometry;
+    saved.set(o,{geo:o.geometry,fit,trim:detail,tucked:detail?.drawRange.count});
+    detail?.setDrawRange(0,detail.index.count);
    }
    const coat=saved.get(o);coat.live=true;
    if(o.geometry!==coat.fit){
@@ -49,7 +51,8 @@ export function trailCoat(actors){
    const suit=actor.partySuit;
    if(suit?.bag&&!saved.has(suit.low)){
     const [start,n]=suit.bag,geo=suit.low.geometry,idx=Array.from(geo.index.array);
-    idx.splice(start,n);const fit=geo.clone().setIndex(idx);saved.set(suit.low,{geo,fit});suit.low.geometry=fit;
+    idx.splice(start,n);const fit=geo.clone().setIndex(idx);
+    fit.setDrawRange(0,idx.length);saved.set(suit.low,{geo,fit});suit.low.geometry=fit;
    }
    if(suit?.bag)saved.get(suit.low).live=true;
   }

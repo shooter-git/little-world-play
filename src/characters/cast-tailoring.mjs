@@ -57,6 +57,7 @@ export function stitch(root,parts,name,material=studio,skin=false,coat=null){
  if(!parts.length)return;
  const inv=root.matrixWorld.clone().invert(),p=new T.Vector3(),n=new T.Vector3(),color=new T.Color();
  const joints=[],position=[],normal=[],colors=[],index=[],ids=[],weights=[];
+ let tucked;
  const wing=material===sail||material===parafoil,loom=[];
  for(const part of parts){
   const mesh=part.geometry,attr=mesh.attributes;
@@ -75,7 +76,12 @@ export function stitch(root,parts,name,material=studio,skin=false,coat=null){
   const shaft=skin&&/^explorer-ankle-/.test(part.parent.name)&&/^(boot-[LR]|party-boot)$/.test(part.name);
   const shin=shaft?part.parent.parent:null;
   const calf=shaft?(joints.includes(shin)?joints.indexOf(shin):joints.push(shin)-1):0;
-  if(part.weave)joints.push(...part.weave.slice(1));
+  // Both explorer LODs append the loose ends and knot last. The wrap
+  // stays visible when the ends are tucked under the shoulder straps.
+  if(part.weave){
+   tucked??=index.length;
+   joints.push(...part.weave.slice(1));
+  }
   let links;
   if(fingers){
    const sign=part.name.endsWith('R')?1:-1;
@@ -187,6 +193,7 @@ export function stitch(root,parts,name,material=studio,skin=false,coat=null){
  const packed=new T.BufferGeometry();
  for(const [key,data]of [['position',position],['normal',normal],['color',colors]])packed.setAttribute(key,new T.Float32BufferAttribute(data,3));
  packed.setIndex(index);
+ if(tucked!==undefined)packed.setDrawRange(0,tucked);
  if(wing)packed.setAttribute('loom',new T.Float32BufferAttribute(loom,3));
  if(skin){
   packed.setAttribute('skinIndex',new T.Uint16BufferAttribute(ids,4));

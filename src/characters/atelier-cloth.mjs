@@ -69,7 +69,7 @@ export function brush(material,atlas,tile,guide=false){
   }
   // Three normally multiplies vertex dye after sampling the map. The
   // guild bake already includes that dye, so mix it after vertex colour.
-  if(tile===5){
+  if(tile===5||tile===2&&!guide){
    shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','');
   }
   // The portrait uses a dedicated bake in linear light. Its UV weight
@@ -99,10 +99,12 @@ export function brush(material,atlas,tile,guide=false){
     vec2 clothPatch=vec2(${tile%2}.0,${tile>>1}.0);
     ${tile===0?'clothPatch.x=step(.085,diffuseColor.r-2.25*diffuseColor.g);':''}
     ${tile===2&&!guide?`
-    // Distinct brushed gold binding on the second loop of the coat.
+    // Read the cloth dye first. Multiplying the coloured binding by
+    // the blue stitch mask afterwards would erase its cool highlights.
+    #include <color_fragment>
     // Both garments share a dye. Use the stitch mark in the blue channel.
     float woven=1.-smoothstep(.016,.04,vColor.b);
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.99,.56,.14),woven);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.54,.225)*(.49+.52*vColor.r),woven);
     `:''}
     ${tile===3&&guide?`
     // Follow the local cloth grain of the keeper's green pleats and
