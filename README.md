@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.75 · A place to rest** — The blanket on your pack has a stitched hem and a rolled wool edge. At camp, your explorer sets the pack down and spreads the blanket by the lantern.
+
 **1.7.74 · Cut from the coast** — New jacket silhouettes make travellers easier to recognise from behind. Underwater, carved stone and the gentle movement of marine life bring more detail to a sheltered stretch of reef.
 
 **1.7.73 · In good company** — Characters move more naturally in conversation. Tailored boots and clothing bring out each traveller’s style.

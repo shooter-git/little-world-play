@@ -1,1 +1,1 @@
-export const KINDLING='1602fd06c465fce8';
+export const KINDLING='2a5d1a26eef707ed';

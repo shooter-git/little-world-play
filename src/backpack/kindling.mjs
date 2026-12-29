@@ -108,6 +108,15 @@ export function kindling(model,ground,cover,kit){
   const g=mount(normal,ground),fit=conform(g,ground,2.2);
   const shell=make(g,fit,'shell',lit),far=make(g,fit,'shell-hill',plain);
   const contents=['rug','brass','light','cone'].map(k=>make(g,fit,k,k==='light'?glass:lit));
+  // Folded on the runner while visiting camp. Keep it out of the boot
+  // solver and outside the existing draw list for normal traversal.
+  const blanket=make(g,fit,'blanket',lit);
+  blanket.visible=false;
+  const bagFloor=.047+fit.height(-.166,-.508);
+  const bagSlope=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(
+   (fit.height(-.346,-.508)-fit.height(.014,-.508))/.36,1,
+   (fit.height(-.166,-.608)-fit.height(-.166,-.408))/.2).normalize());
+  bagSlope.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),-.15));
   const at=new T.Vector3().setFromMatrixPosition(g.matrix);
   shell.castShadow=true;art.add(g);
   const uniforms={cut:{value:0},eye:{value:new T.Vector3()},focus:{value:new T.Vector3()},sweep:{value:0}};
@@ -123,7 +132,11 @@ export function kindling(model,ground,cover,kit){
     float spot=(1.-smoothstep(.039,.184,length(f-printAt.xy)))*abs(printAt.z);
     float knees=1.-smoothstep(.01,.164,length(vec2(abs(f.x-.297)-.178,f.y-.45)));
     float lamp=1.-smoothstep(.11,.284,length(f-vec2(-.51,.47)));
-    diffuseColor.rgb*=1.-.58*max(max(spot,lamp),knees*step(0.,printAt.z));
+    vec2 bed=abs(f-vec2(-.864,-.514))-vec2(.314,.529);
+    float wool=1.-smoothstep(.01,.133,length(max(bed,0.)));
+    float bag=1.-smoothstep(.082,.26,length((f-vec2(-.166,-.508))*vec2(.91,1.37)));
+    float rest=max(knees,max(bag,wool))*step(0.,printAt.z);
+    diffuseColor.rgb*=1.-.58*max(max(spot,lamp),rest);
    `);
   };
   canvas.onBeforeCompile=s=>{lit.onBeforeCompile(s);Object.assign(s.uniforms,uniforms)};
@@ -132,7 +145,7 @@ export function kindling(model,ground,cover,kit){
   const dx=(fit.height(.46,.23)-fit.height(.134,.23))/.326;
   const dz=(fit.height(.297,.414)-fit.height(.297,-.057))/.471;
   const slope=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(-dx,1,-dz).normalize());
-  return {g,at,imprint,pitched:clock,slope,floor:.047+fit.height(.297,.265),pine:.047+fit.height(.343,.831),uniforms,shell,far,contents,normal:vec(normal),inverse:g.matrix.clone().invert()};
+  return {g,at,blanket,bagFloor,bagSlope,imprint,pitched:clock,slope,floor:.047+fit.height(.297,.265),pine:.047+fit.height(.343,.831),uniforms,shell,far,contents,normal:vec(normal),inverse:g.matrix.clone().invert()};
  }
  // Feed the boot solver and contact shadow the actual upper triangles.
  // Neither the navigation radius nor the saved position is changed.
@@ -218,6 +231,7 @@ export function kindling(model,ground,cover,kit){
    }
    const shift=c.contents[3].position;
    c.imprint.value.set(.343+shift.x,.831+shift.z,room===c?1-T.MathUtils.smoothstep(shift.y,0,.2):-1);
+   c.blanket.visible=room===c&&!!player;
    c.shell.scale.y=scale;
    c.shell.visible=d<19**2;
    c.far.visible=d>=19**2;

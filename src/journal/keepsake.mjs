@@ -2,6 +2,7 @@
 // traversal without changing a collision pose or a remote explorer.
 import {Vector3,Quaternion,MathUtils} from '../../vendor/three.module.min.js';
 import {installExplorerSkin,disposeExplorerSkin} from '../characters/explorer-skin.mjs';
+import {trailCoat} from '../characters/trail-coat.mjs';
 import {blink} from '../characters/expedition-cast.mjs';
 import {express} from '../characters/atelier-motion.mjs';
 const ease=(a,b,t)=>MathUtils.smoothstep(t,a,b);
@@ -26,6 +27,26 @@ export function keepsake(kit){
  const root=kit.getObjectByName('explorer').clone(true);
  for(const name of ['glider','paraglider','paramotor'])root.getObjectByName('explorer-'+name)?.removeFromParent();
  const actor=installExplorerSkin({root});
+ // Set the bag down by the folded bedding. Only the private camp
+ // actor is undressed. Remote players and the shared rig keep their kit.
+ const gear=trailCoat([actor]);
+ gear.unpack();
+ const bag=gear.pack;
+ if(bag){
+  const g=bag.geometry,{regions:r,splitStart,parents}=actor.rig.scarf.userData;
+  const seam=g.index.array.findIndex(i=>(i<splitStart?i:parents[i-splitStart])>=r.roll);
+  if(seam>g.drawRange.start)g.setDrawRange(g.drawRange.start,seam-g.drawRange.start);
+  // Ease the two unfastened tabs back against the top of the sack.
+  const p=g.attributes.position;
+  for(let i=0;i<p.count;i++){
+   const k=i<splitStart?i:parents[i-splitStart];
+   if((k>=r.tabL&&k<r.tabL+56||k>=r.tabR&&k<r.tabR+56)&&p.getY(i)>1.34){
+    const f=MathUtils.smoothstep(p.getY(i),1.34,1.411);
+    p.setY(i,p.getY(i)-.048*f);p.setZ(i,p.getZ(i)+.103*f);
+   }
+  }
+  gear.shelf.name='Camp satchel';
+ }
  // Borrow the local coat, including its dye and cloth shader. Remote
  // visitor colours and the shared art kit must stay untouched.
  const dyed=[];
@@ -35,11 +56,16 @@ export function keepsake(kit){
  let cone;
  function rest(){
   if(cone)cone.position.set(0,0,0);
-  cone=null;root.removeFromParent();
+  cone=null;root.removeFromParent();gear.shelf.removeFromParent();
  }
  function pose(room,t,quiet,coat){
   if(root.parent!==room.g){
    rest();room.g.add(root);cone=room.contents[3];
+   if(room.blanket&&bag){
+    gear.shelf.position.set(-.166,room.bagFloor,-.508);
+    gear.shelf.quaternion.copy(room.bagSlope);
+    room.g.add(gear.shelf);
+   }
   }
   if(coat)for(const mesh of dyed)mesh.material=coat;
   if(quiet)t=3.6;
@@ -84,5 +110,5 @@ export function keepsake(kit){
    aim(l,r.chest,target.x,target.y,target.z,s);
   }
  }
- return {actor,pose,rest,dispose(){rest();disposeExplorerSkin(actor)}};
+ return {actor,pose,rest,dispose(){rest();gear.dispose();disposeExplorerSkin(actor)}};
 }
