@@ -173,9 +173,10 @@ function tailor(mesh){
 }
 const inverse=new Quaternion(),axis=new Vector3(),hinge=new Vector3(),back=new Vector3(),side=new Vector3(),normal=new Vector3(),frame=new Matrix4();
 const point=new Vector3(),palm=new Vector3(),aim=new Vector3();
-function armPose(g,s,t,rest,wipe){
+function armPose(g,s,t,rest,wipe,lock=0,line=t){
  const right=s>0,arm=g[right?'arm-R':'arm-L'],fore=g[right?'elbow-R':'elbow-L'];
- const press=.5+.5*Math.cos(t*3+s);
+ let press=.5+.5*Math.cos(t*3+s);
+ if(lock)press+=lock*(.5+.5*Math.cos(line*3+s)-press);
  // The left pad sits slightly higher on the sculpted bed. Alternate
  // pressure between the two hands before raising the right to her brow.
  point.set(s*(.142+.014*press),(right?.1422:.1525)+.012*press,.596+.012*s);
@@ -186,14 +187,16 @@ function armPose(g,s,t,rest,wipe){
  if(right)palm.lerp(aim.set(-.67,-.52,-.43),rest*(1-wipe));
  if(!right)palm.lerp(aim.set(.23,-.88,-.35),rest);
  if(wipe){
-  // Follow the temple just under the pinned flowers.
-  point.lerp(aim.set(-.124,1.369,.283),wipe);
+  const swipe=ease((line-.79)/.42);
+  // Slide the soil-stained glove just above the eyebrow, then lift
+  // the fingertips clear of the hair while drawing the elbow back.
+  point.lerp(aim.set(.073+.016*swipe+.094*ease((line-1.2)/.4),1.295,.2395+.004*swipe**3-.0021*Math.sin(Math.PI*swipe)**2),wipe);
   point.z+=.238*Math.sin(wipe*Math.PI);
-  palm.lerp(aim.set(0,.08,-1),wipe);
+  palm.lerp(aim.set(-.46,-.725,.289),wipe);
  }
  const span=.32,hand=.388,d=Math.min(.707,point.distanceTo(arm.position)),a=(d*d+span*span-hand*hand)/(2*d);
  axis.subVectors(point,arm.position).normalize();
- if(right)hinge.set(.345,-.7,-.49).lerp(aim.set(.27,-.92,-.04),rest).lerp(aim.set(-.085,.182,.251),wipe);
+ if(right)hinge.set(.345,-.7,-.49).lerp(aim.set(.27,-.92,-.04),rest).lerp(aim.set(.406,.386,.521),wipe);
  else hinge.set(-1.32,-.7,.20).lerp(aim.set(-1.05,-.92,.20),rest);
  hinge.addScaledVector(axis,-hinge.dot(axis)).normalize().multiplyScalar(Math.sqrt(Math.max(0,span*span-a*a))).addScaledVector(axis,a);
  arm.quaternion.setFromUnitVectors(back.set(0,-1,0),normal.copy(hinge).normalize());
@@ -240,6 +243,31 @@ function speak(g,page,t,reduced){
  face.morphTargetInfluences[3]=jaw;
  face.morphTargetInfluences[4]=purse;
 }
+// Only the opening performance has soil on the glove. Keep the clean
+// face for other actors, revisits and going back to the first line.
+function brow(face){
+ const clean=face?.geometry;
+ let marked;
+ return show=>{
+  if(!clean||!face.userData.regions?.endSkin)return;
+  if(show===null){
+   face.geometry=clean;marked?.dispose();return;
+  }
+  if(show&&!marked){
+   marked=clean.clone();
+   const {position:p,color:c}=marked.attributes,{regions,parents,splitStart}=face.userData;
+   for(let i=0;i<p.count;i++){
+    const k=i<splitStart?i:parents[i-splitStart];
+    if(k>=regions.endSkin||p.getZ(i)<.112)continue;
+    const x=p.getX(i)*1000,y=p.getY(i)*1000;
+    const drag=ease((32-Math.abs(x-23))/14)*ease((28-Math.abs(y-92-.20*x))/30);
+    const earth=drag*(.55+.14*Math.sin(.55*x));
+    if(earth>0)c.setXYZ(i,c.getX(i)*(1-earth),c.getY(i)*(1-.95*earth),c.getZ(i)*(1-.76*earth));
+   }
+  }
+  face.geometry=show?marked:clean;
+ };
+}
 function stage(root,g){
  const cloth=root.getObjectByName('costume-fernwood'),old=cloth.geometry,cut=tailor(cloth);
  const joints=[g.head,g['arm-R'],g['arm-L']],homes=joints.map(j=>j.position.clone());
@@ -253,9 +281,11 @@ function stage(root,g){
   o.geometry=work;
   return ()=>{o.geometry=geo;work.dispose()};
  });
+ const soil=brow(g.face);
  let lastPage=-1,fromStrap=false;
  return {pose(w,reduced,time){
   const page=w?.page??-1,t=reduced?0:w?.clock||0;
+  soil(page>1||page===1&&(reduced||t>=.89));
   const rest=page<1?0:page===1&&!reduced?ease(t/.52):1;
   const wipe=page===1&&!reduced?ease((t-.18)/.65)*(1-ease((t-1.2)/.61)):0;
   const look=page<0?0:page===0&&!reduced?ease((t-.19)/.64):1;
@@ -276,7 +306,7 @@ function stage(root,g){
    const p=joints[i].position,h=homes[i].y-.815;
    p.x=homes[i].x*(i?.908:1);p.y=.405+h*(.66746+.32131*rest);p.z=-.085+h*(.74464-.5952*rest)+(i?.016:0);
   }
-  g.head.rotation.set(.72-.65*look+.39*pack+.006*wipe,-.05+1.05*pack,-.055+.052*look);
+  g.head.rotation.set(.72-.65*look+.173*pack+.03*wipe,-.05+.79*pack+.054*wipe,-.055+.052*look);
   // Let her notice the boots before she smiles. Hold the grin through the
   // wipe, then let it fade as she turns to inspect the stitching.
   if(page>=0&&page<4&&g.face?.morphTargetInfluences){
@@ -323,7 +353,11 @@ function stage(root,g){
    }
   }
   const knead=reduced?0:time;
-  armPose(g,-1,knead,rest,0);armPose(g,1,knead,rest,wipe);
+  armPose(g,-1,knead,rest,0);
+  // Her gardening rhythm runs on world time. Once her hand is free,
+  // phase-lock the finger curl to the line, independent of arrival.
+  const lock=wipe?ease((wipe-.25)/.56):0;
+  armPose(g,1,knead,rest,wipe,lock,t);
   speak(g,page,t,reduced||w?.lifting);
   if(!reduced&&page===0&&g.eyes?.morphTargetInfluences){
    const lids=g.eyes.morphTargetInfluences;
@@ -331,6 +365,7 @@ function stage(root,g){
   }
   return pack;
  },restore(){
+  soil(null);
   speak(g,-1,0,true);
   hands.forEach(fn=>fn());cloth.geometry=old;cut.dispose();g.soles.fill(0);
   joints.forEach((j,i)=>j.position.copy(homes[i]));
