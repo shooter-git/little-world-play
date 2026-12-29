@@ -98,7 +98,9 @@ export function mountPearl(kit,site,ground,shell,loader){
   left.thumb.rotation.set(0,
    ((.039-.134*turn)*pinch-.42*seated)*fade,
    ((-.101-.044*turn+.021*ease((t-1.55)/.35))*pinch+.046*seated)*fade);
-  left.knuckle.rotation.z=-.46*(1-fade)-(.058+.102*(1-pinch))*fade;
+  // Ease the knuckle back as the clasp rolls across the finger pads.
+  const roll=.014*ease((t-1.17)/.17)*(1-ease((t-1.38)/.13));
+  left.knuckle.rotation.z=-.46*(1-fade)-(.058-roll+.102*(1-pinch))*fade;
   left.tip.rotation.z=-.44*(1-fade)-(.058+.102*(1-pinch))*fade;
   if(fade>0){
    u.copy(left.arm.position).add(rig.chest.position);

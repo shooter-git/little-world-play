@@ -37,7 +37,7 @@ import {createDiscoveryUI} from '../interface/discovery-ui.mjs';
 import {BODY_BY_ID,bodyVisibility,celestialDirection} from '../world/celestial-model.mjs';
 import {createPerformanceDiagnostics,diagnosticsDevice,diagnosticsMarkup,requestKind} from '../rendering/performance-diagnostics.mjs';
 import {playerWaypointId,resolveWaypoint} from '../interface/waypoints.mjs';
-import {askExplorer} from '../interface/social-ui.mjs';
+let askExplorer;
 import {readProfile,rememberProfile,expeditionMetadata} from '../characters/explorer-profile.mjs';
 import {installMobileToolbar} from '../controls/mobile-toolbar.mjs';
 import {RELEASE_LABEL} from '../../public/release.mjs';
@@ -50,7 +50,7 @@ import {createBackpackFlow} from '../backpack/backpack-flow.mjs';
 import {graphicsSettingsMarkup} from '../rendering/graphics-quality.mjs';
 import {ownsTool,STORY} from '../story/secrets.mjs';
 import {CONSTELLATIONS,skyAvailable} from '../story/chapter-one/astronomy.mjs';
-import {telescopeMarkup,starAtlasMarkup} from '../story/secrets-view.mjs';
+let telescopeMarkup,starAtlasMarkup;
 import {hasPack,equippedTransport,loadoutPreference,rememberLoadout} from '../backpack/backpack.mjs';
 import {backpackMarkup,inventoryItems,backpackStateKey} from '../backpack/backpack-view.mjs';
 
@@ -738,7 +738,9 @@ if(withSound){sound.mute(false);void sound.unlock().then(()=>sound.load());}else
    import('../story/chapter-two/coast/coastal-investigation-view.mjs'),
    import('../story/chapter-two/investigation-view.mjs'),
    import('../journal/field-records.mjs'),
-   import('../journal/journal-view.mjs')]);
+   import('../journal/journal-view.mjs'),
+   import('../interface/social-ui.mjs'),
+   import('../story/secrets-view.mjs')]);
   // Join with the views ready before a restored expedition can dispatch its first interaction.
   let defaultObservationView;
   ([
@@ -748,7 +750,9 @@ if(withSound){sound.mute(false);void sound.unlock().then(()=>sound.load());}else
    {coastalPanel,coastalEvidence},
    {investigationPanel,routeEvidenceMarkup},
    {fieldRecordsMarkup,fieldRecordDetail},
-   {journalMarkup}
+   {journalMarkup},
+   {askExplorer},
+   {telescopeMarkup,starAtlasMarkup}
   ]=panels);
   observationView=defaultObservationView();
   ({openSight,instrumentContext}=sights);

@@ -98,7 +98,71 @@ function unroll(hand,lift,clock,depth){
   hand[d+3]=lift*depth*(.44*(1-lift)+Math.max(.03,bend)*.58);
  }
 }
-export function animateGuide(root,time,viewer,dt=1/60,reduced=false,conversing=false){
+// Time from the end of the greeting: delay, reach, hold, release, breath.
+// The free hand can tell a little of each guide's trade from across a path.
+const pauses=[null,
+ [.66,.97,.62,.91,6.7], [.48,.59,1.12,.64,5.6], [.78,1.18,1.37,.96,8.4],
+ [1.06,1.07,.98,1.21,7.4], [.53,1.11,1.52,.82,8.8], [1.18,1.16,1.31,1.28,9.3]
+];
+function soft(u){return u<0?0:u>1?1:u*u*(3-2*u)}
+function beat(p,t){
+ return soft(t/p[1])*(1-soft((t-p[1]-p[2])/p[3]));
+}
+function reachIdle(g,side,w,pitch,spread,turn,bend,sweep,open,curl){
+ const upper=g[side>0?'arm-R':'arm-L'].rotation,lower=g[side>0?'elbow-R':'elbow-L'].rotation;
+ upper.x-=pitch*w;upper.y-=side*turn*w;upper.z+=side*spread*w;
+ lower.x-=bend*w;lower.z-=side*sweep*w;
+ const hand=side>0?g.right:g.left;
+ hand[0]-=open*w;
+ for(let i=0;i<5;i++)hand[3+i]+=w*curl*(i===4?.61:.24+.25*i);
+}
+function pauseOnTrail(g,amount,clock){
+ const p=pauses[g.variant],t=clock%p[4]-p[0];
+ const lead=beat(p,t+.29),lift=beat(p,t),follow=beat(p,t-.17);
+ const a=amount*lift,b=amount*(.42+.58*follow);
+ const head=g.head.rotation;
+ let pan=0,nod=0,tilt=0;
+ switch(g.variant){
+  case 1: // Jun turns his palm over to inspect a loose seed.
+   reachIdle(g,-1,b,.19,.16,.39,1.34,.36,.84,.57*follow);
+   reachIdle(g,1,amount,-.075,.12,.05,.34,.19,.04,.14);
+   pan=-.28;nod=.31;tilt=-.09;
+   break;
+  case 2: { // Safa measures a span between index and thumb, twice.
+   const count=soft((t-.48)*6)*(1-soft((t-.75)*6))+soft((t-.98)*6)*(1-soft((t-1.25)*6));
+   reachIdle(g,1,a,.491,.08,.379,1.975,-.027,.91,.9);
+   g.right[4]*=1-count*.91;
+   reachIdle(g,-1,amount,.02,.22,.28,.47,.33,.15,.2);
+   pan=.19;nod=.12;tilt=.12;
+   break;
+  }
+  case 3: // Nori sights along the horizon. The left arm carries the log.
+   reachIdle(g,1,a,1.235,.731,.793,1.569,-.05,.73,.15);
+   pan=.33-.61*soft((t-1)*.81);nod=-.12;tilt=-.065;
+   break;
+  case 4: // Iona cups the free palm while keeping her left hand on the rail.
+   reachIdle(g,1,b,.12,.09,.36,1.12,.53,.76,.84);
+   pan=.16;nod=.36;tilt=.165;
+   break;
+  case 5: // Rook sets his elbows wide and loosens a working fist.
+   reachIdle(g,-1,amount,-.229,.824,.262,1.428,.785,.12,.12);
+   reachIdle(g,1,b,.05,.32,.49,1.19,.52,.8,.96-.76*follow);
+   pan=.21;nod=.19;tilt=-.08;
+   break;
+  case 6: // Eira raises a hand to trace a slow arc above the hills.
+   reachIdle(g,-1,a,.823,.641,.232,1.468,-.291,1,.97);
+   g.left[3]=0;
+   g.left[4]=g.left[5]=g.left[6]=soft((a-.55)/.45)*.99;
+   pan=-.43+.24*follow;nod=-.24;tilt=.11;
+ }
+ const focus=amount*lead;
+ head.x+=focus*nod;head.z+=focus*tilt;
+ head.y+=(pan-head.y)*focus*.83;
+ const eyes=g.eyes?.morphTargetInfluences,face=g.face?.morphTargetInfluences;
+ if(eyes)eyes[0]+=(pan*1.5-eyes[0])*amount*beat(p,t+.45);
+ if(face){face[1]+=.37*focus;face[2]+=(.34-face[2])*amount*follow}
+}
+export function animateGuide(root,time,viewer,dt=1/60,reduced=false,conversing=false,anchored=false){
  const rig=root.userData.guideRig||=(function(){
   const joints={look:0,near:false,wave:0,local:new THREE.Vector3(),phase:Math.max(0,regions.indexOf(root.name.slice(4)))*1.37};
   root.traverse(o=>{if(!o.isMesh&&/-(head|arm-[LR]|elbow-[LR])$/.test(o.name))joints[o.name.match(/-(head|arm-[LR]|elbow-[LR])$/)[1]]=o;});
@@ -112,7 +176,11 @@ export function animateGuide(root,time,viewer,dt=1/60,reduced=false,conversing=f
   joints.tilt=[.043,-.082,.071,-.062,.103,.032,-.049][variant]??.043;
   joints.pivot=root.getObjectByName('keeper-pivot');
   if(joints.pivot){
-   joints.soles=root.getObjectByName('costume-'+root.name.slice(4)).morphTargetInfluences;
+   const coat=root.getObjectByName('costume-'+root.name.slice(4));
+   joints.soles=coat.morphTargetInfluences;
+   joints.canLean=coat.morphTargetDictionary?.balance!==undefined;
+   joints.tie=coat.morphTargetDictionary?.streamer;
+   joints.variant=variant;joints.pause=0;joints.gust=0;
    joints.planted=[0,0];joints.stepping=-1;
   }
   const sleeves=root.name==='npc-fernwood'?'keeper-elbow-':'trade-'+root.name.slice(4)+'-elbow-';
@@ -132,15 +200,16 @@ export function animateGuide(root,time,viewer,dt=1/60,reduced=false,conversing=f
   const turn=rig.pivot.rotation;
   const delta=yaw-turn.y;
   let error=Math.atan2(Math.sin(delta),Math.cos(delta));
-  if(!conversing&&!reduced&&distance<10&&Math.hypot(local.x,local.z)>.48){
+  if(!anchored&&!conversing&&!reduced&&distance<10&&Math.hypot(local.x,local.z)>.48){
    const limit=2.35*Math.min(.08,dt);
    const step=Math.sign(error)*Math.min(limit,k*Math.max(0,Math.abs(error)-.32));
+   if(rig.tie!==undefined)rig.gust=Math.max(rig.gust,Math.abs(step)/Math.max(.001,limit));
    turn.y+=step;
    error-=step;
   }
   plantFeet(rig,turn.y,dt,reduced);
   yaw=error;
-  if(!near||reduced){rig.pending=false;rig.wave=0;}
+  if(!near||reduced||anchored){rig.pending=false;rig.wave=0;}
   else if(!rig.near)rig.pending=true;
   if(rig.pending&&Math.abs(error)<.84){rig.wave=1.55;rig.pending=false;}
  }else if(near&&!rig.near&&local.z>0&&!reduced)rig.wave=1.55;
@@ -198,6 +267,26 @@ export function animateGuide(root,time,viewer,dt=1/60,reduced=false,conversing=f
    elbow.rotation.z=greet*(1.08+.3*Math.sin(rig.wave*13));
   }
  }
+ if(rig.tie!==undefined){
+  if(reduced){rig.pause=rig.gust=rig.remaining=0}
+  else{
+   // A short lift follows the turn, then the cloth drops back under gravity.
+   rig.gust*=Math.exp(-dt*3.7);
+   const wind=.5+.5*Math.sin(t*2.1+.56*Math.sin(t*1.37));
+   const lift=Math.min(1,.05+.27*wind*wind+.3*hello+.78*rig.gust);
+   rig.soles[rig.tie]+=(lift-rig.soles[rig.tie])*(1-Math.exp(-dt*8));
+   if(conversing){
+    if(rig.pause>0){rig.previous=rig.pause;rig.previousStrength=rig.strength;rig.remaining=1}
+    rig.pause=-.85;
+    rig.remaining=Math.max(0,(rig.remaining||0)-dt/.57);
+   }else if(rig.wave>0||distance>=9)rig.pause=rig.remaining=0;
+   else{
+    rig.pause+=dt;
+    rig.strength=soft(rig.pause/.71)*soft((9-distance)/2.4);
+    if(rig.strength)pauseOnTrail(rig,rig.strength,rig.pause);
+   }
+  }
+ }
  if(rig.settle>0){
   rig.settle=Math.max(0,rig.settle-dt/.46);
   const a=rig.settle*rig.settle*(3-2*rig.settle);
@@ -217,10 +306,16 @@ export function animateGuide(root,time,viewer,dt=1/60,reduced=false,conversing=f
  }
 }
 
+// A visitor can interrupt in the middle of a gesture. Fade that same
+// local pose into ordinary speech, without borrowing a hand from a prop.
+export function finishPause(g){
+ if(g.remaining>0)pauseOnTrail(g,soft(g.remaining)*g.previousStrength,g.previous);
+}
+
 // Conversations move the upper body with the pocket inserts. Restore the
 // exact attachment coordinates before another scene takes control.
 export function shiftWeight(g,amount){
- if(g.soles.length!==7)return;
+ if(!g.canLean)return;
  if(!g.balanced){
   if(!amount)return;
   g.homeHead=g.head.position.x;
@@ -279,7 +374,7 @@ export function updateGuideDetail(root,distance){
   if(rig?.pivot){
    low.rotation.y=rig.pivot.rotation.y;
    if(far){
-    rig.pending=rig.near=false;rig.wave=0;rig.settle=0;
+    rig.pending=rig.near=false;rig.wave=0;rig.settle=0;rig.gust=rig.pause=rig.remaining=0;
     if(rig.balanced)shiftWeight(rig,0);
     plantFeet(rig,rig.pivot.rotation.y,0,true);
    }

@@ -1,4 +1,4 @@
-import {shiftWeight} from '../characters/actor-art.mjs';
+import {shiftWeight,finishPause} from '../characters/actor-art.mjs';
 import {speakLine,wristCount} from '../characters/atelier-motion.mjs';
 import {Group,Vector3,MeshBasicMaterial,DoubleSide,Sprite,SpriteMaterial,AdditiveBlending,Color} from '../../vendor/three.module.min.js';
 import {loadSculpture} from '../rendering/packed-sculpture.mjs';
@@ -36,11 +36,14 @@ function articulate(hand,shape,amount){
   hand[j+3]=shape[j]*amount*(1+.21*delay*(1-amount));
  }
 }
+function ordinary(w){
+ // Dedicated performances already own both grips and the view.
+ return !(w.orchard||w.margin||w.chart||w.handoff||w.nightAtPier||
+    w.bezel||w.dayglass||w.siphon||w.shallows||w.smith||w.vellum||w.basin||w.slip);
+}
 function converse(g,w,weight,reduced){
  const profile=delivery[w.id];
- // Dedicated performances already own both grips and the view.
- if(!profile||!g.right||w.orchard||w.margin||w.chart||w.handoff||w.nightAtPier||
-    w.bezel||w.dayglass||w.siphon||w.shallows||w.smith||w.vellum||w.basin||w.slip)return;
+ if(!profile||!g.right||!ordinary(w))return;
  const lean=profile[0],lead=profile[1],attack=profile[6],release=profile[7];
  const talking=w.mode==='talk'&&w.speech?.length&&(!w.lower||w.time-w.lower>.4);
  // Keep the arm in flight across a quick page turn. Only the speech
@@ -111,6 +114,7 @@ export function poseKeeper(g,w,reduced){
  g.head.rotation.y=mix(g.head.rotation.y,.51*study);
  g.head.rotation.x+=weight*(.44*study+nod*g.dip);
  g.head.rotation.z+=weight*g.tilt*(.68+nod);
+ if(!reduced&&ordinary(w))finishPause(g);
  converse(g,w,weight,reduced);
  const face=g.face?.morphTargetInfluences;
  if(face){

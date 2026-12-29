@@ -256,7 +256,7 @@ export function express(rig,t,scan,turn,travel,flight,landing,reduced){
 // Allocate once per sleeve. Prop poses append after the common channels.
 const wristKeys=['relax','wave','radius','index','middle','ring','little','thumb'];
 export const wristCount=wristKeys.length;
-function flexPad(a,i,k,r,side,x,y,z){
+function flexPad(a,i,k,r,side,x,y,z,point){
  if(k<r.finger0)return;
  if(k>=r.thumb){
   const row=Math.floor((k-r.thumb)/7);
@@ -273,20 +273,22 @@ function flexPad(a,i,k,r,side,x,y,z){
  // turns about its own centre so a curled tip retains its thickness.
  const end=[.169,.182,.172,.153][digit];
  const reach=row===1?.117:row===2?end-.009:end;
- const length=reach-.101,theta=length*21;
+ // Eira tucks her three shorter fingers right back to the palm.
+ const length=reach-(point&&digit?.080:.101),curve=point&&digit?30:21,theta=length*curve;
  const c=Math.cos(theta),s=Math.sin(theta);
  const depth=z-(row===1?.008:row===2?.016:.020),rise=y+.32+reach;
- a[digit+3].setXYZ(i,0,length-s/21+rise*(c-1)+depth*s,
-  (1-c)/21+depth*(c-1)-rise*s);
+ a[digit+3].setXYZ(i,0,length-s/curve+rise*(c-1)+depth*s,
+  (1-c)/curve+depth*(c-1)-rise*s);
 }
 
 // Interpolate a small wrist arc around the original hand pivot, leaving
 // the proximal arm still. UV seam copies use the same local offsets.
 export function keeperWrist(mesh,side){
+ const point=mesh.name==='trade-northlight-elbow-L';
  targets(mesh,wristKeys,(keys,i,k,r,x,y,z)=>{
   if(k<r.wrist)return;
   const [relax,wave,radius]=keys;
-  flexPad(keys,i,k,r,side,x,y,z);
+  flexPad(keys,i,k,r,side,x,y,z,point);
   const h=y+.32;
   // A resting hand curls from the first knuckle, most at the little
   // finger. Keep the thumb clear and leave the raised palm open.
@@ -323,8 +325,17 @@ export function keeperBoots(costume){
  const channels=['leftArc','leftRadius','leftLift','rightArc','rightRadius','rightLift'];
  // The rail and the ledger lock those shoulders in world space.
  if(/^costume-(clover|sunstone|ember|northlight)$/.test(costume.name))channels.push('balance');
+ const balance=channels.length===7;
+ // Brocade's two closed strips share the knot. Bend about the sewn row,
+ // preserving the return faces and the gold edge through UV splits.
+ const tie=costume.userData.regions.returnFold===undefined?-1:channels.push('streamer')-1;
  targets(costume,channels,(a,i,k,r,x,y,z)=>{
-  if(a[6]){
+  if(tie>=0&&k>=r.clutch+67&&k<r['lace-1']){
+   const j=k-r.clutch-67,u=Math.floor(j%25/5)*.25,v=u*u,long=j>=50;
+   const twist=(j%5-2)*.0028;
+   a[tie].setXYZ(i,v*(long?.069:-.035),v*u*((long?.047:.025)+twist),-v*((long?.081:.054)-twist));
+  }
+  if(balance){
    // Above the belt, move all embroidery and pocket contents rigidly.
    // Below the knees, leave the planted soles to the turning channels.
    const u=Math.max(0,Math.min(1,(y-.39)/.48));
