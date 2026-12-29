@@ -12,7 +12,7 @@ const q=new Quaternion(),inv=new Quaternion(),palm=new Quaternion();
 // Before Mira hands it over, the ends are tucked into the collar instead
 // of the loop at the back of the bedroll.
 export function collar(rig){
- for(const chain of rig.ties||[])chain[0].position.z=-.135;
+ for(const chain of rig.ties||[])chain[0].collar();
 }
 const grip=new Quaternion().setFromAxisAngle(right,-Math.PI/2);
 // In the actor's local frame, solve the nearer joint and then the distal one.

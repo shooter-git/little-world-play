@@ -4,29 +4,37 @@ import {BufferGeometry,Color,Float32BufferAttribute,Group,Mesh} from '../../vend
 const limit=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const follow=(x,y,w)=>x+(y-x)*w;
 const sin=Math.sin;
-// Two stitched ends tied into the left bedroll keeper. The major folds
+// Two stitched ends tied into the left pack strap. The major folds
 // share bones with their neighbour and draw with the gloves and buckles.
 export function tieKerchief(rig,parts){
  const palette=WEAVE.palette.map(v=>new Color('#'+v));
+ function ribbon(parent,points,tri,chain){
+  const g=new BufferGeometry(),p=[],c=[];
+  for(const [x,y,z,k] of points){
+   p.push(x*.001,y*.001,z*.001);c.push(...palette[k].toArray());
+  }
+  g.setAttribute('position',new Float32BufferAttribute(p,3));
+  g.setAttribute('color',new Float32BufferAttribute(c,3));
+  g.setIndex(tri);g.computeVertexNormals();
+  const silk=new Mesh(g,parts[0].material);
+  silk.weave=chain;parent.add(silk);parts.push(silk);
+ }
  rig.ties=WEAVE.silk.map((pattern,i)=>{
   const chain=[];
   for(let j=0;j<7;j++){
    const joint=new Group();
    joint.name='Kerchief-'+i+'-'+j;
    if(j)joint.position.y=i?-.069:-.098;
-   else joint.position.set(-.159+(i?.018:-.018),.377,-.373);
+   else{
+    joint.position.set(-.144+(i?.013:-.013),.241,-.411);
+    joint.keeper=joint.position.clone();
+    joint.collar=()=>joint.position.set(-.159+(i?.018:-.018),.377,-.135);
+   }
    (j?chain[j-1]:rig.chest).add(joint);
    chain.push(joint);
   }
-  const g=new BufferGeometry(),p=[],c=[];
-  for(const [x,y,z,k]of pattern){
-   p.push(x*.001,y*.001,z*.001);c.push(...palette[k].toArray());
-  }
-  g.setAttribute('position',new Float32BufferAttribute(p,3));
-  g.setAttribute('color',new Float32BufferAttribute(c,3));
-  g.setIndex(WEAVE.tri);g.computeVertexNormals();
-  const silk=new Mesh(g,parts[0].material);
-  silk.weave=chain;chain[0].add(silk);parts.push(silk);
+  ribbon(chain[0],pattern,WEAVE.tri,chain);
+  if(i)ribbon(chain[0],WEAVE.knot,WEAVE.loop);
   return chain;
  });
 }
@@ -112,7 +120,7 @@ export function travelBeat(actor,t,speed,mode,dt,motion,fresh,grounded,turn,impa
   damp(s,'tip','dv',lift,wet?11:24,dt);
  }
  // Integrate flutter so changes in speed never multiply the session clock.
- s.phase=(s.phase+dt*(wet?2.5+2*s.flow:3.5+4*s.flow))%(2*Math.PI);
+ s.phase=(s.phase+dt*follow(3.5+6*s.flow,2.5+2*s.flow,s.wet))%(2*Math.PI);
  return s;
 }
 export function followThrough(actor,t,mode,dt,impact,tuck,reduced,fresh){
@@ -139,6 +147,11 @@ export function followThrough(actor,t,mode,dt,impact,tuck,reduced,fresh){
  // Integrate absolute directions, subtract the parent only for skinning.
  const tuckIn=fold?1:limit(tuck*1.2);
  const pitch=rig.chest.rotation.x,roll=rig.chest.rotation.z;
+ const gliding=mode==='glide';
+ // Lag the cloth through a turn or a transition into water. The slipstream
+ // follows the direction of travel, even when the torso leans into it.
+ const stream=gliding?1:0;
+ s.glide=follow(s.glide||0,stream,fresh?1:1-Math.exp(-dt*9));
  const force=reduced?0:limit(flow+.19*s.drive-.28*s.stop-.13*impact,0,1);
  const gust=follow(s.density*(.65+s.gust*.78),.49,wet);
  const settled=fresh||reduced;
@@ -151,16 +164,19 @@ export function followThrough(actor,t,mode,dt,impact,tuck,reduced,fresh){
   for(let j=0;j<chain.length;j++){
    const q=chain[j],f=j/(chain.length-1);
    const m=q.drape||={x:0,z:0,y:0,vx:0,vz:0};
-   const wave=s.phase*(i?2:1)-f*5.4+1.44*i;
-   const flutter=reduced?0:gust*(.06+.19*force)*(.24+f)*sin(wave+.46*sin(s.phase*2-f));
-   const travel=force*(i?.74:.89);
-   const droop=.37*(1-f)**2+travel*(1.08-.85*f)+s.tip*(.18+.24*f);
-   const swim=.13+force*.36+.31*s.tip-.27*f+(reduced?0:.12*sin(wave));
-   const x=follow(Math.max(pitch+(j===0?.12:-.045),droop+flutter),swim+pitch,wet);
-   const z=sign*(-.018+.167*(1-f)**2)+side*(sail?.78:.52)*(1.22-.82*f)
-    -.54*roll*(1-wet)+.97*flutter+(reduced?0:.105*sin(wave+1.6)*gust);
-   const y=sign*(.24-.31*f)+side*.24+flutter;
-   const w=(i?33:29)/(1+f*.91+wet*.65);
+   // A broad fold moves outwards first. A smaller ripple runs over it.
+   const wave=s.phase*(i?2:1)-f*(i?5.7:6.8)+1.62*i;
+   const flutter=reduced?0:gust*(.042+.31*force)*(.11+f)*sin(wave+.34*sin(s.phase*2-f));
+   const travel=force*(i?.86:1);
+   const arch=.42*(1-f)**3;
+   const trail=arch+travel*(1.15-.54*f)+s.tip*(.22+.34*f)
+    +s.glide*(.39+.15*f)-pitch*.34;
+   const swim=.28+force*.44+.29*s.tip-.42*f+(reduced?0:.21*sin(wave));
+   const x=limit(follow(trail,swim,wet)+flutter,.03,1.42);
+   const z=sign*(.032+(.13+s.glide*.19)*(1-f)**2)+side*(sail?.72:.49)*(1.18-.74*f)
+    -.45*roll*(1-wet)+.51*flutter+(reduced?0:.084*sin(wave+1.6)*gust);
+   const y=sign*(.16-.28*f)+side*.24+flutter*.94;
+   const w=(i?35:31)/(1+f*.91+wet*.65);
    if(settled){m.x=x;m.z=z;m.y=y;m.vx=m.vz=0;}
    else{
     // Substeps keep the damped springs stable on a missed mobile frame.
@@ -171,7 +187,12 @@ export function followThrough(actor,t,mode,dt,impact,tuck,reduced,fresh){
     }
     m.y=follow(m.y,y,1-Math.exp(-dt*w*.62));
    }
-   const bend=Math.max(m.x-pitch,j===0?.09:-.12);
+   // The strap and roll occupy the first two spans. Leave a standoff
+   // there, then let the trailing edge curl back toward the coat.
+   const low=j===0?.63:j===1?.42:-.22;
+   // Clear the two short hang straps before the ends stream out.
+   const high=j===0?.89:j===1?1.25:1.49;
+   const bend=limit(m.x,low,high);
    q.rotation.set(bend-ax,m.y-ay,m.z-az);
    ax=bend;ay=m.y;az=m.z;
   }
@@ -193,12 +214,12 @@ export function distantKerchief(rig,parts){
     p.push(x*.001,y*.001,z*.001);c.push(...palette[dye].toArray());
    }
    function face(a,b,d){tri.push(base+a,base+(back?d:b),base+(back?b:d));}
-   for(const row of [0,4,8,11,14,20]){
-    const dye=row===8||row===14?4:1;
+   for(const row of [0,5,12,15,18,24]){
+    const dye=row===12||row===18?4:1;
     point(row,0,dye);point(row,6,dye);
    }
    for(let j=0;j<8;j+=2){face(j,j+1,j+2);face(j+2,j+1,j+3);}
-   point(20,3,5);
+   point(24,3,5);
    face(8,9,12);face(8,12,10);face(12,9,11);
   }
   g.setAttribute('position',new Float32BufferAttribute(p,3));

@@ -427,7 +427,7 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
    }
    // Lean the elbow inward a little further as the head banks into a gust.
    if(index===0&&touch>0){
-    const [up,fold]=solveLimb(.265,.236,.32,.32,-1,angles);
+    const [up,fold]=solveLimb(.265,.236,.32+.008*handWind,.32-.008*handWind,-1,angles);
     shoulder=mix(shoulder,up,touch);
     elbow=mix(elbow,fold,touch);
     spread=mix(spread,-.141-.042*handWind,touch);
