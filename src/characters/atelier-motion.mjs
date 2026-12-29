@@ -30,22 +30,80 @@ export function tailorKerchief(mesh){
   const gather=f*f*(3-2*f)*Math.max(0,Math.min(1,(y-1.264)/.215));
   const fold=Math.min(1,row/11);
   const loose=(1-fold)**2;hem.setXYZ(i,x*.047*loose,loose*.015,z*.04*loose);
-  cloth.setXYZ(i,x*.064*gather,-(.033+.015*fold)*gather,.008*gather*(1-fold));
+  // Draw the inner return folds into the collar under the lowered breathing mask.
+  const tuck=Math.min(1,Math.max(0,(row-10)/4));
+  cloth.setXYZ(i,x*.064*gather,-(.033+.015*fold+.006*tuck)*gather,(.008*(1-fold)-.033*tuck)*gather);
  });
 }
+// Match the five rows of 17 lip vertices and five-sided seam in portrait.py.
+const lipDrop=[-.011,-.011,-.010,.002,.001],lipWidth=17,seamSides=5;
 export function expressions(face,eyes){
  if(!face.userData.regions||!eyes.userData.regions)return;
- targets(face,['breeze','curiosity','smile','crosswind','lift'],([wind,brow,smile,side,lift],i,k,r,x,y,z)=>{
+ // Dialogue rigs share jaw and lip channels. Only the explorer flies.
+ // Keep five morphs across the cast so the portrait uses the same shader.
+ const keeper=eyes.userData.regions.hazel===0;
+ const guild=face.userData.regions.speaking!==undefined;
+ const channels=keeper||guild?['breeze','curiosity','smile','jaw','purse']:['breeze','curiosity','smile','crosswind','lift'];
+ targets(face,channels,([wind,brow,smile,side,lift],i,k,r,x,y,z)=>{
+  if(keeper){
+   const jaw=side,purse=lift;
+   if(k>=r.smile&&k<r.locks){
+    // Five courses of lip and a rolled, dark inner seam. Let the bottom
+    // edge drop with the jaw. The corners are fixed to the dimples.
+    const j=k-r.smile,band=Math.floor(j/lipWidth);
+    const centre=Math.max(0,1-(x/.051)**2);
+    let opening=lipDrop[band];
+    if(band>=lipDrop.length){
+     const column=Math.floor((j-lipWidth*lipDrop.length)/seamSides);
+     const restY=face.geometry.attributes.position.getY(r.smile+2*lipWidth+column);
+     opening=-.004+Math.max(-.006,Math.min(.006,5*(y-restY)));
+    }
+    jaw.setXYZ(i,-.022*x,opening*centre,.0009*centre);
+    purse.setXYZ(i,-x*.126,-.003*(1-centre),.005*centre);
+   }else if(k<r.endSkin&&y<-.038&&z>0){
+    const weight=Math.min(1,(-.038-y)/.06)*Math.min(1,z/.09);
+    jaw.setXYZ(i,0,-.008*weight,-.002*weight);
+    const dimple=Math.exp(-(((Math.abs(x)-.052)/.026)**2+((y+.061)/.032)**2));
+    smile.setXYZ(i,0,.0036*dimple,.0013*dimple);
+   }
+  }else if(guild){
+   const jaw=side,purse=lift;
+   if(k>=r.speaking&&k<r.locks){
+    const j=k-r.speaking,row=Math.floor(j/17),u=(j%17)/8-1;
+    const weight=1-u*u;
+    const drop=row<4?-.011:row<6?-.0027:.0016;
+    jaw.setXYZ(i,-.019*x,drop*weight,.002*weight);
+    purse.setXYZ(i,-.16*x,-.002*u*u,.005*weight);
+   }else if(k>=r.whisker&&k<r.smile){
+    // The cheeks lift the outer sweep. The centre follows the upper lip
+    // forward on rounded sounds, without opening with the lower jaw.
+    const lift=Math.min(1,Math.abs(x)/.062)**1.6;
+    smile.setXYZ(i,.041*x,.0072*lift,.0013*lift);
+    purse.setXYZ(i,-.054*x,.001*lift,.004*(1-lift));
+   }else if((k<r.endSkin||k>=r.jawBeard&&k<r.endJawBeard)&&y<-.04&&z>0){
+    const weight=Math.min(1,(-.04-y)/.045)*Math.min(1,z/.09);
+    jaw.setXYZ(i,0,-.008*weight,-.0013*weight);
+    const dimple=Math.exp(-(((Math.abs(x)-.05)/.023)**2+((y+.059)/.027)**2));
+    smile.setXYZ(i,0,.0038*dimple,.0012*dimple);
+   }
+  }
   if((k>=r['tendril-1']&&k<r['tip-1'])||(k>=r.tendril1&&k<r.tip1)){
    const tip=Math.min(1,Math.max(0,(.11-y)/.23))**2;
    wind.setXYZ(i,.027*tip,.007*tip,.021*tip);
+  }else if(keeper&&k>=r.ribbons&&k<r.blossoms){
+   // Both ribbon hems yield to a passing breeze. Leave the knot fixed.
+   const free=Math.min(1,Math.max(0,(.109-y)/.21))**2;
+   wind.setXYZ(i,-.018*free,.007*free,-.043*free);
   }else if(k>=r.plume){
    const flex=Math.max(0,y-.163)**2;
-   side.setXYZ(i,1.25*flex,.58*flex,0);lift.setXYZ(i,0,.73*flex,-.48*flex);
+   if(!guild){side.setXYZ(i,1.25*flex,.58*flex,0);lift.setXYZ(i,0,.73*flex,-.48*flex);}
    wind.setXYZ(i,-.36*flex,.12*flex,-1.6*flex);
   }else if(k>=r.locks&&k<r.felt&&z<.026){
    const tip=Math.min(1,Math.max(0,(.043-y)*9))**2;
-   side.setXYZ(i,.021*tip,-.038*x*tip,.03*x*tip);lift.setXYZ(i,0,.016*tip,-.012*tip);
+   if(!keeper&&!guild){
+    side.setXYZ(i,.021*tip,-.038*x*tip,.03*x*tip);
+    lift.setXYZ(i,0,.016*tip,-.012*tip);
+   }
    wind.setXYZ(i,.006*tip,.011*tip,-.014*tip);
   }else if(k>=r.smile&&k<r.locks){
    const dy=.007*(Math.abs(x)/.052)**2-.001;
@@ -57,20 +115,43 @@ export function expressions(face,eyes){
  });
  targets(eyes,['glance','close'],([look,shut],i,k,r,x,y,z)=>{
   const side=x<0?'-1':'1';
-  const u=(Math.abs(x)-.055)/.034;
+  const u=(Math.abs(x)-.055)/(keeper?.035:.034);
   if(k>=r['iris'+side]&&k<r['lash'+side])look.setXYZ(i,.006,0,-.006*x/.131);
   // The upper lash stays visible over the lid while the iris recedes.
   const lash=k>=r['lash'+side]&&k<r['endLash'+side];
+  // Keep each fan tip with its root when the outer corner turns down.
+  // The keeper has three triangular rings per lash. Use the centre of
+  // the root ring so offsets remain identical at the UV split.
+  const fan=r['fan'+side];
+  if(lash&&k>=fan){
+   const pos=eyes.geometry.attributes.position;
+   const root=fan+9*Math.floor((k-fan)/9);
+   const base=(pos.getY(root)+pos.getY(root+1)+pos.getY(root+2))/3;
+   const h=y-base;
+   const axis=(Math.abs(pos.getX(root)+pos.getX(root+1)+pos.getX(root+2))/3-.055)/(keeper?.035:.034);
+   const closed=-.003-.0035*(1-axis*axis)+.001*axis;
+   shut.setXYZ(i,0,closed-base-.92*h,.004+.56*h);
+   return;
+  }
   const arch=Math.max(0,1-u*u);
   // Keep the thickness and the tapered corners of the lash.
   const lidY=-.003-.0035*arch+.001*u;
-  const origin=.027*arch**.68-.002+.001*u;
+  // Use the sculpted middle course as the reference for each guide's
+  // eye angle. Preserve the thickness of all three eyelid courses.
+  if(guild&&lash){
+   const j=(k-r['lash'+side])%17;
+   const origin=eyes.geometry.attributes.position.getY(r['lash'+side]+17+j);
+   shut.setXYZ(i,0,lidY-origin,.004);
+   return;
+  }
+  const origin=keeper?.0215*arch**.69-.001+.005*u:.027*arch**.68-.002+.001*u;
   shut.setXYZ(i,0,lash?lidY-origin:lidY-y,lash?.004:-.0075);
  });
 }
 export function express(rig,t,scan,turn,travel,flight,landing,reduced){
  const face=rig.face?.morphTargetInfluences,eyes=rig.eyes?.morphTargetInfluences;
  if(!face||!eyes)return;
+ if(rig.face.userData.regions?.speaking!==undefined)face[3]=face[4]=0;
  const flick=Math.sin(t*3.7+.6*Math.sin(t*2.3));
  face[0]=reduced?0:(.14+.12*flick+.17*Math.sin(7.6*t)+travel*.42+flight*.42);
  face[1]=reduced?0:Math.abs(scan)*.96+flight*.54-landing*.33;
@@ -141,4 +222,40 @@ export function freeHem(g){
   hem.setXYZ(i,p.getX(i)*.123*w,(.02-.066*z)*w,z*w*(z<0?.32:.12));
  }
  hem.name='coat hem';g.morphTargetsRelative=true;g.morphAttributes.position=[hem];
+}
+
+// A silent performance score built from the displayed words at page changes.
+// Vowel groups carry a beat. Punctuation and closed consonants leave space.
+// Reading time stays under player control and long holds settle into silence.
+export function speechBeats(line,region){
+ const step=({clover:.175,sunstone:.202,shell:.157,tideglass:.189,ember:.213,northlight:.226})[region]||.183;
+ let t=.085;
+ const beats=[];
+ for(const [word] of line.toLowerCase().matchAll(/[a-z’']+|[,.!?…—]/g)){
+  if(!/[a-z]/.test(word)){t+=word===','?.14:.265;continue;}
+  if(/^[bmp]/.test(word))t+=.052;
+  let first=true;
+  for(const [vowel] of word.replace(/([aeiou].*[^aeiou])e$/,'$1').matchAll(/[aeiouy]+/g)){
+   const round=/[ou]/.test(vowel),duration=step*(first?1.2:.92);
+   beats.push({t,duration,jaw:(first?.94:.71)*(round?.74:/a/.test(vowel)?1:.78),purse:round?.86:.09});
+   t+=duration*.89;first=false;
+  }
+  t+=.047;
+ }
+ return beats;
+}
+export function speakLine(face,beats,time,reduced){
+ const weights=face?.morphTargetInfluences;
+ if(!weights||face.morphTargetDictionary?.jaw!==3)return;
+ weights[3]=weights[4]=0;
+ if(reduced||!beats?.length||time>beats.at(-1).t+beats.at(-1).duration)return;
+ for(let i=0;i<beats.length;i++){
+  const beat=beats[i];
+  if(time<beat.t)break;
+  const u=(time-beat.t)/beat.duration;
+  if(u>=1)continue;
+  const lift=Math.sin(Math.PI*u);
+  weights[3]+=beat.jaw*lift*lift;
+  weights[4]+=beat.purse*lift*lift;
+ }
 }

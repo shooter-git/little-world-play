@@ -13,21 +13,45 @@ export const poolLight=`
  }
 `;
 
+// Share the same anchored camera fade on blades and living fan tips.
+function clearSight(ray,diver){
+ return `
+   vec3 eyeToDiver=${diver};
+   float line2=dot(eyeToDiver,eyeToDiver);
+   float along=dot(${ray},eyeToDiver)/max(.001,line2);
+   if(line2>2.72&&along>0.&&along<1.13){
+    vec3 gap=${ray}-along*eyeToDiver;
+    float width=.17+.69*along;
+    float edge=smoothstep(.75,1.44,dot(gap,gap)/(width*width));
+    float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+    if(edge<grain)discard;
+   }
+ `;
+}
+
 // Owned by one streamed zone. Teardown releases both the paint and the
 // decorated geometry through the same registry as the cavern LOD pair.
-export function colonyMaterial(tide={value:new T.Vector2(0,1)},grain){
+export function colonyMaterial(tide={value:new T.Vector2(0,1)},grain,observer=new T.Vector3()){
  const shell=new T.MeshStandardMaterial({vertexColors:true,roughness:.62});
- shell.customProgramCacheKey=()=>'mantle-gold-'+!!grain;
+ shell.customProgramCacheKey=()=>'mantle-film-'+!!grain;
  shell.onBeforeCompile=s=>{
-  s.uniforms.tide=tide;
+  s.uniforms.tide=tide;s.uniforms.diver={value:observer};
   // Reuse the streamed limestone wash on the pillars and relief of the lips.
   if(grain){
    s.uniforms.vein={value:grain};
    s.fragmentShader='uniform sampler2D vein;\n'+s.fragmentShader;
   }
-  s.vertexShader='varying vec3 form;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-   form=position;`);
-  s.fragmentShader='uniform vec2 tide;varying vec3 form;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+  s.vertexShader='varying vec3 form,fanRay;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   form=position;
+   fanRay=(instanceMatrix*vec4(position,1.)).xyz-cameraPosition;`);
+  // Keep the diver clear through the upper fingers of the attached red
+  // fans. The rock, shelves and supporting masonry stay wholly opaque.
+  s.fragmentShader='uniform vec2 tide;uniform vec3 diver;varying vec3 form,fanRay;\n'+s.fragmentShader.replace('#include <clipping_planes_fragment>',`
+   #include <clipping_planes_fragment>
+   if(vColor.a<.61){
+    ${clearSight('fanRay','diver*1.0008-cameraPosition')}
+   }
+  `).replace('#include <opaque_fragment>',`
    float edge=1.-abs(dot(normal,normalize(vViewPosition)));
    float warm=smoothstep(.03,.24,vColor.r-vColor.b);
    float gold=step(.61,vColor.a);
@@ -57,7 +81,7 @@ export function gardenPart(zone,key,capacity,station){
  material.name='Painted '+key;
  // Reuse the cavern slate. Project in local metres so nearby shelves keep
  // their brushwork through a mesh change. The warm lip and brass stay clean.
- const slate=(key==='rock'||key==='lamp-rest'||key==='cavern')&&zone.surfaces.textures.get('slate');
+ const slate=(key==='rock'||key==='lamp-rest'||key==='cavern'||key==='coral')&&zone.surfaces.textures.get('slate');
  const cavern=key==='cavern';
  if(cavern)zone.tide={value:new T.Vector2()};
  material.customProgramCacheKey=()=>cavern?'grotto-'+!!slate:slate?'reef-slate-1':'reef-bounce-1';
@@ -203,10 +227,10 @@ function installKelp(part){
  const company=part.company={value:[new T.Vector3(),new T.Vector3(),new T.Vector3()]};
  const guests=part.guests={value:0};
  for(const mesh of [part.mesh,part.bank])mesh.frustumCulled=false;
- mat.customProgramCacheKey=()=> 'tideglass-surge-3';
+ mat.customProgramCacheKey=()=> 'tideglass-surge-4';
  mat.onBeforeCompile=shader=>{
   shader.uniforms.surge=surge;shader.uniforms.company=company;shader.uniforms.guests=guests;
-  shader.vertexShader='varying vec3 kelpRay;varying vec3 swimmerRay;uniform vec4 surge;uniform vec3 company[3];uniform int guests;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+  shader.vertexShader='varying float kelpFlow;varying vec3 kelpRay;varying vec3 swimmerRay;uniform vec4 surge;uniform vec3 company[3];uniform int guests;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
     if(surge.w>=0. && position.y>.46){
      float h=smoothstep(.46,5.9,position.y);
@@ -228,6 +252,7 @@ function installKelp(part){
      transformed.xz+=vec2(dot(flow,instanceMatrix[0].xyz),dot(flow,instanceMatrix[2].xyz))*invScale;
      transformed.y+=h*.051*sin(1.7*bend+position.x*2.7)-.09*reach;
     }
+    kelpFlow=dot(position,vec3(.67,.5,-.31));
     kelpRay=(instanceMatrix*vec4(transformed,1.)).xyz-cameraPosition;
     // Aim between the shoulders and the kick, a hand above the dive origin.
     swimmerRay=surge.xyz*1.0008-cameraPosition;
@@ -235,21 +260,59 @@ function installKelp(part){
   // A plant can sit well behind the swimming body and still mask the
   // follow camera. Clear only the intervening cone. Keep the same depth
   // buffer and avoid a second, blended plant pass.
-  shader.fragmentShader='varying vec3 kelpRay;varying vec3 swimmerRay;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',`
+  shader.fragmentShader='varying float kelpFlow;varying vec3 kelpRay;varying vec3 swimmerRay;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',`
    #include <clipping_planes_fragment>
-   float line2=dot(swimmerRay,swimmerRay);
-   float along=dot(kelpRay,swimmerRay)/max(.001,line2);
-   if(line2>2.72&&along>0.&&along<1.13){
-    vec3 gap=kelpRay-along*swimmerRay;
-    float width=.17+.69*along;
-    float edge=smoothstep(.75,1.44,dot(gap,gap)/(width*width));
-    float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
-    if(edge<grain)discard;
-   }
+   ${clearSight('kelpRay','swimmerRay')}
   `).replace('#include <opaque_fragment>',`
    float leaf=smoothstep(.05,.22,vColor.g-vColor.b*.55);
    outgoingLight+=vColor.rgb*mix(.19,.42,leaf);
+   // Copper midrib, combed brush strokes and gold leaf margins. Pigment
+   // alpha is a signed distance across a leaf. One marks wood and stone.
+   float u=abs(vColor.a-.45)*2.222;
+   float aa=max(.003,fwidth(u));
+   if(vColor.a<.93){
+    float brush=.5+.5*sin(62.*u+1.5*sin(kelpFlow*6.+8.*u)+3.*kelpFlow);
+    float lines=1.-smoothstep(.06,.19,aa);
+    float vein=1.-smoothstep(.008,.033+aa,u);
+    vec3 gold=vec3(1.,.53,.035);
+    outgoingLight*=1.+lines*(brush-.47)*.27;
+    outgoingLight+=gold*(.49*vein*min(1.,.039/aa)+.34*smoothstep(.87,1.,u));
+   }
    #include <opaque_fragment>
   `);
+ };
+}
+
+// The streamed colony is one stationary instance. The two walls are
+// contiguous in the authored index. Bound short sections from actual data
+// so a repack can cost a missed cull, but can never cut a visible triangle.
+export function fitColonyView(mesh){
+ const source=mesh.geometry,{position}=source.attributes,index=source.index;
+ if(!index||mesh.instanceMatrix.count!==1)return;
+ let cut=0;
+ while(cut<index.count&&position.getX(index.getX(cut))<0)cut+=3;
+ if(!cut||cut===index.count)return;
+ const v=new T.Vector3();
+ const tiles=[];
+ // Never straddle the broad central gap. Walk in from the ends only,
+ // preserving one contiguous draw with no per-frame uploads or sorting.
+ for(let first=0;first<index.count;){
+  const end=Math.min(first+576*3,first<cut?cut:index.count);
+  const box=new T.Box3();
+  for(let i=first;i<end;i++)box.expandByPoint(v.fromBufferAttribute(position,index.getX(i)));
+  tiles.push({first,end,box:box.expandByScalar(.02)});
+  first=end;
+ }
+ const vp=new T.Matrix4(),pose=new T.Matrix4(),frustum=new T.Frustum();
+ mesh.onBeforeRender=(renderer,scene,camera,geometry)=>{
+  if(geometry!==source)return;
+  mesh.getMatrixAt(0,pose);
+  vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(mesh.matrixWorld).multiply(pose);
+  frustum.setFromProjectionMatrix(vp);
+  let i=0,j=tiles.length-1;
+  while(i<=j&&!frustum.intersectsBox(tiles[i].box))i++;
+  if(i>j){geometry.setDrawRange(0,0);return;}
+  while(j>i&&!frustum.intersectsBox(tiles[j].box))j--;
+  geometry.setDrawRange(tiles[i].first,tiles[j].end-tiles[i].first);
  };
 }

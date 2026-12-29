@@ -102,7 +102,7 @@ function colorFor(n,h){
 export function cameraFloorRadius(normal,diving=false,clearance=.7){
  const surface=sampleSurface(normal);return WORLD_RADIUS+(diving?surface:Math.max(WATER_LEVEL,surface))+clearance;
 }
-export function makeTerrain(texture,trailMask=null,brush=null,watch=null){
+export function makeTerrain(texture,trailMask=null,brush=null,watch=null,saddle=null){
  const geo=createTerrainGeometry();const p=geo.attributes.position,colors=[],blend=[];
  for(let i=0;i<p.count;i++){const n=new THREE.Vector3().fromBufferAttribute(p,i),h=n.length()-WORLD_RADIUS,c=colorFor(n.normalize().toArray(),h);colors.push(c.color.r,c.color.g,c.color.b);blend.push(...c.weights);}
  // Follow the existing sandbar around the lee of the island.
@@ -141,9 +141,41 @@ export function makeTerrain(texture,trailMask=null,brush=null,watch=null){
    colors[3*i+2]*=1-w*(.62-.14*seam);
   }
  }
+ // Copperwind's exposed bank carries ochre paths between the clumps.
+ // Bake the same bands used by the planting survey into Aven's existing
+ // vertices. No second surface, texture fetch or per-frame work.
+ if(saddle){
+  const {right,forward}=tangentBasis(saddle.normal);
+  const ox=saddle.position[0],oy=saddle.position[1],oz=saddle.position[2];
+  for(let i=0;i<p.count;i++){
+   const u=p.getX(i)-ox;
+   if(Math.abs(u)>23)continue;
+   const v=p.getY(i)-oy,w=p.getZ(i)-oz;
+   if(u*u+v*v+w*w>529)continue;
+   const x=u*right[0]+v*right[1]+w*right[2],z=-u*forward[0]-v*forward[1]-w*forward[2];
+   const bank=1-smooth(.79,1.38,Math.hypot(x/8,z/10.5));
+   if(!bank)continue;
+   const path=smooth(.26,1.5,Math.abs(z-.4*Math.sin(.81*x)));
+   const meadow=.49+.26*Math.sin(2.6*x+.87*z)+.15*Math.cos(1.07*x-3.04*z)+.24*Math.cos(1.63*z+2.83*Math.sin(.73*x));
+   const shade=clamp(.46+.43*meadow,.22,.95)*path;
+   colors[i*3]*=1-bank*(.24+.76*shade);
+   colors[i*3+1]*=1-bank*(.18+.38*shade);
+   colors[i*3+2]*=1-bank*(.15+.37*shade);
+  }
+ }
  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setAttribute('substrate',new THREE.Float32BufferAttribute(blend,4));geo.computeVertexNormals();geo.computeBoundingSphere();
  const material=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,map:texture,roughness:.94,metalness:0});
+ const soil=material.userData.soil={map:{value:null},weight:{value:0}};
+ const shelf=new THREE.Matrix4();
+ if(saddle){
+  const {right,forward}=tangentBasis(saddle.normal);
+  shelf.makeBasis(V(right),V(saddle.normal),V(forward).negate()).setPosition(V(saddle.position)).invert();
+ }
  material.onBeforeCompile=shader=>{
+  shader.uniforms.turf=soil.map;shader.uniforms.turfWeight=soil.weight;
+  shader.uniforms.shelf={value:shelf};
+  shader.uniforms.bankContact=material.userData.bankContact??={value:null};
+  shader.uniforms.bankWeight=material.userData.bankWeight??={value:new THREE.Vector2()};
   shader.uniforms.bankGrain=material.userData.bankGrain??={value:null};
   const b=tangentBasis(DEEP_REEF);
   shader.uniforms.grotto={value:new THREE.Matrix4().makeBasis(V(b.right),V(DEEP_REEF),V(b.forward).negate()).setPosition(V(DEEP_REEF).multiplyScalar(WORLD_RADIUS-43)).invert()};
@@ -151,7 +183,7 @@ export function makeTerrain(texture,trailMask=null,brush=null,watch=null){
   shader.uniforms.tidalTime={value:0};shader.uniforms.tidalLight={value:0};const route=material.userData.route||trailMask;shader.uniforms.trailMask={value:route};shader.uniforms.hasTrails={value:route?1:0};shader.uniforms.hazeColor=material.userData.haze??={value:new THREE.Color('#c2dfe1')};material.userData.shader=shader;
   shader.vertexShader='varying vec2 vTrailUV; attribute vec4 substrate; varying vec4 vSubstrate; varying vec3 vGroundPosition; varying vec3 vGroundNormal;\n'+shader.vertexShader;
   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvTrailUV=uv;vSubstrate=substrate;vGroundPosition=position;vGroundNormal=normal;');
-  shader.fragmentShader=poolLight+'uniform mat4 grotto;uniform float grottoTime;uniform sampler2D bankGrain;uniform float tidalTime,tidalLight;uniform sampler2D trailMask;uniform float hasTrails;varying vec2 vTrailUV;uniform vec3 hazeColor; varying vec4 vSubstrate; varying vec3 vGroundPosition; varying vec3 vGroundNormal;\n'+shader.fragmentShader;
+  shader.fragmentShader=poolLight+'uniform mat4 grotto,shelf;uniform sampler2D turf;uniform float turfWeight;uniform float grottoTime;uniform sampler2D bankGrain,bankContact;uniform vec2 bankWeight;uniform float tidalTime,tidalLight;uniform sampler2D trailMask;uniform float hasTrails;varying vec2 vTrailUV;uniform vec3 hazeColor; varying vec4 vSubstrate; varying vec3 vGroundPosition; varying vec3 vGroundNormal;\n'+shader.fragmentShader;
   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
    vec3 gN=pow(abs(normalize(vGroundNormal)),vec3(5.0));gN/=max(dot(gN,vec3(1.0)),0.001);
    vec3 terrainTex=vec3(0.0);
@@ -242,10 +274,23 @@ export function makeTerrain(texture,trailMask=null,brush=null,watch=null){
    diffuseColor.rgb*=mix(vec3(.77,.86,.91),vec3(1.21,1.12,.98),smoothstep(-.9,.9,fleck));
   `);
   paintPath(shader,brush);
+  if(saddle)shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+   // Evaluate only on this shelf. dx and dy come from the continuous
+   // world position, taken before any per-pixel material branches.
+   if(turfWeight>0.){
+    vec3 here=(shelf*vec4(vGroundPosition,1.)).xyz;
+    if(dot(here,here)<529.&&max(abs(here.x),abs(here.z))<12.){
+     vec2 uv=.5+here.xz/24.;
+     vec2 sx=(mat3(shelf)*dx).xz/(24.*.05025),sy=(mat3(shelf)*dy).xz/(24.*.05025);
+     float root=textureGrad(turf,uv,sx,sy).r;
+     outgoingLight*=mix(vec3(1.),vec3(.18,.34,.32),root*turfWeight);
+    }
+   }
+   #include <opaque_fragment>`);
   // Paint directly on the actual seabed. Keep this pass off the shelves,
   // land and the other hemisphere, including while the vault is streamed.
   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-   float windowLight=0.;
+
    if(altitude < -14. && length(vViewPosition)<76.){
     vec3 q=(grotto*vec4(vGroundPosition,1.)).xyz;
     if(abs(q.x)<20. && abs(q.z)<45.){
@@ -277,20 +322,36 @@ export function makeTerrain(texture,trailMask=null,brush=null,watch=null){
       float ripples=pool(vec2(q.x*.92+.12*q.y,1.39*q.y+.27*abs(q.z))+.61*terrainTex.r,t);
       float chatter=sin(q.y*3.1+.49*q.x+3.8*terrainTex.r+.87*sin(1.13*q.x));
       float grain=clamp(terrainTex.g*2.1,.11,.88);
-      float sparkle=shaftWidth*(.46+.074*chatter+.22*shaft+.48*ripples+.16*grain);
-      windowLight=side*clamp(.097+.28*rise*shaftWidth+sparkle*(.66+.19*rise),0.,.94);
-      outgoingLight*=mix(vec3(1.),vec3(.035,.17,.33),side*tidalLight);
-      outgoingLight+=side*vec3(.023,.13,.18)*(ripples*(.51+grain)+.27*shaft+.36*grain)*(.06+.94*tidalLight);
+      // Project the beach brush along the incline. Keep the pale ribbons
+      // in lit sand, with blue-green troughs and dark pockets under stone.
+      vec2 axis=vec2(q.x,q.y*.73+abs(q.z)*.82);
+      mat3 projection=mat3(grotto);
+      vec3 across=projection*dx*9.,down=projection*dy*9.;
+      vec2 grade=vec2(.73,.82*sign(q.z));
+      float sand=textureGrad(bankGrain,axis*.452+.05*chatter,
+       vec2(across.x,dot(across.yz,grade)),vec2(down.x,dot(down.yz,grade))).r;
+      float silt=clamp((sand-.7)*3.7,-.42,.45)*step(.1,sand);
+      float scour=smoothstep(-.54,.76,chatter*.55+sin(axis.y*1.7+.42*q.x+terrainTex.r*4.)+.48*silt);
+      float ray=shaftWidth*(.16+.36*rise+.24*shaft+.11*grain);
+      vec3 shell=mix(vec3(.021,.057,.106),vec3(.151,.266,.238),scour);
+      vec3 sun=shell*(.66+.66*ray+silt)+vec3(.016,.25,.27)*ray;
+      sun+=vec3(.18,.47,.49)*ripples*(.24+.56*ray+.22*scour);
+      // Preserve lantern falloff, haze and distant fog through this grade.
+      outgoingLight=mix(outgoingLight,outgoingLight*vec3(.53,.58,.65)+sun*(.044+.956*tidalLight),side);
+     }
+     float contactDepth=q.z>0.?q.z-24.:-q.z-18.;
+     float weight=q.z>0.?bankWeight.x:bankWeight.y;
+     if(weight>0.&&abs(q.x)<12.&&contactDepth>0.&&contactDepth<12.){
+      vec2 uv=vec2(.5+q.x/24.,contactDepth/24.+(q.z>0.?0.:.5));
+      vec3 ax=mat3(grotto)*dx/.05025,ay=mat3(grotto)*dy/.05025;
+      vec2 span=vec2(1.,sign(q.z))/24.;
+      float imprint=textureGrad(bankContact,uv,ax.xz*span,ay.xz*span).r;
+      float shade=weight*(1.-smoothstep(.01,.98,imprint));
+      outgoingLight*=mix(vec3(1.),vec3(.08,.145,.244),shade);
      }
     }
    }
    #include <opaque_fragment>`);
-  shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',`#include <fog_fragment>
-   if(windowLight>0.){
-    vec3 opening=mix(vec3(.034,.43,.59),vec3(.01,1.,.96),tidalLight);
-    gl_FragColor.rgb=mix(gl_FragColor.rgb,opening,windowLight);
-   }
-  `);
 
   shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
    float detailHeight=dot(terrainTex,vec3(.2126,.7152,.0722))*.017;
@@ -415,7 +476,7 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
  fieldAtlas.colorSpace=THREE.SRGBColorSpace;fieldAtlas.anisotropy=2;moonMap.colorSpace=THREE.SRGBColorSpace;
  const finds=finishes(treasures.scene);
  const kit=gltf.scene;kit.userData.optics=optics;installChapterArt(kit,chapterKit.scene);kit.add(...[...secretsKit.scene.children]);installActorArt(kit,cast.scene,actorAtlas);
- atlas.colorSpace=THREE.SRGBColorSpace;addCraftSurfaceDetail(kit,atlas);const sight=trailSight();installNaturalArt(kit,naturalKit.scene,foliageAtlas,atlas,sight);kit.updateMatrixWorld(true);validateKit(kit,world);installArchitectureMaterials(kit,structureAtlas);installBotanicalProps(kit,harvest?meadow.sheet:fieldAtlas,harvest?meadow.kit:null);installLandmarkStone(kit);atlas.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());const terrain=makeTerrain(atlas,null,meadow?.trail,world.pois.find(p=>p.id==="ember-observation"));
+ atlas.colorSpace=THREE.SRGBColorSpace;addCraftSurfaceDetail(kit,atlas);const sight=trailSight();installNaturalArt(kit,naturalKit.scene,foliageAtlas,atlas,sight);kit.updateMatrixWorld(true);validateKit(kit,world);installArchitectureMaterials(kit,structureAtlas);installBotanicalProps(kit,harvest?meadow.sheet:fieldAtlas,harvest?meadow.kit:null);installLandmarkStone(kit);atlas.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());const terrain=makeTerrain(atlas,null,meadow?.trail,world.pois.find(p=>p.id==="ember-observation"),world.pois.find(p=>p.id==="ridge-approach"));
  const fittings={'field-house':'traveller-camp',spore:'luminous-mushroom',ephemeris:'echo-stone',geode:'resource-crystal'};
  for(const [prop,name] of Object.entries(fittings)){
   const trim=requiredModel(finds,prop),target=requiredModel(kit,name);
@@ -473,8 +534,8 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
  const marine=createMarine(scene,kit,world,ground),airCurrents=createAirCurrentVisual(scene,glow),floating=[];
  const observatoryScene=createObservatoryScene(scene,world,loader,secretsAtlas,ground,group=>renderer.compileAsync(group,camera,scene));
  const departureScene=createDepartureScene(scene,world,loader,group=>renderer.compileAsync(group,camera,scene),decor);
- const heightsScene=createHeightsScene(scene,world,loader,secretsAtlas,group=>renderer.compileAsync(group,camera,scene));
- const livingScene=createLivingScene(scene,world,loader,ground,secretsAtlas,group=>renderer.compileAsync(group,camera,scene),undefined,decor);
+ const heightsScene=createHeightsScene(scene,world,loader,secretsAtlas,group=>renderer.compileAsync(group,camera,scene),terrain.material.userData.soil);
+ const livingScene=createLivingScene(scene,world,loader,ground,secretsAtlas,group=>renderer.compileAsync(group,camera,scene),undefined,decor,terrain.material.userData);
  const coastalScene=createCoastalScene(scene,world,loader,secretsAtlas,group=>renderer.compileAsync(group,camera,scene),ground);const whisperScene=createWhisperfallScene(scene,world,loader,secretsAtlas,kit,group=>renderer.compileAsync(group,camera,scene),fitStone);const chapterVisual=createChapterVisual(scene,kit,world,glow);const secretsScene=createSecretsScene(scene,kit,world,secretsAtlas,glow,wardrobe.scene.userData.tailor,orbits.aster);const architecture=[...secretsScene.architecture,chapterVisual.arch,whisperScene.cameraShell,heightsScene.cameraShell,livingScene.cameraShell],staticObjects=[],workbenches=[],markers=[],reactive=[],actors=new Map(),displayedPlayers=new Map(),wildlife=new Map();
  const vBench=new THREE.Vector3();
  const fernwoodSky=V(BIOMES[0].normal);

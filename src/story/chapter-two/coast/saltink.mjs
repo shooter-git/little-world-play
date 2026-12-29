@@ -1,3 +1,4 @@
+import {speakLine} from '../../../characters/atelier-motion.mjs';
 // The chart table is local staging. The simulation owns the conversation.
 import * as T from '../../../../vendor/three.module.min.js';
 import {loadSculpture} from '../../../rendering/packed-sculpture.mjs';
@@ -115,6 +116,7 @@ export function chartTable(g,root,plate,print){
   const bob=quiet?0:Math.sin(3*w.time)*.011;
   const peek=i===3&&!quiet?Math.sin(Math.PI*smooth(t/.71)):0;
   g.head.rotation.set(.47-.394*gaze+bob,.08-.13*gaze,-.08+.135*peek);
+  speakLine(g.face,w.speech,t,quiet);
   g.face.morphTargetInfluences[1]=-.31+.76*gaze;
   g.face.morphTargetInfluences[2]=-.95-1.23*gaze;
   g.eyes.morphTargetInfluences[0]=-.22+.29*gaze;

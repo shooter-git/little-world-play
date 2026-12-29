@@ -425,11 +425,12 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
     spread+=.48*over+.59*Math.max(0,balance);
     elbow=mix(elbow,-.37-.19*side*Math.sin(gait),.74*recover);
    }
+   // Lean the elbow inward a little further as the head banks into a gust.
    if(index===0&&touch>0){
     const [up,fold]=solveLimb(.265,.236,.32,.32,-1,angles);
     shoulder=mix(shoulder,up,touch);
     elbow=mix(elbow,fold,touch);
-    spread=mix(spread,-.141,touch);
+    spread=mix(spread,-.141-.042*handWind,touch);
    }
    if(!motion.lanternOn&&land>0&&!roll){
     const lead=(index===0?1:-1)*sideBias;
@@ -649,7 +650,9 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
   rig.chest.scale.y=1+(grounded?Math.sin(t*1.65)*.0025*(1-amount)*life:0);
  }
  if(rig.head){rig.head.rotation.z=Math.sin(t*.9)*.012*life+turn*.075*(1-handWind)+.105*crossRoll*shoulderSide;const neck=surface?-.96+.047*strokePower*Math.cos(2*swimPhase)*life:swimming?-.69-step.dip*.27-.06*Math.sin(swimPhase)*life:mode==='glide'?(gear===0?-glidePitch-.055:.12):0;
-  rig.head.rotation.x=mix(rig.head.rotation.x,mix(neck+land*.20-amount*(.05+.13*sprint)+.11*brake-.08*drive+.095*burst+.125*touch+.18*handWind,.55,tuck),fresh?1:1-Math.exp(-dt*17));rig.head.rotation.y=mix(rig.head.rotation.y,(rig.chest?-rig.chest.rotation.y*.65*(1-handWind):0)+Math.sin(beat*.31)*.018*(1-amount)*life+scan*.26+turn*.31*(1-handWind)+bank*.37-.15*touch,fresh?1:1-Math.exp(-dt*28));}
+  // Tuck the chin while the palms support the roll, before the shoulder takes over.
+  const chin=.55+.24*ease(.06,.2,roll)*(1-ease(.32,.42,roll));
+  rig.head.rotation.x=mix(rig.head.rotation.x,mix(neck+land*.20-amount*(.05+.13*sprint)+.11*brake-.08*drive+.095*burst+.125*touch+.18*handWind,chin,tuck),fresh?1:1-Math.exp(-dt*17));rig.head.rotation.y=mix(rig.head.rotation.y,(rig.chest?-rig.chest.rotation.y*.65*(1-handWind):0)+Math.sin(beat*.31)*.018*(1-amount)*life+scan*.26+turn*.31*(1-handWind)+bank*.37-.15*touch,fresh?1:1-Math.exp(-dt*28));}
  if(mode==='sail')poseSailRider(actor,t,speed,dt,motion);else actor.sailPose=null;
  rig.wrap?.(rig.head.rotation.x);
  // The lamp rides in the pack while the hands take the landing.

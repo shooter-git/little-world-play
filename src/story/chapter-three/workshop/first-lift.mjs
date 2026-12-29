@@ -184,7 +184,8 @@ export function firstLift(kit,pivot,cloth,ground){
    l.hand.quaternion.copy(joint).multiply(l.elbow.quaternion).invert().multiply(up);
    const bend=.79-1.03*curl;
    l.knuckle.rotation.z=s*bend;l.tip.rotation.z=1.26*s*bend;
-   l.thumb.rotation.z=s*(-.17+.406*curl);
+   // Settle the thumb against the shaft, clear of the closing fingertips.
+   l.thumb.rotation.z=s*.17*(curl-1);
   }
   holder.updateMatrixWorld(true);
   shot(camera,w,pivot.matrixWorld);

@@ -1,4 +1,4 @@
-import {ShaderChunk,DataTexture,RedFormat,UnsignedByteType,LinearFilter,LinearMipmapLinearFilter} from '../../vendor/three.module.min.js';
+import {TextureLoader,SRGBColorSpace,ShaderChunk,DataTexture,RedFormat,UnsignedByteType,LinearFilter,LinearMipmapLinearFilter} from '../../vendor/three.module.min.js';
 import {ATELIER} from '../rendering/atelier-assets.mjs';
 
 // One unsigned R8 KTX2 level is common to all WebGL2 devices. Generate the
@@ -27,9 +27,19 @@ export async function loadWardrobe(loader,base){
   fetchPart(ATELIER.wardrobe),fetchPart(ATELIER.tailor),import('../../vendor/meshopt_decoder.mjs')]);
  await MeshoptDecoder.ready;
  loader.setMeshoptDecoder(MeshoptDecoder);
- const [glb,ktx]=await Promise.all([new Response(mesh.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(),texture.arrayBuffer()]);
- const loaded=await loader.parseAsync(glb,base);
- loaded.scene.userData.tailor=unpackPigment(ktx);
+ const art=Promise.all([ATELIER.glaze,ATELIER.sienna,ATELIER.guild].map(id=>
+  new TextureLoader().loadAsync(base+'stream/'+id+'.webp').catch(()=>null)));
+ let loaded;
+ try{
+  const [glb,ktx]=await Promise.all([new Response(mesh.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(),texture.arrayBuffer()]);
+  loaded=await loader.parseAsync(glb,base);
+  loaded.scene.userData.tailor=unpackPigment(ktx);
+ }catch(e){for(const map of await art)map?.dispose();throw e}
+ const [glaze,sienna,guild]=await art;
+ for(const [key,map] of Object.entries({glaze,sienna,guild}))if(map){
+  map.colorSpace=SRGBColorSpace;
+  loaded.scene.userData[key]=map;
+ }
  return loaded;
 }
 // The point source is centimetres from the fingers. Soften peaks on
@@ -45,28 +55,77 @@ const castLight=start<0||direct<0?terms:terms.slice(0,direct)+`
 export function softenPointLight(shader){
  shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_begin>',castLight);
 }
-export function brush(material,atlas,tile){
+export function brush(material,atlas,tile,guide=false){
  if(!atlas)return material;
  material.map=atlas;
- material.customProgramCacheKey=()=>'wayfinder-'+tile;
+ material.customProgramCacheKey=()=>'wayfinder-'+tile+(guide?'-portrait':'');
  material.onBeforeCompile=shader=>{
   softenPointLight(shader);
-  // Use painted vertex colours as albedo. Vary only the value with the wash.
+  if(tile===4||tile===5){
+   shader.vertexShader='varying float paintedSkin;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    paintedSkin=smoothstep(.02,.087,position.z);
+    #include <begin_vertex>`);
+   shader.fragmentShader='varying float paintedSkin;\n'+shader.fragmentShader;
+  }
+  // Three normally multiplies vertex dye after sampling the map. The
+  // guild bake already includes that dye, so mix it after vertex colour.
+  if(tile===5){
+   shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','');
+  }
+  // The portrait uses a dedicated bake in linear light. Its UV weight
+  // falls to zero at the jaw and hairline. Other tiles carry a tonal wash.
   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+    ${tile===5?`
+    #include <color_fragment>
+    float strand=step(960./1088.,vMapUv.x);
+    vec2 tileEdge=abs(fract(vMapUv*vec2(1088./320.,2.))-.5);
+    float fade=paintedSkin*(1.-smoothstep(.34,.425,max(tileEdge.x,tileEdge.y)));
+    vec3 glaze=texture2D(map,vMapUv).rgb;
+    vec3 locks=diffuseColor.rgb*clamp(glaze*3.48-.36,.36,2.52);
+    locks+=vec3(.065,.042,.027)*smoothstep(.46,.86,glaze.r);
+    diffuseColor.rgb=mix(mix(diffuseColor.rgb,glaze,.81*fade),locks,strand);
+    `:tile===4?`
+    vec3 glaze=texture2D(map,vMapUv).rgb;
+    float fade=paintedSkin*(1.-smoothstep(.35,.445,abs(vMapUv.x*1.5-.5)));
+    // The cylindrical grain runs along the lock through each turn.
+    vec3 chestnut=diffuseColor.rgb*clamp(glaze*2.51,.46,2.25);
+    diffuseColor.rgb=mix(diffuseColor.rgb,chestnut,step(.66667,vMapUv.x));
+    // Return a little reflected sky to the warm underpainting.
+    vec3 cheek=mix(diffuseColor.rgb,glaze,.68);
+    float light=dot(cheek,vec3(.213,.715,.072));
+    diffuseColor.rgb=mix(diffuseColor.rgb,mix(cheek,vec3(light),.16)*vec3(1.,1.07,1.09),fade);
+    `:`
     vec2 brushUv=vMapUv;
     vec2 clothPatch=vec2(${tile%2}.0,${tile>>1}.0);
     ${tile===0?'clothPatch.x=step(.085,diffuseColor.r-2.25*diffuseColor.g);':''}
-    ${tile===2?`
+    ${tile===2&&!guide?`
     // Distinct brushed gold binding on the second loop of the coat.
     // Both garments share a dye. Use the stitch mark in the blue channel.
     float woven=1.-smoothstep(.016,.04,vColor.b);
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.99,.56,.14),woven);
     `:''}
+    ${tile===3&&guide?`
+    // Follow the local cloth grain of the keeper's green pleats and
+    // saffron folds. Use the herringbone tile on the shared brush atlas.
+    float green=step(diffuseColor.r*1.19,diffuseColor.g);
+    float silk=step(.52,diffuseColor.r)*step(.23,diffuseColor.g)*(1.-step(.18,diffuseColor.b));
+    clothPatch.x=1.-max(green,silk);
+    `:''}
     float value=texture2D(map,clothPatch*.5+.011+.478*brushUv).r;
-    diffuseColor.rgb*=clamp(1.+(value-.524)*${tile===0?'1.6':'3.2'},.69,1.26);
+    diffuseColor.rgb*=clamp(1.+(value-.524)*${tile===0?'1.6':'3.2'},.69,1.26);`}
   `).replace('#include <opaque_fragment>',`
     float edge=1.-max(0.,dot(normal,normalize(vViewPosition)));
     outgoingLight+=diffuseColor.rgb*(vec3(.079,.086,.13)+.162*edge*edge);
+    ${guide?`
+    // A warm key softly wraps the cheeks on the shadow side. The
+    // material follows the scene illumination, including dusk and caves.
+    float veil=clamp(dot(normal,vec3(-.48,.56,.665))*.5+.5,0.,1.);
+    vec3 pigment=diffuseColor.rgb;
+    float skylight=clamp(dot(irradiance,vec3(.11,.19,.07)),.0,1.);
+    float contour=smoothstep(.35,.96,edge);
+    outgoingLight+=skylight*(pigment*vec3(.43,.264,.115)*veil*veil+
+      (pigment*.42+vec3(.154,.081,.032))*contour);
+    `:''}
     #include <opaque_fragment>`);
  };
  return material;

@@ -75,10 +75,10 @@ export function gather(actor,shelf,clock,reduced){
 }
 function cutFlap(pack,hinge){
  const g=pack.geometry,src=g.index.array,body=[],cover=[];
- const {parents,splitStart}=pack.userData;
- for(let j=13314;j<src.length;j+=3){
+ const {parents,splitStart,regions:r}=pack.userData;
+ for(let j=g.drawRange.start;j<src.length;j+=3){
   const a=src[j],k=a<splitStart?a:parents[a-splitStart];
-  const flap=k>=2475&&k<2922||k>=3153&&k<3442||k>=3673&&k<4337;
+  const flap=k>=r.lid&&k<r.pocketL||k>=r.threadL&&k<r.pocketR||k>=r.threadR&&k<r.roll;
   (flap?cover:body).push(a,src[j+1],src[j+2]);
  }
  const lid=pack.clone();
@@ -135,8 +135,9 @@ export async function unfold(kit,field,shelf,loader){
   if(!lid){
    const scarf=actor.rig.scarf;
    pack.userData=scarf.userData;
+   const seam=pack.geometry.drawRange.start;
    lid=cutFlap(pack,hinge);
-   coat=scarf.geometry.clone();coat.setDrawRange(0,13314);scarf.geometry=coat;
+   coat=scarf.geometry.clone();coat.setDrawRange(0,seam);scarf.geometry=coat;
   }
   if(session!==w){
    session=w;w.pack=page;w.paint?.();

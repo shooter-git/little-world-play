@@ -7,9 +7,9 @@ export const ART_TRANSIT={
  "chapter-one-kit.task": "ba607e54b6f47900",
  "coast-reef-v1.task": "bcc45a87bd61be04",
  "crowns.task": "cd088c05aa8ee68b",
- "expedition.task": "f978843f64fb3f52",
+ "expedition.task": "bc5780748e37440f",
  "forming-jig.task": "b2100ff1065a3da9",
- "heights-mountain-v1.task": "a165b241f3f5c7c7",
+ "heights-mountain-v1.task": "5c1f789018d5eda1",
  "horizons.task": "f0e2f66fa54939da",
  "journey-instruments.task": "e68e26c558efd61c",
  "journey-yard.task": "e5138cfe31177387",
@@ -17,7 +17,7 @@ export const ART_TRANSIT={
  "living-deep-reef-v1.task": "ef8d8adef0aaaf29",
  "living-deep-reef-v2.task": "c5a8957ed32a9ade",
  "living-deep-reef-v3.task": "0ab63f7d64402730",
- "living-deep-reef-v4.task": "5749064d2e467750",
+ "living-deep-reef-v4.task": "b941e2a958af71bc",
  "living-high-mountain-v1.task": "8914df5fbbb4dd14",
  "living-high-mountain-v2.task": "0b23c75f90c13793",
  "living-high-mountain-v3.task": "3bdef1218a802f83",
@@ -45,7 +45,7 @@ export const ART_TRANSIT={
  "sky-silk.task": "d446f916581a33fb",
  "bellows.task": "a260823537c06529",
  "gust.task": "d9198eca56081f44",
- "cradle.task": "d72aa9bcf3cbf3c1",
+ "cradle.task": "0d1a4bafd134f82b",
  "loam.task": "9572f9cc89872e53",
  "sprig.task": "3c33f321394dceba",
  "sap.task": "2d2742d78ee1f2ac",
@@ -59,5 +59,6 @@ export const ART_TRANSIT={
  "kindling.task": "e19ce01c94f688f3",
  "saltbox.task": "fa0cc6fa53c2cf46",
  "wick.task": "8804d91e896c24f1",
- "jetty.task": "e34b58c31b04d350"
+ "jetty.task": "e34b58c31b04d350",
+ "offer.task": "753a4e61aa8476d6"
 };

@@ -1,3 +1,4 @@
+import {speakLine} from '../../../characters/atelier-motion.mjs';
 // Orchard cutaway. The interaction anchor remains on the shared trail.
 // All positions below are in the existing gate's metre frame.
 import * as T from '../../../../vendor/three.module.min.js';
@@ -181,6 +182,7 @@ export function atGate(gate,pivot,book,pages,ground){
   const squint=i===1?.57:i===2?.39:.11;
   head.rotation.set((i===0?.28:i===3?.31:i===6?.15:.026)+.018*sway,
     -.92+(i===1?-.29:i===3?.42:i===6?-.54:0),i===1?-.09:.04);
+  speakLine(face,w.speech,t,quiet);
   face.morphTargetInfluences[0]=squint;
   face.morphTargetInfluences[1]=i===3?.53:-.14;
   face.morphTargetInfluences[2]=i===4?-.68:i===1?.73:.29;

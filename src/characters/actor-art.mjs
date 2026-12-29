@@ -82,6 +82,7 @@ export function animateGuide(root,time,viewer,dt=1/60,reduced=false,conversing=f
   joints.eyes=joints.head?.getObjectByName('blink');
   joints.face=joints.head?.getObjectByName('face-'+root.name.slice(4));
   const variant=regions.indexOf(root.name.slice(4));
+  joints.restSpread=variant===0?.181:.112;
   joints.dip=[.085,.076,.055,.108,.046,.122,.073][variant]??.085;
   joints.tilt=[.043,-.082,.071,-.062,.103,.032,-.049][variant]??.043;
   joints.pivot=root.getObjectByName('keeper-pivot');
@@ -153,7 +154,7 @@ export function animateGuide(root,time,viewer,dt=1/60,reduced=false,conversing=f
    const arc=4*greet*(1-greet);
    arm.rotation.x=-.09-.1*greet+(reduced?0:.018*Math.sin(t*.91+i));
    arm.rotation.y=-.28*greet-.96*arc;
-   arm.rotation.z=(i?1:-1)*(.112+.95*greet);
+   arm.rotation.z=(i?1:-1)*(rig.restSpread+(1.062-rig.restSpread)*greet);
    elbow.rotation.x=-.115+.27*greet;
    elbow.rotation.z=(i?1:-1)*(-.05+greet*(1.96+.093*Math.sin(11*rig.wave-.12))+.31*arc);
    continue;

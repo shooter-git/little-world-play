@@ -1,3 +1,4 @@
+import {speakLine} from '../characters/atelier-motion.mjs';
 import {Group,Vector3,MeshBasicMaterial,DoubleSide,Sprite,SpriteMaterial,AdditiveBlending,Color} from '../../vendor/three.module.min.js';
 import {loadSculpture} from '../rendering/packed-sculpture.mjs';
 import {trailCoat} from '../characters/trail-coat.mjs';
@@ -28,6 +29,7 @@ export function poseKeeper(g,w,reduced){
  g.head.rotation.z+=weight*g.tilt*(.68+nod);
  const face=g.face?.morphTargetInfluences;
  if(face){
+  speakLine(g.face,w.speech,t,reduced);
   face[0]+=weight*(blink*.38+.12);
   face[1]=mix(face[1],w.mode==='visit'?.8:.32+.18*nod);
   face[2]=mix(face[2],w.mode==='visit'?.97:.44+.18*nod);

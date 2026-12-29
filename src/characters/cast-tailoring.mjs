@@ -111,6 +111,7 @@ export function stitch(root,parts,name,material=studio,skin=false,coat=null){
   }
   const key=part.material.name;
   const dyed=coat&&['party-coat','party-sleeve','party-forearm'].includes(part.name);
+  const boundCoat=dyed&&part.name==='party-coat'&&part.userData.regions?.vents!==undefined;
   if(inks[key]&&!(key==='actor-skin'&&root.name.startsWith('npc-')))color.setHex(inks[key]);
   else color.copy(part.material.color);
   for(let i=0;i<attr.position.count;i++){
@@ -122,7 +123,10 @@ export function stitch(root,parts,name,material=studio,skin=false,coat=null){
     const v=canopy?(.94-.29*u*u-p.z)/1.76:(.95-2*u-p.z)/(2.25-1.65*u);
     loom.push(p.x/(canopy?2.98:2.25),v,key==='cream'||key==='teal'?1:0);
    }
-   if(dyed)colors.push(coat.r,coat.g,coat.b);
+   if(boundCoat&&attr.color.getZ(i)>.99){
+    const value=attr.color.getY(i);
+    colors.push(coat.r*value,coat.g*value,coat.b*value);
+   }else if(dyed&&!boundCoat)colors.push(coat.r,coat.g,coat.b);
    else if(attr.color)colors.push(attr.color.getX(i),attr.color.getY(i),attr.color.getZ(i));
    else{
     // Hand-finished flying panels: an ochre band across each wing, with the

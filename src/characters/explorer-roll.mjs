@@ -7,7 +7,16 @@ export function installExplorerRoll(actor){
  pivot.traverse(mesh=>{if(!mesh.isMesh)return;let parent=mesh;while(parent&&parent!==pivot){if(['explorer-glider','explorer-paraglider','explorer-paramotor'].includes(parent.name))return;parent=parent.parent;}
   const attribute=mesh.geometry.attributes.position;if(!attribute)return;
   const points=new Float32Array(attribute.count*3);for(let i=0;i<attribute.count;i++){points[i*3]=attribute.getX(i);points[i*3+1]=attribute.getY(i);points[i*3+2]=attribute.getZ(i);}const skin=mesh.isSkinnedMesh?prepareSkin(mesh):null;
-  actor.rollSupport.push({mesh,points,skin});
+  // The satchel swings away from the shin. Its bind position can sit
+  // several centimetres below the visible bag when rolling off the hip.
+  const swing=mesh.morphTargetDictionary?.satchel;
+  let pouch;
+  if(swing!==undefined){
+   const attr=mesh.geometry.morphAttributes.position[swing],indices=[];
+   for(let i=0;i<attr.count;i++)if(attr.getX(i)||attr.getY(i)||attr.getZ(i))indices.push(i);
+   pouch={attr,indices,swing};
+  }
+  actor.rollSupport.push({mesh,points,skin,pouch});
  });
  return actor;
 }
@@ -38,14 +47,18 @@ function support(mesh,points,skin,local,lowest){
  }
  const {basis,ends,weights,rows,matrix}=skin;
  const {bones,boneInverses}=mesh.skeleton;
+ // A skinned position is a weighted sum. Add the object translation
+ // once afterwards, even if packed weights only sum to nearly one.
+
  local.multiply(mesh.bindMatrixInverse);
+ const offset=local.elements[13];local.elements[13]=0;
  for(let i=0;i<bones.length;i++){
   const e=matrix.multiplyMatrices(local,bones[i].matrixWorld).multiply(boneInverses[i]).multiply(mesh.bindMatrix).elements;
   basis[4*i]=e[1];basis[4*i+1]=e[5];basis[4*i+2]=e[9];basis[4*i+3]=e[13];
  }
  for(let i=0,j=0,k=0;i<ends.length;i++,j+=3){
   const x=points[j],y=points[j+1],z=points[j+2];
-  let yLocal=0;
+  let yLocal=offset;
   for(;k<ends[i];k++){
    const n=rows[k];
    yLocal+=(basis[n]*x+basis[n+1]*y+basis[n+2]*z+basis[n+3])*weights[k];
@@ -61,7 +74,16 @@ export function applyExplorerRoll(actor){
  // Exact rigid-mesh support, only during the short roll: hats, pack and boots
  // stay above the local ground plane throughout the turn, in every hemisphere.
  actor.root.updateMatrixWorld(true);actor.rollInverse.copy(actor.root.matrixWorld).invert();let lowest=Infinity;
- for(const {mesh,points,skin} of actor.rollSupport){
+ for(const {mesh,points,skin,pouch} of actor.rollSupport){
+  if(pouch){
+   const {attr,indices,swing}=pouch,p=mesh.geometry.attributes.position,t=mesh.morphTargetInfluences[swing];
+   for(let j=0;j<indices.length;j++){
+    const i=indices[j];
+    points[i*3]=p.getX(i)+t*attr.getX(i);
+    points[i*3+1]=p.getY(i)+t*attr.getY(i);
+    points[i*3+2]=p.getZ(i)+t*attr.getZ(i);
+   }
+  }
   lowest=support(mesh,points,skin,actor.rollMatrix.multiplyMatrices(actor.rollInverse,mesh.matrixWorld),lowest);
  }
  if(Number.isFinite(lowest))actor.bodyOffset=-lowest;

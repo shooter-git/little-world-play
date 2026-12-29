@@ -18,8 +18,13 @@ export function trailCoat(actors){
    if(!saved.has(o)){
     const suit=actor.partySuit;
     const source=suit?.medium?.find(m=>m.part===o)?.original;
-    const geo=source||o.geometry,first=13314;
-    if(geo.index.count!==30222)continue;
+    const geo=source||o.geometry;
+    // Read the original cage indices even at UV splits. The number of
+    // triangles in the clothing changes independently of the loaned pack.
+    const {regions:r,splitStart,parents}=o.userData;
+    if(!r?.endPouch)continue;
+    const first=geo.index.array.findIndex(i=>(i<splitStart?i:parents[i-splitStart])>=r.endPouch);
+    if(first<=0||first%3)throw Error('Missing pack seam');
     if(!pack){
      const bag=geo.clone();bag.setDrawRange(first,geo.index.count-first);
      pack=new Mesh(bag,o.material);pack.rotation.y=Math.PI;pack.position.set(0,-.995,-.26);
@@ -27,10 +32,10 @@ export function trailCoat(actors){
     }
     // The shoulder loops on the coat would end in midair without the pack.
     // Keep the shirt buttons, diagonal satchel, kerchief and waist belt.
-    const {splitStart,parents}=o.userData,trim=[];
+    const trim=[];
     for(let i=0;i<first;i+=3){
      const a=geo.index.array[i],k=a<splitStart?a:parents[a-splitStart];
-     if(k>=676&&k<889||k>=972&&k<1185)continue;
+     if(k>=r.strapL&&k<r.shirtL||k>=r.strapR&&k<r.shirtR)continue;
      trim.push(a,geo.index.array[i+1],geo.index.array[i+2]);
     }
     const fit=geo.clone().setIndex(trim);fit.setDrawRange(0,trim.length);

@@ -96,8 +96,11 @@ export function millDoor(kit,tower){
   if(k>=r.smile&&k<r.locks){
    const strength=Math.max(0,1-(x/.055)**2);
    // Widen the mouth and drop the lip with the exhale.
-   const lower=k>=r.smile+30;
-   a.setXYZ(i,.12*x,(lower?-.016:((k-r.smile)%5===0?.005:-.009))*strength,.014*strength);
+   const row=Math.floor((k-r.smile)/17);
+   const drop=row<4?-.012:row<6?-.002:.003;
+   a.setXYZ(i,.08*x,drop*strength,.004*strength);
+  }else if(k>=r.jawBeard&&k<r.endJawBeard){
+   a.setY(i,-.008*Math.max(0,Math.min(1,(-.04-y)/.045)));
   }
  });
  const palm=fit(jun.getObjectByName('trade-clover-elbow-R'));

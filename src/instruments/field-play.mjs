@@ -827,7 +827,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   get atReef(){return reef&&site},
   get atChime(){return chime&&site},
   get atGlass(){return (mode==='chart'||mode==='crown')&&site},
-  get atSurvey(){return mode==='level'||mode==='survey'},
+  get atSurvey(){return mode==='level'||mode==='survey'||site==='ridge-nest'},
   get atPump(){return !!state?.pump},
   get atGust(){return !!state?.gust},
   get gustGesture(){return state?.gust&&(releaseAt===null?gesture:openedJet)},
@@ -865,6 +865,19 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    }
    if(lens.near>1){lens.near=.05;lens.far=1300;lens.fov=43;lens.clearViewOffset()}
 
+   if(site==='ridge-nest'&&place&&width&&height){
+    // Aim across the glide path, clear of both incoming and outgoing wings.
+    const box=keys.getBoundingClientRect(),W=innerWidth,H=innerHeight;
+    lens.position.copy(anchor).addScaledVector(x,.96).addScaledVector(normal,1.29).addScaledVector(z,-2.63);
+    lens.up.copy(normal);
+    lens.lookAt(v.copy(anchor).addScaledVector(normal,.98).addScaledVector(z,-.22));
+    const fov=360/Math.PI*Math.atan(H/(5.22*Math.min(box.width/2.35,box.height/1.84)));
+    const ox=(W-box.width)*.5-box.left,oy=(H-box.height)*.5-box.top;
+    if(lens.fov!==fov||lens.view?.fullWidth!==W||lens.view.fullHeight!==H||lens.view.offsetX!==ox||lens.view.offsetY!==oy){
+     lens.fov=fov;lens.setViewOffset(W,H,ox,oy,W,H);
+    }
+    return lens;
+   }
    if(sight&&width&&height){
     if(!stand)return;
     if(gesture&&mode==='level'){

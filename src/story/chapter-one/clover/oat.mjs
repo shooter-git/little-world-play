@@ -257,7 +257,7 @@ export async function outfit({loader,root,kit,ground,material}){
     ear.rotateY(reduced?0:.43*Math.sin(time*7));
    }else if(wipe){
     g.left[3]=.56*wipe;
-    for(let k of [-1,1])reach(g,k<0?'L':'R',k*(.22+.02*sweep),1.035+.05*sweep,k<0?.238:.235+.014*ease(-sweep*1.45),-k*.18,0,-1,wipe,true);
+    for(let k of [-1,1])reach(g,k<0?'L':'R',k*(.22+.02*sweep),1.035+.05*sweep,k<0?.234:.235+.014*ease(-sweep*1.45),-k*.18,0,-1,wipe,true);
 
    }else if(j===5){
     reach(g,'L',-.55,1.12,.33,0,1,.12,1);
@@ -270,7 +270,7 @@ export async function outfit({loader,root,kit,ground,material}){
    const rub=reduced?0:.008*Math.sin(t*6);
    const ridge=j===3||j===4?1:0;
    g.left[3]=worry;
-   if(worry)reach(g,'L',-.198,1.404+rub,-.2015-.18*rub,.3,.21,1,worry);
+   if(worry)reach(g,'L',-.198,1.404+rub,-.1905+.36*rub,.3,.21,1,worry);
    if(j===1||j===2)reach(g,'L',-.269,.965,.427,0,.86,.34,1);
    if(j===7)reach(g,'R',.4,1.29,.524,0,.76,.5,1);
    pan=-.59*ridge+.29*worry+(j===7?.83:0);nod=(j===7?.41-.63*ease(t/.8):0)-.16*ridge-.13*laugh+.17*worry+(j===1||j===2?.32:0);

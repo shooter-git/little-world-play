@@ -25,9 +25,9 @@ function pinch(mesh){
  const p=d.attributes.position,grip=new T.Float32BufferAttribute(new Float32Array(p.count*3),3);
  const original=mesh.morphTargetInfluences;
  const tips=[[.036,-.398,.006],[.041,-.437,.008],[.0465,-.48,.016],[.0465,-.489,.020]];
- const hook=[[.036,-.398,.006],[.034,-.433,.013],[.028,-.462,.033],[.029,-.466,.042]];
+ const hook=[[.036,-.398,.006],[.033,-.431,.019],[.020,-.452,.028],[.022,-.461,.039]];
  const thumb=[[.012,-.342,0],[.027,-.369,.009],[.05,-.385,.023],[.064,-.399,.033],[.071,-.412,.039],[.073,-.418,.043]];
- const wrap=[[.012,-.342,0],[.029,-.371,.01],[.053,-.395,.021],[.06,-.422,.029],[.057,-.45,.036],[.054,-.461,.041]];
+ const wrap=[[.012,-.342,0],[.029,-.371,.01],[.053,-.395,.021],[.062,-.422,.029],[.063,-.45,.036],[.058,-.461,.041]];
  for(let i=0;i<p.count;i++){
   const k=i<splitStart?i:parents[i-splitStart];
   if(k<r.finger0)continue;
@@ -88,13 +88,17 @@ export function mountPearl(kit,site,ground,shell,loader){
   wrist.x-=.052*Math.sin(Math.PI*approach);
   wrist.y+=.152*Math.sin(Math.PI*approach);
   wrist.z+=.123*Math.sin(Math.PI*settle);
-  const roll=Math.sin(Math.PI*ease((t-1.10)/.4));
   const fade=approach*(1-settle);
   left.arm.rotation.set(-.14,0,-.17);left.elbow.rotation.set(-.17,0,.04);
-  left.hand.quaternion.identity();left.thumb.rotation.y=(-.57*(1-catching+seated)+.076*roll)*fade;
-  left.thumb.rotation.z=(.014-.028*roll+.084*ease((t-1.51)/.39))*fade;
-  left.knuckle.rotation.z=-.46*(1-fade)-(.058+.102*(1-catching+seated))*fade;
-  left.tip.rotation.z=-.44*(1-fade)-(.058+.102*(1-catching+seated))*fade;
+  left.hand.quaternion.identity();
+  // Oppose the clasp only after clearing the supporting glove.
+  // Roll with the shell, then open before withdrawing from the coat.
+  const pinch=catching-seated,turn=ease((t-.95)/.44);
+  left.thumb.rotation.set(0,
+   ((.039-.134*turn)*pinch-.42*seated)*fade,
+   ((-.101-.044*turn+.021*ease((t-1.55)/.35))*pinch+.046*seated)*fade);
+  left.knuckle.rotation.z=-.46*(1-fade)-(.058+.102*(1-pinch))*fade;
+  left.tip.rotation.z=-.44*(1-fade)-(.058+.102*(1-pinch))*fade;
   if(fade>0){
    u.copy(left.arm.position).add(rig.chest.position);
    // Interpolate the resting joint angles too, keeping the cuff continuous.
@@ -183,10 +187,12 @@ export function mountPearl(kit,site,ground,shell,loader){
   shell.position.y+=.087*raised;
   const arm=g['arm-R'],fore=g['elbow-R'];
   end.copy(clasp).applyQuaternion(shell.quaternion).add(shell.position);
-  end.y+=.162*release;
+  // Come down on the clasp from above so the index clears the enamel.
+  const approach=Math.sin(Math.PI*take);
+  end.y+=.162*release+.115*approach*(1-release);
   end.x-=.115*release*take;
   end.z-=.175*Math.sin(Math.PI*withdraw);
-  end.z+=.065*Math.sin(Math.PI*take);
+  end.z+=(.139-.074*release)*approach;
   end.lerp(u.set(.338,.634,.124),1-take);
   // Analytic elbow pole with independent axial roll about the contact line.
   axis.subVectors(end,arm.position);
@@ -236,14 +242,18 @@ export function mountPearl(kit,site,ground,shell,loader){
   end.copy(gift).sub(reader.position).applyQuaternion(spin);
   end.z-=.085*raised;end.y+=.087*raised;
   // The local -X side of the dressed right glove is the palm.
-  end.add(u.set(-.0305,.075,0).applyQuaternion(upHand));
+  end.add(u.set(-.0305,.066,0).applyQuaternion(upHand));
   end.lerp(u.set(.36,.868,.23),1-waiting);
   // Slide the supporting glove to the rim to expose the clasp.
-  end.addScaledVector(u.set(0,-.086,-.011).applyQuaternion(shell.quaternion).applyQuaternion(spin),ease(button/.64));
+  const slide=ease(button/.64);
+  // Roll the weight from the padded heel onto the fingertips as the
+  // other thumb takes the clasp. Both arcs settle before the lift.
+  const roll=.002*Math.sin(Math.PI*slide)+.0019*Math.sin(Math.PI*Math.min(1,button/.28));
+  end.add(u.set(-.002*slide,-.11*slide,roll).applyQuaternion(shell.quaternion).applyQuaternion(spin));
   u.copy(l.arm.position).add(rig.chest.position);
   reach(u,end,pole.set(.75,-1,-.32),l.arm,l.elbow,.32,.32);
   l.hand.quaternion.copy(l.arm.quaternion).multiply(l.elbow.quaternion).invert().multiply(upHand);
-  l.knuckle.rotation.z=.79-.10*raised;l.tip.rotation.z=1.28-.28*raised;
+  l.knuckle.rotation.z=.79-.02*raised;l.tip.rotation.z=1.28-.08*raised;
   l.thumb.rotation.y=1.13-.06*raised;
   fit(button);
   pivot.updateMatrixWorld(true);

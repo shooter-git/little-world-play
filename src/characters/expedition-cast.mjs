@@ -3,11 +3,12 @@ import {brush,softenPointLight} from './atelier-cloth.mjs';
 import {mergeGeometries} from '../../vendor/BufferGeometryUtils.mjs';
 import {tailorWings} from './cast-tailoring.mjs';
 import {dressWildlife} from './cast-portraits.mjs';
-import {MeshStandardMaterial,Group} from '../../vendor/three.module.min.js';
+import {MeshStandardMaterial,Group,Float32BufferAttribute} from '../../vendor/three.module.min.js';
 import {BIOMES} from '../world/world-data.mjs';
 
 // Each head retains its original neck pivot. The two eye meshes share a joint
 // local to each clone, so blinking does not upload vertex data or affect peers.
+const portraitOrder=['clover','sunstone','shell','tideglass','ember','northlight'];
 export function dressCast(kit,wardrobe){
  dressWildlife(kit,wardrobe);
  const paint=new MeshStandardMaterial({vertexColors:true,roughness:.78});
@@ -20,6 +21,8 @@ export function dressCast(kit,wardrobe){
  };
  const glass=new MeshStandardMaterial({vertexColors:true,roughness:.4});
  glass.onBeforeCompile=softenPointLight;
+ const pigment=wardrobe.userData.guild;
+ const guild=pigment&&brush(paint.clone(),pigment,5,true);
  for(const name of ['explorer',...BIOMES.map(b=>b.id)]){
   const id=name==='explorer'?name:'npc-'+name;
   const root=kit.getObjectByName(id),head=root.getObjectByName(id+'-head');
@@ -42,7 +45,11 @@ export function dressCast(kit,wardrobe){
    const sheet=wardrobe.userData.tailor;
    expressions(face,eyes);
    tailorKerchief(costume);
-   face.material=brush(paint.clone(),sheet,0);
+   const {regions}=face.userData;
+   if(regions?.endSkin&&wardrobe.userData.sienna){
+    projectPortrait(face,regions.tresses,regions.endTresses,.49,.332,576);
+    face.material=brush(paint.clone(),wardrobe.userData.sienna,4,true);
+   }else face.material=brush(paint.clone(),sheet,0);
    costume.material=brush(paint.clone(),sheet,3);
    brush(dye,sheet,2);
    const twill=brush(paint.clone(),sheet,2);
@@ -69,11 +76,24 @@ export function dressCast(kit,wardrobe){
    continue;
   }
   const wash=wardrobe.userData.tailor;
-  const cloth=brush(paint.clone(),wash,3),skin=brush(paint.clone(),wash,0);
-  costume.material=cloth;
   const keeper=name==='fernwood',prefix=keeper?'keeper-':'trade-'+name+'-';
-  if(face.userData.regions){face.material=skin;expressions(face,eyes);}
-  // The six outfits share their vertex, UV, normal and index streams.
+  const cloth=brush(paint.clone(),wash,keeper?3:2,true),skin=brush(paint.clone(),wash,0,true);
+  costume.material=cloth;
+  if(face.userData.regions){
+   face.material=skin;
+   // Match the studio projection on the rest pose. The mouth, eyes,
+   // earrings and every animated hair strand retain their own paint.
+   const {regions}=face.userData;
+   if(keeper&&regions.endSkin&&wardrobe.userData.glaze){
+    projectPortrait(face,regions.coils,regions.endCoils,.44,.35,768);
+    face.material=brush(paint.clone(),wardrobe.userData.glaze,4,true);
+   }else if(guild&&regions.speaking!==undefined){
+    projectPortrait(face,null,null,.44,.38,1088,portraitOrder.indexOf(name));
+    face.material=guild;
+   }
+   expressions(face,eyes);
+  }
+  // The six outfits share boot and attachment tags across tailored patterns.
   // Join the individual pocket inserts once before cloning the actors.
   const keepsakes=wardrobe.getObjectByName('keepsakes-'+name);
   if(keepsakes){
@@ -89,7 +109,10 @@ export function dressCast(kit,wardrobe){
    mesh.material=piece==='arm'?cloth:skin;
    mesh.castShadow=mesh.receiveShadow=true;
    if(piece==='elbow')keeperWrist(mesh,side==='R'?1:-1);
-   root.getObjectByName(id+'-'+piece+'-'+side).add(mesh);
+   const joint=root.getObjectByName(id+'-'+piece+'-'+side);
+   // Mira's fitted sleeve pivots under the cap, not at its outer welt.
+   if(keeper&&piece==='arm')joint.position.x=side==='R'?.240:-.240;
+   joint.add(mesh);
   }
   // Turn only the dressed body. The anchor, interaction and collision
   // remain in their original planetary frame.
@@ -116,4 +139,33 @@ export function coatIndex(id,identities,players){
  const badge=identities?.find(p=>p.id===id)?.badge;
  if(Number.isInteger(badge)&&badge>=0)return badge%4;
  return Math.max(0,Object.keys(players).sort().indexOf(id))%4;
+}
+
+// Both Cycles portraits reserve two thirds for the face and the remaining
+// strip for curls. The unpainted islands use (0,0) to retain vertex colour.
+function projectPortrait(face,start,end,v,height,width,slot=-1){
+ const {regions,splitStart,parents}=face.userData;
+ const p=face.geometry.attributes.position;
+ const uv=new Float32BufferAttribute(new Float32Array(2*p.count),2);
+ for(let i=0;i<p.count;i++){
+  const original=i<splitStart?i:parents[i-splitStart];
+  if(original<regions.endSkin){
+   if(slot<0)uv.setXY(i,(.5+p.getX(i)/.332)*2/3,v+p.getY(i)/height);
+   else uv.setXY(i,(slot%3+.5+p.getX(i)/.34)*320/width,(Math.floor(slot/3)+v+p.getY(i)/height)/2);
+  }else if(slot>=0){
+   // Keep the painted strokes continuous at UV duplicates while excluding
+   // the metal combs, cloth tie, felt and glasses from the hair wash.
+   const {locks,felt,tie,endTie,forelock,endForelock,bristles,smile}=regions;
+   if((original>=locks&&original<felt&&!(original>=tie&&original<endTie))||
+      (original>=forelock&&original<endForelock)||(original>=bristles&&original<smile)){
+    const lock=face.geometry.attributes.uv;
+    uv.setXY(i,(964+120*lock.getX(i))/width,.01+.98*lock.getY(i));
+   }
+  }else if(original>=start&&original<end){
+   // Preserve each UV copy, even when it shares a morph parent.
+   const lock=face.geometry.attributes.uv;
+   uv.setXY(i,2/3+(2+(width/3-4)*lock.getX(i))/width,.01+.98*lock.getY(i));
+  }
+ }
+ face.geometry.setAttribute('uv',uv);
 }

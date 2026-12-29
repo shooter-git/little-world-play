@@ -36,9 +36,9 @@ function tap(g,f,drop){
 }
 
 // Distance to the wrist as the flyleaf rolls from the fingertips to the thumb.
-const keys=[.229,.222,.209,.195,.2,.204,.206,.203,.206,.215,.228];
+const keys=[.227,.225,.224,.217,.206,.194,.199,.193,.199,.2,.204,.209,.206,.201,.203,.204,.209,.199,.207,.211,.207];
 function edge(open){
- const k=open*10,i=Math.min(9,Math.floor(k));
+ const last=keys.length-1,k=open*last,i=Math.min(last-1,Math.floor(k));
  return keys[i]+(keys[i+1]-keys[i])*(k-i);
 }
 export function hold(actor,book,angle,open){
@@ -47,8 +47,10 @@ export function hold(actor,book,angle,open){
  book.rotation.set(Math.PI*.5-angle,Math.PI,0,'XYZ');
  for(const l of rig.sides){
   const s=Math.sign(l.arm.position.x);
-  // The bottom corners sit in the curved part of each glove.
-  const x=s<0?.228:-edge(open);
+  // Keep the spine-side thumb clear until the flyleaf swings past.
+  // Then close each pinch with the index under the cover and thumb above.
+  const pinch=s<0?ease((open-.08)/.18):ease((open-.83)/.17);
+  const x=s<0?.249-.041*pinch*pinch:-edge(open);
   point.set(x,s>0?.065-.12*open:-.082,-.027);
   if(s>0)point.applyAxisAngle(v.set(0,1,0),(1-open)*Math.PI);
   if(s>0)point.z+=.038*(1-open)**2;
@@ -59,6 +61,8 @@ export function hold(actor,book,angle,open){
   reach(a,point,pole.set(.56*s,-.93,-.23),l.arm,l.elbow,.32,.32);
   l.hand.quaternion.copy(l.arm.quaternion).multiply(l.elbow.quaternion).invert().multiply(palm);
   l.knuckle.rotation.z=s*.11;l.tip.rotation.z=s*.28;
+  l.knuckle.rotation.y=-s*.57*pinch;
+  l.thumb.rotation.y=s*pinch*(s<0?.18:.234);
  }
 }
 
@@ -124,7 +128,8 @@ export function stageBook(kit,model,paper,glow){
    for(const l of rig.sides){
     const s=Math.sign(l.arm.position.x);
     l.arm.rotation.set(-.084,0,s*.15);l.elbow.rotation.set(-.25,0,-s*.08);
-    l.hand.rotation.set(0,0,0);l.knuckle.rotation.z=.47*s;l.tip.rotation.z=.38*s;
+    l.hand.rotation.set(0,0,0);l.knuckle.rotation.y=l.thumb.rotation.y=0;
+    l.knuckle.rotation.z=.47*s;l.tip.rotation.z=.38*s;
    }
   }
   hinge.rotation.y=(1-open)*Math.PI;

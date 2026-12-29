@@ -1,8 +1,9 @@
+import {distantKerchief} from './wayfinder-motion.mjs';
 import {freeHem} from './atelier-motion.mjs';
 import {ATELIER} from '../rendering/atelier-assets.mjs';
 import {tailorExplorer,stitch} from './cast-tailoring.mjs';
 import {explorerRig} from './explorer-animation.mjs';
-import {Group,BufferGeometry,Float32BufferAttribute,Uint16BufferAttribute,SkinnedMesh,Skeleton,Vector3,Matrix4} from '../../vendor/three.module.min.js';
+import {Group,BufferGeometry,Float32BufferAttribute,Uint16BufferAttribute,SkinnedMesh,Skeleton,Vector3,Matrix4,Euler} from '../../vendor/three.module.min.js';
 const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
 // Continuous cloth across the existing hinges; weights deform on the GPU.
 // Keep hands, boots and every vehicle attachment on the original joint chain.
@@ -48,11 +49,16 @@ function tailoredCloth(source,upper,hinge,root){
  return mesh;
 }
 // The belt stays on the torso. Below it, let each skirt panel follow its
-// thigh. Ease across the centre seam to avoid a kink in opposing strides.
-function fitPanels(positions,indices,weights,first,count,chest,left,right){
+// thigh. Keep the two sides independent during opposing strides.
+function fitPanels(positions,indices,weights,first,count,chest,left,right,split=true){
  for(let i=first;i<first+count;i++){
-  const side=smooth((positions.getX(i)+.08)/.16);
-  const share=.79*smooth((1.01-positions.getY(i))/.245);
+  const x=positions.getX(i),y=positions.getY(i),z=positions.getZ(i);
+  const side=!split?smooth((x+.08)/.16):+(x>0);
+  // The turned hem and its lining are a pair of independent panels.
+  // Leave slightly more slack at the front so the hem clears the belt
+  // when the knee comes up; retain centre ease for older, uncut coats.
+  const span=.136+.023*smooth((z+.12)/.26);
+  const share=!split?.79*smooth((1.01-y)/.245):first?smooth((1.012-y)/.2):.831*smooth((.985-y)/span);
   const start=4*i;
   indices[start]=chest;indices[start+1]=left;indices[start+2]=right;
   weights[start]=1-share;weights[start+1]=share*(1-side);weights[start+2]=share*side;
@@ -71,6 +77,43 @@ function bindCoat(root,chest,src){
  src.removeFromParent();root.add(mesh);root.updateMatrixWorld(true);
  mesh.bind(new Skeleton([chest,...legs]));
  return mesh;
+}
+// The cross-body pouch hangs off the sling, over the left thigh. Build one
+// shared outward swing, independent of each wearer's scarf and pack.
+function swing(mesh,total,first,from,to){
+ const {parents,splitStart}=mesh.userData,p=mesh.geometry.attributes.position;
+ const fold=new Float32BufferAttribute(new Float32Array(3*total),3);
+ const turn=new Matrix4().makeRotationFromEuler(new Euler(-1.48,-.37,.14,'ZYX'));
+ const pivot=new Vector3(-.182,1.05,.142),at=new Vector3(),delta=new Vector3();
+ fold.name='satchel';
+ for(let i=0;i<p.count;i++){
+  const k=i<splitStart?i:parents[i-splitStart];
+  if(k<from||k>=to)continue;
+  at.fromBufferAttribute(p,i).sub(pivot);
+  delta.copy(at).applyMatrix4(turn).sub(at);
+  fold.setXYZ(first+i,delta.x,delta.y+.034,delta.z+.017);
+ }
+ return fold;
+}
+function liftSatchel(rig){
+ const {scarf,wrap,chest,sides}=rig;
+ const r=scarf?.userData.regions;
+ if(!wrap||!(r?.pouch<r?.endPouch))return;
+ const attrs=scarf.geometry.morphAttributes.position,p=scarf.geometry.attributes.position;
+ if(attrs.length===2){
+  attrs.push(swing(scarf,p.count,0,r.pouch,r.endPouch));
+ }
+ scarf.updateMorphTargets();
+ const left=sides.find(s=>s.leg.position.x<0).leg;
+ // Account for torso lean into turns. Keep a little space for the folded
+ // cloth even when the leg trails behind; no new draw or per-frame vectors.
+ rig.wrap=pitch=>{
+  wrap(pitch);
+  const weight=chest.rotation.x-left.rotation.x;
+  const lift=Math.min(1,.11+Math.max(0,weight+.6*chest.rotation.z)*.57);
+  scarf.morphTargetInfluences[2]=lift;
+  if(rig.farPouch)rig.farPouch[0]=lift;
+ };
 }
 export function installExplorerSkin(actor){
  const root=actor.root;if(root.getObjectByName('explorer-chest'))return actor;
@@ -94,6 +137,7 @@ export function installExplorerSkin(actor){
   // Capture the authored sole hull before packing its vertices in the shared trim.
   actor.rig=explorerRig(root);
   tailorExplorer(actor);
+  liftSatchel(actor.rig);
  }
  return actor;
 }
@@ -102,6 +146,7 @@ export function disposeExplorerSkin(actor){actor.coat?.skeleton.dispose();actor.
 // Build a low-density weighted suit once when a companion joins. The original
 // rig still animates every socket, so crossing the detail boundary preserves
 // limb timing, glider grips, the lantern and independent multiplayer colours.
+const farSwings=new WeakMap();
 export function installPartySkin(actor,wardrobe){
  const {root,rig}=actor;
  if(!rig?.chest||!wardrobe?.getObjectByName('party-head'))return;
@@ -125,7 +170,7 @@ export function installPartySkin(actor,wardrobe){
  }
  const head=attach(rig.head,'head'),panels=attach(rig.chest,'coat');
  const bag=attach(rig.chest,'pack');
- attach(actor.rollPivot||root,'waist',actor.rollPivot?-.9:0);
+ const waist=attach(rig.chest,'waist',-1.02);
  for(const limb of rig.sides){
   attach(limb.arm,'shoulder');attach(limb.arm,'sleeve').seam=limb.elbow;
   attach(limb.elbow,'forearm').seam=limb.arm;
@@ -137,6 +182,7 @@ export function installPartySkin(actor,wardrobe){
   attach(limb.leg,'thigh').seam=limb.knee;
   attach(limb.knee,'calf').seam=limb.leg;attach(limb.ankle,'boot');
  }
+ distantKerchief(rig,parts);
  root.updateMatrixWorld(true);
  const low=stitch(root,parts,'Distant companion',undefined,true,coat);
  // The suit and close coat share their skirt weights. Positions in the
@@ -145,9 +191,25 @@ export function installPartySkin(actor,wardrobe){
  const [left,right]=rig.sides.map(s=>s.leg).sort((a,b)=>a.position.x-b.position.x);
  const first=head.geometry.attributes.position.count;
  fitPanels(position,skinIndex.array,skinWeight.array,first,panels.geometry.attributes.position.count,
-  bones.indexOf(rig.chest),bones.indexOf(left),bones.indexOf(right));
+  bones.indexOf(rig.chest),bones.indexOf(left),bones.indexOf(right),panels.userData.regions?.vents!==undefined);
+ // The proxy's belt follows the same chest pivot as the sling. Its pouch
+ // is the final group in stirrup.py, stitched after the companion pack.
+ const start=waist.userData.regions?.satchel;
+ if(start!==undefined&&rig.scarf?.morphTargetDictionary?.satchel===2){
+  let fold=farSwings.get(waist.geometry);
+  if(!fold){
+   const offset=first+panels.geometry.attributes.position.count+bag.geometry.attributes.position.count;
+   fold=swing(waist,position.count,offset,start,waist.userData.splitStart);
+   farSwings.set(waist.geometry,fold);
+  }
+  low.geometry.morphAttributes.position=[fold];low.geometry.morphTargetsRelative=true;
+  low.updateMorphTargets();rig.farPouch=low.morphTargetInfluences;
+ }
  low.visible=false;
- actor.partySuit={low,near,bag:[head.geometry.index.count+panels.geometry.index.count,bag.geometry.index.count]};
+ // The loaned pack ends before the wearer's collar, neck and sling.
+ const {regions,splitStart,parents}=bag.userData;
+ const end=regions?.collar===undefined?-1:bag.geometry.index.array.findIndex(i=>(i<splitStart?i:parents[i-splitStart])>=regions.collar);
+ actor.partySuit={low,near,bag:[head.geometry.index.count+panels.geometry.index.count,end<0?bag.geometry.index.count:end]};
 }
 
 // Alternate triangle lists share all vertex data. Never change an index on

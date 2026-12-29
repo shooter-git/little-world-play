@@ -1,5 +1,5 @@
 // Scene 01. Everything here is local presentation. The expedition owns the handoff.
-import {Mesh,MeshStandardMaterial,MeshBasicMaterial,PlaneGeometry,DoubleSide,Group,Vector3,Quaternion,Matrix4,Float32BufferAttribute} from '../../../../vendor/three.module.min.js';
+import {BufferGeometry,Mesh,MeshStandardMaterial,MeshBasicMaterial,PlaneGeometry,DoubleSide,Group,Vector3,Quaternion,Matrix4,Float32BufferAttribute} from '../../../../vendor/three.module.min.js';
 import {loadSculpture} from '../../../rendering/packed-sculpture.mjs';
 import {trailCoat} from '../../../characters/trail-coat.mjs';
 import {unfold} from './sprig.mjs';
@@ -12,6 +12,7 @@ const bent=[[.24,.286,0,.286],[.306,.302,0,.277],[.34,.319,.05,.267],[.377,.319,
 function tailor(mesh){
  const geo=mesh.geometry.clone(),p=geo.attributes.position,{regions:r,splitStart,parents}=mesh.userData;
  const delta=new Float32BufferAttribute(new Float32Array(p.count*3),3);
+ const flutter=new Float32BufferAttribute(new Float32Array(p.count*3),3);
  for(let i=0;i<p.count;i++){
   const k=i<splitStart?i:parents[i-splitStart],x=p.getX(i),y=p.getY(i),z=p.getZ(i);
   if(k>=r['leg-1']&&k<r.belt||k>=r['lace-1']){
@@ -33,13 +34,44 @@ function tailor(mesh){
    const low=ease((.98-y)/.30),raised=low*ease((.048-x)/.24)*ease((z+.08)/.19);
    const h=y-.815+.227*raised,d=z*(1+.23*low)+.064*raised;
    const a=.84-.61*low,b=.15+.08*low;
-   const Y=.405+h*Math.cos(a)-d*Math.sin(a),Z=-.085+h*Math.sin(a)+d*Math.cos(a);
+   let Y=.405+h*Math.cos(a)-d*Math.sin(a),Z=-.085+h*Math.sin(a)+d*Math.cos(a);
+   if(k>=r.longTail&&k<r.tailEnd){
+    // Let the free ends hang below the knot while she leans over the bed.
+    // At rest they settle onto the jacket. Both folds share the seam.
+    const long=k<r.shortTail;
+    const free=ease((1.377-y)/(long?.173:.116));
+    const depth=(long?.059:.045)*free;
+    const drop=(long?.052:.035)*free;
+    Z+=depth;Y-=drop;
+    flutter.setXYZ(i,(long?.013:-.007)*free,.002*free,(long?.022:.018)*free);
+   }
    p.setXYZ(i,x*(1+.052*low)-.033*raised,Y,Z);
    delta.setXYZ(i,0,.405+h*Math.cos(b)-d*Math.sin(b)-Y,-.085+h*Math.sin(b)+d*Math.cos(b)-Z);
   }
  }
- geo.morphAttributes={position:[delta]};geo.morphTargetsRelative=true;
+ geo.morphAttributes={position:[delta,flutter]};geo.morphTargetsRelative=true;
+ // Small fold and fingertip triangles need float precision while summing
+ // area-weighted normals. Keep the shared, compressed rest pose intact.
+ geo.deleteAttribute('normal');
  geo.computeVertexNormals();geo.computeBoundingSphere();
+ // Follow the lift of her chest through the conversation. Share the
+ // index only while constructing the second pose, before any uploads.
+ const raised=new BufferGeometry(),q=p.clone();
+ for(let i=0;i<p.count;i++)q.setXYZ(i,p.getX(i)+delta.getX(i),p.getY(i)+delta.getY(i),p.getZ(i)+delta.getZ(i));
+ raised.setIndex(geo.index);raised.setAttribute('position',q);raised.computeVertexNormals();
+ const n=raised.attributes.normal,b=geo.attributes.normal;
+ for(let i=0;i<n.array.length;i++)n.array[i]-=b.array[i];
+ // The movement is a small outward swing, so rotate the normals on
+ // the same free vertices. Keep both normal channels on the GPU.
+ const swing=new Float32BufferAttribute(new Float32Array(p.count*3),3);
+ for(let i=0;i<p.count;i++){
+  const angle=-flutter.getZ(i)*6;
+  if(!angle)continue;
+  const y=n.getY(i)+b.getY(i),z=n.getZ(i)+b.getZ(i);
+  swing.setXYZ(i,0,y*(Math.cos(angle)-1)-z*Math.sin(angle),z*(Math.cos(angle)-1)+y*Math.sin(angle));
+ }
+ geo.morphAttributes.normal=[n,swing];
+ raised.dispose();
  return geo;
 }
 const inverse=new Quaternion(),axis=new Vector3(),hinge=new Vector3(),back=new Vector3(),side=new Vector3(),normal=new Vector3(),frame=new Matrix4();
@@ -53,13 +85,14 @@ function armPose(g,s,t,rest,wipe){
  if(right)palm.lerp(aim.set(-.67,-.52,-.43),rest*(1-wipe));
  if(!right)palm.lerp(aim.set(.23,-.88,-.35),rest);
  if(wipe){
-  point.lerp(aim.set(-.124,1.369,.258),wipe);
+  // Follow the temple just under the pinned flowers.
+  point.lerp(aim.set(-.124,1.369,.283),wipe);
   point.z+=.13*Math.sin(wipe*Math.PI);
   palm.lerp(aim.set(0,.08,-1),wipe);
  }
  const span=.32,hand=.388,d=Math.min(.707,point.distanceTo(arm.position)),a=(d*d+span*span-hand*hand)/(2*d);
  axis.subVectors(point,arm.position).normalize();
- hinge.set(.44*s,-.7,-.49).lerp(aim.set(.32*s,-.92,-.04),rest).lerp(aim.set(-.085,.182,.251),wipe);
+ hinge.set(.345*s,-.7,-.49).lerp(aim.set(.27*s,-.92,-.04),rest).lerp(aim.set(-.085,.182,.251),wipe);
  hinge.addScaledVector(axis,-hinge.dot(axis)).normalize().multiplyScalar(Math.sqrt(Math.max(0,span*span-a*a))).addScaledVector(axis,a);
  arm.quaternion.setFromUnitVectors(back.set(0,-1,0),normal.copy(hinge).normalize());
  back.copy(arm.position).add(hinge).sub(point).normalize();
@@ -67,6 +100,34 @@ function armPose(g,s,t,rest,wipe){
  normal.crossVectors(side,back);
  fore.quaternion.setFromRotationMatrix(frame.makeBasis(side,back,normal)).premultiply(inverse.copy(arm.quaternion).invert());
  (right?g.right:g.left).fill(0);
+}
+// Time the mouth and gaze to the six spoken lines. Pairs mark a stressed
+// syllable and its jaw opening. Leave room for breath between phrases.
+// Rounded vowels move the corners forward. No idle mouth loop.
+const phrases=[
+ [.24,.72,.5,.56,.78,.91,1.5,.8,1.69,.32,2,.63,2.3,.93,2.57,.35,2.86,.62],
+ [.22,.52,.46,.94,.7,.34,1.39,.55,1.74,.82,2,.61,2.38,.55,2.71,.73,3.23,.76,3.46,.41,3.75,.9,4.25,.48,4.52,.71,4.82,.56,5.11,.61,5.37,.86,5.73,.51,6,.69],
+ [.24,.95,.56,.74,.83,.45,1.08,.92,1.72,.64,2,.35,2.28,.75,2.52,.34,2.76,.61,3.14,.65,3.42,.7],
+ [.22,.54,.5,.72,.76,.44,.98,.65,1.2,.53,1.54,.85,1.86,.54,2.12,.86,2.73,.38,3.02,.65,3.31,.42,3.55,.57,3.79,.87,4.22,.8,4.49,.59,4.8,.73,5.03,.45,5.34,.61,5.67,.36],
+ [.32,.68,.58,.38,.83,.62,1.14,.42,1.4,.69,1.8,.83,2.07,.47,2.38,.87,3.21,.53,3.55,.46,3.81,.61,4.17,.66,4.47,.44,4.78,.74,5,.34],
+ [.27,.46,.52,.78,.79,.44,1.02,.52,1.29,.83,1.57,.65,2.06,.75,2.3,.56,2.55,.94,2.78,.49,3.1,.71,3.42,.46,3.69,.72,3.92,.48,4.21,.72,4.62,.78,5.12,.58,5.4,.77,5.74,.61,6.1,.74,6.43,.35,6.78,.91]
+];
+function speak(g,page,t,reduced){
+ const face=g.face;
+ if(face?.morphTargetDictionary?.jaw!==3)return;
+ const line=phrases[page];
+ let jaw=0,purse=0;
+ if(line&&!reduced){
+  for(let i=0;i<line.length;i+=2){
+   const d=line[i]-t;
+   if(d>.24)break;
+   if(d<-.21)continue;
+   jaw=Math.max(jaw,line[i+1]*ease(1-Math.abs(d)/(d<0?.20:.144)));
+   if(line[i+1]<.59)purse=Math.max(purse,ease(1-Math.abs(d-.042)/.17));
+  }
+ }
+ face.morphTargetInfluences[3]=jaw;
+ face.morphTargetInfluences[4]=purse;
 }
 function stage(root,g){
  const cloth=root.getObjectByName('costume-fernwood'),old=cloth.geometry,cut=tailor(cloth);
@@ -94,9 +155,15 @@ function stage(root,g){
   const pack=page===2?(reduced?1:ease(t/.65)):page===3?1:page===4&&fromStrap&&!reduced?1-ease((t-.44)/.71):0;
   g.wave=0;g.pending=false;g.stepping=-1;g.planted.fill(yaw);g.pivot.rotation.y=yaw;
   g.soles.fill(0);g.soles[0]=rest;
+  // A brief delayed kick at the end of the lift. An outward-only arc
+  // keeps the tips clear of the gold brooch and does not loop on pause.
+  if(!reduced&&page===1){
+   const elapsed=Math.max(0,t-.19);
+   g.soles[1]=Math.sin(Math.PI*ease(elapsed/.86))**2+.19*Math.sin(Math.PI*ease((elapsed-.85)/.45))**2;
+  }
   for(let i=0;i<3;i++){
    const p=joints[i].position,h=homes[i].y-.815;
-   p.x=homes[i].x*(i?.873:1);p.y=.405+h*(.66746+.32131*rest);p.z=-.085+h*(.74464-.5952*rest)+(i?.016:0);
+   p.x=homes[i].x*(i?.908:1);p.y=.405+h*(.66746+.32131*rest);p.z=-.085+h*(.74464-.5952*rest)+(i?.016:0);
   }
   g.head.rotation.set(.72-.65*look+.39*pack+.006*wipe,-.05+1.05*pack,-.055+.052*look);
   // She follows the strap with her eyes, then looks back to the
@@ -105,21 +172,41 @@ function stage(root,g){
    const pause=page===4;
    const glint=reduced||(pause&&!fromStrap)?1:ease((t-.38)/.73);
    const nod=reduced?0:Math.sin(Math.PI*t/.94)*ease(t/.32)*(1-ease((t-.42)/.52));
-   g.head.rotation.x+=.068*nod+.034*pause*glint;
-   g.head.rotation.z+=glint*(pause?-.075:.083);
-   g.head.rotation.y+=glint*(pause?.09:.03);
+   // First glance sideways at the empty strap, then meet the traveller's
+   // eye. Keep the frame fixed while the head and eyes move separately.
+   const remember=pause?glint:1-glint;
+   g.head.rotation.x+=.058*nod-.081*remember-.155*(1-remember);
+   g.head.rotation.z+=-.075*remember+.189*(1-remember);
+   const settle=page===5&&!reduced?ease((t-2.74)/.82):0;
+   g.head.rotation.y+=-.114*remember+.352*(1-remember)-.25*settle;
+   g.head.rotation.z-=.117*settle;
+   g.head.rotation.x+=.07*settle;
    const gaze=g.eyes?.morphTargetInfluences,face=g.face?.morphTargetInfluences;
-   if(gaze)gaze[0]=pause?.55*(1-glint):-.16;
+   if(gaze){
+    // Look away from the pack just before lifting the head. A short
+    // glance back to the visitor softens the pause before the last line.
+    const ahead=reduced?glint:ease((t-.26)/.69);
+    gaze[0]=pause?.8-.87*ahead+.45*glint:.38+.51*ahead-.85*ease((t-2.52)/.44);
+    if(!reduced){
+     const beat=pause?.5:2.65;
+     gaze[1]=Math.max(gaze[1],ease(1-Math.abs(t-beat)/.122));
+    }
+   }
    if(face){
-    face[1]=(pause?.85:.25)*glint;
-    face[2]=pause?-.79*glint:-.79+1.25*glint;
+    face[1]=.76*remember-.13*glint;
+    face[2]=-.77*remember+.63*(1-remember);
    }
   }
   const knead=reduced?0:time;
   armPose(g,-1,knead,rest,0);armPose(g,1,knead,rest,wipe);
-  if(!reduced&&g.eyes&&page===0)g.eyes.scale.y*=1-.39*Math.sin(Math.PI*ease((t-.23)/.97));
+  speak(g,page,t,reduced||w?.lifting);
+  if(!reduced&&page===0&&g.eyes?.morphTargetInfluences){
+   const lids=g.eyes.morphTargetInfluences;
+   lids[1]=Math.max(lids[1],.39*Math.sin(Math.PI*ease((t-.23)/.97)));
+  }
   return pack;
  },restore(){
+  speak(g,-1,0,true);
   hands.forEach(fn=>fn());cloth.geometry=old;cut.dispose();g.soles.fill(0);
   joints.forEach((j,i)=>j.position.copy(homes[i]));
   for(const k of ['L','R'])g['elbow-'+k].rotation.y=0;

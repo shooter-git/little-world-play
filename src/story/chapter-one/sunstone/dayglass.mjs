@@ -19,13 +19,14 @@ function grips(m){
     const d=Math.floor((k-r.finger0)/24),j=Math.floor((k-r.finger0)%24/6);
     if(!j)continue;
     const a=([0,.81,1.83,2.09][j]-(j>1?[.12,0,.11,.36][d]:0))*(narrow?1.53:1);
-    const rad=(narrow?.022:.050)-(z-[.006,.008,.016,.02][j]);
+    const rad=(narrow?.022:d===1?.0509:.050)-(z-[.006,.008,.016,.02][j]);
     const dx=x-[0,.004,.008,.009][j]*(1-.67*d);
     turn.setXYZ(i,dx-x,-.398-rad*Math.sin(a)-y,(narrow?.032:.059)-rad*Math.cos(a)-z);
    }else{
-    const j=Math.floor((k-r.thumb)/6);
-    const dz=[0,0,.015,.041,.056,.066,.068][j]*(narrow?.39:1);
-    turn.setXYZ(i,[0,0,-.008,-.02,-.039,-.056,-.071][j],narrow?.009*Math.min(1,j/3):[0,.012,.029,.046,.045,.039,.029][j],dz);
+    // Six rings of seven vertices, not the finger's four rings of six.
+    const j=Math.floor((k-r.thumb)/7);
+    const dz=[0,0,.015,.041,.056,.066][j]*(narrow?.39:1);
+    turn.setXYZ(i,[0,0,-.008,-.02,-.039,-.056][j],narrow?.009*Math.min(1,j/3):[0,.012,.029,.046,.048,.039][j],dz);
    }
   }
   geo.morphAttributes.position.push(turn);
@@ -118,14 +119,15 @@ export function stageGlass(obj,asset,keep){
    .add(tmp.copy(elbow.position).applyQuaternion(arm.quaternion)).add(arm.position);
   axis.set(1,0,0).applyQuaternion(q);
   if(writing){
-   goal.addScaledVector(axis,-.097).add(tmp.set(-.031-.055*(1-tap),-.008-.08*fall,.012));
-   support(g,.395,-1.48);
+   // Turn the free palm to the point so the shaft clears the little finger.
+   goal.addScaledVector(axis,-.097).add(tmp.set(-.031-.055*(1-tap),-.008-.08*fall+.003*tap,.012));
+   support(g,.395,-1.48-.18*tap);
    if(stand){
     g['arm-L'].quaternion.slerp(q.setFromEuler(e.set(-.19,0,-.38)),stand);
     g['elbow-L'].quaternion.slerp(q.setFromEuler(e.set(-1.48,0,-.75)),stand);
    }
   }else{
-   goal.addScaledVector(axis,-.256+.004*wipe-.153*Math.sin(Math.PI*Math.sqrt(offer))).add(tmp.set(-.05*offer,-.001+.034*wipe-.44*offer,.002-.37*offer));
+   goal.addScaledVector(axis,-.256+.0015*wipe-.153*Math.sin(Math.PI*Math.sqrt(offer))).add(tmp.set(-.05*offer,-.001+.034*wipe-.44*offer,.002-.37*offer));
    support(g,.216,-1.14);
    g.left[0]=offer;
   }

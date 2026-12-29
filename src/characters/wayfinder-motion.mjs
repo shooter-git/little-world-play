@@ -177,3 +177,34 @@ export function followThrough(actor,t,mode,dt,impact,tuck,reduced,fresh){
   }
  }
 }
+
+// A companion's scarf still blows in the same wind. Trace both selvages
+// and the fork from the close pattern and bind to the same seven joints.
+// Reverse the lining separately so the normals don't cancel at the edge.
+export function distantKerchief(rig,parts){
+ if(!rig.ties)return;
+ const palette=WEAVE.palette.map(v=>new Color('#'+v));
+ for(const [i,chain] of rig.ties.entries()){
+  const pattern=WEAVE.silk[i],g=new BufferGeometry(),p=[],c=[],tri=[];
+  for(const back of [false,true]){
+   const base=p.length/3;
+   function point(row,col,dye){
+    const [x,y,z]=pattern[row*12+col];
+    p.push(x*.001,y*.001,z*.001);c.push(...palette[dye].toArray());
+   }
+   function face(a,b,d){tri.push(base+a,base+(back?d:b),base+(back?b:d));}
+   for(const row of [0,4,8,11,14,20]){
+    const dye=row===8||row===14?4:1;
+    point(row,0,dye);point(row,6,dye);
+   }
+   for(let j=0;j<8;j+=2){face(j,j+1,j+2);face(j+2,j+1,j+3);}
+   point(20,3,5);
+   face(8,9,12);face(8,12,10);face(12,9,11);
+  }
+  g.setAttribute('position',new Float32BufferAttribute(p,3));
+  g.setAttribute('color',new Float32BufferAttribute(c,3));
+  g.setIndex(tri);g.computeVertexNormals();
+  const silk=new Mesh(g,parts[0].material);
+  silk.weave=chain;chain[0].add(silk);parts.push(silk);
+ }
+}

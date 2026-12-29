@@ -1,3 +1,4 @@
+import {speechBeats} from '../characters/atelier-motion.mjs';
 import {BIOMES} from '../world/world-data.mjs';
 
 // Local encounters are repeatable. Only the original talk action advances a quest.
@@ -157,6 +158,13 @@ export function meetKeeper({guide,sim,message,cue,leave,takePack,heardMill=false
    find('next').textContent=['Fit the crystal','Shoulder the harness','Flying tips'][page]||'';
   }
   assembly?.refresh();
+  if(w.intro&&!talk){
+   // The last insert names the pack. Hand the stage back to Mira
+   // when the player moves from the flap to the moth.
+   dialog.querySelector('#keeper-name').textContent=guide.name;
+   dialog.querySelector('small').textContent=role;
+   w.lifting=false;
+  }
   if(w.intro&&talk){
    if(page===5)find('next').textContent='Lift Rowan’s pack';
    if(page===6)find('next').textContent='Open the flap';
@@ -177,6 +185,13 @@ export function meetKeeper({guide,sim,message,cue,leave,takePack,heardMill=false
    if(talk&&page===4)find('next').textContent='Open the journal';
    if(talk&&page===5)find('next').textContent='Look up';
    text.hidden=reading&&end;
+  }
+  // Only the speaker gets a performance. Reading a page, assembling
+  // the wing and waiting for a tap keep the mouth at rest.
+  const spoken=(talk||listen||visit)&&dialog.querySelector('#keeper-name').textContent===guide.name?text.textContent:'';
+  if(w.spokenLine!==spoken){
+   w.spokenLine=spoken;
+   w.speech=spoken?speechBeats(spoken,guide.region):null;
   }
   if(answer&&document.activeElement===find('stop'))lamp.focus({preventScroll:true});
   if(!dialog.contains(document.activeElement)||document.activeElement?.hidden){

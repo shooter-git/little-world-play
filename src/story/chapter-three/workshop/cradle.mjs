@@ -1,3 +1,5 @@
+import {speechBeats,speakLine} from '../../../characters/atelier-motion.mjs';
+import {FAREWELL} from '../departure-story.mjs';
 // Scene 44. A separate shot on Aven, rendered by the world's own WebGL context.
 // Only the shot owns the deck, ship and offerings. Cast geometry belongs to the world.
 import * as T from '../../../../vendor/three.module.min.js';
@@ -5,6 +7,7 @@ import {animateGuide} from '../../../characters/actor-art.mjs';
 import {plateShell} from './shipwright.mjs';
 import {mountPoints,twinDrive} from '../flight/departure-fleet.mjs';
 import {loadSculpture} from '../../../rendering/packed-sculpture.mjs';
+import {OFFER} from '../../chapter-one/fernwood/offer-art.mjs';
 import {CRADLE} from './cradle-art.mjs';
 
 export const cast=[
@@ -17,6 +20,7 @@ export const cast=[
  ['northlight',5.06,-1.28,-.35],
  ['ember',3.67,-.83,-1.08]
 ];
+const replies=FAREWELL.map(([,text],i)=>speechBeats(text,cast[i][0]));
 const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
 let css;
 function styles(){return css??=new Promise((ok,fail)=>{
@@ -87,6 +91,58 @@ function reach(g,point,dir,weight,key='R',hullTap=false){
  }
 
 }
+// The cut stem follows the pads across the four fingers. Its local up
+// points out of the palm. No world-space offset as the forearm turns.
+const cedarSeat=new T.Vector3(0,-.438,.0255);
+const cedarGrip=new T.Quaternion(Math.SQRT1_2,0,0,Math.SQRT1_2);
+// Both palms share a moving frame until the cedar clears Mira's fingertips.
+const palmUp=new T.Quaternion(0,Math.SQRT1_2,Math.SQRT1_2,0);
+const turnCedar=new T.Quaternion();
+// Curl only beyond the proximal joints. One relative target, shared by
+// the four digits, with more closure on the shorter outside fingers.
+function curlGlove(mesh){
+ const {geometry:geo,userData:{regions:r,splitStart,parents}}=mesh;
+ const p=geo.attributes.position,delta=new T.Float32BufferAttribute(new Float32Array(p.count*3),3);
+ for(let i=0;i<p.count;i++){
+  const k=i<splitStart?i:parents[i-splitStart];
+  if(k<r.finger0||k>=r.thumb)continue;
+  const digit=Math.floor((k-r.finger0)/24);
+  const y=p.getY(i)+.117,z=p.getZ(i)-.008;
+  const a=-[.78,.82,.81,.87][digit]*ease((-y+.006)/.043);
+  delta.setXYZ(i,0,y*(Math.cos(a)-1)-z*Math.sin(a),y*Math.sin(a)+z*(Math.cos(a)-1));
+ }
+ geo.morphTargetsRelative=true;
+ geo.morphAttributes.position=[delta];
+ mesh.updateMorphTargets();
+}
+function receiveCedar(mira,glove,s){
+ const g=mira.userData.guideRig,gift=mira.gift;
+ const approach=ease((s-2.4)/.78),roll=ease((s-3.14)/.55),take=ease((s-3.69)/.9);
+ const look=ease((s-2.31)/.86)*(1-ease((s-3.78)/.77));
+ glove.morphTargetInfluences[0]=ease((s-3.74)/.54);
+ g.head.rotation.x+=.29*look;
+ g.head.rotation.y+=.15*look;
+ g['arm-R'].rotation.x+=.30*take;
+ g['elbow-R'].rotation.x+=.53*take;
+ g.right[0]=.55*take;
+ const z=.139*roll;
+ // Trace the rise and fall of the two sets of pads, measured in metres.
+ const pad=.0048*ease(z/.02)+.0022*ease((z-.02)/.028)
+  -.0013*ease((z-.054)/.011)+.0014*ease((z-.065)/.016)
+  -.0043*ease((z-.083)/.04)-.0028*ease((z-.125)/.014);
+ glove.quaternion.copy(gift.quaternion).multiply(palmUp);
+ glove.position.copy(gift.position).add(aim.set(-.001-.33*(1-approach),-.026-.95*(1-approach),.251+.35*(1-approach)).applyQuaternion(gift.quaternion));
+ gift.position.add(aim.set(0,pad,z).applyQuaternion(gift.quaternion));
+ if(take){
+  // Pivot around the cut stem, keeping the cedar below the eyes.
+  const q=turnCedar.setFromAxisAngle(aim.set(0,1,0),-.39*take);
+  glove.position.sub(gift.position).applyQuaternion(q);
+  gift.quaternion.premultiply(q);
+  glove.quaternion.premultiply(q);
+  gift.position.add(aim.set(-.149*take,-.058*take+.05*Math.sin(Math.PI*take),.39*take));
+  glove.position.add(gift.position);
+ }
+}
 const strap=new T.Quaternion(.58597,.3289,.28205,.68477).normalize();
 const paper=new T.Quaternion(.67295,.14997,.01691,.72413).normalize();
 const buckleOrigin=new T.Vector3(.0868,-.44986,.0728);
@@ -107,16 +163,17 @@ function pose(actor,i,active,t,s,reduced,viewer){
  g.head.rotation.set(focus?nod[i]+(i===5?-.12:.13)*x+.019*breathe:0,turn+(focus&&i===5?.61:0),focus?g.tilt*(.82+x):0);
  const face=g.face?.morphTargetInfluences;
  if(face){
+  speakLine(g.face,focus?replies[i]:null,s,reduced);
   face[1]=focus?.34+.44*x:.14;
   face[2]=focus?(i===1?.95:.54)+.08*breathe:.24;
  }
  const [a,b,c,d]=gestures[i];
 
- g['arm-R'].rotation.set(-.085+(a+.085)*lift+.02*breathe,-.055*lift,.096+(b-.096)*lift);
+ g['arm-R'].rotation.set(-.085+(a+.085)*lift+.02*breathe,-.055*lift,(i===0?.181:.096)*(1-lift)+b*lift);
  g['elbow-R'].rotation.set(-.13+(c+.13)*lift-.11*x*lift,0,-.04+(d+.04)*lift);
  if(g.right)g.right[0]=1-lift;
  const two=focus&&i>=1&&i<=3?lift:0;
- g['arm-L'].rotation.set(-.06-.58*two,-.19*two,-.125-.03*two);
+ g['arm-L'].rotation.set(-.06-.58*two,-.19*two,i===0?-.181:-.125-.03*two);
  g['elbow-L'].rotation.set(-.12-1.19*two-.12*x*two,0,.65*two);
  if(g.left)g.left[0]=1-two;
  if(i===6){
@@ -147,7 +204,17 @@ function pose(actor,i,active,t,s,reduced,viewer){
   if(focus){
    const arm=g['elbow-R'];
    arm.updateWorldMatrix(true,false);
-   if(i===1||i===4){
+   if(i===0){
+    g.right[0]=0;
+    if(!reduced){
+     // Lead with the elbow and turn the palm toward the waiting hand.
+     const tip=ease((s-2.72)/.68)*(1-ease((s-3.64)/.81));
+     arm.rotation.x+=.17*tip;
+     arm.updateWorldMatrix(true,false);
+    }
+    actor.gift.position.copy(cedarSeat).applyMatrix4(arm.matrixWorld);
+    actor.gift.quaternion.setFromRotationMatrix(arm.matrixWorld).multiply(cedarGrip);
+   }else if(i===1||i===4){
     // Lock the prop in the hand's local frame through the whole lift.
     g.right[0]=0;
     const gift=actor.gift;
@@ -159,7 +226,7 @@ function pose(actor,i,active,t,s,reduced,viewer){
     gift.position.add(aim.copy(i===1?strapSeat:paperSeat).applyQuaternion(gift.quaternion));
    }else{
     actor.gift.position.set(.005,-.39,.027).applyMatrix4(arm.matrixWorld);
-    actor.gift.position.y+=i===0?.046:i===2?.123:.137;
+    actor.gift.position.y+=i===2?.123:.137;
     if(i===3)actor.gift.position.addScaledVector(aim.set(0,0,1).applyQuaternion(actor.quaternion),.092);
     actor.gift.rotation.set(i===3?.81:i===2?.14:-.06,cast[i][3]+(i===2?x*.45:0),i===2?.4*x:-.1);
    }
@@ -196,16 +263,17 @@ export async function createShot({kit,loader,aster,knock}){
  const work=await Promise.allSettled([
   styles(),new T.TextureLoader().loadAsync('./assets/lastlight.webp'),
   new T.TextureLoader().loadAsync('./assets/tideline.webp'),
+  loadSculpture(loader,OFFER,'offer.task'),
   loadSculpture(loader,CRADLE,'cradle.task'),
   ...names.map(async name=>plateShell((await loader.loadAsync('./assets/'+name+'.task')).scene,name))
  ]);
- const [,sky,card,art,...parts]=work.map(x=>x.value);
- const owned=[art,...parts].filter(Boolean);
+ const [,sky,card,offer,art,...parts]=work.map(x=>x.value);
+ const owned=[offer,art,...parts].filter(Boolean);
  const failure=work.find(x=>x.status==='rejected');
  if(failure){card?.dispose();clean(owned,sky);throw failure.reason;}
  card.colorSpace=T.SRGBColorSpace;card.flipY=false;
  art.getObjectByName('chart').material=new T.MeshBasicMaterial({map:card,vertexColors:true,side:T.DoubleSide});
- return compose({kit,parts,sky,art,owned,names,aster,knock});
+ return compose({kit,parts,sky,art,offer,owned,names,aster,knock});
 }
 // Reuse the two wave channels for extension about the wrist crease.
 function fitPalm(actor){
@@ -258,10 +326,13 @@ function strapHand(actor){
   p.setXYZ(j,p.getX(j)+q.x,p.getY(j)+q.y,p.getZ(j)+q.z);
   rest.setXYZ(j,rest.getX(j)-q.x,rest.getY(j)-q.y,rest.getZ(j)-q.z);
  }
+ // Small fold and fingertip triangles need float precision while summing
+ // area-weighted normals. Keep the shared, compressed rest pose intact.
+ geo.deleteAttribute('normal');
  geo.computeVertexNormals();
  return geo;
 }
-export function compose({kit,parts,sky,art,aster,knock,owned=[art,...parts],names=Object.keys(mountPoints)}){
+export function compose({kit,parts,sky,art,offer,aster,knock,owned=[offer,art,...parts],names=Object.keys(mountPoints)}){
  const scene=new T.Scene(),lens=new T.PerspectiveCamera(40,1,.035,70);
  sky.colorSpace=T.SRGBColorSpace;scene.background=sky;
  // Share the same ocean painting and geography used in Aven’s telescope.
@@ -274,7 +345,10 @@ export function compose({kit,parts,sky,art,aster,knock,owned=[art,...parts],name
  const material=art.getObjectByName('landing').material;
  material.side=T.DoubleSide;material.roughness=.76;
 
- scene.add(art);
+ const glove=offer.getObjectByName('receiving-glove');
+ curlGlove(glove);
+ glove.material.roughness=.79;
+ scene.add(art,offer);
  const ship=new T.Group();
  for(const [i,part]of parts.entries()){
   const name=names[i];part.position.fromArray(mountPoints[name]);
@@ -306,18 +380,22 @@ export function compose({kit,parts,sky,art,aster,knock,owned=[art,...parts],name
    }
    t+=dt;s+=dt;
    for(let i=0;i<people.length;i++)pose(people[i],i,active,t,s,reduced,viewer);
+   glove.visible=active===0&&!full&&!reduced&&s>2.4;
+   if(glove.visible)receiveCedar(people[0],glove,s);
    const actor=people[active],portrait=aspect<1;
    const horizontal=aspect>=1.1&&renderer.domElement.clientHeight<=520;
    const wide=full?1:active===0&&!reduced?1-ease((s-.8)/1.23):0;
-   const height=Math.max(horizontal?1.36:1.73,(active===6?1.32:1.06)/aspect);
+   const receiving=glove.visible?ease((s-2.4)/.94):0;
+   const height=Math.max(horizontal?1.36+.31*receiving:1.73,(active===6?1.32:1.06)/aspect);
    const span=height+(Math.max(5.4,9.96/aspect)-height)*wide;
    const yaw=(active===3?-.13:active===6?-.41:actor.rotation.y*.49)*(1-wide);
    const range=.5*span/Math.tan(lens.fov*Math.PI/360);
-   const shift=horizontal?-.065:portrait?.04:.015;
+   const shift=horizontal?-.065+.093*receiving:portrait?.04:.015+.03*receiving;
    target.copy(actor.position).multiplyScalar(1-wide);
    target.x+=.72*wide;
    target.y=1.36-shift*height+wide*(1.1-height*.07);
-   target.x+=(active===6?-.24:active===3?.05:.021)*(1-wide);
+   // In portrait, frame the whole sprig beside Mira, including the outer tips.
+   target.x+=(active===6?-.24:active===3?.05:active===0&&portrait?.119:.021)*(1-wide);
    const push=horizontal?.212*span*aspect*(1-wide):0;
    target.x+=push*Math.cos(yaw);
    target.z-=push*Math.sin(yaw);
