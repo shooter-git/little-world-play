@@ -11,8 +11,39 @@ const shin=[[.192,-.27,1.57],[.16,-.19,1.57],[.142,-.16,1.57],[.136,-.128,1.57],
 // Each section follows the tangent from ankle to hip. As the raised
 // shin turns *back* into the thigh its front edge rolls over the knee.
 const bent=[[.24,.286,0,.286],[.302,.292,-.11,.281],[.336,.302,-.21,.276],[.359,.30,-.09,.279],[.387,.303,.37,.278],[.421,.288,.87,.274],[.455,.228,1.36,.261],[.441,.136,1.79,.226],[.43,.028,1.89,.162],[.402,-.085,1.86,.129]];
+// Pattern at the planted boot, in mm from the character origin. Each
+// dart crosses the turned hem and two higher folds before the fixed belt.
+// There is more cloth on the outside of the lifted thigh than at the hip.
+const gusset=[
+ //     hem             lower dart       upper dart
+ [  -4,268,184,       -1,434,146,       0,529,119],
+ [  65,237,185,       71,410,148,      78,505,119],
+ [ 139,233,202,      142,409,132,     126,507,103],
+ [ 222,246,179,      215,400,109,     168,511,81],
+ [ 274,238,132,      261,411,74,      202,519,42],
+ [ 298,237,59,       274,414,1,       204,528,-5],
+ [ 307,237,-19,      280,425,-67,     227,536,-65],
+ [ 298,253,-114,     254,435,-148,    210,544,-127],
+ [ 262,276,-198,     238,441,-200,    197,550,-170],
+ [ 212,320,-230,     199,455,-245,    168,555,-200],
+ [ 155,344,-240,     150,451,-268,    130,558,-226],
+ [  89,342,-246,      91,463,-255,     76,557,-234],
+ [   0,312,-247,       0,468,-272,      0,568,-246],
+ [-100,295,-253,     -85,450,-267,    -77,558,-238],
+ [-186,283,-230,    -171,436,-255,   -133,550,-210],
+ [-232,282,-183,    -218,425,-218,   -179,544,-183],
+ [-258,271,-120,    -268,411,-148,   -199,536,-128],
+ [-285,298,-47,     -288,423,-68,    -237,537,-85],
+ [-316,329,32,      -307,449,23,     -240,558,-31],
+ [-361,353,103,     -347,469,100,    -262,574,43],
+ [-366,428,167,     -327,512,153,    -213,586,76],
+ [-343,558,203,     -286,586,182,    -167,605,98],
+ [-218,577,280,     -169,598,203,    -128,608,100],
+ [-129,502,235,     -102,546,198,    -77,574,110]
+];
 function tailor(mesh){
  const geo=mesh.geometry.clone(),p=geo.attributes.position,{regions:r,splitStart,parents}=mesh.userData;
+ const bibStart=r.silk-6*21; // Six rows of leather before the silk trim.
  const delta=new Float32BufferAttribute(new Float32Array(p.count*3),3);
  const flutter=new Float32BufferAttribute(new Float32Array(p.count*3),3);
  for(let i=0;i<p.count;i++){
@@ -59,8 +90,60 @@ function tailor(mesh){
     Z+=depth;Y-=drop;
     flutter.setXYZ(i,(long?.013:-.007)*free,.002*free,(long?.022:.018)*free);
    }
-   p.setXYZ(i,x*(1+.052*low)-.033*raised,Y,Z);
-   delta.setXYZ(i,0,height+rise-Y,-.085+h*Math.sin(b)+d*Math.cos(b)+tuck-Z);
+   let X=x*(1+.052*low)-.033*raised;
+   const settledDepth=-.085+h*Math.sin(b)+d*Math.cos(b)+tuck;
+   let y1=height+rise,z1=settledDepth;
+   if(k>=r.skirt&&k<r['leg-1']&&y<1){
+    const lining=k>=r.lining;
+    const ring=Math.floor((k-(lining?r.lining:r.skirt))/24);
+    const row=lining&&ring>0?3:ring,j=(k-r.skirt)%24;
+    const dart=gusset[j];
+    if(dart){
+     const offset=row<3?0:row===3?3:6;
+     const band=lining ? (ring===0 ? .021 : 0) : row===1 ? .012 : row===2 ? .021 : 0;
+     const side=lining ? (ring===0 ? -.025 : -.006) : 0;
+     X=dart[offset]*.001*(1+side);
+     y1=dart[offset+1]*.001+band;
+     z1=dart[offset+2]*.001*(1+side);
+     // The knee anchors the hem. The top darts follow the torso as
+     // she leans over the bed. Do this once on the shared pose mesh.
+     const pull=row===4 ? .76 : row===3 ? .31 : 0;
+     Y=y1+(Y-height-rise)*pull;
+     Z=z1+(Z-settledDepth)*pull;
+    }
+   }
+
+   // The apron falls inside the raised knee. Map the leather, seams
+   // and contents together in the coordinates of the standing pattern.
+   if(k>=bibStart&&k<r.silk||k>=r['satchel-1']&&k<r['lace-1']){
+    const v=Math.min(1,Math.max(0,(y-.733)/.315));
+    const u=Math.asin(Math.max(-1,Math.min(1,x/(.318-.107*v))))/1.045;
+    const layer=z-(.247-.049*v-.037*v**18)*Math.cos(u*.7942);
+    const raisedEdge=ease((.18-x)/.46);
+    const hang=ease((1.047-y)/.30);
+    const flat=ease((1.105-y)/.107);
+    const slide=raisedEdge*(.02+.12*hang);
+    const hip=ease((x-.03)/.21);
+    const breadth=.264-.084*v-.065*hip;
+    const lap=.081*raisedEdge-.024*v+.009*Math.sin(u*8)*hang;
+    const lift=raisedEdge*(.006+.063*hang);
+    const leather=.605+(y-1.048)*1.074+lift+layer*.26;
+    // Draw the selvedge back under the belt. Keep the two letters
+    // and the shoot proud of the pocket while the torso leans over.
+    const seam=k<r.silk ? ease((v-.81)/.19) : 0;
+    const forward=breadth+lap+layer+.012*hang-(.047+.047*Math.abs(u))*seam;
+    X+=flat*(x+slide-X);
+    y1+=flat*(leather-y1);
+    z1+=flat*(forward-z1);
+    Y+=flat*(leather-(.160-.139*hang)*(1-raisedEdge*.24)-Y);
+    Z+=flat*(forward+.069*v-.012*hang-Z);
+   }
+   if(k>=r.sash&&k<r.endSash){
+    const tail=ease((1.013-y)/.21);
+    Z+=.045*tail;z1+=.046*tail;
+   }
+   p.setXYZ(i,X,Y,Z);
+   delta.setXYZ(i,0,y1-Y,z1-Z);
   }
  }
  geo.morphAttributes={position:[delta,flutter]};geo.morphTargetsRelative=true;
@@ -97,15 +180,15 @@ function armPose(g,s,t,rest,wipe){
  // pressure between the two hands before raising the right to her brow.
  point.set(s*(.142+.014*press),(right?.1422:.1525)+.012*press,.596+.012*s);
  // Lift the left palm around the outside of the knee before settling it.
- point.lerp(right?aim.set(.162,.334,.243):aim.set(-.297,.552,.347),rest);
- if(!right)point.z+=.117*Math.sin(Math.PI*rest);
+ point.lerp(right?aim.set(.284,.409,.343):aim.set(-.297,.552,.347),rest);
+ point.z+=(right?.048:.117)*Math.sin(Math.PI*rest);
  palm.set(0,-1,.05);
  if(right)palm.lerp(aim.set(-.67,-.52,-.43),rest*(1-wipe));
  if(!right)palm.lerp(aim.set(.23,-.88,-.35),rest);
  if(wipe){
   // Follow the temple just under the pinned flowers.
   point.lerp(aim.set(-.124,1.369,.283),wipe);
-  point.z+=.13*Math.sin(wipe*Math.PI);
+  point.z+=.238*Math.sin(wipe*Math.PI);
   palm.lerp(aim.set(0,.08,-1),wipe);
  }
  const span=.32,hand=.388,d=Math.min(.707,point.distanceTo(arm.position)),a=(d*d+span*span-hand*hand)/(2*d);
