@@ -65,8 +65,12 @@ test('Each portrait closes both eyelids on the authored arc',async()=>{
  for(const model of guides){
   const eyes=model.getObjectByName('blink').clone(),r=eyes.userData.regions;
   const p=eyes.geometry.attributes.position;
-  const width=r.hazel===0?.035:.034;
+  // The sculpt fixes the rim width independently of the blink animation.
+  const width=({'npc-fernwood':.035,'npc-clover':.029,'npc-ember':.027})[model.name]??.034;
   for(const side of [-1,1]){
+   const sill=r['sill'+side];
+   const span=Math.abs(p.getX(sill+16)-p.getX(sill));
+   assert(Math.abs(span-2*width)<1e-6,model.name+' rim '+side);
    const mid=r['lash'+side]+17;
    for(let j=0;j<17;j++){
     const k=mid+j,u=(Math.abs(p.getX(k))-.055)/width;
