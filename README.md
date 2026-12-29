@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.72 · A closer look** — A new camera angle brings small gestures into view. Clothing and travel gear have more natural folds and stitching.
+
 **1.7.71 · Fine details** — Character accessories have clearer shapes and softer shading in close-up views.
 
 **1.7.70 · Familiar faces** — Two of the guides have more expressive eyes, softer beards and more natural smiles during conversation.

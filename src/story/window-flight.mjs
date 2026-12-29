@@ -1,9 +1,9 @@
 import {shiftWeight,finishPause,carry} from '../characters/actor-art.mjs';
 import {speakLine,wristCount} from '../characters/atelier-motion.mjs';
-import {Group,Vector3,MeshBasicMaterial,DoubleSide,Sprite,SpriteMaterial,AdditiveBlending,Color} from '../../vendor/three.module.min.js';
+import {TextureLoader,SRGBColorSpace,Float32BufferAttribute,Quaternion,Group,Vector3,MeshBasicMaterial,DoubleSide,Sprite,SpriteMaterial,AdditiveBlending,Color} from '../../vendor/three.module.min.js';
 import {loadSculpture} from '../rendering/packed-sculpture.mjs';
 import {trailCoat} from '../characters/trail-coat.mjs';
-import {MOTH} from '../art/window-art.mjs';
+import {MOTH,PANES} from '../art/window-art.mjs';
 
 const clamp=x=>Math.max(0,Math.min(1,x));
 function ease(x){x=clamp(x);return x*x*(3-2*x);}
@@ -108,16 +108,18 @@ function converse(g,w,weight,reduced){
 
 export function poseKeeper(g,w,reduced){
  const u=reduced?1:ease(w.time/.52),t=w.clock;
- const raised=w.mode==='talk'?(w.lower&&!reduced?1-ease((w.time-w.lower)/.4):0):reduced?1:ease((w.repeat?1:t)/.64);
+ const raised=w.mode==='talk'?(w.lower&&!reduced?1-ease((w.time-w.lower)/.4):0):
+  reduced||w.repeat||w.mode!=='watch'?1:ease(t/.64);
  const nod=reduced?0:Math.sin(Math.min(1,t/.88)*Math.PI);
  const blink=w.beat>=0?1:0;
  const arm=g['arm-R'].rotation,elbow=g['elbow-R'].rotation;
  const weight=u*(w.mode==='visit'?1-.67*ease((t-.52)/.78):1);
  const mix=(a,b)=>a+(b-a)*weight;
- arm.x=mix(arm.x,-.19-.30*raised);
+ arm.x=mix(arm.x,-.19-.60*raised);
  arm.y=mix(arm.y,-.035);
- arm.z=mix(arm.z,.17+.14*raised);
- elbow.x=mix(elbow.x,-.27-1.38*raised);
+ arm.z=mix(arm.z,.17+.041*raised);
+ elbow.x=mix(elbow.x,-.27-.52*raised);
+ if(raised)elbow.y*=1-raised;
  elbow.z=mix(elbow.z,-.12+.13*raised);
  if(g.right){g.right[0]=mix(g.right[0],1-raised);g.right[1]*=1-u;g.right[2]*=1-u;}
  const study=w.mode==='talk'?0:w.mode==='visit'?1-ease(t/.9):1;
@@ -190,26 +192,46 @@ export function createVisits(objects,scene,loader,glow,kit){
  const body=wing.clone(),halo=new Sprite(new SpriteMaterial({map:glow,transparent:true,depthWrite:false,blending:AdditiveBlending}));
  const tone=new Color();
  const guides=new Map(objects.filter(x=>x.poi?.kind==='npc').map(x=>[x.poi.id,x]));
- let left,right,origin;
+ const hover=new Quaternion(),tilt=new Quaternion();
+ let left,right;
+ // Recolour the warm panes in linear space. Preserve the dark ribs,
+ // turquoise eyes, cream dots and red crescents on every local variety.
+ wing.onBeforeCompile=shader=>{
+  shader.uniforms.paneDye={value:tone};
+  shader.fragmentShader='uniform vec3 paneDye;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+   #ifdef USE_MAP
+    vec3 paint=texture2D(map,vMapUv).rgb;
+    float amber=smoothstep(.08,.39,paint.g)*smoothstep(.04,.31,paint.r-paint.b)
+     *(1.-smoothstep(.45,.83,paint.b));
+    diffuseColor.rgb*=mix(paint,paint.r*paneDye+paint.b*.31,amber*.89);
+   #endif
+  `);
+ };
  function prepare(){
-  return art??=loadSculpture(loader,MOTH,'window.task').then(model=>{
+  if(art)return art;
+  const paint=new TextureLoader().loadAsync('./assets/stream/'+PANES+'.webp').catch(()=>null);
+  return art=loadSculpture(loader,MOTH,'window.task').then(async model=>{
+   const map=await paint;
    model.traverse(o=>{if(o.isMesh){o.material.dispose();if(dead)o.geometry.dispose();}});
-   if(dead)return;
+   if(dead){map?.dispose();return}
    right=model.getObjectByName('window-wing');right.material=wing;
-   origin=right.geometry.attributes.color.array.slice();
+   const mem=right.geometry,p=mem.attributes.position;
+   const curl=new Float32BufferAttribute(new Float32Array(3*p.count),3);
+   for(let i=0;i<p.count;i++){
+    const z=p.getZ(i),span=p.getX(i);
+    const lag=ease((-z+.018)/.116);
+    curl.setXYZ(i,-.09*span*lag,.018*lag+.045*span,.01*lag);
+   }
+   mem.morphTargetsRelative=true;mem.morphAttributes.position=[curl];
+   right.updateMorphTargets();
+   if(map){
+    map.colorSpace=SRGBColorSpace;map.flipY=false;
+    wing.map=map;wing.vertexColors=false;
+   }
    left=right.clone();left.scale.x=-1;
    const bug=model.getObjectByName('window-body');bug.material=body;
    moth.add(bug,left,right,halo);scene.add(moth);
-  });
- }
- function colorWing(region){
-  const c=right.geometry.attributes.color;
-  tone.set(colors[region]);
-  for(let i=0;i<c.count;i++){
-   const k=i*c.itemSize,r=origin[k],g=origin[k+1],b=origin[k+2];
-   if(r>74&&g>40&&b<90)c.setXYZ(i,tone.r*r/255,tone.g*r/255,tone.b*r/255);
-  }
-  c.needsUpdate=true;
+  },error=>{paint.then(map=>map?.dispose());throw error;});
  }
  function update(w,camera,reduced,time){
   moth.visible=false;
@@ -220,7 +242,7 @@ export function createVisits(objects,scene,loader,glow,kit){
   const item=guides.get(w.id),g=item?.obj.userData.guideRig;
   if(!g?.pivot){w.offline=true;return;}
   if(!w.slip&&!w.margin&&!w.loaded){
-   w.loaded=prepare().then(()=>{if(!dead){w.ready=true;colorWing(item.poi.region);}}).catch(()=>w.offline=true);
+   w.loaded=prepare().then(()=>{if(!dead){w.ready=true;tone.set(colors[item.poi.region]);}}).catch(()=>w.offline=true);
   }
   if(kneel||folio?.draw(w,camera,reduced))return;
   poseKeeper(g,w,reduced);
@@ -231,36 +253,66 @@ export function createVisits(objects,scene,loader,glow,kit){
   // even on a short tablet. Blend out the portrait offset as width grows.
   const side=w.side;
   const tablet=side?0:ease((aspect-.66)/.34);
-  const span=Math.max(side?.91:.68+.34*tablet,.69/(aspect*(side?.49:1)));
+  const span=Math.max(side?.93:.69+.33*tablet,.69/(aspect*(side?.47:1)));
   const z=span/tan;
   camera.up.set(0,1,0).transformDirection(matrix);
-  camera.position.set(.204,1.63,z).applyMatrix4(matrix);
-  const x=side?.204+span*aspect*.46:.204-.114*tablet;
-  camera.lookAt(aim.set(x,side?1.48:1.51-span*(w.shift-.082*tablet),0).applyMatrix4(matrix));
+  // Follow the hand up. Look down over the open wings, then ease out
+  // as the visitor comes alongside the guide. Do not restart on replay.
+  const watching=w.mode==='talk'?(w.lower?1-ease((w.time-w.lower)/.68):0):
+   w.mode==='visit'?1-ease(w.clock/.93):
+   w.repeat||w.mode==='answer'?1:ease((w.clock-.20)/.74);
+  const focus=reduced?Number(w.mode==='watch'||w.mode==='answer'):watching;
+  // The tilted lens sees the entire hand, including its fingertips.
+  // Fit to the available half-screen in landscape and respect the near clip.
+  const perch=Math.max(.481,.192/(tan*aspect*(side?.48:1)));
+  const cx=w.id==='fernwood-npc'?.33:.363;
+  const cy=1.204;
+  const x=side?.072+span*aspect*.46:.124-.065*tablet;
+  const y=side?1.48:1.51-span*(w.shift-.082*tablet);
+  const frameX=cx+(side?perch*tan*aspect*.51:0);
+  const frameY=cy-(side?0:perch*tan*.22);
+  camera.position.set(.204+(frameX-.204)*focus,1.63+(cy+.89*perch-1.63)*focus,
+   z+(.62+.456*perch-z)*focus).applyMatrix4(matrix);
+  camera.lookAt(aim.set(x+(frameX-x)*focus,y+(frameY-y)*focus,
+   (.62+(side?0:perch*tan*.125))*focus+.48*focus*(1-focus)).applyMatrix4(matrix));
   camera.updateMatrixWorld(true);
   if(!w.ready||w.mode==='talk')return;
-  const t=w.clock,fly=w.mode==='visit'?ease(t/1.26):0;
+  const t=w.clock,fly=w.mode==='visit'?ease((t-.16)/1.1):0;
   const arriving=w.mode==='watch'&&!w.repeat?1-ease(t/.93):0;
   const lift=reduced?0:arriving+fly,arc=Math.sin(Math.PI*lift);
   const pulse=w.glowing||w.beat>=0||w.pulse>0;
   const a=reduced?0:w.time;
-  palm.set(.013,-.408,.049).applyMatrix4(g['elbow-R'].matrixWorld);
-  local.set(.26+.041*Math.cos(3*a),1.56+.033*Math.sin(4*a),.48*z).applyMatrix4(matrix);
+  // Six feet on the palm. Local +Z is the palm normal and -Y
+  // runs from wrist to fingertips. Keep the body planted through a beat.
+  const elbow=g['elbow-R'];
+  palm.set(0,-.389,.044).applyMatrix4(elbow.matrixWorld);
+  elbow.getWorldQuaternion(moth.quaternion);
+  moth.rotateX(Math.PI/2);
+  // Peel away to the outside of the wrist. Never sweep through the
+  // speaker's eye line on the way to the hovering position.
+  local.set(.417+.015*Math.cos(3*a),1.51+.031*Math.sin(4*a),.19*z).applyMatrix4(matrix);
   moth.position.copy(palm).lerp(local,fly);
-  offset.set(.38*arriving-.27*arc,.48*arriving+.28*arc,.12*arc).applyQuaternion(g.pivot.getWorldQuaternion(moth.quaternion));
+  g.pivot.getWorldQuaternion(hover);
+  offset.set(.051*arriving+.005*arc,.21*arriving+.087*arc,.018*arc).applyQuaternion(hover);
   moth.position.add(offset);
-  moth.rotateX(.55+.25*fly);moth.rotateY(-.28+.49*arc);
-  const flap=reduced?.42:.51+.32*Math.sin(5*a)+lift*(.31+.66*Math.sin(31*a));
+  offset.set(1,0,0);
+  hover.multiply(tilt.setFromAxisAngle(offset,-1.07+.08*Math.cos(3*a)));
+  offset.set(0,1,0);
+  hover.multiply(tilt.setFromAxisAngle(offset,-.18+.48*arc));
+  moth.quaternion.slerp(hover,lift);
+  const flap=reduced?.32:.32+.13*Math.sin(4*a)+lift*(.18+.38*Math.sin(31*a));
   left.rotation.z=-flap;right.rotation.z=flap;
+  left.morphTargetInfluences[0]=right.morphTargetInfluences[0]=reduced?0:
+   -.15*Math.cos(4*a)-lift*.84*Math.cos(31*a);
   const intensity=w.glowing?1.45:pulse?1:.08;
-  wing.color.setScalar(.98+intensity*.36);
-  halo.scale.setScalar(.11+.18*intensity);halo.material.color.copy(tone);
-  halo.material.opacity=.10+.37*intensity;halo.position.set(0,.006,-.045);
+  wing.color.setScalar(.76+intensity*.72);
+  halo.scale.setScalar(.075+.10*intensity);halo.material.color.copy(tone);
+  halo.material.opacity=.10+.37*intensity;halo.position.set(0,.024,-.012);
   moth.visible=true;
  }
  return {opening,update,dispose(){
   slip?.dispose();folio?.dispose();basin?.dispose();if(first)first.dispose();else coat?.dispose();
   dead=true;moth.removeFromParent();right?.geometry.dispose();moth.getObjectByName('window-body')?.geometry.dispose();
-  wing.dispose();body.dispose();halo.material.dispose();
+  wing.map?.dispose();wing.dispose();body.dispose();halo.material.dispose();
  }};
 }
