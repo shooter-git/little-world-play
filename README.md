@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.61 · Brocade** — Softer shoulder lines and individually folded scarves.
+
 **1.7.60 · Marzipan** — A more expressive face and hand-shaped leather gloves for the explorer.
 
 **1.7.59 · Tempo** — More natural arm swings and individual finger movement as you run, jump and land.
