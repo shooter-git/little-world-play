@@ -21,9 +21,12 @@ test('Greetings keep both hands attached and reset each finger independently',as
   const root=model.clone(true);
   const hand=root.getObjectByProperty('name',model.name+'-elbow-R').children.find(o=>o.userData.regions?.finger0);
   const r=hand.userData.regions;
+  // Start a greeting, then remain inside greeting hysteresis but outside
+  // the close resting gesture range so we can inspect its release alone.
+  const waiting=view.clone().setLength(9.5);
   const last=[];
   for(let i=0;i<60;i++){
-   animateGuide(root,i/30,view,1/30);
+   animateGuide(root,i/30,i?waiting:view,1/30);
    root.updateMatrixWorld(true);
    const {right,left}=root.userData.guideRig;
    assert.equal(right.length,wristCount);
@@ -37,8 +40,21 @@ test('Greetings keep both hands attached and reset each finger independently',as
   }
   const g=root.userData.guideRig;
   assert(g.right.slice(1).every(x=>x===0));
+  assert.equal(g.wave,0);
+  let flex=0;
+  for(let i=0;i<210;i++){
+   animateGuide(root,2+i/30,view,1/30);
+   assert.equal(g.wave,0);
+   for(const fingers of [g.left,g.right]){
+    assert(fingers.every(Number.isFinite));
+    flex=Math.max(flex,...fingers.slice(3).map(Math.abs));
+   }
+  }
+  if(g.tie!==undefined)assert(flex>.01,model.name);
+  animateGuide(root,9,waiting,1/30);
+  for(const fingers of [g.left,g.right])assert(fingers.slice(1).every(x=>x===0));
   g.wave=.9;
-  animateGuide(root,2,view,1/30,true);
+  animateGuide(root,9.1,view,1/30,true);
   assert(g.right.slice(1).every(x=>x===0));
  }
 });
