@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.55 · Spruce** — Reshaped the explorer’s hat, curls and feather movement.
+
 **1.7.54 · Thimble** — Refined work boots, cloth folds and kneeling movements.
 
 **1.7.53 · Myrtle** — More natural curls and less work drawing distant water.

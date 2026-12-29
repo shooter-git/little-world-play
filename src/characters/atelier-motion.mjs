@@ -109,8 +109,12 @@ export function expressions(face,eyes){
    const free=Math.min(1,Math.max(0,(.109-y)/.21))**2;
    wind.setXYZ(i,-.018*free,.007*free,-.043*free);
   }else if(k>=r.plume){
-   const flex=Math.max(0,y-.163)**2;
-   if(!guild){side.setXYZ(i,1.25*flex,.58*flex,0);lift.setXYZ(i,0,.73*flex,-.48*flex);}
+   // The orange feather lies lower and farther out along the brim.
+   // Weight its bend by distance from the pin as well as height.
+   const short=k<r.tallVane;
+   const span=short?Math.max(0,-x-.145):0;
+   const flex=Math.max(0,y-.17)**2+.32*span**2;
+   if(!guild){side.setXYZ(i,(short?.53:1.25)*flex,(short?1.1:.58)*flex,0);lift.setXYZ(i,0,.73*flex,-.48*flex);}
    wind.setXYZ(i,-.36*flex,.12*flex,-1.6*flex);
   }else if(k>=r.locks&&k<r.felt&&z<.026){
    const tip=Math.min(1,Math.max(0,(.043-y)*9))**2;
