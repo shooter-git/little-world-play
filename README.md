@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.77 · Ready to travel** — Your pack now shows which flight gear you’re wearing. Watch it unfold as you take off and fold away on landing.
+
 **1.7.76 · Packed for the trail** — A closer view of your travel gear keeps both faces in frame. New stitching and clearer descriptions help you tell what’s strapped where.
 
 **1.7.75 · A place to rest** — The blanket on your pack has a stitched hem and a rolled wool edge. At camp, your explorer sets the pack down and spreads the blanket by the lantern.
