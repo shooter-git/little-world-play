@@ -113,5 +113,5 @@ export function createTerrainStream(source,columns=96,rows=48){
   }
   full=false;upload(n);
  }
- restore();return {mesh,update,restore};
+ restore();return {mesh,update,restore,innerRadius:radius};
 }

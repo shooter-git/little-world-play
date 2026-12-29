@@ -823,6 +823,7 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
  // with today's count and freeze that canopy until the next camera move.
  let shadowRefreshed=false;
  scene.onBeforeRender=function refreshUploads(renderer,currentCameraScene,view){
+  if(ocean.visible)water.update(view,earth.innerRadius);
   if(view!==camera)return;
   const refresh=sun.shadow.autoUpdate||sun.shadow.needsUpdate;
   if(shadowRefreshed&&!refresh)renderer.info.render.frame++;

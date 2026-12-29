@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.53 · Myrtle** — More natural curls and less work drawing distant water.
+
 **1.7.52 · Chestnut** — Softer curls and a touch of movement in the breeze.
 
 **1.7.51 · In a blink** — More natural blinks and expressions for the explorer and guides.

@@ -1,6 +1,73 @@
 import * as THREE from '../../../vendor/three.module.min.js';
 import {WORLD_RADIUS,sampleSurface} from '../world-data.mjs';
 export const OCEAN_RADIUS=WORLD_RADIUS+.015;
+// Aven's sea is a single transparent draw. Keep the original order of
+// overlapping faces (including both sides of a wave at the waterline).
+// Compact only the index buffer, and only when the set of tiles changes.
+function oceanView(geometry){
+ const attr=geometry.index.setUsage(THREE.DynamicDrawUsage),indices=attr.array,original=indices.slice();
+ const position=geometry.attributes.position,point=new THREE.Vector3();
+ const stride=geometry.parameters.widthSegments+1,columns=(stride-1)/8;
+ const cells=[],bins=[],runs=[];
+ // The first corner identifies a bin. Bound all three corners, including
+ // the shared vertices at the seam and the single triangles at the poles.
+ let previous;
+ for(let i=0;i<indices.length;i+=3){
+  const a=indices[i],id=Math.floor(a/(stride*8))*columns+Math.floor((a%stride)/8);
+  let cell=bins[id];
+  if(!cell){
+   cell=bins[id]={box:new THREE.Box3(),sphere:new THREE.Sphere(),visible:true};
+   cells.push(cell);
+  }
+  if(cell!==previous){
+   runs.push({cell,start:i,end:i});
+   previous=cell;
+  }
+  runs[runs.length-1].end=i+3;
+  for(let j=i;j<i+3;j++)cell.box.expandByPoint(point.fromBufferAttribute(position,indices[j]));
+ }
+ for(const cell of cells){
+  const b=cell.box.getBoundingSphere(cell.sphere);
+  // Both terms in oceanSwell can peak together. Include 1 cm for roundoff.
+  b.radius+=.075+.035+.01;
+  const d=b.center.length();
+  cell.axis=b.center.clone().normalize();
+  cell.arc=Math.asin(b.radius/d);
+  cell.outer=d+b.radius;
+ }
+ const view=new THREE.Frustum(),matrix=new THREE.Matrix4(),eye=new THREE.Vector3();
+ let core=-1;
+ return function update(camera,innerRadius){
+  // Called from scene.onBeforeRender after the active lens matrices update.
+  // The opaque terrain encloses this sphere, even below the deepest trench.
+  if(core!==innerRadius){
+   core=innerRadius;
+   for(const cell of cells){
+    const arc=Math.acos(core/cell.outer)+cell.arc;
+    cell.cos=Math.cos(arc);cell.sin=Math.sin(arc);
+   }
+  }
+  view.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  const d=eye.setFromMatrixPosition(camera.matrixWorld).length();
+  const horizon=camera.isPerspectiveCamera&&d>core&&core>0;
+  if(horizon)eye.multiplyScalar(1/d);
+  const c=horizon?core/d:0,s=Math.sqrt(1-c*c);
+  let changed=false;
+  for(const cell of cells){
+   const hit=(!horizon||eye.dot(cell.axis)>=c*cell.cos-s*cell.sin)&&view.intersectsSphere(cell.sphere);
+   if(cell.visible!==hit){changed=true;cell.visible=hit;}
+  }
+  if(!changed)return;
+  let count=0;
+  for(const run of runs)if(run.cell.visible){
+   for(let j=run.start;j<run.end;j++)indices[count++]=original[j];
+  }
+  geometry.setDrawRange(0,count);
+  if(count){
+   attr.clearUpdateRanges();attr.addUpdateRange(0,count);attr.needsUpdate=true;
+  }
+ };
+}
 const WAVE_GLSL='float oceanSwell(vec3 p,float t){return sin(p.x*.075+p.z*.06+t*.8)*.075+sin(p.y*.14-p.z*.11-t*1.15)*.035;}';
 export function waveHeight(p,time){return Math.sin(p[0]*.075+p[2]*.06+time*.8)*.075+Math.sin(p[1]*.14-p[2]*.11-time*1.15)*.035;}
 export const WATER_VERTEX=`#include <fog_pars_vertex>
@@ -123,6 +190,6 @@ geometry.setIndex(water);
 // Each ray has exactly one visible side. The fragment shader discards
 // the far surface from above water and keeps the inside from below.
 material.forceSinglePass=true;
-const mesh=new THREE.Mesh(geometry,material);mesh.name='Depth-coloured ocean and moving shorebreak';mesh.renderOrder=2;return {mesh,uniforms};}
+const mesh=new THREE.Mesh(geometry,material);mesh.name='Depth-coloured ocean and moving shorebreak';mesh.renderOrder=2;return {mesh,uniforms,update:oceanView(geometry)};}
 
 export function setOceanLanterns(uniforms,lights=[]){for(let i=0;i<4;i++){const light=lights[i];uniforms.lanternPower.value[i]=light?.intensity||0;uniforms.lanternRange.value[i]=light?.distance||13;if(light){uniforms.lanternPositions.value[i].copy(light.position);uniforms.lanternColors.value[i].set(light.color.r,light.color.g,light.color.b);}}}
