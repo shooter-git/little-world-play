@@ -43,7 +43,7 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
-**1.7.64 · Cadence** — More expressive greetings and better framing during conversations on shorter screens.
+**1.7.65 · Cadence** — More expressive greetings, clearer conversation framing and improved recovery for installed games.
 
 **1.7.63 · Instep** — More natural stances and softer clothing folds.
 
