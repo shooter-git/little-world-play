@@ -8,7 +8,9 @@ const yaw=-2.26,up=new Vector3(0,1,0),ease=t=>t<0?0:t>1?1:t*t*(3-2*t);
 const shin=[[.192,-.27,1.57],[.16,-.19,1.57],[.142,-.16,1.57],[.136,-.128,1.57],[.13,-.094,1.57],[.113,.022,1.53],[.108,.089,1.23],[.112,.155,.49],[.225,.084,-.63],[.342,-.077,-.53]];
 // One boot is planted beside the seedling, the other trails behind the knee.
 // The front leg bends back under the raised corner of her apron.
-const bent=[[.24,.286,0,.286],[.306,.302,0,.277],[.34,.319,.05,.267],[.377,.319,.13,.259],[.416,.309,.31,.25],[.453,.283,.92,.242],[.464,.222,1.53,.224],[.456,.141,1.89,.195],[.431,.027,1.93,.156],[.402,-.085,1.91,.129]];
+// Each section follows the tangent from ankle to hip. As the raised
+// shin turns *back* into the thigh its front edge rolls over the knee.
+const bent=[[.24,.286,0,.286],[.302,.292,-.11,.281],[.336,.302,-.21,.276],[.359,.30,-.09,.279],[.387,.303,.37,.278],[.421,.288,.87,.274],[.455,.228,1.36,.261],[.441,.136,1.79,.226],[.43,.028,1.89,.162],[.402,-.085,1.86,.129]];
 function tailor(mesh){
  const geo=mesh.geometry.clone(),p=geo.attributes.position,{regions:r,splitStart,parents}=mesh.userData;
  const delta=new Float32BufferAttribute(new Float32Array(p.count*3),3);
@@ -21,7 +23,7 @@ function tailor(mesh){
    if(left){
     if(ring<10){
      const [h,d,a,w]=bent[ring];
-     p.setXYZ(i,x+.129-w,h-z*Math.sin(a),d+z*Math.cos(a));
+     p.setXYZ(i,x+.129-w,h+z*Math.sin(a),d+z*Math.cos(a));
     }else{
      const u=x+.129;
      p.setXYZ(i,-.286+u*.866-z*.5,y,.286+z*.866+u*.5);
@@ -32,9 +34,21 @@ function tailor(mesh){
    }else p.setXYZ(i,x,.206-z,-.507+y);
   }else{
    const low=ease((.98-y)/.30),raised=low*ease((.048-x)/.24)*ease((z+.08)/.19);
-   const h=y-.815+.227*raised,d=z*(1+.23*low)+.064*raised;
+   const fold=ease((1.12-y)/.31)*ease((.05-x)/.157)*ease((z+.12)/.24);
+   const h=y-.815+.245*raised,d=z*(1+.23*low)+.052*raised;
+   const front=ease((z+.10)/.24);
+   const drape=ease((1.116-y)/.14)*ease((.05-x)/.231)*front;
+   // Turn the panels over the thigh. Preserve their thickness along
+   // the normal so the letters stay tucked behind the pocket lip.
+   const ridge=.545+.156*(y-.66)+.69*(Math.max(z,.194)-.192)-.026*ease((-x-.244)/.118);
+
+   const tuck=fold*(.009+.061*ease((.96-y)/.23));
    const a=.84-.61*low,b=.15+.08*low;
    let Y=.405+h*Math.cos(a)-d*Math.sin(a),Z=-.085+h*Math.sin(a)+d*Math.cos(a);
+   const height=.405+h*Math.cos(b)-d*Math.sin(b);
+   const rise=Math.max(0,ridge+.032-height)*drape;
+   Y+=Math.max(0,ridge+.034-Y)*drape;
+   Z+=tuck;
    if(k>=r.longTail&&k<r.tailEnd){
     // Let the free ends hang below the knot while she leans over the bed.
     // At rest they settle onto the jacket. Both folds share the seam.
@@ -46,7 +60,7 @@ function tailor(mesh){
     flutter.setXYZ(i,(long?.013:-.007)*free,.002*free,(long?.022:.018)*free);
    }
    p.setXYZ(i,x*(1+.052*low)-.033*raised,Y,Z);
-   delta.setXYZ(i,0,.405+h*Math.cos(b)-d*Math.sin(b)-Y,-.085+h*Math.sin(b)+d*Math.cos(b)-Z);
+   delta.setXYZ(i,0,height+rise-Y,-.085+h*Math.sin(b)+d*Math.cos(b)+tuck-Z);
   }
  }
  geo.morphAttributes={position:[delta,flutter]};geo.morphTargetsRelative=true;
@@ -81,8 +95,10 @@ function armPose(g,s,t,rest,wipe){
  const press=.5+.5*Math.cos(t*3+s);
  // The left pad sits slightly higher on the sculpted bed. Alternate
  // pressure between the two hands before raising the right to her brow.
- point.set(s*(.142+.014*press),(right?.1422:.1404)+.012*press,.596+.012*s);
- point.lerp(right?aim.set(.162,.334,.243):aim.set(-.233,.539,.353),rest);
+ point.set(s*(.142+.014*press),(right?.1422:.1525)+.012*press,.596+.012*s);
+ // Lift the left palm around the outside of the knee before settling it.
+ point.lerp(right?aim.set(.162,.334,.243):aim.set(-.297,.552,.347),rest);
+ if(!right)point.z+=.117*Math.sin(Math.PI*rest);
  palm.set(0,-1,.05);
  if(right)palm.lerp(aim.set(-.67,-.52,-.43),rest*(1-wipe));
  if(!right)palm.lerp(aim.set(.23,-.88,-.35),rest);
@@ -94,7 +110,8 @@ function armPose(g,s,t,rest,wipe){
  }
  const span=.32,hand=.388,d=Math.min(.707,point.distanceTo(arm.position)),a=(d*d+span*span-hand*hand)/(2*d);
  axis.subVectors(point,arm.position).normalize();
- hinge.set(.345*s,-.7,-.49).lerp(aim.set(.27*s,-.92,-.04),rest).lerp(aim.set(-.085,.182,.251),wipe);
+ if(right)hinge.set(.345,-.7,-.49).lerp(aim.set(.27,-.92,-.04),rest).lerp(aim.set(-.085,.182,.251),wipe);
+ else hinge.set(-1.32,-.7,.20).lerp(aim.set(-1.05,-.92,.20),rest);
  hinge.addScaledVector(axis,-hinge.dot(axis)).normalize().multiplyScalar(Math.sqrt(Math.max(0,span*span-a*a))).addScaledVector(axis,a);
  arm.quaternion.setFromUnitVectors(back.set(0,-1,0),normal.copy(hinge).normalize());
  back.copy(arm.position).add(hinge).sub(point).normalize();
