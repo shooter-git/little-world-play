@@ -170,6 +170,16 @@ function projectPortrait(face,start,end,v,height,width,slot=-1){
       (original>=forelock&&original<endForelock)||(original>=bristles&&original<smile)){
     const lock=face.geometry.attributes.uv;
     uv.setXY(i,(964+120*lock.getX(i))/width,.01+.98*lock.getY(i));
+   }else if(original>=regions.hat&&original<regions.pin){
+    // Brush along the warp of wool, across the bias of silk and
+    // around the bundled straw. Keep pins, feathers and gems clean.
+    const warp=face.geometry.attributes.uv;
+    const u=warp.getX(i),v=warp.getY(i);
+    const wool=regions.turnup!==undefined;
+    // Match the two cut edges at u=0 and u=1. Only use a
+    // shallow sweep of the grain on wool to keep the ribs distinct.
+    const course=Math.abs(u*2-1);
+    uv.setXY(i,(964+120*(wool?.18+.29*course:v))/width,.01+.98*(wool?v:course));
    }
   }else if(original>=start&&original<end){
    // Preserve each UV copy, even when it shares a morph parent.

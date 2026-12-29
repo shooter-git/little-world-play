@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.69 · Woven by hand** — More detailed hats and fabric folds, with improved conversation framing on wider screens.
+
 **1.7.68 · Garden stitch** — Softer sleeve folds, a better-fitting apron and more natural hand movements in conversation.
 
 **1.7.67 · Gambeson** — A quilted travelling coat, a clearer pack silhouette and a scarf that tucks away under the straps.

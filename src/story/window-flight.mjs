@@ -227,12 +227,16 @@ export function createVisits(objects,scene,loader,glow,kit){
   // The keeper can be approached before its first draw. Refresh the whole arm chain.
   g.pivot.updateMatrixWorld(true);
   const matrix=g.pivot.matrixWorld,tan=Math.tan(camera.fov*Math.PI/360),aspect=camera.aspect;
-  const side=w.side,span=Math.max((side?.91:.68),.69/(aspect*(side?.49:1)));
+  // The stacked dialogue header needs space above the highest feather
+  // even on a short tablet. Blend out the portrait offset as width grows.
+  const side=w.side;
+  const tablet=side?0:ease((aspect-.66)/.34);
+  const span=Math.max(side?.91:.68+.34*tablet,.69/(aspect*(side?.49:1)));
   const z=span/tan;
   camera.up.set(0,1,0).transformDirection(matrix);
   camera.position.set(.204,1.63,z).applyMatrix4(matrix);
-  const x=side?.204+span*aspect*.46:.204;
-  camera.lookAt(aim.set(x,side?1.48:1.51-span*w.shift,0).applyMatrix4(matrix));
+  const x=side?.204+span*aspect*.46:.204-.114*tablet;
+  camera.lookAt(aim.set(x,side?1.48:1.51-span*(w.shift-.082*tablet),0).applyMatrix4(matrix));
   camera.updateMatrixWorld(true);
   if(!w.ready||w.mode==='talk')return;
   const t=w.clock,fly=w.mode==='visit'?ease(t/1.26):0;
