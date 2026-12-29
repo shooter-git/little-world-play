@@ -87,7 +87,21 @@ export function expressions(face,eyes){
     smile.setXYZ(i,0,.0038*dimple,.0012*dimple);
    }
   }
-  if((k>=r['tendril-1']&&k<r['tip-1'])||(k>=r.tendril1&&k<r.tip1)){
+  if(keeper&&((k>=r['tendril-1']&&k<r['endLoop-1'])||(k>=r.tendril1&&k<r.endLoop1))){
+   // The free tip turns back upward. Bend each whole ring along the
+   // authored curve so its final turn follows through with the rest.
+   const s=k>=r.tendril1?1:-1,root=r['tendril'+s],loop=r['tip'+s];
+   const fall=(loop-root)/6-1;
+   let course=Math.floor((k-root)/6);
+   if(k>=loop){
+    // Both ends of the wisp are tied to rings in the thicker lock.
+    const t=Math.floor((k-loop)/4)/((r['endLoop'+s]-loop)/4-1);
+    const a=r['loopRoot'+s],b=r['loopSeat'+s];
+    course=(a-root+(b-a)*t)/6;
+   }
+   const u=course/fall,tip=u*u*(2-u);
+   wind.setXYZ(i,.026*tip,(.008+s*.002)*tip,.018*tip);
+  }else if((k>=r['tendril-1']&&k<r['tip-1'])||(k>=r.tendril1&&k<r.tip1)){
    const tip=Math.min(1,Math.max(0,(.11-y)/.23))**2;
    wind.setXYZ(i,.027*tip,.007*tip,.021*tip);
   }else if(keeper&&k>=r.ribbons&&k<r.blossoms){

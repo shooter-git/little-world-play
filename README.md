@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.52 · Chestnut** — Softer curls and a touch of movement in the breeze.
+
 **1.7.51 · In a blink** — More natural blinks and expressions for the explorer and guides.
 
 **1.7.50 · A familiar smile** — Refined portraits, hair and eye movement in close-up conversations.
