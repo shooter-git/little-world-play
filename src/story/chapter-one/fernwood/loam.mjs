@@ -352,6 +352,16 @@ function stage(root,g){
     face[2]=-.19-.38*remember-.24*concern+.65*release+.32*joke;
    }
   }
+  if(w?.lifting){
+   // Follow the bails, then meet his gaze as the weight settles.
+   const follow=page>6||reduced?1:ease(t/.52);
+   const bend=page>6||reduced?0:Math.sin(Math.PI*ease(t/1.92));
+   const lift=page>6||reduced?1:ease((t-.84)/1.15);
+   g.head.rotation.y=-.05+.84*follow+.38*lift;
+   g.head.rotation.x=.07+.36*follow+.23*bend-.56*lift;
+   g.head.rotation.z=-.05-.065*lift;
+   if(g.eyes?.morphTargetInfluences)g.eyes.morphTargetInfluences[0]=.62-.26*lift;
+  }
   const knead=reduced?0:time;
   armPose(g,-1,knead,rest,0);
   // Her gardening rhythm runs on world time. Once her hand is free,

@@ -33,8 +33,9 @@ export function gather(actor,shelf,clock,reduced){
  const z=.67+.042*crouch-.083*load;
  const tilt=.49+.54*crouch-.84*lean+.052*weight;
  root.position.set(0,y-.92,z);chest.rotation.x=tilt;
- head.rotation.x=.36-.26*crouch+.41*load-.1*read;
- head.rotation.y=.045*Math.sin(read*Math.PI);
+ const glance=reduced?0:Math.sin(Math.PI*ease((t-1.34)/1.28));
+ head.rotation.x=.36-.26*crouch+.41*load-.1*read-.29*glance;
+ head.rotation.y=.045*Math.sin(read*Math.PI)+.48*glance;
  for(const chain of rig.ties){
   chain[0].rotation.set(.32,.19,-.12);
   chain[1].rotation.x=-.21;
@@ -59,7 +60,7 @@ export function gather(actor,shelf,clock,reduced){
   target.add(tip.set(0,.046,0).applyQuaternion(palm));
   const approach=1-ease(t/.61);
   target.x+=s*.102*approach;target.y+=.442*approach;target.z-=.062*approach;
-  reach(shoulder,target,pole.set(.52*s,-.79,-.63),l.arm,l.elbow,.32,.32);
+  reach(shoulder,target,pole.set((.52+1.25*read)*s,-.79-1.34*read,-.63+.12*read),l.arm,l.elbow,.32,.32);
   q.copy(l.arm.quaternion);l.arm.quaternion.premultiply(inv.copy(chest.quaternion).invert());
   l.hand.quaternion.copy(q).multiply(l.elbow.quaternion).invert().multiply(palm);
   const curl=.69-.86*ease((t-.4)/.29);
@@ -147,16 +148,22 @@ export async function unfold(kit,field,shelf,loader){
   // Hand off from the profile to an insert along the pouch normal.
   const side=w.side,tan=Math.tan(camera.fov*Math.PI/360),aspect=camera.aspect;
   const mat=over?shelf:reader;mat.updateWorldMatrix(true,false);
-  const span=over?Math.max(side?.485:.55,.426/(aspect*(side?.46:1)))
-   :Math.max(side?1.21:w.shift>.2?1.84:1.52,.765/(aspect*(side?.52:1)));
+  const span=over?Math.max(side?.529:.48,.368/(aspect*(side?.46:1)))
+   :Math.max(side?1.45:w.shift>.2?1.84:1.52,.923/(aspect*(side?.52:1)));
   const x=side?span*aspect*.51:0;
   if(over){
-   eye.set(x*.42,.281,.18+span/tan);
-   target.set(x,.281-(side?0:Math.min(.16,w.shift)*span),.18);
+   eye.set(x*.13,side?.54:.47,.18+span/tan);
+   target.set(side?x*.971:x,.273-(side?0:Math.min(.16,w.shift)*span),.18);
   }else{
-   const h=.6+.23*(reduced?1:ease((t-.8)/1.06)),d=span/tan;
-   eye.set(d*.96-x*.28,h+.39,.28-d*.28-x*.96);
-   target.set(-x*.28,h-(side?0:Math.min(.115,w.shift)*span),.28-x*.96);
+   // Ease around the bag as it rises. Keep the stump clear at ground level
+   // and frame Mira beside the roll when the visitor looks inside.
+   const lift=reduced?1:ease((t-.85)/1.28);
+   const h=.69+.18*lift,d=span/tan;
+   const angle=.215+.656*lift-(side?Math.atan2(x,d)*.93:0);
+   const a=Math.cos(angle),b=Math.sin(angle);
+   const centre=side?-.196:-.222,depth=.29;
+   eye.set(d*a+centre-x*b,h+.43,depth-d*b-x*a);
+   target.set(centre-x*b,h-(side?0:Math.min(.115,w.shift)*span),depth-x*a);
   }
   camera.up.copy(up).transformDirection(mat.matrixWorld);
   camera.position.copy(eye).applyMatrix4(mat.matrixWorld);

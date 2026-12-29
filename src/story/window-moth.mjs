@@ -103,7 +103,7 @@ export function meetKeeper({guide,sim,message,cue,leave,takePack,heardMill=false
  layout();window.addEventListener('resize',layout);
  w.intro=guide.region==='fernwood'&&lines[0].startsWith('You’ve got clean boots.');
  // Make the handoff available even when the close-up art is still streaming.
- if(w.intro)lines.push('Heavier than it looks. The weight settles evenly between your hands.',
+ if(w.intro)lines.push('Rowan’s blue camp blanket is buckled on top. The folded Trailwing hugs both sides.',
   'A hand-stitched journal, half blank. A brass survey pin. One dry pinecone.');
  w.returnBook=guide.region==='fernwood'&&lines[0].startsWith('There. Even the conservatory');
  if(guide.region==='clover')w.orchard=lines[0].startsWith('Hold on—is that Rowan’s old canvas?')?'grain':lines[0].startsWith('Now listen to her.')?'wing':null;

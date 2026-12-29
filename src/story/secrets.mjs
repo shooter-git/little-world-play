@@ -10,7 +10,7 @@ export const TOOLS=[
  {id:'telescope',name:'Folding telescope',region:'sunstone',stage:4,description:'Find three star patterns in the real night sky and chart the unknown.',verb:'Look through'},
  {id:'cell',name:'Resonance cell',region:'ember',stage:4,description:'Powers the forgotten signal stations. Keep it for later machinery.',verb:'Find resonator'},
  {id:'atlas',name:'Star atlas',region:'northlight',stage:4,description:'Connect the seven records of Rowan with your constellation records.',verb:'Read atlas'},
- {id:'camp',name:'Foldaway campsite',region:'clover',stage:4,description:'Pitch a tent on open, gentle ground. Display keepsakes recovered on your travels.',verb:'Pitch / pack camp'}
+ {id:'camp',name:'Foldaway campsite',region:'clover',stage:4,description:'Pitch a tent on open, gentle ground. Rest under the blue blanket from your pack and display your keepsakes.',verb:'Pitch / pack camp'}
 ];
 export const STORY=CHAPTER_ONE_STORY;
 export const SECRET_TEXT={
