@@ -91,6 +91,7 @@ export function millDoor(kit,tower){
  animateGuide(jun,0,eye.set(0,1,3),0,true,true);
  const g=jun.userData.guideRig;
  const body=jun.getObjectByName('costume-clover');
+ const leanIndex=body.morphTargetInfluences.length;
  const coat=flex(body,'lean',(a,i,k,r,x,y)=>a.setX(i,ease((y-.38)/.98)*.19));
  const mouth=flex(g.face,'laugh',(a,i,k,r,x,y)=>{
   if(k>=r.smile&&k<r.locks){
@@ -126,7 +127,7 @@ export function millDoor(kit,tower){
   const laugh=Math.sin(Math.PI*ease((t-.23)/.64))+.28*Math.sin(Math.PI*ease((t-.78)/.37));
   const breath=quiet?0:Math.sin(3*t)*.024;
   const lean=.32+.29*intake+.33*release-.1*reply+breath;
-  g.soles[6]=lean;
+  g.soles[leanIndex]=lean;
   for(const key of ['L','R'])g['arm-'+key].position.x=(key==='L'?-.273:.273)+.19*lean;
   g.head.position.x=.19*lean+.021*release;
   g.head.rotation.set(-.59+.25*intake-.19*laugh+.4*reply+breath,-.21-.66*reply,.06-.14*laugh-.13*release);

@@ -1,3 +1,4 @@
+import {shiftWeight} from '../characters/actor-art.mjs';
 import {speakLine} from '../characters/atelier-motion.mjs';
 import {Group,Vector3,MeshBasicMaterial,DoubleSide,Sprite,SpriteMaterial,AdditiveBlending,Color} from '../../vendor/three.module.min.js';
 import {loadSculpture} from '../rendering/packed-sculpture.mjs';
@@ -8,6 +9,69 @@ const clamp=x=>Math.max(0,Math.min(1,x));
 function ease(x){x=clamp(x);return x*x*(3-2*x);}
 const local=new Vector3(),palm=new Vector3(),aim=new Vector3();
 const colors={fernwood:0xffda57,clover:0xff96b9,sunstone:0xff8938,shell:0x4cf6b7,tideglass:0x68acff,ember:0xf54925,northlight:0xc599ff};
+
+// Balance, lead side, reach, spread, elbow pitch, palm opening,
+// rise, fall, inward rotation and forearm sweep in the guide’s frame.
+const delivery={
+ 'clover-npc':   [-.77,-1,.39,.26,1.03,.88,.54,.74,.29,.23], // open both hands
+ 'sunstone-npc': [.64,-1,.14,.19,1.82,.58,.34,.48,.28,.12],  // a quick measure
+ 'shell-npc':    [0,1,.34,.49,1.02,.90,.62,.74,-.42,.10],    // out to sea
+ 'tideglass-npc':[0,1,.09,.12,1.19,.54,.44,.58,.20,.35],     // cup a sample
+ 'ember-npc':    [-.55,1,.18,.32,1.04,.26,.42,.52,.60,.46],  // across the belt
+ 'northlight-npc':[.72,1,.22,.21,1.65,.53,.72,.93,.65,.36]   // towards the heart
+};
+function converse(g,w,weight,reduced){
+ const profile=delivery[w.id];
+ // Dedicated performances already own both grips and the view.
+ if(!profile||!g.right||w.orchard||w.margin||w.chart||w.handoff||w.nightAtPier||
+    w.bezel||w.dayglass||w.siphon||w.shallows||w.smith||w.vellum||w.basin||w.slip)return;
+ const lean=profile[0],lead=profile[1],attack=profile[6],release=profile[7];
+ const talking=w.mode==='talk'&&w.speech?.length&&(!w.lower||w.time-w.lower>.4);
+ // Keep the arm in flight across a quick page turn. Only the speech
+ // clock resets there. Lower the hand before the moth touches down.
+ const dt=Math.max(0,Math.min(.1,w.time-(w.lastGestureTime??w.time)));
+ w.lastGestureTime=w.time;
+ const t=w.clock,word=talking?w.speech[Math.min(w.speech.length-1,4)]:null;
+ const peak=word?Math.min(attack+.36,Math.max(attack,word.t)):0;
+ const finish=word?Math.min(peak+.57,w.speech.at(-1).t+.08):0;
+ const amount=word&&!reduced?ease(t/peak)*(1-ease((t-finish)/release)):0;
+ const previous=w.emphasis??amount;
+ w.emphasis=reduced?0:previous+Math.max(-dt*2.65,Math.min(dt*2.65,(amount-previous)*(1-Math.exp(-dt*16))));
+ const strength=weight*(w.mode==='talk'?(w.lower?ease((w.time-w.lower-.4)/.32):1):
+  w.mode==='watch'&&!w.repeat&&!reduced?1-ease(t/.5):0);
+ if(!strength)return;
+ const accent=w.emphasis*strength;
+ const shift=lean*(.64*strength+.36*accent);
+ shiftWeight(g,shift);
+ const upper=g[lead>0?'arm-R':'arm-L'].rotation;
+ const lower=g[lead>0?'elbow-R':'elbow-L'].rotation;
+ const hand=lead>0?g.right:g.left;
+ upper.x-=profile[2]*accent;
+ upper.z+=lead*profile[3]*accent;
+ upper.y-=lead*profile[8]*accent;
+ lower.x-=profile[4]*accent;
+ lower.z-=lead*profile[9]*accent;
+ hand[0]*=1-profile[5]*accent;
+ if(w.id==='clover-npc'){
+  const answer=accent*accent;
+  g['arm-R'].rotation.z+=.29*answer;
+  g['elbow-R'].rotation.x-=.98*answer;
+  g.right[0]*=1-.83*answer;
+ }
+ g.head.rotation.z-=.06*shift;
+ g.head.rotation.y+=lead*.115*accent;
+ if(reduced||!talking)return;
+ // Cache one pose per speaker, even if the player skips mid-sentence.
+ const saved=g.departure??=new Float32Array(13);
+ saved[0]=shift;
+ for(let i=0;i<2;i++){
+  const k=1+6*i,r=g[i?'arm-R':'arm-L'].rotation,e=g[i?'elbow-R':'elbow-L'].rotation;
+  saved[k]=r.x;saved[k+1]=r.y;saved[k+2]=r.z;
+  saved[k+3]=e.x;saved[k+4]=e.z;saved[k+5]=(i?g.right:g.left)[0];
+ }
+ g.settle=1;
+}
+
 
 export function poseKeeper(g,w,reduced){
  const u=reduced?1:ease(w.time/.52),t=w.clock;
@@ -27,6 +91,7 @@ export function poseKeeper(g,w,reduced){
  g.head.rotation.y=mix(g.head.rotation.y,.51*study);
  g.head.rotation.x+=weight*(.44*study+nod*g.dip);
  g.head.rotation.z+=weight*g.tilt*(.68+nod);
+ converse(g,w,weight,reduced);
  const face=g.face?.morphTargetInfluences;
  if(face){
   speakLine(g.face,w.speech,t,reduced);

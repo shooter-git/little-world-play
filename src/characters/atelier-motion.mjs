@@ -202,7 +202,16 @@ export function keeperWrist(mesh,side){
 // cosine offsets reconstruct a rigid Y rotation, including the boot laces.
 // Blend through the knees and let the upper legs move with the apron.
 export function keeperBoots(costume){
- targets(costume,['leftArc','leftRadius','leftLift','rightArc','rightRadius','rightLift'],(a,i,k,r,x,y,z)=>{
+ const channels=['leftArc','leftRadius','leftLift','rightArc','rightRadius','rightLift'];
+ // The rail and the ledger lock those shoulders in world space.
+ if(/^costume-(clover|sunstone|ember|northlight)$/.test(costume.name))channels.push('balance');
+ targets(costume,channels,(a,i,k,r,x,y,z)=>{
+  if(a[6]){
+   // Above the belt, move all embroidery and pocket contents rigidly.
+   // Below the knees, leave the planted soles to the turning channels.
+   const u=Math.max(0,Math.min(1,(y-.39)/.48));
+   a[6].setX(i,.075*u*u*(3-2*u));
+  }
   const boot=k>=r['leg-1']&&k<r.belt;
   if(k===undefined||(!boot&&k<r['lace-1']))return;
   const start=(boot?k<r.leg1:k<r.lace1)?0:3;

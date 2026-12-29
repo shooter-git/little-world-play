@@ -75,6 +75,18 @@ export function installActorArt(kit,cast,atlas){
 }
 
 // Guides acknowledge a nearby explorer without moving their quest/collision anchor.
+// Peak upper arm opening, elbow return, wrist travel and beat rate.
+// Shared attachment points mean that a wave can settle straight into
+// the original authored prop poses without moving a palm or a socket.
+const greetings=[
+ [1.062,1.96,.305,11], // Mira
+ [1.16,1.65,.34,10],   // Jun raises a wide open hand
+ [.78,2.14,.36,14],    // Safa's quick double flick
+ [1.34,1.18,.26,8],    // Nori hails across the water
+ [.82,1.91,.21,9],     // Iona, a closer wave
+ [1.12,1.68,.14,7],    // Rook holds his palm up
+ [.66,2.06,.16,6]      // Eira, small and unhurried
+];
 export function animateGuide(root,time,viewer,dt=1/60,reduced=false,conversing=false){
  const rig=root.userData.guideRig||=(function(){
   const joints={look:0,near:false,wave:0,local:new THREE.Vector3(),phase:Math.max(0,regions.indexOf(root.name.slice(4)))*1.37};
@@ -82,7 +94,8 @@ export function animateGuide(root,time,viewer,dt=1/60,reduced=false,conversing=f
   joints.eyes=joints.head?.getObjectByName('blink');
   joints.face=joints.head?.getObjectByName('face-'+root.name.slice(4));
   const variant=regions.indexOf(root.name.slice(4));
-  joints.restSpread=variant===0?.181:.112;
+  joints.greeting=greetings[variant]??greetings[0];
+  joints.restSpread=[.181,.132,.088,.109,.126,.155,.093][variant]??.112;
   joints.dip=[.085,.076,.055,.108,.046,.122,.073][variant]??.085;
   joints.tilt=[.043,-.082,.071,-.062,.103,.032,-.049][variant]??.043;
   joints.pivot=root.getObjectByName('keeper-pivot');
@@ -95,6 +108,8 @@ export function animateGuide(root,time,viewer,dt=1/60,reduced=false,conversing=f
   joints.left=root.getObjectByName(sleeves+'L')?.morphTargetInfluences;
   return joints;
  })();
+ if(rig.balanced)shiftWeight(rig,0);
+ if(conversing||reduced)rig.settle=0;
  const local=root.worldToLocal(rig.local.copy(viewer)),distance=local.length();
  const near=distance<(rig.near?11:8);
  const k=1-Math.exp(-Math.min(.1,dt)*8);
@@ -144,7 +159,7 @@ export function animateGuide(root,time,viewer,dt=1/60,reduced=false,conversing=f
   }
   rig.left[0]=1;
   rig.right[0]=1-hello;
-  const wrist=hello ? .305*hello*Math.sin(11*rig.wave-.55) : 0;
+  const wrist=hello ? rig.greeting[2]*hello*Math.sin(rig.greeting[3]*rig.wave-.55) : 0;
   rig.right[1]=Math.sin(wrist);
   rig.right[2]=1-Math.cos(wrist);
  }
@@ -154,9 +169,9 @@ export function animateGuide(root,time,viewer,dt=1/60,reduced=false,conversing=f
    const arc=4*greet*(1-greet);
    arm.rotation.x=-.09-.1*greet+(reduced?0:.018*Math.sin(t*.91+i));
    arm.rotation.y=-.28*greet-.96*arc;
-   arm.rotation.z=(i?1:-1)*(rig.restSpread+(1.062-rig.restSpread)*greet);
+   arm.rotation.z=(i?1:-1)*(rig.restSpread+(rig.greeting[0]-rig.restSpread)*greet);
    elbow.rotation.x=-.115+.27*greet;
-   elbow.rotation.z=(i?1:-1)*(-.05+greet*(1.96+.093*Math.sin(11*rig.wave-.12))+.31*arc);
+   elbow.rotation.z=(i?1:-1)*(-.05+greet*(rig.greeting[1]+.093*Math.sin(rig.greeting[3]*rig.wave-.12))+.31*arc);
    continue;
   }
   if(arm){
@@ -168,6 +183,40 @@ export function animateGuide(root,time,viewer,dt=1/60,reduced=false,conversing=f
    elbow.rotation.z=greet*(1.08+.3*Math.sin(rig.wave*13));
   }
  }
+ if(rig.settle>0){
+  rig.settle=Math.max(0,rig.settle-dt/.46);
+  const a=rig.settle*rig.settle*(3-2*rig.settle);
+  shiftWeight(rig,rig.departure[0]*a);
+  for(let i=0;i<2;i++){
+   const k=1+6*i,from=rig.departure;
+   const r=rig[i?'arm-R':'arm-L'].rotation,e=rig[i?'elbow-R':'elbow-L'].rotation;
+   const hand=i?rig.right:rig.left;
+   r.x+=(from[k]-r.x)*a;
+   r.y+=(from[k+1]-r.y)*a;
+   r.z+=(from[k+2]-r.z)*a;
+   e.x+=(from[k+3]-e.x)*a;
+   e.z+=(from[k+4]-e.z)*a;
+   hand[0]+=(from[k+5]-hand[0])*a;
+  }
+ }
+}
+
+// Conversations move the upper body with the pocket inserts. Restore the
+// exact attachment coordinates before another scene takes control.
+export function shiftWeight(g,amount){
+ if(g.soles.length!==7)return;
+ if(!g.balanced){
+  if(!amount)return;
+  g.homeHead=g.head.position.x;
+  g.homeLeft=g['arm-L'].position.x;
+  g.homeRight=g['arm-R'].position.x;
+ }
+ const x=.075*amount;
+ g.soles[6]=amount;
+ g.head.position.x=g.homeHead+x;
+ g['arm-L'].position.x=g.homeLeft+x;
+ g['arm-R'].position.x=g.homeRight+x;
+ g.balanced=!!amount;
 }
 
 // Each foot takes its own short step. Follow the current turn
@@ -214,7 +263,8 @@ export function updateGuideDetail(root,distance){
   if(rig?.pivot){
    low.rotation.y=rig.pivot.rotation.y;
    if(far){
-    rig.pending=rig.near=false;rig.wave=0;
+    rig.pending=rig.near=false;rig.wave=0;rig.settle=0;
+    if(rig.balanced)shiftWeight(rig,0);
     plantFeet(rig,rig.pivot.rotation.y,0,true);
    }
   }
