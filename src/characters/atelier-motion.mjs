@@ -116,7 +116,39 @@ export function expressions(face,eyes){
  targets(eyes,['glance','close'],([look,shut],i,k,r,x,y,z)=>{
   const side=x<0?'-1':'1';
   const u=(Math.abs(x)-.055)/(keeper?.035:.034);
-  if(k>=r['iris'+side]&&k<r['lash'+side])look.setXYZ(i,.006,0,-.006*x/.131);
+  const guide=keeper||guild;
+  const iris=k>=r['iris'+side]&&k<r['lash'+side];
+  if(iris)look.setXYZ(i,.006,0,-.006*x/.131);
+  const hood=r['hood'+side],sill=r['sill'+side],rim=r['endLash'+side];
+  const arch=Math.max(0,1-u*u);
+  const lidY=-.003-.0035*arch+.001*u;
+  const pos=eyes.geometry.attributes.position;
+  if(hood!==undefined){
+   const span=guide?17:15;
+   const lash=r['lash'+side];
+   if(k<lash){
+    // The globe recesses as a unit. Never squash the pupil or the glints.
+    // The reflection disappears first as the lid rolls forward.
+    const highlight=iris && k>=r['glint'+side];
+    shut.setXYZ(i,0,0,highlight?-.016:-.0075);
+    return;
+   }
+   if(k>=hood){
+    const top=k<sill;
+    const j=k-(top?hood:sill);
+    if(j<span){
+     const depth=pos.getZ(sill+j)+(top?.0035:.002)*arch;
+     shut.setXYZ(i,0,lidY+(top?-.0009:.0009)*arch-y,depth-z);
+    }
+    return;
+   }
+   if(k>=rim){
+    const j=guide?(k-rim)%span:Math.floor((k-rim)/5);
+    const base=pos.getY(sill+j);
+    shut.setXYZ(i,0,lidY-base-.002*arch,.004*arch);
+    return;
+   }
+  }
   // The upper lash stays visible over the lid while the iris recedes.
   const lash=k>=r['lash'+side]&&k<r['endLash'+side];
   // Keep each fan tip with its root when the outer corner turns down.
@@ -124,28 +156,25 @@ export function expressions(face,eyes){
   // the root ring so offsets remain identical at the UV split.
   const fan=r['fan'+side];
   if(lash&&k>=fan){
-   const pos=eyes.geometry.attributes.position;
    const root=fan+9*Math.floor((k-fan)/9);
    const base=(pos.getY(root)+pos.getY(root+1)+pos.getY(root+2))/3;
    const h=y-base;
    const axis=(Math.abs(pos.getX(root)+pos.getX(root+1)+pos.getX(root+2))/3-.055)/(keeper?.035:.034);
    const closed=-.003-.0035*(1-axis*axis)+.001*axis;
-   shut.setXYZ(i,0,closed-base-.92*h,.004+.56*h);
+   shut.setXYZ(i,0,closed-base-.92*h,.002+.56*h+.008*(1-axis*axis));
    return;
   }
-  const arch=Math.max(0,1-u*u);
-  // Keep the thickness and the tapered corners of the lash.
-  const lidY=-.003-.0035*arch+.001*u;
+
   // Use the sculpted middle course as the reference for each guide's
   // eye angle. Preserve the thickness of all three eyelid courses.
   if((keeper||guild)&&lash){
    const j=(k-r['lash'+side])%17;
    const origin=eyes.geometry.attributes.position.getY(r['lash'+side]+17+j);
-   shut.setXYZ(i,0,lidY-origin,.004);
+   shut.setXYZ(i,0,lidY-origin,.002+.008*arch);
    return;
   }
   const origin=.027*arch**.68-.002+.001*u;
-  shut.setXYZ(i,0,lash?lidY-origin:lidY-y,lash?.004:-.0075);
+  shut.setXYZ(i,0,lash?lidY-origin:lidY-y,lash?.0015+.013*arch:-.0075);
  });
 }
 export function express(rig,t,scan,turn,travel,flight,landing,reduced){
@@ -156,11 +185,13 @@ export function express(rig,t,scan,turn,travel,flight,landing,reduced){
  face[0]=reduced?0:(.14+.12*flick+.17*Math.sin(7.6*t)+travel*.42+flight*.42);
  face[1]=reduced?0:Math.abs(scan)*.96+flight*.54-landing*.33;
  face[2]=reduced?0:.48*Math.sin(t*1.44)+travel*.26-landing;
- const ahead=rig.eyes.position.x/.0027;
- rig.eyes.position.x=0;
- eyes[0]=reduced?0:Math.tanh(1.24*ahead+1.48*turn);
- eyes[1]=Math.min(1,(1-rig.eyes.scale.y)/.96);
- rig.eyes.scale.y=1;
+ if(reduced)eyes[0]=eyes[1]=0;
+ else if(turn){
+  // Combine the head lead with the current glance without a second
+  // compression of the pupil's travel (tanh addition identity).
+  const lead=Math.tanh(1.48*turn);
+  eyes[0]=(eyes[0]+lead)/(1+lead*eyes[0]);
+ }
 }
 
 // palm.py authors four rings per finger and six on the opposed thumb.

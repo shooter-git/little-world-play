@@ -64,7 +64,8 @@ function visitor(actor,t,laugh,reply,quiet){
  rig.head.rotation.set(-.57+.56*listen+.115*nod,-.64+.9*listen,-.04*listen);
  rig.chest.rotation.set(-.046+.13*listen+.032*nod,.078*listen,.02);
  rig.wrap?.(rig.head.rotation.x);
- rig.eyes.scale.y=1-.78*(quiet?0:Math.max(0,1-Math.abs(t-.86)*12));
+ rig.eyes.morphTargetInfluences[0]=0;
+ rig.eyes.morphTargetInfluences[1]=.8125*(quiet?0:Math.max(0,1-Math.abs(t-.86)*12));
  express(rig,t,reply,.28,0,0,0,quiet);
  rig.face.morphTargetInfluences[2]=.17+.66*listen;
  for(const chain of rig.ties)for(let j=0;j<chain.length;j++)
@@ -131,7 +132,8 @@ export function millDoor(kit,tower){
   for(const key of ['L','R'])g['arm-'+key].position.x=(key==='L'?-.273:.273)+.19*lean;
   g.head.position.x=.19*lean+.021*release;
   g.head.rotation.set(-.59+.25*intake-.19*laugh+.4*reply+breath,-.21-.66*reply,.06-.14*laugh-.13*release);
-  g.eyes.scale.y=1-.91*ease((laugh-.35)*1.55);
+  g.eyes.morphTargetInfluences[0]=0;
+  g.eyes.morphTargetInfluences[1]=.948*ease((laugh-.35)*1.55);
   express(g,t,intake,-.42*reply,0,0,0,quiet);
   g.face.morphTargetInfluences[2]=.27+.73*intake;
   g.face.morphTargetInfluences[5]=laugh;

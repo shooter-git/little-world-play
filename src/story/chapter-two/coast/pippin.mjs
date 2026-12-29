@@ -188,7 +188,6 @@ export function atGate(gate,pivot,book,pages,ground){
   face.morphTargetInfluences[2]=i===4?-.68:i===1?.73:.29;
   eyes.morphTargetInfluences[0]=i===3?.48:-.38;
   eyes.morphTargetInfluences[1]=Math.max(blink,squint*.59);
-  eyes.scale.y=1-blink*.93;
   part('npc-clover-arm-L').rotation.set(-.12-.23*squint,.48,-.22);
   part('npc-clover-elbow-L').rotation.set(-.57,.19,.79);
   spare.morphTargetInfluences.fill(0);spare.morphTargetInfluences[0]=1;

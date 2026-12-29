@@ -19,7 +19,7 @@ export function dressCast(kit,wardrobe){
    outgoingLight+=diffuseColor.rgb*(.13+.31*rim*rim);
    #include <opaque_fragment>`);
  };
- const glass=new MeshStandardMaterial({vertexColors:true,roughness:.4});
+ const glass=new MeshStandardMaterial({vertexColors:true,roughness:.71});
  glass.onBeforeCompile=softenPointLight;
  const pigment=wardrobe.userData.guild;
  const guild=pigment&&brush(paint.clone(),pigment,5,true);
@@ -126,11 +126,21 @@ export function dressCast(kit,wardrobe){
 export function blink(eyes,t,phase=0,reduced=false){
  if(!eyes)return;
  const x=(t+phase)%5.89;
- const amount=reduced?0:Math.max(0,1-Math.abs(x-2.7)/.105,1-Math.abs(x-5.43)/.09);
- eyes.scale.y=1-.96*amount*amount*(3-2*amount);
- // The eyes move slightly ahead of the slower head turn, settling at centre.
- const glance=(t+phase+.22);
- eyes.position.x=reduced?0:.0027*Math.pow(.5+.5*Math.sin(glance*.77),3)*Math.sin(glance*.41);
+ // A fast close, short hold and slower opening. Hold long enough to
+ // read the closure even when a phone samples the motion at 30 Hz.
+ const d=x<4?x-2.7:x-5.43;
+ const amount=reduced?0:Math.max(0,Math.min(1,1-(Math.abs(d)-.018)/(d<0?.074:.123)));
+ const closure=amount*amount*(3-2*amount);
+ const glance=t+phase+.22;
+ const ahead=reduced?0:Math.pow(.5+.5*Math.sin(glance*.77),3)*Math.sin(glance*.41);
+ if(eyes.morphTargetDictionary?.close===1){
+  // Some close-ups call blink on its own, without a later express pass.
+  eyes.morphTargetInfluences[0]=Math.tanh(1.24*ahead);
+  eyes.morphTargetInfluences[1]=closure;
+ }else{
+  eyes.scale.y=1-.96*closure;
+  eyes.position.x=.0027*ahead;
+ }
 }
 
 

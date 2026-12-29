@@ -147,7 +147,8 @@ export function firstLift(kit,pivot,cloth,ground){
   rig.chest.rotation.set(lean,.09*dip-.15*jump+.12*settle,-.08*dip+.1*jump);
   rig.head.rotation.set(.30-.72*ease((t-.29)/.53)-.15*strain+.17*settle,.19-.33*jump+.12*settle,-.04+.11*strain);
   rig.wrap?.(rig.head.rotation.x);
-  rig.eyes.scale.y=1-.93*ease((t-.38)/.06)*(1-ease((t-.44)/.08));
+  rig.eyes.morphTargetInfluences[0]=0;
+  rig.eyes.morphTargetInfluences[1]=.969*ease((t-.38)/.06)*(1-ease((t-.44)/.08));
   express(rig,t,.64*jump,.19-.28*jump,.1,strain,0,quiet);
   rig.face.morphTargetInfluences[2]=-.33*dip+.76*settle;
   for(const chain of rig.ties)for(let j=0;j<chain.length;j++){
