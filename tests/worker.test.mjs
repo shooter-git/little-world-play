@@ -111,3 +111,46 @@ test('The first offline request is bounded even if the worker never activates',a
  assert.equal(registrations,1);
  assert.equal(updates.at(-1),'Ready to play offline');
 });
+
+// Run the actual boot script with the same history entry across reloads.
+function boot(online,controlled){
+ const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
+ const script=html.slice(html.lastIndexOf('<script>')+8,html.lastIndexOf('</script>'));
+ const pages=[],events={},history={state:null,replaceState(state){this.state=state}};
+ const sw=controlled?{controller:{},removeEventListener(){}}:null;
+ const scope={document:{
+   getElementById:id=>pages.at(-1)[id],
+   addEventListener:(name,fn)=>events[name]=fn,
+   createElement:()=>({}),body:{append(node){pages.at(-1)[node.id]=node}}
+  },navigator:{onLine:online,serviceWorker:sw},history,
+  setTimeout:fn=>fn(),clearTimeout(){},location:{reload:load}};
+ function load(){
+  pages.push({retry:{hidden:true},play:{disabled:true},'arrival-progress':{},'boot-status':{}});
+  runInNewContext(script,scope);
+ }
+ load();
+ return {pages,history,fire:type=>events[type]({target:pages.at(-1)['expedition-entry']})};
+}
+
+test('An interrupted installed launch gets exactly one offline reload, reset on success',()=>{
+ for(const online of [true,false]){
+  const {pages,history,fire}=boot(online,true);
+  fire('error');
+  assert.equal(pages.length,2);
+  assert.equal(history.state.littleWorldRetry,true);
+  fire('error');
+  assert.equal(pages.length,2);
+  assert.equal(pages.at(-1).retry.hidden,false);
+  pages.at(-1).retry.onclick();
+  fire('load');
+  assert.equal(history.state,null);
+ }
+});
+
+test('Without a controller an offline launch waits for manual retry',()=>{
+ const {pages,history,fire}=boot(false,false);
+ fire('error');
+ assert.equal(pages.length,1);
+ assert.equal(history.state,null);
+ assert.equal(pages[0].retry.hidden,false);
+});

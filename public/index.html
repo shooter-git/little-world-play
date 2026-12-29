@@ -67,14 +67,17 @@ const worldWorker=(async()=>{
    retry.hidden=false;
    retry.onclick=()=>location.reload();
   };
-  if(navigator.onLine===false)return prompt();
+  // An interrupted import can invalidate this page even when every
+  // file is installed. A controlling worker can reload from its cache.
+  const installed=()=>!!worker?.controller;
+  if(navigator.onLine===false&&!installed())return prompt();
   try{
    const state=history.state;
    if(state!=null&&(typeof state!=='object'||Object.getPrototypeOf(state)!==Object.prototype||state.littleWorldRetry))return prompt();
    history.replaceState({...state,littleWorldRetry:true},'');
   }catch{return prompt();}
-  status.textContent='Reconnecting to the expedition…';
-  setTimeout(()=>navigator.onLine===false?prompt():location.reload(),900);
+  status.textContent=navigator.onLine===false?'Reopening the installed expedition…':'Reconnecting to the expedition…';
+  setTimeout(()=>navigator.onLine===false&&!installed()?prompt():location.reload(),900);
  },true);
  document.addEventListener('load',e=>{
   if(!entry()||e.target!==entry())return;
