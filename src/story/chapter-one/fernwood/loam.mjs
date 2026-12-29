@@ -194,6 +194,15 @@ function stage(root,g){
    p.x=homes[i].x*(i?.908:1);p.y=.405+h*(.66746+.32131*rest);p.z=-.085+h*(.74464-.5952*rest)+(i?.016:0);
   }
   g.head.rotation.set(.72-.65*look+.39*pack+.006*wipe,-.05+1.05*pack,-.055+.052*look);
+  // Let her notice the boots before she smiles. Hold the grin through the
+  // wipe, then let it fade as she turns to inspect the stitching.
+  if(page>=0&&page<4&&g.face?.morphTargetInfluences){
+   const face=g.face.morphTargetInfluences;
+   const tease=reduced?1:ease((t-.32)/.56);
+   const raised=reduced?0:Math.sin(Math.PI*ease((t-.20)/.97));
+   face[1]=page===0?.19+.48*raised:page===1?.28-.39*wipe:page===2?.19:.37;
+   face[2]=page===0?.07+.74*tease:page===1?.81-.32*wipe:page===2?.63-.29*pack:-.19;
+  }
   // She follows the strap with her eyes, then looks back to the
   // visitor as she remembers when Rowan was last here.
   if(page===4||page===5){
@@ -221,8 +230,13 @@ function stage(root,g){
     }
    }
    if(face){
-    face[1]=.76*remember-.13*glint;
-    face[2]=-.77*remember+.63*(1-remember);
+    // The mention of the journal catches in her expression. A softer
+    // smile returns late on the next line, after the initial glance.
+    const concern=pause?(reduced?1:ease((t-2.66)/.72)):remember;
+    const release=pause?0:reduced?1:ease((t-.84)/1.16);
+    const joke=!pause&&!reduced?Math.sin(Math.PI*ease((t-4.93)/2.02)):0;
+    face[1]=.37+.26*remember+.18*concern-.49*release+.37*joke;
+    face[2]=-.19-.38*remember-.24*concern+.65*release+.32*joke;
    }
   }
   const knead=reduced?0:time;

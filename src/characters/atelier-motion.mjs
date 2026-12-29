@@ -51,7 +51,7 @@ export function expressions(face,eyes){
     // Five courses of lip and a rolled, dark inner seam. Let the bottom
     // edge drop with the jaw. The corners are fixed to the dimples.
     const j=k-r.smile,band=Math.floor(j/lipWidth);
-    const centre=Math.max(0,1-(x/.051)**2);
+    const centre=Math.max(0,1-(x/.048)**2);
     let opening=lipDrop[band];
     if(band>=lipDrop.length){
      const column=Math.floor((j-lipWidth*lipDrop.length)/seamSides);
@@ -64,7 +64,8 @@ export function expressions(face,eyes){
     const weight=Math.min(1,(-.038-y)/.06)*Math.min(1,z/.09);
     jaw.setXYZ(i,0,-.008*weight,-.002*weight);
     const dimple=Math.exp(-(((Math.abs(x)-.052)/.026)**2+((y+.061)/.032)**2));
-    smile.setXYZ(i,0,.0036*dimple,.0013*dimple);
+    // Gather the cheek towards the raised corner without dragging the lower lid.
+    smile.setXYZ(i,.025*x*dimple,.0058*dimple,.0026*dimple);
    }
   }else if(guild){
    const jaw=side,purse=lift;
@@ -124,10 +125,20 @@ export function expressions(face,eyes){
    }
    wind.setXYZ(i,.006*tip,.011*tip,-.014*tip);
   }else if(k>=r.smile&&k<r.locks){
+   if(keeper){
+    // The inner seam and the two vermilion surfaces must travel together.
+    // Her right dimple catches the smile first. Worry releases both corners.
+    const reach=Math.min(1,Math.abs(x)/.048);
+    const curl=(x<0?.010:.008)*reach**2;
+    smile.setXYZ(i,.056*x,curl-.0011,.001*reach-.0012*reach*reach);
+    return;
+   }
    const dy=.007*(Math.abs(x)/.052)**2-.001;
    smile.setXYZ(i,0,dy,.3*dy);
   }else if((k>=r['brow-1']&&k<r['endBrow-1'])||(k>=r.brow1&&k<r.endBrow1)){
-   const dy=(.017-.098*Math.abs(x))*(x<0?1:.54);
+   // Lift the inner brow, leaving the far end anchored at the temple.
+   const dy=keeper?.0145*Math.max(0,1-((Math.abs(x)-.019)/.081)**2)*(x<0?1:.72)
+    :(.017-.098*Math.abs(x))*(x<0?1:.54);
    brow.setXYZ(i,0,dy,.09*dy);
   }
  });
