@@ -1,6 +1,6 @@
 // A local performance in the pitched tent. Use the same skin and bones as
 // traversal without changing a collision pose or a remote explorer.
-import {Group,Vector3,Quaternion,MathUtils} from '../../vendor/three.module.min.js';
+import {Vector3,Quaternion,MathUtils} from '../../vendor/three.module.min.js';
 import {installExplorerSkin,disposeExplorerSkin} from '../characters/explorer-skin.mjs';
 import {blink} from '../characters/expedition-cast.mjs';
 import {express} from '../characters/atelier-motion.mjs';
@@ -25,36 +25,11 @@ function aim(l,chest,x,y,z,side){
 export function keepsake(kit){
  const root=kit.getObjectByName('explorer').clone(true);
  for(const name of ['glider','paraglider','paramotor'])root.getObjectByName('explorer-'+name)?.removeFromParent();
- // The ordinary grip shares its last joint across the four pads. Preserve
- // the authored weights and split out the two short outside fingers here.
- const profiles=['L','R'].map(id=>root.getObjectByName('glove-'+id).userData);
  const actor=installExplorerSkin({root});
  // Borrow the local coat, including its dye and cloth shader. Remote
  // visitor colours and the shared art kit must stay untouched.
  const dyed=[];
  root.traverse(o=>{if(o.material?.name==='actor-cloth')dyed.push(o)});
- const {skeleton,geometry}=actor.trim,indices=geometry.attributes.skinIndex;
- const padLinks=actor.rig.sides.map((l,index)=>{
-  const {regions,splitStart,parents}=profiles[index];
-  const start=skeleton.bones.indexOf(l.hand),tip=skeleton.bones.indexOf(l.tip);
-  let first=0;
-  while(first<indices.count&&indices.getX(first)!==start)first++;
-  const pads=[];
-  for(const digit of [0,3]){
-   const pad=new Group();
-   pad.position.copy(l.tip.position);l.knuckle.add(pad);
-   const id=skeleton.bones.length;
-   skeleton.bones.push(pad);skeleton.boneInverses.push(skeleton.boneInverses[tip].clone());
-   const size=(regions.tip-regions.knuckle)/4;
-   for(let j=0;j<splitStart+parents.length;j++){
-    const source=j<splitStart?j:parents[j-splitStart];
-    if(Math.floor((source-regions.knuckle)/size)===digit&&indices.getY(first+j)===tip)indices.setY(first+j,id);
-   }
-   pads.push(pad);
-  }
-  return pads;
- });
- skeleton.boneMatrices=new Float32Array(skeleton.bones.length*16);
  root.name='Explorer at dusk';
  const r=actor.rig;
  let cone;
@@ -101,10 +76,10 @@ export function keepsake(kit){
    l.hand.quaternion.premultiply(slope);
    l.knuckle.rotation.z=s*(.561+.16*loosen-.37*back);
    l.tip.rotation.z=s*(.66+.28*loosen-.42*back);
-   padLinks[i][0].rotation.z=l.tip.rotation.z-s*.235*(1-loosen);
-   padLinks[i][1].rotation.z=l.tip.rotation.z-s*.164*(1-loosen);
+   l.tip.children[0].rotation.z=-s*.235*(1-loosen);
+   l.tip.children[2].rotation.z=-s*.164*(1-loosen);
    l.thumb.rotation.set(-.466,s*.136,s*(.865-.54*loosen));
-   target.set(cx+s*(.126+.138*release-.079*back),
+   target.set(cx+s*(.1265+.1375*release-.079*back),
     cy+.163+.236*back,cz-.08-.219*back).sub(root.position).applyQuaternion(slope);
    aim(l,r.chest,target.x,target.y,target.z,s);
   }

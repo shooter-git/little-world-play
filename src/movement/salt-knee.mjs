@@ -61,7 +61,7 @@ export function brace(kit){
    l.hand.quaternion.copy(joint).multiply(l.elbow.quaternion).invert().multiply(palm);
    l.knuckle.rotation.z=s*(i?-.24+.88*release:.16);
    l.tip.rotation.z=l.knuckle.rotation.z*1.25;
-   l.thumb.rotation.set(-.18,.02*s,s*(i?.14+.4*release:.49));
+   l.thumb.rotation.set(-.18,.02*s,s*(i?-.27+.81*release:.49));
   }
  }
  return {actor,pose,hide(){root.removeFromParent()},dispose(){root.removeFromParent();disposeExplorerSkin(actor)}};

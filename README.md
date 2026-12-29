@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.59 · Tempo** — More natural arm swings and individual finger movement as you run, jump and land.
+
 **1.7.58 · Dahlia** — More expressive faces, softer curls and finer leatherwork in close-up views.
 
 **1.7.57 · Zephyr** — Windblown leaves and curling wisps make rising air easier to see as you fly.

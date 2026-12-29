@@ -90,6 +90,13 @@ export function stitch(root,parts,name,material=studio,skin=false,coat=null){
    thumb.position.set(0,.019,.04);
    part.parent.add(thumb);
    joints.push(knuckle,tip,thumb);
+   // Outer pads inherit the middle finger. A prop can still close the
+   // whole glove with the original two hinges, including the far mitten.
+   for(const digit of ['little','ring','index']){
+    const pad=new T.Group();
+    pad.name=part.name+'-'+digit;
+    tip.add(pad);joints.push(pad);
+   }
    const {regions,splitStart,parents}=part.userData;
    // Four nine-ring finger profiles, with UV splits appended by Blender.
    const stride=(regions.tip-regions.knuckle)/(4*9);
@@ -161,7 +168,11 @@ export function stitch(root,parts,name,material=studio,skin=false,coat=null){
      const mid=links.start;
      if(ring<=1){ids.push(bone,mid,0,0);weights.push(ring?.5:1,ring?.5:0,0,0);}
      else if(ring<4){ids.push(mid,0,0,0);weights.push(1,0,0,0);}
-     else{const w=ring===4?.28:ring===5?.73:1;ids.push(mid,mid+1,0,0);weights.push(1-w,w,0,0);}
+     else{
+      const digit=links.mitten?2:Math.floor(section/9);
+      const w=ring===4?.28:ring===5?.73:1;
+      ids.push(mid,mid+(digit===2?1:digit===3?5:3+digit),0,0);weights.push(1-w,w,0,0);
+     }
     }else{ids.push(bone,0,0,0);weights.push(1,0,0,0);}
    }
   }

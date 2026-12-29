@@ -404,6 +404,13 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
    shoulder=mix(shoulder,-.5-(actor.impactStrength||0)*.4,land);
    elbow=mix(elbow,-.7-(actor.impactStrength||0)*.5,land);
    spread=.058+amount*(.063+.098*Math.max(0,reach))+.30*brake+.78*cut+land*(.15+(actor.impactStrength||0)*.25);
+   // Elbow leads the return. Fold across the strap on the way up,
+   // then release past the hip, with room for the pack and lantern.
+   const pumpBeat=sprint*amount*momentum*(1-land)*(1-wade)*(1-cut)*(1-recover)*(1-touch);
+   const gather=ease(-.5,.93,-reach)*pumpBeat;
+   spread-=.235*gather;
+   elbow+=.33*pumpBeat-.57*gather;
+   shoulder+=.13*gather+.085*pumpBeat*Math.sin(phase+.94);
    if(wade){
     const balance=wade*(.32+.68*amount);
     spread+=balance*(.59+.12*reach);
@@ -608,7 +615,10 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
   // Feather the return underwater. Rotate the thumb toward the
   // centreline on extension and keep the palm cupped on the pull.
   const scull=swimming&&limb.knuckle?-Math.sign(limb.arm.position.x)*(.54+strokePower*(.55-.29*Math.cos(swimPhase+index*Math.PI-.48))):0;
-  const handTurn=flying&&actor.canopyRig&&!hang?-Math.sign(limb.arm.position.x)*.45:hang?-Math.sign(limb.arm.position.x)*1.55:relaxedHand?-Math.sign(limb.arm.position.x)*(limb.knuckle ? .17 : 1.15)*(grounded?land:1):scull;
+  const driveHand=grounded&&!roll&&limb.knuckle&&!(index===1&&motion.lanternOn)?
+    amount*sprint*(1-land)*(1-wade)*(1-touch)*momentum:0;
+  const flick=driveHand*Math.cos(phase+.3);
+  const handTurn=flying&&actor.canopyRig&&!hang?-Math.sign(limb.arm.position.x)*.45:hang?-Math.sign(limb.arm.position.x)*1.55:relaxedHand?-Math.sign(limb.arm.position.x)*(limb.knuckle ? .17 : 1.15)*(grounded?land:1):scull+(index?1:-1)*.095*flick;
   if(hang&&actor.wingDetails){
    const grip=ease(.72,.98,actor.deployment);
    limb.arm.rotation.x=mix(limb.arm.rotation.x,shoulder,grip);
@@ -616,7 +626,7 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
    limb.elbow.rotation.x=mix(limb.elbow.rotation.x,elbow,grip);
   }
   const cup=scull?-Math.sign(limb.arm.position.x)*strokePower*(.15-.15*Math.sin(swimPhase+index*Math.PI)):0;
-  const flex=index===0&&touch>0?-.62*touch:relaxedHand?.10:grounded&&!motion.lanternOn?Math.sin(phase-.6)*amount*.07:0;
+  const flex=index===0&&touch>0?-.62*touch:relaxedHand?.10:grounded?Math.sin(phase-.6)*amount*.07-.16*flick:0;
   const tilt=grounded&&!motion.lanternOn?Math.sin(phase-1)*amount*.035
     -(roll?0:Math.sign(limb.arm.position.x)*Math.max(0,Math.abs(limb.arm.rotation.z)-.23)*.88):cup;
   // The lantern owns the full wrist rotation. Resetting flex or roll
@@ -658,7 +668,7 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
  // The lamp rides in the pack while the hands take the landing.
  followThrough(actor,beat,mode,dt,land,tuck,motion.reducedMotion,fresh);
  if(bracing)braceHands(actor,rollProgress,dt);
- poseGrips(actor,mode,gear,dt,motion.lanternOn&&!actor.rollRemaining,fresh);
+ poseGrips(actor,mode,gear,dt,motion.lanternOn&&!actor.rollRemaining,fresh,land,momentum);
  if(actor.bridles)attachTrailwing(actor);
  if(actor.canopyRig)holdBrakes(actor);
  actor.poseMode=mode;return actor.bodyOffset;

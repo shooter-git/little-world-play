@@ -30,7 +30,7 @@ const board=[0,1].map(i=>{
  const az=Math.atan2(.59,.90)+Math.PI/2+(i?Math.PI:0);
  return new Quaternion().setFromEuler(e.set((i?1:-1)*Math.atan2(.05,Math.hypot(.59,.90)),az,0,'YXZ'));
 });
-export function poseGrips(actor,mode,gear,dt,lantern,fresh){
+export function poseGrips(actor,mode,gear,dt,lantern,fresh,land,motion){
  const rig=actor.rig;
  if(!rig.sides[0].knuckle)return;
  const sail=mode==='sail',glide=mode==='glide',wing=glide&&gear===0;
@@ -70,20 +70,34 @@ export function poseGrips(actor,mode,gear,dt,lantern,fresh){
   const open=mode==='swim'||mode==='dive'||mode==='jump';
   // Approach the boom with open fingers and close them as the palm seats.
   const reach=sail?Math.max(0,Math.min(1,(actor.takeTime-.064)/.076)):0;
-  const brim=Math.max(actor.characterMotion?.touch||0,actor.characterMotion?.windGrip||0);
-  const bend=i===0&&brim>0?.44+.34*brim:press?.12:hold?(wing?0:sail?-.18+.94*reach:-.29):carry?-.21:open?.76:mode==='run'?.12:.44;
+  const step=actor.characterMotion;
+  const brim=i?0:Math.max(step.touch,step.windGrip);
+  const free=!brim&&!press&&!hold&&!carry&&!actor.rollRemaining;
+  const stride=free&&(mode==='walk'||mode==='run')?step.boost*(1-land):0;
+  // Gather into the upswing, then let the leather unroll past the hip.
+  const swing=stride?side*motion*Math.cos((actor.gait||0)+.78):0;
+  const gather=stride*(.76+.24*swing);
+  const fan=free&&mode==='jump'?motion*Math.max(0,Math.min(1,(Math.abs(l.arm.rotation.z)-.28)*1.5)):0;
+  const bend=brim?.44+.34*brim:press?.12:hold?(wing?0:sail?-.18+.94*reach:-.29):carry?-.21:open?.76:.44-.45*gather+.21*land;
   const t=fresh||sail?1:1-Math.exp(-dt*25);
-  if(l.thumb&&(press||l.thumb.rotation.x)){
+  if(l.thumb&&(press||gather||fan||l.thumb.rotation.x)){
    // Open the thumb out of its handle-shaped curl. The last three
    // finger rings then reach the ground beside it as the wrist rolls.
-   const spread=press?1:0;
-   const ease=!press&&Math.abs(l.thumb.rotation.x)<.001?1:t;
-   l.thumb.rotation.x+=(-spread*.64-l.thumb.rotation.x)*ease;
-   l.thumb.rotation.y+=(side*spread*.39-l.thumb.rotation.y)*ease;
-   l.thumb.rotation.z+=(side*spread*.44-l.thumb.rotation.z)*ease;
+   const spread=press?1:.23*fan;
+   const ease=!spread&&!gather&&Math.abs(l.thumb.rotation.x)<.001?1:t;
+   l.thumb.rotation.x+=(-spread*.64-.23*gather-l.thumb.rotation.x)*ease;
+   l.thumb.rotation.y+=(side*(spread*.39+.13*gather)-l.thumb.rotation.y)*ease;
+   l.thumb.rotation.z+=(side*(spread*.44+.15*gather)-l.thumb.rotation.z)*ease;
+  }
+  const pads=l.tip.children;
+  const curl=free?side*(open?.54:1-.29*gather):0;
+  for(let j=0;j<3;j++){
+   const q=pads[j].rotation;
+   q.x+=((j===0?.22:j===1?.09:-.12)*fan-q.x)*t;
+   q.z+=((j===0?-.28:j===1?-.14:.13)*curl-q.z)*t;
   }
   l.knuckle.rotation.z+=(side*bend-l.knuckle.rotation.z)*t;
-  l.tip.rotation.z+=(side*(press?1.22:bend*1.26)-l.tip.rotation.z)*t;
+  l.tip.rotation.z+=(side*(press?1.22:bend*1.26-.026*gather)-l.tip.rotation.z)*t;
  }
 }
 
