@@ -60,7 +60,10 @@ function converse(g,w,weight,reduced){
   w.mode==='watch'&&!w.repeat&&!reduced?1-ease(t/.5):0);
  if(!strength)return;
  const accent=w.emphasis*strength;
- const shift=lean*(.64*strength+.36*accent);
+ // Carry the fading idle across the first word instead of snapping
+ // the shoulders to the dialogue stance on frame one.
+ const rest=g.remaining>0&&g.balanced?g.soles[6]:0;
+ const shift=rest+lean*(.64*strength+.36*accent);
  shiftWeight(g,shift);
  const upper=g[lead>0?'arm-R':'arm-L'].rotation;
  const lower=g[lead>0?'elbow-R':'elbow-L'].rotation;

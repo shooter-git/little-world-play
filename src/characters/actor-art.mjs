@@ -121,6 +121,18 @@ function pauseOnTrail(g,amount,clock){
  const lead=beat(p,t+.29),lift=beat(p,t),follow=beat(p,t-.17);
  const a=amount*lift,b=amount*(.42+.58*follow);
  const head=g.head.rotation;
+ // Load the back foot before reaching. Carry the pelvis across while
+ // the hand is busy, then move back as the elbow drops. The dock
+ // grips stay pinned to the ledger and rail throughout.
+ if(g.canLean){
+  const transfer=beat(p,t+.21);
+  const brace=beat(p,t+.56);
+  const side=g.variant===1||g.variant===6?1:-1;
+  const travel=g.variant===5?.52:g.variant===6?.91:.78;
+  const shift=amount*side*(.26+.39*brace-travel*transfer-.16*follow);
+  shiftWeight(g,shift);
+  head.z-=shift*.088;
+ }
  let pan=0,nod=0,tilt=0;
  switch(g.variant){
   case 1: // Jun turns his palm over to inspect a loose seed.

@@ -339,7 +339,11 @@ export function keeperBoots(costume){
    // Above the belt, move all embroidery and pocket contents rigidly.
    // Below the knees, leave the planted soles to the turning channels.
    const u=Math.max(0,Math.min(1,(y-.39)/.48));
-   a[6].setX(i,.075*u*u*(3-2*u));
+   // Let the unweighted knee bend towards the toe. Do not deform
+   // leather, the attached pocket tools or the fixed rail poses.
+   const leg=k>=r['leg-1']&&k<r.belt;
+   const knee=leg?Math.max(0,1-((y-.526)/.133)**2)**2:0;
+   a[6].setXYZ(i,.075*u*u*(3-2*u)+.009*knee,0,-Math.sign(x)*.026*knee);
   }
   const boot=k>=r['leg-1']&&k<r.belt;
   if(k===undefined||(!boot&&k<r['lace-1']))return;
