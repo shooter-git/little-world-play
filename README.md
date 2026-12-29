@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.74 · Cut from the coast** — New jacket silhouettes make travellers easier to recognise from behind. Underwater, carved stone and the gentle movement of marine life bring more detail to a sheltered stretch of reef.
+
 **1.7.73 · In good company** — Characters move more naturally in conversation. Tailored boots and clothing bring out each traveller’s style.
 
 **1.7.72 · A closer look** — A new camera angle brings small gestures into view. Clothing and travel gear have more natural folds and stitching.

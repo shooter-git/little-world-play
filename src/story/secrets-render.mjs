@@ -54,7 +54,45 @@ export function createSecretsScene(scene,kit,world,atlas,glowMap=null,paint=null
    }
   }
  }
- const reef=world.pois.find(p=>p.id==='tideglass-secret');const chamber=model('waterfall-grotto',reef.normal,positionAt(reef.normal),.6);chamber.traverse(o=>{if(o.isMesh){const original=o.material;o.material=original.clone();o.material.color.set('#748d83');o.material.onBeforeCompile=original.onBeforeCompile;o.material.customProgramCacheKey=original.customProgramCacheKey;}});for(let i=0;i<7;i++){const obj=model(i===0?'reef-ray':'moon-jelly',reef.normal,reef.position,i===0?1:.65);fauna.push({obj,index:i});}
+ const reef=world.pois.find(p=>p.id==='tideglass-secret');
+ const carved=kit.getObjectByName('moonwake-arch');
+ const chamber=model('waterfall-grotto',reef.normal,positionAt(reef.normal),carved?1:.6);
+ const sightOrigin=new THREE.Vector3(),clock={value:0},levels=[],flex=new Set();
+ function details(root,range){
+  root.traverse(o=>{
+   if(!o.isMesh||!o.userData.shelf)return;
+   const near=o.geometry,far=kit.getObjectByName(o.userData.shelf+'-shoalview').geometry;
+   levels.push({root,o,near,far,range});
+   if(root===chamber||flex.has(o.material))return;
+   const bell=o.material.name==='bell';
+   flex.add(o.material);
+   // All six bells share the same program. Use world position for phase
+   // so their pulses stay independent without material clones or new buffers.
+   o.material.customProgramCacheKey=()=>bell?'moon-bell':'moon-disc';
+   o.material.onBeforeCompile=shader=>{
+    shader.uniforms.lagoonTime=clock;
+    shader.vertexShader='uniform float lagoonTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',bell?`
+     vec3 transformed=position;
+     float phase=lagoonTime*2.12+dot(modelMatrix[3].xyz,vec3(.53,.25,.32));
+     float strand=max(.0,.14-position.y);
+     float pulse=sin(phase-.96*position.y);
+     transformed.xz*=1.+.092*pulse;
+     transformed.y-=.064*pulse*(position.y-.04);
+     transformed.xz+=strand*vec2(.115*sin(phase-strand*3.),.09*cos(phase-strand*2.4));`:`
+     vec3 transformed=position;
+     float span=max(abs(position.x)-.24,0.);
+     float phase=lagoonTime*1.79-1.5*span+position.z*.83;
+     transformed.y+=.34*span*span*sin(phase);
+     float tail=max(-position.z-.61,.0);
+     transformed.x+=.144*tail*tail*sin(phase-1.35*tail);`);
+   };
+  });
+ }
+ details(chamber,23);
+ for(let i=0;i<7;i++){
+  const obj=model(i===0?'reef-ray':'moon-jelly',reef.normal,reef.position,i===0?1:.65);
+  details(obj,i===0?9:6);fauna.push({obj,index:i});
+ }
  aster.position.fromArray(celestialPosition('aster',0));scene.add(aster);const stars=[];for(const s of CHART_STARS){const star=new THREE.Mesh(new THREE.SphereGeometry(s.radius,8,6),new THREE.MeshBasicMaterial({color:s.color,fog:false,transparent:true,opacity:1,toneMapped:false}));star.position.fromArray(celestialPosition(s.id,0));scene.add(star);stars.push(star);}
  // One shared line batch. Stars retain the same true positions as the lens.
  const wire=new THREE.BufferGeometry(),pins=new THREE.LineSegments(wire,new THREE.LineBasicMaterial({color:0xc1e6ff,transparent:true,depthWrite:false,toneMapped:false,fog:false}));
@@ -151,8 +189,18 @@ export function createSecretsScene(scene,kit,world,atlas,glowMap=null,paint=null
   item.scope.visible=!!player.scoping&&mapBlend<.2;item.scope.matrix.copy(pose(player.normal,V(player.position).addScaledVector(normal,-1).addScaledVector(V(player.heading),1).toArray()));
  let camp=camps.get(id);if(player.camp){if(!camp){const obj=model('traveller-camp',player.camp,positionAt(player.camp));const keeps=[];for(let i=0;i<7;i++){const n=offsetNormal(player.camp,2.5+Math.sin(i)*.4,-2+i*.6);keeps.push(model(['tide-lantern','wind-pennant','star-mobile','shell-chime','reef-terrarium','warmstone-brazier','echo-stone'][i],n,positionAt(n),.65));}camp={obj,keeps};camps.set(id,camp);}camp.obj.matrix.copy(pose(player.camp,positionAt(player.camp)));const showing=mapBlend<.2&&V(positionAt(player.camp)).distanceTo(pos)<100;camp.obj.visible=showing&&!canvasReady;camp.keeps.forEach((obj,i)=>{const n=offsetNormal(player.camp,2.5+Math.sin(i)*.4,-2+i*.6);obj.matrix.copy(pose(n,positionAt(n),i,.65));obj.visible=showing&&secretState(sim).echoes.includes(BIOMES[i].id);});}else if(camp){camp.obj.visible=false;camp.keeps.forEach(o=>o.visible=false);}}
  for(const [id,item]of lights)if(!sim.players[id]){scene.remove(item.obj,item.scope,item.light,item.halo,item.bounce);item.light.shadow.dispose();item.bulb?.dispose();item.halo.material.dispose();lights.delete(id);for(let i=clones.length-1;i>=0;i--)if([item.obj,item.scope].includes(clones[i].obj))clones.splice(i,1);}for(const [id,camp]of camps)if(!sim.players[id]){scene.remove(camp.obj,...camp.keeps);camps.delete(id);for(let i=clones.length-1;i>=0;i--)if([camp.obj,...camp.keeps].includes(clones[i].obj))clones.splice(i,1);}
- for(const f of fauna){const a=time*.10+f.index,n=offsetNormal(reef.normal,Math.sin(a)*(3+f.index),Math.cos(a)*(3+f.index)),floor=sampleSurface(n);const h=Math.max(floor+1.1,Math.min(-1.2,floor+2.4+Math.sin(time*.4+f.index)*.3));f.obj.visible=mapBlend<.2&&floor< -2.3&&V(positionAt(n)).distanceTo(pos)<70;const next=V(offsetNormal(reef.normal,Math.sin(a+.01)*(3+f.index),Math.cos(a+.01)*(3+f.index))),up=V(n),forward=next.sub(up).projectOnPlane(up).normalize(),right=new THREE.Vector3().crossVectors(up,forward).normalize();if(f.index===0){const home={normal:n,position:up.clone().multiplyScalar(WORLD_RADIUS+h).toArray(),heading:forward.toArray()};f.motion||=createMarineMotion(home);const state=stepMarineMotion(f.motion,home,time,Object.values(sim.players),'ray'),nose=V(state.heading),side=new THREE.Vector3().crossVectors(V(state.normal),nose).normalize(),back=new THREE.Vector3().crossVectors(nose,side).normalize();f.obj.matrix.makeBasis(side,back,nose).setPosition(V(state.position));}else f.obj.matrix.makeBasis(right,up,forward).scale(new THREE.Vector3().setScalar(.65+Math.sin(time*2+f.index)*.025)).setPosition(up.multiplyScalar(WORLD_RADIUS+h));if(f.index===0)f.obj.traverse(o=>{if(o.name.startsWith('ray-wing'))o.rotation.z=(o.name.endsWith('R')||o.name.endsWith('.001')?-1:1)*Math.sin(time*1.8)*.12;});}
+ for(const f of fauna){const a=time*.10+f.index,n=offsetNormal(reef.normal,Math.sin(a)*(3+f.index),Math.cos(a)*(3+f.index)),floor=sampleSurface(n);const h=Math.max(floor+1.1,Math.min(-1.2,floor+2.4+Math.sin(time*.4+f.index)*.3));f.obj.visible=mapBlend<.2&&floor< -2.3&&V(positionAt(n)).distanceTo(pos)<70;const next=V(offsetNormal(reef.normal,Math.sin(a+.01)*(3+f.index),Math.cos(a+.01)*(3+f.index))),up=V(n),forward=next.sub(up).projectOnPlane(up).normalize(),right=new THREE.Vector3().crossVectors(up,forward).normalize();if(f.index===0){const home={normal:n,position:up.clone().multiplyScalar(WORLD_RADIUS+h).toArray(),heading:forward.toArray()};f.motion||=createMarineMotion(home);const state=stepMarineMotion(f.motion,home,time,Object.values(sim.players),'ray'),nose=V(state.heading),side=new THREE.Vector3().crossVectors(V(state.normal),nose).normalize(),back=new THREE.Vector3().crossVectors(nose,side).normalize();f.obj.matrix.makeBasis(side,back,nose).setPosition(V(state.position));}else f.obj.matrix.makeBasis(right,up,forward).scale(new THREE.Vector3().setScalar(.65)).setPosition(up.multiplyScalar(WORLD_RADIUS+h));}
+ rockAndFaunaDetail(camera.position,quiet?0:time);
  return {heldLamp:lights.get(localId)?.obj,underwater:camera.position.length()<WORLD_RADIUS-.1,lanterns:[...lights.values()].map(item=>item.light)};
  }
- return {update,plantBeds,dispose:()=>{pins.removeFromParent();pins.geometry.dispose();pins.material.dispose();workshop?.dispose()},celestial:{aster,stars},architecture:[chamber],stats:()=>({flora:plants.length,fauna:fauna.length,lights:lights.size})};
+ function rockAndFaunaDetail(eye,time){
+  clock.value=time;
+  for(const part of levels){
+   if(!part.root.visible)continue;
+   const distance=sightOrigin.setFromMatrixPosition(part.root.matrix).distanceToSquared(eye);
+   const limit=part.range+(part.o.geometry===part.near?1:0);
+   part.o.geometry=distance>limit*limit?part.far:part.near;
+  }
+ }
+ return {update,plantBeds,rockAndFaunaDetail,dispose:()=>{pins.removeFromParent();pins.geometry.dispose();pins.material.dispose();workshop?.dispose()},celestial:{aster,stars},architecture:[chamber],stats:()=>({flora:plants.length,fauna:fauna.length,lights:lights.size})};
 }

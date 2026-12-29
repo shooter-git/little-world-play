@@ -64,16 +64,23 @@ export function dressWildlife(kit,source){
  fish.add(paint(source,'shoal',lacquer));
  fish.getObjectByName('reef-fish-tail').add(paint(source,'shoal-tail',lacquer));
  const ray=kit.getObjectByName('reef-ray');
- ray.clear();ray.add(paint(source,'grotto-ray',material));
+ function tidal(name,finish){
+  const part=paint(source,name,finish);
+  part.userData.shelf=name;
+  kit.add(source.getObjectByName(name+'-shoalview').clone());
+  return part;
+ }
+ const disc=material.clone();disc.name='disc';
+ ray.clear();ray.add(tidal('grotto-ray',disc));
  for(const sign of [-1,1]){
-  const fin=paint(source,'grotto-ray-fin-'+sign,material);
+  const fin=tidal('grotto-ray-fin-'+sign,disc);
   fin.name=sign===1?'ray-wing-L':'ray-wing-R';
   ray.add(fin);
  }
  const bell=kit.getObjectByName('moon-jelly');bell.clear();
  const moonlight=material.clone();
  moonlight.emissive.set('#664893');moonlight.emissiveIntensity=.42;
- bell.add(paint(source,'grotto-jelly',moonlight));
+ moonlight.name='bell';bell.add(tidal('grotto-jelly',moonlight));
  for(const key of ['shelf-grass','shelf-coral']){
   const part=source.getObjectByName(key);
   part.current=source.getObjectByName(key+'-shoalview')?.geometry;

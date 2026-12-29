@@ -453,11 +453,37 @@ export function installBotanicalProps(kit,atlas,meadow=null){
  for(const planter of planters){if(planter.userData.atelier)continue;planter.clear();const tree=kit.getObjectByName('tree').clone(true);tree.name='Conservatory botanical specimen';planter.add(tree);}
 }
 
-export function installLandmarkStone(kit){
- const old=kit.getObjectByName('waterfall-grotto'),source=kit.getObjectByName('rock');if(!old||!source)return;
+export function installLandmarkStone(kit,wardrobe,slate){
+ const old=kit.getObjectByName('waterfall-grotto');
+ if(!old)return;
  const grotto=new THREE.Group();grotto.name='waterfall-grotto';
- function stone(x,y,z,sx,sy,sz,yaw){const block=source.clone(true);block.position.set(x,y,z);block.scale.set(sx,sy,sz);block.rotation.y=yaw;grotto.add(block);}
- for(const side of [-1,1])for(let row=0;row<4;row++)stone(side*4.4,row*1.65,(row%2-.5)*.22,1.35,1.45,2.25,side*.07);
- for(let i=0;i<5;i++)stone(-3.6+i*1.8,6.9+Math.sin(i*Math.PI/4)*.3,0,1.35,1.1,2.3,(i-2)*.06);
+ const span=wardrobe.getObjectByName('moonwake-arch').clone();
+ span.material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.86});
+ // Wrap the same mineral pigments as Tideglass around the curved vault.
+ // The continuous object-space projection spans the sculpt and both LODs.
+ if(slate){
+  const m=span.material;
+  m.customProgramCacheKey=()=>'limestone-reef';
+  m.onBeforeCompile=shader=>{
+   shader.uniforms.limestone={value:slate};
+   shader.vertexShader='varying vec3 shell;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    shell=position;`);
+   shader.fragmentShader='uniform sampler2D limestone;varying vec3 shell;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+    #include <color_fragment>
+    float plane=shell.y+.136*shell.z+.086*sin(2.7*shell.x+.6*shell.z)+.096*sin(3.2*shell.z);
+    vec2 uvBed=vec2(.39*shell.x+.28*shell.z,.29*plane);
+    uvBed.y=(2.06+.88*abs(2.*fract(uvBed.y)-1.))/3.;
+    vec3 sourceRock=texture2D(limestone,uvBed).rgb;
+    float chalk=dot(sourceRock,vec3(.23,.66,.11));
+    vec3 weather=diffuseColor.rgb*(.69+2.5*chalk)+.15*sourceRock;
+    float warm=smoothstep(.06,.28,diffuseColor.r-diffuseColor.b);
+    diffuseColor.rgb=mix(weather,diffuseColor.rgb,warm);`);
+  };
+ }
+ span.userData.shelf=span.name;
+ const far=wardrobe.getObjectByName(span.name+'-shoalview');
+ kit.add(far.clone());
+ grotto.add(span);
  old.removeFromParent();kit.add(grotto);kit.updateMatrixWorld(true);
 }
