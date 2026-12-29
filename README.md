@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.64 · Cadence** — More expressive greetings and better framing during conversations on shorter screens.
+
 **1.7.63 · Instep** — More natural stances and softer clothing folds.
 
 **1.7.62 · Lilt** — More expressive gestures and softer scarf movement.

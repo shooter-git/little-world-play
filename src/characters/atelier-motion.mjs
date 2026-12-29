@@ -318,6 +318,36 @@ export function keeperWrist(mesh,side){
  });
 }
 
+// Twist, shoulder rise and forward pitch at full reach. The two dock
+// poses hinge around the occupied shoulder. Keep the upper spine centred
+// laterally so the head can counterbalance without drifting off the neck.
+const bearing={
+ 'costume-clover':[.184,.117,.19],
+ 'costume-sunstone':[-.132,.138,.075],
+ 'costume-shell':[-.102,.083,-.062],
+ 'costume-tideglass':[-.072,-.069,.164],
+ 'costume-ember':[-.19,-.122,.139],
+ 'costume-northlight':[.181,-.144,-.085]
+};
+function carriage(name,x,y,z,out,i,weight=1){
+ const [turn,rise,pitch]=bearing[name];
+ const pinned=name==='costume-tideglass'||name==='costume-shell';
+ const span=pinned?x+.273:x;
+ const dx=turn*z;
+ const dy=rise*span-pitch*z;
+ const dz=pitch*(y-1.36)-turn*span;
+ out.setXYZ(i,dx*weight,dy*weight,dz*weight);
+}
+
+export function carriageSockets(name,g){
+ const offsets=new Float32BufferAttribute(new Float32Array(9),3);
+ return [g.head,g['arm-L'],g['arm-R']].map(({position},i)=>{
+  const {x,y,z}=position;
+  if(i!==1||g.canLean)carriage(name,x,y,z,offsets,i);
+  return {position,y,z,dy:offsets.getY(i),dz:offsets.getZ(i)};
+ });
+}
+
 // Rotate each planted sole by the inverse of the torso turn. The sine and
 // cosine offsets reconstruct a rigid Y rotation, including the boot laces.
 // Blend through the knees and let the upper legs move with the apron.
@@ -329,7 +359,13 @@ export function keeperBoots(costume){
  // Brocade's two closed strips share the knot. Bend about the sewn row,
  // preserving the return faces and the gold edge through UV splits.
  const tie=costume.userData.regions.returnFold===undefined?-1:channels.push('streamer')-1;
+ const chest=tie<0||!bearing[costume.name]?-1:channels.push('carriage')-1;
  targets(costume,channels,(a,i,k,r,x,y,z)=>{
+  if(chest>=0&&k!==undefined&&k<r['lace-1']&&(k<r['leg-1']||k>=r.belt)){
+   // Pin the pockets. Carry both tails with the knot before adding wind.
+   const u=k>=r.scarf?1:Math.max(0,Math.min(1,(y-1.094)/.241));
+   carriage(costume.name,x,y,z,a[chest],i,u*u*(3-2*u));
+  }
   if(tie>=0&&k>=r.clutch+67&&k<r['lace-1']){
    const j=k-r.clutch-67,u=Math.floor(j%25/5)*.25,v=u*u,long=j>=50;
    const twist=(j%5-2)*.0028;

@@ -1,4 +1,4 @@
-import {shiftWeight,finishPause} from '../characters/actor-art.mjs';
+import {shiftWeight,finishPause,carry} from '../characters/actor-art.mjs';
 import {speakLine,wristCount} from '../characters/atelier-motion.mjs';
 import {Group,Vector3,MeshBasicMaterial,DoubleSide,Sprite,SpriteMaterial,AdditiveBlending,Color} from '../../vendor/three.module.min.js';
 import {loadSculpture} from '../rendering/packed-sculpture.mjs';
@@ -65,6 +65,12 @@ function converse(g,w,weight,reduced){
  const rest=g.remaining>0&&g.balanced?g.soles[6]:0;
  const shift=rest+lean*(.64*strength+.36*accent);
  shiftWeight(g,shift);
+ if(!reduced&&g.chest!==undefined){
+  const side=g.variant===1||g.variant===6?-1:1;
+  const rest=g.remaining>0?g.soles[g.chest]:0;
+  const reach=lead*side*(.17*strength+.77*accent);
+  carry(g,rest+(1-Math.abs(rest))*reach);
+ }
  const upper=g[lead>0?'arm-R':'arm-L'].rotation;
  const lower=g[lead>0?'elbow-R':'elbow-L'].rotation;
  const hand=lead>0?g.right:g.left;
@@ -86,8 +92,9 @@ function converse(g,w,weight,reduced){
  g.head.rotation.y+=lead*.115*accent;
  if(reduced||!talking)return;
  // Cache one pose per speaker, even if the player skips mid-sentence.
- const saved=g.departure??=new Float32Array(23);
+ const saved=g.departure??=new Float32Array(24);
  saved[0]=shift;
+ saved[23]=g.soles[g.chest]||0;
  for(let i=0;i<2;i++){
   const k=1+6*i,r=g[i?'arm-R':'arm-L'].rotation,e=g[i?'elbow-R':'elbow-L'].rotation;
   saved[k]=r.x;saved[k+1]=r.y;saved[k+2]=r.z;

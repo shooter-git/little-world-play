@@ -65,7 +65,7 @@ export function mountRail(guide,group){
    if(pivot.rotation.y!==0){
     // A delayed stream can arrive after the keeper has turned to greet
     // a visitor. Restore her planted stance with the rail, including feet.
-    pivot.rotation.y=0;g.planted.fill(0);g.stepping=-1;g.soles.fill(0);
+    pivot.rotation.y=0;g.planted.fill(0);g.stepping=-1;g.soles.fill(0,0,6);
    }
    if(w?.shallows&&w.mode==='talk'){
     const focus=w.page===0&&!reduced?ease((w.clock-.48)/1.03):1;

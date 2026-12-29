@@ -1,4 +1,4 @@
-import {express,wristCount} from './atelier-motion.mjs';
+import {express,wristCount,carriageSockets} from './atelier-motion.mjs';
 import {blink} from './expedition-cast.mjs';
 import * as THREE from '../../vendor/three.module.min.js';
 import {explorerRig} from './explorer-animation.mjs';
@@ -116,6 +116,17 @@ function reachIdle(g,side,w,pitch,spread,turn,bend,sweep,open,curl){
  hand[0]-=open*w;
  for(let i=0;i<5;i++)hand[3+i]+=w*curl*(i===4?.61:.24+.25*i);
 }
+// Full reach precedes the palm, then follows it back to rest. The
+// sleeves and neck share the coat's deformation, independently of X sway.
+export function carry(g,amount){
+ if(g.chest===undefined)return;
+ g.soles[g.chest]=amount;
+ for(let i=0;i<3;i++){
+  const socket=g.sockets[i],p=socket.position;
+  p.y=socket.y+amount*socket.dy;
+  p.z=socket.z+amount*socket.dz;
+ }
+}
 function pauseOnTrail(g,amount,clock){
  const p=pauses[g.variant],t=clock%p[4]-p[0];
  const lead=beat(p,t+.29),lift=beat(p,t),follow=beat(p,t-.17);
@@ -168,6 +179,8 @@ function pauseOnTrail(g,amount,clock){
    pan=-.43+.24*follow;nod=-.24;tilt=.11;
  }
  const focus=amount*lead;
+ const turn=.69*beat(p,t+.135)+.31*follow;
+ carry(g,amount*(turn-.22*Math.max(0,beat(p,t+.48)-turn)));
  head.x+=focus*nod;head.z+=focus*tilt;
  head.y+=(pan-head.y)*focus*.83;
  const eyes=g.eyes?.morphTargetInfluences,face=g.face?.morphTargetInfluences;
@@ -192,6 +205,8 @@ export function animateGuide(root,time,viewer,dt=1/60,reduced=false,conversing=f
    joints.soles=coat.morphTargetInfluences;
    joints.canLean=coat.morphTargetDictionary?.balance!==undefined;
    joints.tie=coat.morphTargetDictionary?.streamer;
+   joints.chest=coat.morphTargetDictionary?.carriage;
+   if(joints.chest!==undefined)joints.sockets=carriageSockets(coat.name,joints);
    joints.variant=variant;joints.pause=0;joints.gust=0;
    joints.planted=[0,0];joints.stepping=-1;
   }
@@ -201,6 +216,7 @@ export function animateGuide(root,time,viewer,dt=1/60,reduced=false,conversing=f
   return joints;
  })();
  if(rig.balanced)shiftWeight(rig,0);
+ if(rig.chest!==undefined&&rig.soles[rig.chest])carry(rig,0);
  if(conversing||reduced)rig.settle=0;
  const local=root.worldToLocal(rig.local.copy(viewer)),distance=local.length();
  const near=distance<(rig.near?11:8);
@@ -287,6 +303,11 @@ export function animateGuide(root,time,viewer,dt=1/60,reduced=false,conversing=f
    const wind=.5+.5*Math.sin(t*2.1+.56*Math.sin(t*1.37));
    const lift=Math.min(1,.05+.27*wind*wind+.3*hello+.78*rig.gust);
    rig.soles[rig.tie]+=(lift-rig.soles[rig.tie])*(1-Math.exp(-dt*8));
+   if(!conversing&&hello){
+    // Let the waving shoulder come round as the elbow opens.
+    const side=rig.variant===1||rig.variant===6?-1:1;
+    carry(rig,side*hello*(.64+.15*Math.sin(rig.wave*5.03)));
+   }
    if(conversing){
     if(rig.pause>0){rig.previous=rig.pause;rig.previousStrength=rig.strength;rig.remaining=1}
     rig.pause=-.85;
@@ -303,6 +324,7 @@ export function animateGuide(root,time,viewer,dt=1/60,reduced=false,conversing=f
   rig.settle=Math.max(0,rig.settle-dt/.46);
   const a=rig.settle*rig.settle*(3-2*rig.settle);
   shiftWeight(rig,rig.departure[0]*a);
+  carry(rig,rig.departure[23]*a);
   for(let i=0;i<2;i++){
    const k=1+6*i,from=rig.departure;
    const r=rig[i?'arm-R':'arm-L'].rotation,e=rig[i?'elbow-R':'elbow-L'].rotation;
@@ -388,6 +410,7 @@ export function updateGuideDetail(root,distance){
    if(far){
     rig.pending=rig.near=false;rig.wave=0;rig.settle=0;rig.gust=rig.pause=rig.remaining=0;
     if(rig.balanced)shiftWeight(rig,0);
+    carry(rig,0);
     plantFeet(rig,rig.pivot.rotation.y,0,true);
    }
   }
