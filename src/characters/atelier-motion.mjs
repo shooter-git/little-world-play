@@ -43,6 +43,12 @@ export function expressions(face,eyes){
  // Keep five morphs across the cast so the portrait uses the same shader.
  const keeper=eyes.userData.regions.hazel===0;
  const guild=face.userData.regions.speaking!==undefined;
+ // Jun and Rook have a shorter lid. Derive its half-width once from
+ // the exported rim so both the lash fan and the blinking lid use it.
+ const socket=eyes.userData.regions.sill1,eyeX=eyes.geometry.attributes.position;
+ const bearded=guild&&face.userData.regions.brush1!==undefined;
+ const halfWidth=bearded?(eyeX.getX(socket+16)-eyeX.getX(socket))*.5:keeper?.035:.034;
+ const orchard=bearded&&halfWidth>.028;
  const channels=keeper||guild?['breeze','curiosity','smile','jaw','purse']:['breeze','curiosity','smile','crosswind','lift'];
  targets(face,channels,([wind,brow,smile,side,lift],i,k,r,x,y,z)=>{
   if(keeper){
@@ -79,13 +85,19 @@ export function expressions(face,eyes){
     // The cheeks lift the outer sweep. The centre follows the upper lip
     // forward on rounded sounds, without opening with the lower jaw.
     const lift=Math.min(1,Math.abs(x)/.062)**1.6;
-    smile.setXYZ(i,.041*x,.0072*lift,.0013*lift);
+    // One corner curls first on Jun. Rook lifts the cheeks into the
+    // clipped outer edge, leaving the centre buried under the nose.
+    const curl=orchard?(x<0?.009:.006):(x>0?.0069:.0062);
+    smile.setXYZ(i,.033*x,curl*lift,.0013*lift);
     purse.setXYZ(i,-.054*x,.001*lift,.004*(1-lift));
    }else if((k<r.endSkin||k>=r.jawBeard&&k<r.endJawBeard)&&y<-.04&&z>0){
     const weight=Math.min(1,(-.04-y)/.045)*Math.min(1,z/.09);
     jaw.setXYZ(i,0,-.008*weight,-.0013*weight);
     const dimple=Math.exp(-(((Math.abs(x)-.05)/.023)**2+((y+.059)/.027)**2));
-    smile.setXYZ(i,0,.0038*dimple,.0012*dimple);
+    if(bearded){
+     const gather=Math.exp(-(((Math.abs(x)-.072)/.041)**2+((y+.041)/.038)**2));
+     smile.setXYZ(i,.025*x*gather,(orchard&&x<0?.006:.004)*gather+.002*dimple,.0025*gather);
+    }else smile.setXYZ(i,0,.0038*dimple,.0012*dimple);
    }
   }
   // Skin and lip share a dimple, tapering to zero before the lower lid.
@@ -110,7 +122,12 @@ export function expressions(face,eyes){
    wind.setXYZ(i,.026*tip,(.008+s*.002)*tip,.018*tip);
   }else if((k>=r['tendril-1']&&k<r['tip-1'])||(k>=r.tendril1&&k<r.tip1)){
    const tip=Math.min(1,Math.max(0,(.11-y)/.23))**2;
-   wind.setXYZ(i,.027*tip,.007*tip,.021*tip);
+   if(bearded){
+    // This lock grows back into the sideburn. Pin both ends and
+    // let just the high arc stir, even on a strong crosswind.
+    const flex=Math.max(0,1-((y-.023)/.063)**2);
+    wind.setXYZ(i,.003*flex,.001*flex,.003*flex);
+   }else wind.setXYZ(i,.027*tip,.007*tip,.021*tip);
   }else if(keeper&&k>=r.ribbons&&k<r.blossoms){
    // Both ribbon hems yield to a passing breeze. Leave the knot fixed.
    const free=Math.min(1,Math.max(0,(.109-y)/.21))**2;
@@ -150,7 +167,7 @@ export function expressions(face,eyes){
     return;
    }
    if(guild){
-    const dy=.007*(Math.abs(x)/.052)**2-.001;
+    const dy=bearded?(orchard&&x<0?.0068:.0049)*(x/.038)**2-.0007:.007*(Math.abs(x)/.052)**2-.001;
     smile.setXYZ(i,0,dy,.3*dy);
     return;
    }
@@ -166,7 +183,7 @@ export function expressions(face,eyes){
  });
  targets(eyes,['glance','close'],([look,shut],i,k,r,x,y,z)=>{
   const side=x<0?'-1':'1';
-  const u=(Math.abs(x)-.055)/(keeper?.035:.034);
+  const u=(Math.abs(x)-.055)/halfWidth;
   const guide=keeper||guild;
   const iris=k>=r['iris'+side]&&k<r['lash'+side];
   if(iris)look.setXYZ(i,.006,0,-.006*x/.131);
@@ -218,7 +235,7 @@ export function expressions(face,eyes){
    const root=fan+9*Math.floor((k-fan)/9);
    const base=(pos.getY(root)+pos.getY(root+1)+pos.getY(root+2))/3;
    const h=y-base;
-   const axis=(Math.abs(pos.getX(root)+pos.getX(root+1)+pos.getX(root+2))/3-.055)/(keeper?.035:.034);
+   const axis=(Math.abs(pos.getX(root)+pos.getX(root+1)+pos.getX(root+2))/3-.055)/halfWidth;
    const closed=-.003-.0035*(1-axis*axis)+.001*axis;
    shut.setXYZ(i,0,closed-base-.92*h,.002+.56*h+.008*(1-axis*axis));
    return;

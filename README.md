@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.70 · Familiar faces** — Two of the guides have more expressive eyes, softer beards and more natural smiles during conversation.
+
 **1.7.69 · Woven by hand** — More detailed hats and fabric folds, with improved conversation framing on wider screens.
 
 **1.7.68 · Garden stitch** — Softer sleeve folds, a better-fitting apron and more natural hand movements in conversation.
