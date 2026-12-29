@@ -138,13 +138,13 @@ export function expressions(face,eyes){
   const lidY=-.003-.0035*arch+.001*u;
   // Use the sculpted middle course as the reference for each guide's
   // eye angle. Preserve the thickness of all three eyelid courses.
-  if(guild&&lash){
+  if((keeper||guild)&&lash){
    const j=(k-r['lash'+side])%17;
    const origin=eyes.geometry.attributes.position.getY(r['lash'+side]+17+j);
    shut.setXYZ(i,0,lidY-origin,.004);
    return;
   }
-  const origin=keeper?.0215*arch**.69-.001+.005*u:.027*arch**.68-.002+.001*u;
+  const origin=.027*arch**.68-.002+.001*u;
   shut.setXYZ(i,0,lash?lidY-origin:lidY-y,lash?.004:-.0075);
  });
 }

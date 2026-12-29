@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.50 · A familiar smile** — Refined portraits, hair and eye movement in close-up conversations.
+
 **1.7.49 · A softer touch** — Smoother waves and more natural hand movements during conversations and close-up scenes.
 
 **1.7.48 · Familiar faces** — More expressive greetings and conversations, with finer details in sleeves, pockets and boots.
