@@ -76,7 +76,7 @@ export function keepsake(kit){
    l.hand.quaternion.premultiply(slope);
    l.knuckle.rotation.z=s*(.561+.16*loosen-.37*back);
    l.tip.rotation.z=s*(.66+.28*loosen-.42*back);
-   l.tip.children[0].rotation.z=-s*.235*(1-loosen);
+   l.tip.children[0].rotation.z=-s*.262*(1-loosen);
    l.tip.children[2].rotation.z=-s*.164*(1-loosen);
    l.thumb.rotation.set(-.466,s*.136,s*(.865-.54*loosen));
    target.set(cx+s*(.1265+.1375*release-.079*back),

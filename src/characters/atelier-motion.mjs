@@ -88,6 +88,12 @@ export function expressions(face,eyes){
     smile.setXYZ(i,0,.0038*dimple,.0012*dimple);
    }
   }
+  // Skin and lip share a dimple, tapering to zero before the lower lid.
+  if(!keeper&&!guild&&k<r.endSkin&&z>.045&&y<0){
+   const apple=Math.exp(-(((Math.abs(x)-.052)/.03)**2+((y+.047)/.021)**2));
+   smile.setXYZ(i,.034*x*apple,.005*apple,.001*apple);
+   return;
+  }
   if(keeper&&((k>=r['tendril-1']&&k<r['endLoop-1'])||(k>=r.tendril1&&k<r.endLoop1))){
    // The free tip turns back upward. Bend each whole ring along the
    // authored curve so its final turn follows through with the rest.
@@ -133,8 +139,14 @@ export function expressions(face,eyes){
     smile.setXYZ(i,.056*x,curl-.0011,.001*reach-.0012*reach*reach);
     return;
    }
-   const dy=.007*(Math.abs(x)/.052)**2-.001;
-   smile.setXYZ(i,0,dy,.3*dy);
+   if(guild){
+    const dy=.007*(Math.abs(x)/.052)**2-.001;
+    smile.setXYZ(i,0,dy,.3*dy);
+    return;
+   }
+   const u=x/.042;
+   const dy=(.0068+.001*u)*u*u-.00065;
+   smile.setXYZ(i,.035*x,dy,.00053*u*u);
   }else if((k>=r['brow-1']&&k<r['endBrow-1'])||(k>=r.brow1&&k<r.endBrow1)){
    // Lift the inner brow, leaving the far end anchored at the temple.
    const dy=keeper?.0145*Math.max(0,1-((Math.abs(x)-.019)/.081)**2)*(x<0?1:.72)
@@ -202,6 +214,19 @@ export function expressions(face,eyes){
    shut.setXYZ(i,0,lidY-origin,.002+.008*arch);
    return;
   }
+  if(lash&&hood!==undefined){
+   // Fifteen five-sided rings, then nine lashes with two triangular rings.
+   // Move the rim with its matching lid column, folding the tips forward.
+   const offset=k-r['lash'+side];
+   const tip=offset>=75;
+   const j=tip?6+Math.floor((offset-75)/6):Math.floor(offset/5);
+   const axis=j/7-1,w=1-axis*axis;
+   const y0=pos.getY(hood+j),dy=y-y0;
+   const closed=-.003-.0035*w+.001*axis;
+   const depth=pos.getZ(sill+j)+.004*w;
+   shut.setXYZ(i,0,closed-y+(tip?-.52:.62)*dy,depth+.67*(z-pos.getZ(hood+j))+(tip?dy*.72:0)-z);
+   return;
+  }
   const origin=.027*arch**.68-.002+.001*u;
   shut.setXYZ(i,0,lash?lidY-origin:lidY-y,lash?.0015+.013*arch:-.0075);
  });
@@ -213,7 +238,10 @@ export function express(rig,t,scan,turn,travel,flight,landing,reduced){
  const flick=Math.sin(t*3.7+.6*Math.sin(t*2.3));
  face[0]=reduced?0:(.14+.12*flick+.17*Math.sin(7.6*t)+travel*.42+flight*.42);
  face[1]=reduced?0:Math.abs(scan)*.96+flight*.54-landing*.33;
- face[2]=reduced?0:.48*Math.sin(t*1.44)+travel*.26-landing;
+ // The explorer reacts to a sighting, a bank or a landing. Relax between glances.
+ if(rig.face.morphTargetDictionary?.crosswind===3)
+  face[2]=reduced?0:Math.min(.9,.53*Math.abs(scan)+.44*flight+.19*travel+.17*Math.abs(turn))-.88*landing;
+ else face[2]=reduced?0:.48*Math.sin(t*1.44)+travel*.26-landing;
  if(reduced)eyes[0]=eyes[1]=0;
  else if(turn){
   // Combine the head lead with the current glance without a second
