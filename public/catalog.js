@@ -1,5 +1,5 @@
 const catalog={
-  "version": "662310f1faa11f58",
+  "version": "c616ddd45c380f99",
   "paths": [
     "achievement-audio.mjs",
     "actor-art.mjs",
@@ -1022,12 +1022,13 @@ const catalog={
     "world-labels.mjs",
     "yoke-art.mjs",
     "yoke-input.mjs",
-    "yoke.mjs"
+    "yoke.mjs",
+    "zephyr-art.mjs"
   ],
   "hashes": [
     "2b71288a1ee9ad594fe5e74b9f4e2e32",
     "186f961372bbfb2dd5e97fcfa2735391",
-    "febce71d4121e9a3892932903b1a7547",
+    "562e22354a2927554d3668a0159cfa9c",
     "87d40fc87f874c7ec904839c20bda407",
     "ce08ffa4ad6c1c4a5f6fd0017db8cb93",
     "f81001ac35b4ae6d88ac454215d0474f",
@@ -1912,7 +1913,7 @@ const catalog={
     "a02b418ba5fba4f0d28608eded6918aa",
     "f24ea576b7acbd2c6c062ac9d56213cf",
     "e1dc9cbc6efb72a827dd1159d68198c9",
-    "c75cc99c6c5379d67b11b15adbccd398",
+    "a5ee1705c2cf94f5e61dfa51f716cc66",
     "b0ad28d192ff6151c11a78667fdad4c8",
     "88968db1048b05b3f8576f0af7e5ca6b",
     "20465b5941b1f5ab0140a2ab90120bb0",
@@ -2046,6 +2047,7 @@ const catalog={
     "4241b00e691543ef60eb70798f5f474e",
     "5c2ac80fb528d1a9f4cea5110bd66ac0",
     "aba16936e0dfba6ac541018a65f40f72",
-    "623d35f96246276bc4b5e96b3f06c384"
+    "623d35f96246276bc4b5e96b3f06c384",
+    "22197b8038c99cf97c8202ab24f48464"
   ]
 };
