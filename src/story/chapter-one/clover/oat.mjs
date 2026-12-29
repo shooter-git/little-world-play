@@ -25,7 +25,7 @@ function reach(g,key,x,y,z,nx,ny,nz,u,wipe=false){
  a.quaternion.slerp(rot,u);
  b.quaternion.slerp(hand,u);
  const weights=key==='R'?g.right:g.left;
- for(let i=0;i<3;i++)weights[i]*=1-u;
+ for(let i=0;i<weights.length-1;i++)weights[i]*=1-u;
 }
 function fitHand(sleeve,ear){
  // Fit the stalk in the natural gap, curling the three free fingers slightly.
@@ -148,7 +148,9 @@ export async function outfit({loader,root,kit,ground,material}){
   'diffuseColor.rgb*=mix(vec3(1.),texture2D(map,vMapUv).rgb,.36);')};
  for(const o of [ear,roll]){o.material.dispose();o.material=tint;o.castShadow=o.receiveShadow=true}
  const pivot=root.getObjectByName('keeper-pivot');
- const release=fitHand(root.getObjectByName('trade-clover-elbow-L'));
+ const left=root.getObjectByName('trade-clover-elbow-L');
+ const hold=left.morphTargetInfluences.length,channels=hold+1;
+ const release=fitHand(left);
  const unfit=fitHand(root.getObjectByName('trade-clover-elbow-R'),ear);
  ear.visible=roll.visible=cloth.visible=false;
  pivot.add(roll,cloth);
@@ -156,12 +158,12 @@ export async function outfit({loader,root,kit,ground,material}){
  // guide controller supplies a fresh base each frame, even after dismissal.
  const joints=['arm-R','elbow-R','arm-L','elbow-L','head'];
  const previous=joints.map(()=>new Quaternion()),from=joints.map(()=>new Quaternion());
- const weights=new Float32Array(8),base=new Float32Array(8);
+ const weights=new Float32Array(2*channels),base=new Float32Array(2*channels);
  let laid=false,prev=null,page=-1,age=1,engaged=false;
  function blend(g,owner,j,dt,quiet){
   if(!engaged){
    for(let i=0;i<5;i++)previous[i].copy(g[joints[i]].quaternion);
-   weights.set(g.right);weights.set(g.left,4);
+   weights.set(g.right);weights.set(g.left,channels);
   }
   if(prev!==owner||page!==j){
    for(let i=0;i<5;i++)from[i].copy(previous[i]);
@@ -173,9 +175,9 @@ export async function outfit({loader,root,kit,ground,material}){
    const q=g[joints[i]].quaternion;
    previous[i].slerpQuaternions(from[i],q,u);q.copy(previous[i]);
   }
-  for(let i=0;i<8;i++){
-   const values=i<4?g.right:g.left;
-   weights[i]=values[i%4]=mix(base[i],values[i%4],u);
+  for(let i=0;i<weights.length;i++){
+   const values=i<channels?g.right:g.left;
+   weights[i]=values[i%channels]=mix(base[i],values[i%channels],u);
   }
  }
  const idle={};
@@ -212,7 +214,7 @@ export async function outfit({loader,root,kit,ground,material}){
   const g=root.userData.guideRig;
   ear.visible=roll.visible=cloth.visible=false;
   if(!g)return;
-  g.left[3]=g.right[3]=0;
+  g.left[hold]=g.right[hold]=0;
   if(presenting&&insert){
    engaged=false;
    insert.draw(w,camera,reduced,knock,day);
@@ -252,11 +254,11 @@ export async function outfit({loader,root,kit,ground,material}){
    if(pinch){
     reach(g,'R',.32+.09*offer,1.285+flutter-.33*offer,.373-.133*offer,-.6,.05,1,1);
     if(j===1)reach(g,'L',-.35+.19*offer,1.17+.14*offer,.36+.246*offer,1,-.53,.1,1);
-    g.right[3]=1;ear.visible=true;
+    g.right[hold]=1;ear.visible=true;
     ear.quaternion.setFromUnitVectors(up.set(0,1,0),axis.set(-.02,-.1,-1).normalize());
     ear.rotateY(reduced?0:.43*Math.sin(time*7));
    }else if(wipe){
-    g.left[3]=.56*wipe;
+    g.left[hold]=.56*wipe;
     for(let k of [-1,1])reach(g,k<0?'L':'R',k*(.22+.02*sweep),1.035+.05*sweep,k<0?.234:.235+.014*ease(-sweep*1.45),-k*.18,0,-1,wipe,true);
 
    }else if(j===5){
@@ -269,7 +271,7 @@ export async function outfit({loader,root,kit,ground,material}){
    const worry=j===5?1:0;
    const rub=reduced?0:.008*Math.sin(t*6);
    const ridge=j===3||j===4?1:0;
-   g.left[3]=worry;
+   g.left[hold]=worry;
    if(worry)reach(g,'L',-.198,1.404+rub,-.1905+.36*rub,.3,.21,1,worry);
    if(j===1||j===2)reach(g,'L',-.269,.965,.427,0,.86,.34,1);
    if(j===7)reach(g,'R',.4,1.29,.524,0,.76,.5,1);

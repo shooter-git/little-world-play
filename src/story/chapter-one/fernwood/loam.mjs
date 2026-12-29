@@ -79,7 +79,9 @@ const point=new Vector3(),palm=new Vector3(),aim=new Vector3();
 function armPose(g,s,t,rest,wipe){
  const right=s>0,arm=g[right?'arm-R':'arm-L'],fore=g[right?'elbow-R':'elbow-L'];
  const press=.5+.5*Math.cos(t*3+s);
- point.set(s*(.142+.014*press),.141+.011*press,.596+.012*s);
+ // The left pad sits slightly higher on the sculpted bed. Alternate
+ // pressure between the two hands before raising the right to her brow.
+ point.set(s*(.142+.014*press),(right?.1422:.1404)+.012*press,.596+.012*s);
  point.lerp(right?aim.set(.162,.334,.243):aim.set(-.233,.539,.353),rest);
  palm.set(0,-1,.05);
  if(right)palm.lerp(aim.set(-.67,-.52,-.43),rest*(1-wipe));
@@ -99,7 +101,16 @@ function armPose(g,s,t,rest,wipe){
  side.crossVectors(back,palm).normalize();
  normal.crossVectors(side,back);
  fore.quaternion.setFromRotationMatrix(frame.makeBasis(side,back,normal)).premultiply(inverse.copy(arm.quaternion).invert());
- (right?g.right:g.left).fill(0);
+ const handPose=right?g.right:g.left;
+ handPose.fill(0);
+ // On the way up, tuck the three outside fingers and relax the
+ // thumb against the index. Keep her knuckles clear of her cheek.
+ const tuck=rest*(1-.56*wipe);
+ handPose[3]=.4+.16*press-.18*rest;
+ handPose[4]=(right?.44:.24)+.17*press+.11*tuck;
+ handPose[5]=.45+.12*press+.23*tuck;
+ handPose[6]=.43+.09*press+.25*tuck;
+ handPose[7]=.14+.32*tuck;
 }
 // Time the mouth and gaze to the six spoken lines. Pairs mark a stressed
 // syllable and its jaw opening. Leave room for breath between phrases.

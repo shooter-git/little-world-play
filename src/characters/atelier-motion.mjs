@@ -163,12 +163,42 @@ export function express(rig,t,scan,turn,travel,flight,landing,reduced){
  rig.eyes.scale.y=1;
 }
 
-// Two relative poses keep the forearm and fingers in a single draw.
+// palm.py authors four rings per finger and six on the opposed thumb.
+// Keep the web stationary and rotate the pads along each finger’s bend.
+// Allocate once per sleeve. Prop poses append after the common channels.
+const wristKeys=['relax','wave','radius','index','middle','ring','little','thumb'];
+export const wristCount=wristKeys.length;
+function flexPad(a,i,k,r,side,x,y,z){
+ if(k<r.finger0)return;
+ if(k>=r.thumb){
+  const row=Math.floor((k-r.thumb)/7);
+  if(row<2)return;
+  // Oppose across the palm about the root, then fold the distal pad.
+  const arc=[0,0,.16,.41,.65,.74][row],s=Math.sin(arc),c=Math.cos(arc);
+  const dx=side*x-.036,dz=z-.016;
+  a[7].setXYZ(i,side*(dx*(c-1)-dz*s),-.009*arc,dx*s+dz*(c-1));
+  return;
+ }
+ const digit=Math.floor((k-r.finger0)/24),row=Math.floor((k-r.finger0)%24/6);
+ if(!row)return;
+ // Follow an arc from the knuckle to the last pad. Each cross section
+ // turns about its own centre so a curled tip retains its thickness.
+ const end=[.169,.182,.172,.153][digit];
+ const reach=row===1?.117:row===2?end-.009:end;
+ const length=reach-.101,theta=length*21;
+ const c=Math.cos(theta),s=Math.sin(theta);
+ const depth=z-(row===1?.008:row===2?.016:.020),rise=y+.32+reach;
+ a[digit+3].setXYZ(i,0,length-s/21+rise*(c-1)+depth*s,
+  (1-c)/21+depth*(c-1)-rise*s);
+}
+
 // Interpolate a small wrist arc around the original hand pivot, leaving
 // the proximal arm still. UV seam copies use the same local offsets.
 export function keeperWrist(mesh,side){
- targets(mesh,['relax','wave','radius'],([relax,wave,radius],i,k,r,x,y,z)=>{
+ targets(mesh,wristKeys,(keys,i,k,r,x,y,z)=>{
   if(k<r.wrist)return;
+  const [relax,wave,radius]=keys;
+  flexPad(keys,i,k,r,side,x,y,z);
   const h=y+.32;
   // A resting hand curls from the first knuckle, most at the little
   // finger. Keep the thumb clear and leave the raised palm open.

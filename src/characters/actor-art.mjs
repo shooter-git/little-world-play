@@ -1,4 +1,4 @@
-import {express} from './atelier-motion.mjs';
+import {express,wristCount} from './atelier-motion.mjs';
 import {blink} from './expedition-cast.mjs';
 import * as THREE from '../../vendor/three.module.min.js';
 import {explorerRig} from './explorer-animation.mjs';
@@ -87,6 +87,17 @@ const greetings=[
  [1.12,1.68,.14,7],    // Rook holds his palm up
  [.66,2.06,.16,6]      // Eira, small and unhurried
 ];
+// Index first, little finger last. Small releases follow the wrist
+// rather than turning each character's greeting into a clenched fist.
+const waveCurl=[.63,.46,.84,.35,.72,.89,.68];
+function unroll(hand,lift,clock,depth){
+ for(let d=0;d<5;d++){
+  const delay=d===4?.9:d;
+  const open=clock*12.4-.82*delay;
+  const bend=.12+.21*delay+.2*Math.cos(open);
+  hand[d+3]=lift*depth*(.44*(1-lift)+Math.max(.03,bend)*.58);
+ }
+}
 export function animateGuide(root,time,viewer,dt=1/60,reduced=false,conversing=false){
  const rig=root.userData.guideRig||=(function(){
   const joints={look:0,near:false,wave:0,local:new THREE.Vector3(),phase:Math.max(0,regions.indexOf(root.name.slice(4)))*1.37};
@@ -94,6 +105,7 @@ export function animateGuide(root,time,viewer,dt=1/60,reduced=false,conversing=f
   joints.eyes=joints.head?.getObjectByName('blink');
   joints.face=joints.head?.getObjectByName('face-'+root.name.slice(4));
   const variant=regions.indexOf(root.name.slice(4));
+  joints.curl=waveCurl[variant]??.5;
   joints.greeting=greetings[variant]??greetings[0];
   joints.restSpread=[.181,.132,.088,.109,.126,.155,.093][variant]??.112;
   joints.dip=[.085,.076,.055,.108,.046,.122,.073][variant]??.085;
@@ -146,7 +158,7 @@ export function animateGuide(root,time,viewer,dt=1/60,reduced=false,conversing=f
  }
  rig.wave=reduced?0:Math.max(0,rig.wave-dt);
  // Give the elbow time to travel forward before the fingers fan out.
- const rate=rig.right?2.54:3.8;
+ const rate=rig.right?1.74:3.8;
  const lift=Math.min(1,rig.wave*rate,(1.55-rig.wave)*rate);
  const hello=lift*lift*(3-2*lift);
  if(rig.right){
@@ -157,9 +169,12 @@ export function animateGuide(root,time,viewer,dt=1/60,reduced=false,conversing=f
    const weights=rig.face.morphTargetInfluences;
    if(weights)weights[2]+=(.82-weights[2])*hello;
   }
+  rig.left.fill(0,3,wristCount);
+  if(hello&&!conversing)unroll(rig.right,hello,rig.wave,rig.curl);
+  else rig.right.fill(0,3,wristCount);
   rig.left[0]=1;
   rig.right[0]=1-hello;
-  const wrist=hello ? rig.greeting[2]*hello*Math.sin(rig.greeting[3]*rig.wave-.55) : 0;
+  const wrist=hello ? rig.greeting[2]*hello*Math.sin(rig.greeting[3]*rig.wave-1.46) : 0;
   rig.right[1]=Math.sin(wrist);
   rig.right[2]=1-Math.cos(wrist);
  }
@@ -168,7 +183,7 @@ export function animateGuide(root,time,viewer,dt=1/60,reduced=false,conversing=f
   if(rig.right){
    const arc=4*greet*(1-greet);
    arm.rotation.x=-.09-.1*greet+(reduced?0:.018*Math.sin(t*.91+i));
-   arm.rotation.y=-.28*greet-.96*arc;
+   arm.rotation.y=-.28*greet-.94*arc;
    arm.rotation.z=(i?1:-1)*(rig.restSpread+(rig.greeting[0]-rig.restSpread)*greet);
    elbow.rotation.x=-.115+.27*greet;
    elbow.rotation.z=(i?1:-1)*(-.05+greet*(rig.greeting[1]+.093*Math.sin(rig.greeting[3]*rig.wave-.12))+.31*arc);
@@ -197,6 +212,7 @@ export function animateGuide(root,time,viewer,dt=1/60,reduced=false,conversing=f
    e.x+=(from[k+3]-e.x)*a;
    e.z+=(from[k+4]-e.z)*a;
    hand[0]+=(from[k+5]-hand[0])*a;
+   for(let j=3;j<wristCount;j++)hand[j]+=(from[13+5*i+j-3]-hand[j])*a;
   }
  }
 }

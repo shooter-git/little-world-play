@@ -282,7 +282,7 @@ function fitPalm(actor){
  const [rest,sine,radius]=geo.morphAttributes.position;
  const normals=geo.attributes.normal;
  const sn=new T.Float32BufferAttribute(new Float32Array(3*p.count),3),cn=sn.clone();
- geo.morphAttributes.normal=[sn.clone(),sn,cn];
+ geo.morphAttributes.normal=geo.morphAttributes.position.map((_,i)=>i===1?sn:i===2?cn:sn.clone());
  const {regions,splitStart,parents}=mesh.userData;
  for(let i=0;i<p.count;i++){
   const k=i<splitStart?i:parents[i-splitStart];

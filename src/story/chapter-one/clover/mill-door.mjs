@@ -30,7 +30,7 @@ function fit(mesh){
  const [,sine,radius]=geo.morphAttributes.position;
  const n=geo.attributes.normal;
  const a=new T.Float32BufferAttribute(new Float32Array(p.count*3),3),b=a.clone();
- geo.morphAttributes.normal=[a.clone(),a,b];
+ geo.morphAttributes.normal=geo.morphAttributes.position.map((_,i)=>i===1?a:i===2?b:a.clone());
  for(let i=0;i<p.count;i++){
   const k=i<splitStart?i:parents[i-splitStart];
   if(k<r.wrist)continue;

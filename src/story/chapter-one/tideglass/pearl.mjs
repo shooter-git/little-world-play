@@ -18,12 +18,12 @@ const clasp=new V(0,.058,0);
 const collar=new V(-.073,.205,.22),fast=new Q().setFromEuler(new T.Euler(-.13,-.28,-.08));
 const flat=new Q().setFromEuler(new T.Euler(-Math.PI/2,.62,0,'YXZ'));
 
-// Add a fourth expression to this one sleeve only. Preserve authoring loops
+// Add a grip to this one sleeve only. Preserve authoring loops
 // across the UV seam. Leave all the other keepers' waves and grips alone.
 function pinch(mesh){
  const src=mesh.geometry,d=src.clone(),{regions:r,splitStart,parents}=mesh.userData;
  const p=d.attributes.position,grip=new T.Float32BufferAttribute(new Float32Array(p.count*3),3);
- const original=mesh.morphTargetInfluences;
+ const original=mesh.morphTargetInfluences,slot=original.length;
  const tips=[[.036,-.398,.006],[.041,-.437,.008],[.0465,-.48,.016],[.0465,-.489,.020]];
  const hook=[[.036,-.398,.006],[.033,-.431,.019],[.020,-.452,.028],[.022,-.461,.039]];
  const thumb=[[.012,-.342,0],[.027,-.369,.009],[.05,-.385,.023],[.064,-.399,.033],[.071,-.412,.039],[.073,-.418,.043]];
@@ -41,8 +41,8 @@ function pinch(mesh){
   }
  }
  grip.name='pearl';d.morphAttributes.position.push(grip);
- mesh.geometry=d;mesh.updateMorphTargets();mesh.morphTargetInfluences=original;original[3]=0;
- return ()=>{mesh.geometry=src;original.length=3;mesh.updateMorphTargets();mesh.morphTargetInfluences=original;d.dispose()};
+ mesh.geometry=d;mesh.updateMorphTargets();mesh.morphTargetInfluences=original;original.push(0);
+ return ()=>{mesh.geometry=src;original.length=slot;mesh.updateMorphTargets();mesh.morphTargetInfluences=original;d.dispose()};
 }
 
 export async function loadPearl(loader,kit,site,ground){
@@ -55,6 +55,7 @@ export function mountPearl(kit,site,ground,shell,loader){
 
  const tab=shell.parent?.getObjectByName('tide-tab'),pin=shell.parent?.getObjectByName('reef-pin');
  if(!tab||!pin)throw Error('Missing siphon fittings');
+ const grasp=sleeve.morphTargetInfluences.length;
  const reset=pinch(sleeve);let breath;
  shell.material.dispose();
  shell.material=new T.MeshStandardMaterial({vertexColors:true,roughness:.38,metalness:.19,side:T.DoubleSide});
@@ -205,7 +206,7 @@ export function mountPearl(kit,site,ground,shell,loader){
   front.set(-.94*(1-take),-.75*across*take,-.24-.76*take);
   out.crossVectors(back,front).normalize();front.crossVectors(out,back);
   fore.quaternion.setFromRotationMatrix(frame.makeBasis(out,back,front)).multiply(correction).premultiply(q.copy(arm.quaternion).invert());
-  g.right.fill(0);g.right[3]=reachIn;
+  g.right.fill(0);g.right[grasp]=reachIn;
   g.head.rotation.set(.38-.29*withdraw,.22+.54*across,-.045-.054*withdraw);
   // Iona looks away toward the drop on the memory of Rowan.
   const seaward=w.page>=4?(reduced?1:ease((w.page===4?w.clock:1)/.92)):0;
@@ -316,7 +317,7 @@ export function mountPearl(kit,site,ground,shell,loader){
   pin.visible=!earned&&tab.visible;
   if(w?.siphon&&w.mode==='talk'){pin.visible=false;pose(g,w,camera,reduced);return true}
   active=null;
-  g.right[3]=0;
+  g.right[grasp]=0;
   if(reader)reader.visible=false;
   shell.visible=false;
  },dispose(){

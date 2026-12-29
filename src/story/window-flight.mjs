@@ -1,5 +1,5 @@
 import {shiftWeight} from '../characters/actor-art.mjs';
-import {speakLine} from '../characters/atelier-motion.mjs';
+import {speakLine,wristCount} from '../characters/atelier-motion.mjs';
 import {Group,Vector3,MeshBasicMaterial,DoubleSide,Sprite,SpriteMaterial,AdditiveBlending,Color} from '../../vendor/three.module.min.js';
 import {loadSculpture} from '../rendering/packed-sculpture.mjs';
 import {trailCoat} from '../characters/trail-coat.mjs';
@@ -20,6 +20,22 @@ const delivery={
  'ember-npc':    [-.55,1,.18,.32,1.04,.26,.42,.52,.60,.46],  // across the belt
  'northlight-npc':[.72,1,.22,.21,1.65,.53,.72,.93,.65,.36]   // towards the heart
 };
+// Five independent folds, index to thumb. Leave the hand holding
+// the ledger or railing entirely to the corresponding prop.
+const curls={
+ 'clover-npc':[.04,.14,.28,.44,.32],
+ 'sunstone-npc':[.04,.68,.88,.9,.61],
+ 'shell-npc':[.02,.06,.12,.21,.16],
+ 'tideglass-npc':[.28,.48,.62,.63,.68],
+ 'ember-npc':[.18,.4,.6,.72,.54],
+ 'northlight-npc':[.06,.1,.22,.37,.33]
+};
+function articulate(hand,shape,amount){
+ for(let j=0;j<5;j++){
+  const delay=j===4?1:j;
+  hand[j+3]=shape[j]*amount*(1+.21*delay*(1-amount));
+ }
+}
 function converse(g,w,weight,reduced){
  const profile=delivery[w.id];
  // Dedicated performances already own both grips and the view.
@@ -52,21 +68,25 @@ function converse(g,w,weight,reduced){
  lower.x-=profile[4]*accent;
  lower.z-=lead*profile[9]*accent;
  hand[0]*=1-profile[5]*accent;
+ articulate(hand,curls[w.id],accent);
  if(w.id==='clover-npc'){
   const answer=accent*accent;
   g['arm-R'].rotation.z+=.29*answer;
   g['elbow-R'].rotation.x-=.98*answer;
   g.right[0]*=1-.83*answer;
+  articulate(g.right,curls[w.id],answer*.65);
  }
  g.head.rotation.z-=.06*shift;
  g.head.rotation.y+=lead*.115*accent;
  if(reduced||!talking)return;
  // Cache one pose per speaker, even if the player skips mid-sentence.
- const saved=g.departure??=new Float32Array(13);
+ const saved=g.departure??=new Float32Array(23);
  saved[0]=shift;
  for(let i=0;i<2;i++){
   const k=1+6*i,r=g[i?'arm-R':'arm-L'].rotation,e=g[i?'elbow-R':'elbow-L'].rotation;
   saved[k]=r.x;saved[k+1]=r.y;saved[k+2]=r.z;
+  const digits=i?g.right:g.left;
+  for(let j=3;j<wristCount;j++)saved[13+5*i+j-3]=digits[j];
   saved[k+3]=e.x;saved[k+4]=e.z;saved[k+5]=(i?g.right:g.left)[0];
  }
  g.settle=1;

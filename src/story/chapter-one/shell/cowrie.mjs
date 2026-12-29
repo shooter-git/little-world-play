@@ -7,7 +7,7 @@ import {loadSculpture} from '../../../rendering/packed-sculpture.mjs';
 const ease=t=>t<0?0:t>1?1:t*t*(3-2*t);
 function curl(mesh){
  const src=mesh.geometry,geo=src.clone(),{regions:r,splitStart,parents}=mesh.userData;
- const p=src.attributes.position,original=mesh.morphTargetInfluences;
+ const p=src.attributes.position,original=mesh.morphTargetInfluences,slot=original.length;
  const turn=[];
  // Four six-sided loops per finger, then six seven-sided thumb loops.
  // Bend the cross sections too, so the pads retain their thickness.
@@ -37,8 +37,8 @@ function curl(mesh){
  }
  geo.morphAttributes.position.push(...turn);
  mesh.geometry=geo;mesh.updateMorphTargets();mesh.morphTargetInfluences=original;
- original[3]=original[4]=0;
- return ()=>{mesh.geometry=src;original.length=3;mesh.updateMorphTargets();mesh.morphTargetInfluences=original;geo.dispose()};
+ original.push(0,0);
+ return ()=>{mesh.geometry=src;original.length=slot;mesh.updateMorphTargets();mesh.morphTargetInfluences=original;geo.dispose()};
 }
 
 export async function loadRail(loader,guide){
@@ -49,6 +49,7 @@ export function mountRail(guide,group){
  const near=group.getObjectByName('strand-posts'),far=group.getObjectByName('strand-distant');
  if(!near||!far)throw Error('Missing Tideglass posts');
  const fore=guide.getObjectByName('trade-tideglass-elbow-L');
+ const rest=fore.morphTargetInfluences.length,clench=rest+1;
  const reset=curl(fore),pivot=guide.getObjectByName('keeper-pivot');
  const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.73,side:T.DoubleSide});
  for(const m of [near,far]){m.material.dispose();m.material=mat;m.receiveShadow=true}
@@ -81,7 +82,7 @@ export function mountRail(guide,group){
    const tense=w?.siphon&&w.mode==='talk'&&w.page>=6;
    const target=tense?1:0;
    pressure=reduced?target:pressure+Math.sign(target-pressure)*Math.min(Math.abs(target-pressure),dt*(tense?1.9:1.35));
-   g.left.fill(0);g.left[4]=ease(pressure);g.left[3]=1-g.left[4];
+   g.left.fill(0);g.left[clench]=ease(pressure);g.left[rest]=1-g.left[clench];
   },
   dispose(){
    group.removeFromParent();mat.dispose();near.geometry.dispose();far.geometry.dispose();reset();

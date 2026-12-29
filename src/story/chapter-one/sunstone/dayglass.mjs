@@ -7,7 +7,7 @@ const v=()=>new T.Vector3();
 const down=v().set(0,-1,0);
 function grips(m){
  const original=m.geometry,geo=original.clone(),p=geo.attributes.position;
- const weights=m.morphTargetInfluences,{regions:r,splitStart,parents}=m.userData;
+ const weights=m.morphTargetInfluences,slot=weights.length,{regions:r,splitStart,parents}=m.userData;
  for(const narrow of [false,true]){
   const turn=new T.Float32BufferAttribute(new Float32Array(3*p.count),3);
   turn.name=narrow?'pencil':'glass';
@@ -33,7 +33,7 @@ function grips(m){
   weights.push(0);
  }
  m.geometry=geo;m.updateMorphTargets();m.morphTargetInfluences=weights;
- return ()=>{m.geometry=original;weights.length=4;m.updateMorphTargets();m.morphTargetInfluences=weights;geo.dispose()};
+ return ()=>{m.geometry=original;weights.length=slot;m.updateMorphTargets();m.morphTargetInfluences=weights;geo.dispose()};
 }
 export async function dayglass(obj,loader,keep,dead){
  const asset=await loadSculpture(loader,DAYGLASS,'dayglass.task');
@@ -44,6 +44,7 @@ export function stageGlass(obj,asset,keep){
  const pivot=obj.getObjectByName('keeper-pivot'),base=new T.Group();
  base.name='Safa’s dayglass';base.visible=false;pivot.add(base);
  const glove=obj.getObjectByName('trade-sunstone-elbow-R');
+ const barrel=glove.morphTargetInfluences.length,writingGrip=barrel+1;
  const reset=grips(glove);
  const palm=glove.parent;
  const brass=keep(new T.MeshStandardMaterial({vertexColors:true,metalness:.18,roughness:.44,side:T.DoubleSide}));
@@ -87,7 +88,7 @@ export function stageGlass(obj,asset,keep){
   base.visible=!!(g?.pivot&&w?.dayglass&&w.mode==='talk');
   if(!base.visible){
    if(held){
-    g.right[4]=g.right[5]=0;g['elbow-R'].rotation.y=g['elbow-L'].rotation.y=0;
+    g.right[barrel]=g.right[writingGrip]=0;g['elbow-R'].rotation.y=g['elbow-L'].rotation.y=0;
     tube.visible=pencil.visible=held=false;
    }
    return false;
@@ -110,7 +111,7 @@ export function stageGlass(obj,asset,keep){
   if(!i&&!w.clicked&&t>=.44){w.clicked=true;w.chime?.('observatory-fit')}
   if(i===3&&!w.tapped&&t>=.465){w.tapped=true;w.chime?.('reef-vane')}
   g.right.fill(0);g.left.fill(0);
-  g.right[4]=+tube.visible;g.right[5]=+writing;
+  g.right[barrel]=+tube.visible;g.right[writingGrip]=+writing;
   const hold=writing?0:offer;
   arm.rotation.set(-.34-.63*hold+.08*fall+.185*stand,0,.026+.067*hold+.147*stand);
   q.setFromEuler(e.set(-1.82+.26*hold+.15*fall-.064*wipe+.09*tap+1.27*stand,-.65+.18*hold+.51*stand,.018-.07*wipe,'YXZ'));

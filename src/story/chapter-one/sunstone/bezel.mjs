@@ -36,10 +36,10 @@ function glove(mesh,point){
   const z=.006+(1-Math.cos(theta))/bend+old*Math.cos(theta)-rise*Math.sin(theta);
   turns.setXYZ(i,0,y-p.getY(i),z-p.getZ(i));
  }
- const weights=mesh.morphTargetInfluences;
- if(point){geo.morphAttributes.position.push(turns);weights[3]=0}
+ const weights=mesh.morphTargetInfluences,slot=weights.length;
+ if(point){geo.morphAttributes.position.push(turns);weights.push(0)}
  mesh.geometry=geo;mesh.updateMorphTargets();mesh.morphTargetInfluences=weights;
- return ()=>{mesh.geometry=original;weights.length=3;mesh.updateMorphTargets();mesh.morphTargetInfluences=weights;geo.dispose()};
+ return ()=>{mesh.geometry=original;weights.length=slot;mesh.updateMorphTargets();mesh.morphTargetInfluences=weights;geo.dispose()};
 }
 
 export function demonstration(obj,attach,kit){
@@ -48,6 +48,7 @@ export function demonstration(obj,attach,kit){
  mount.position.set(1.479,0,.068);
  const channel=attach({obj:mount,goal:3,lesson:true});
  const right=obj.getObjectByName('trade-sunstone-elbow-R');
+ const point=right.morphTargetInfluences.length;
  const reset=glove(right,true),restore=glove(obj.getObjectByName('trade-sunstone-elbow-L'),false);
  const reader=kit.getObjectByName('explorer').clone(true);
  const actor=installExplorerSkin({root:reader});
@@ -61,7 +62,7 @@ export function demonstration(obj,attach,kit){
   const g=obj.userData.guideRig;
   base.visible=!!(g?.pivot&&w?.bezel&&w.mode==='talk');
   if(!base.visible){
-   if(current){g.right[3]=0;g['elbow-R'].rotation.y=0;current=null}
+   if(current){g.right[point]=0;g['elbow-R'].rotation.y=0;current=null}
    return false;
   }
   current=w;
@@ -86,7 +87,7 @@ export function demonstration(obj,attach,kit){
   inv.copy(hand.quaternion).invert();
   temp.setFromEuler(orientation.set(-.31-1.07*show,0,.05+.64*show));
   elbow.quaternion.copy(contact).premultiply(inv).slerp(temp,release);
-  g.right.fill(0);g.right[0]=release*(1-show);g.right[3]=rise;
+  g.right.fill(0);g.right[0]=release*(1-show);g.right[point]=rise;
   g.left.fill(0);g.left[0]=1;
   g['arm-L'].rotation.set(-.13-.08*sigh,0,-.138-.13*sigh);
   g['elbow-L'].rotation.set(-.23-.4*sigh,0,.032);
