@@ -123,6 +123,16 @@ export function expressions(face,eyes){
    const flex=Math.max(0,y-.17)**2+.32*span**2;
    if(!guild){side.setXYZ(i,(short?.53:1.25)*flex,(short?1.1:.58)*flex,0);lift.setXYZ(i,0,.73*flex,-.48*flex);}
    wind.setXYZ(i,-.36*flex,.12*flex,-1.6*flex);
+  }else if(!keeper&&!guild&&k>=r.fringe&&k<r.felt&&z>.065){
+   // Short locks lift away from the forehead on the same impulses as
+   // the long nape. Keep the part still and let the loose ends lag.
+   const loose=k>=r.cowlick&&k<r.endTresses||Math.abs(x)<.034;
+   const fall=Math.max(0,Math.min(1,(.095-y)/(loose?.043:.085)));
+   const free=fall*fall*(3-2*fall);
+   const gain=free*(loose?1:.66);
+   side.setXYZ(i,.008*gain,-.015*x*gain,.0015*gain);
+   lift.setXYZ(i,.0015*gain,.006*gain,.003*gain);
+   wind.setXYZ(i,-.0035*gain,.0045*gain,.003*gain);
   }else if(k>=r.locks&&k<r.felt&&z<.026){
    const tip=Math.min(1,Math.max(0,(.043-y)*9))**2;
    if(!keeper&&!guild){
@@ -180,6 +190,14 @@ export function expressions(face,eyes){
     if(j<span){
      const depth=pos.getZ(sill+j)+(top?.0035:.002)*arch;
      shut.setXYZ(i,0,lidY+(top?-.0009:.0009)*arch-y,depth-z);
+    }else if(top&&!guide&&sill-hood===4*span&&j<3*span){
+     // Round the closing lid between the lash and the stationary brow.
+     // Use the sculpted column at each end so both corners stay embedded.
+     const col=j%span,t=Math.floor(j/span)/3;
+     const upper=hood+3*span+col;
+     const y0=lidY-.0009*arch,z0=pos.getZ(sill+col)+.0035*arch;
+     const bow=.0045*arch*4*t*(1-t);
+     shut.setXYZ(i,0,y0+(pos.getY(upper)-y0)*t-y,z0+(pos.getZ(upper)-z0)*t+bow-z);
     }
     return;
    }

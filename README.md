@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.66 · Russet** — A more expressive explorer, softer hair movement and a smaller character download.
+
 **1.7.65 · Cadence** — More expressive greetings, clearer conversation framing and improved recovery for installed games.
 
 **1.7.63 · Instep** — More natural stances and softer clothing folds.
