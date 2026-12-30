@@ -101,6 +101,7 @@ export function createAudio(){
  let ctx,master,buffers={},sources=[],muted=false,loadPromise,lastStep=0,mode='walk',activeVoices=0,lastRegion='',nextCall=0,lastJumpAt=0,rollVariant=0,rollUntil=0,lastChat=-Infinity;
  const waterState=createSwimmingSoundState();
  let driving=false;
+ let lastWood=0,lastTapAt=-1;
  let lastRub=-Infinity,rubIndex=0;
  let afloat=false,lastBoardTime=-1;
  function tune(id,rate){
@@ -206,8 +207,16 @@ export function createAudio(){
   if(!ctx||disposed)return;
   const c=sim.departure?.crew[id],p=sim.departure?.flight.players[id];
   if(!c?.active)return;
+  if((c.tap||0)!==lastWood){
+   lastWood=c.tap||0;
+   if(lastWood&&ctx.currentTime-lastTapAt>.24){
+    play('step-stone-1','effects',.65,false,.72);
+    play('drive-switch','effects',.25,false,.86);
+    lastTapAt=ctx.currentTime;
+   }
+  }
   bed('departure-drive',(p?.thrust||0)*.5,.12);
-  bed('departure-breath',p?.mode==='excursion'?.32:0,.12);
+  bed('departure-breath',p?.mode==='excursion'?(c.sealed?.37+.18*Math.sin(c.airTest*Math.PI/1.2):.32):0,.12);
   bed('two-horizons',p?.mode==='excursion'?.37:.47,1.2);
   fadeUnused(.14);
  },listenReef(id){

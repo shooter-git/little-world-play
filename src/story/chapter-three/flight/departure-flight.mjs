@@ -113,7 +113,11 @@ export function step(session,id,input={},dt=1/60){
     acceleration=add(acceleration,mul(p.heading,thrust));
     p.thrust=thrust?throttle:0;if(thrust){if(outside){p.pack=Math.max(0,p.pack-dt*3*throttle);record(p,env.body.id==='aster'?'aster-personal-thrust-tested':'aven-personal-thrust-tested');}else{p.reserve=Math.max(0,p.reserve-dt*.25*throttle);p.heat+=dt*12*throttle;}}
     if(braking&&outside&&length(p.velocity)>1)record(p,env.body.id==='aster'?'aster-brake-tested':'aven-brake-tested');
-    if(braking&&length(p.velocity)>0)acceleration=add(acceleration,mul(unit(p.velocity),-Math.min(40,length(p.velocity)/dt)));
+    if(braking&&outside&&env.body.id==='little-world'&&!excursionStatus(p).grounded&&p.qualifiedPack&&!p.packFolded){
+     // Bring horizontal motion to rest, then sink at walking speed while held.
+     const change=sub(mul(env.up,-2.7),p.velocity);
+     acceleration=add(acceleration,mul(unit(change),Math.min(40,length(change)/dt)));
+    }else if(braking&&length(p.velocity)>0)acceleration=add(acceleration,mul(unit(p.velocity),-Math.min(40,length(p.velocity)/dt)));
     acceleration=add(acceleration,mul(p.velocity,-env.density*.12));
     if(outside){
       if(env.world==='space'||!env.body.breathable)p.air=Math.max(0,p.air-dt*.12);

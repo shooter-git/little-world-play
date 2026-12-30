@@ -16,11 +16,11 @@ export function wingSwitch(button,player,craft){
  }
  return hint;
 }
-export function activityControls(player,{charm=false,wingActive=false,craft,hasWing=true}={}){
+export function activityControls(player,{charm=false,wingActive=false,craft,collar,hasWing=true}={}){
  if(craft){
   const instruments=['E / G','Flight instruments'];
   if(craft.mode==='pod')return [instruments];
-  if(craft.mode==='excursion')return [['WASD / ↑ ↓ ← →','Walk'],['Space','Jump'],...(!craft.packFolded?[['Hold Space','Trailjet']]:[]),['Shift','Brake'],instruments];
+  if(craft.mode==='excursion')return [['WASD / ↑ ↓ ← →','Walk'],['Space','Jump'],...(!craft.packFolded?[['Hold Space','Trailjet']]:[]),['Shift','Brake'],...(craft.qualifiedPack?[['G',craft.packFolded?'Unfold':'Fold'],['E',collar||'Instruments']]:[instruments])];
   if(craft.mode==='landed')return [['Hold Space','Test drive'],instruments];
   return [['A D','Turn'],['W S','Pitch down / up'],['Hold Space','Thrust'],['Shift','Brake'],instruments];
  }
@@ -36,10 +36,10 @@ const legends=new WeakMap();
 export function updateDesktopControls(root,player,options={}){
  if(!root)return;
  const {mode,diving,surfacing,equippedTransport}=player,{charm,wingActive,hasWing}=options;
- const craft=options.craft?.mode,folded=options.craft?.packFolded;
+ const collar=options.collar,craft=options.craft?.mode,folded=options.craft?.packFolded;
  const gear=player.flight?.gear,drive=motorState(player.flight),old=legends.get(root);
- if(old&&drive===old.drive&&gear===old.gear&&old.craft===craft&&old.folded===folded&&old.mode===mode&&old.diving===diving&&old.surfacing===surfacing&&old.equippedTransport===equippedTransport&&old.charm===charm&&old.wingActive===wingActive&&old.hasWing===hasWing)return;
- legends.set(root,{drive,gear,craft,folded,mode,diving,surfacing,equippedTransport,charm,wingActive,hasWing});
+ if(old&&collar===old.collar&&drive===old.drive&&gear===old.gear&&old.craft===craft&&old.folded===folded&&old.mode===mode&&old.diving===diving&&old.surfacing===surfacing&&old.equippedTransport===equippedTransport&&old.charm===charm&&old.wingActive===wingActive&&old.hasWing===hasWing)return;
+ legends.set(root,{collar,drive,gear,craft,folded,mode,diving,surfacing,equippedTransport,charm,wingActive,hasWing});
  const hints=activityControls(player,options);root.dataset.controls=JSON.stringify(hints);
  const row=root.querySelector('[data-activity-controls]');row.replaceChildren(...hints.map(([key,label])=>{const span=document.createElement('span'),kbd=document.createElement('kbd');kbd.textContent=key;span.append(kbd,document.createTextNode(label));return span;}));
 }

@@ -1,4 +1,4 @@
-import {RIDGE,atHollow} from '../departure.mjs';
+import {RIDGE,atHollow,departureSites} from '../departure.mjs';
 import {loadSaltwake,frameSaltwake} from './saltwake.mjs';
 import {loadGyre,coastWater} from '../../../world/gyre.mjs';
 import {cabinFraming} from './cabin-framing.mjs';
@@ -106,6 +106,7 @@ export async function createFlightView(canvas,world,options={}){
  }
  const distant=new Map();for(const b of BODIES){const globe=b.id==='aster'?gyre:orbitalAven(b);if(globe===gyre)globe.position.fromArray(b.centre);else scene.add(globe);distant.set(b.id,globe);}
  const localViewer={value:new T.Vector3(),walking:{value:0}};
+ const arm=new T.Vector3(),toHull=new T.Vector3();
  let signal=null,surface=null,sea=null,terrain=null,contact=null,terrainBody=null,avenScene=null,shore=null,receiver=null;const vehicles=new Map(),avatars=new Map(),markers=new Map();let target=new T.Vector3(),lastForward=[0,0,1],lastCourse=[0,0,1],first=true;
  function changeWorld(id){if(id===terrainBody)return;surface=null;localViewer.shelves=localViewer.crystals=null;
   if(terrainBody==='aster'&&sea){
@@ -172,8 +173,18 @@ export async function createFlightView(canvas,world,options={}){
   return vehicles.get(id);
  }
  const skyUp=pos=>environment(pos).up;
- function explorer(id,remote){if(avatars.has(id))return avatars.get(id);const root=assets.get('explorer').clone(true);for(const name of ['explorer-glider','explorer-paraglider','explorer-paramotor','explorer-backpack']){const obj=root.getObjectByName(name);if(obj)obj.visible=false;}const actor=installExplorerSkin({root});if(remote){actor.glider=root.getObjectByName('explorer-glider');actor.paraglider=root.getObjectByName('explorer-paraglider');actor.motor=root.getObjectByName('explorer-paramotor');installPartySkin(actor,assets.get('expedition'));}const jet=assets.get('trailjet').clone(true);const air=assets.get('breathing-mantle').clone(true);mountEquipment(actor,jet,air);const shadow=new T.Mesh(new T.CircleGeometry(.58,24),new T.MeshBasicMaterial({color:'#061016',transparent:true,opacity:.24,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));shadow.material.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.a*=1.-smoothstep(.12,.5,length(vUv-vec2(.5)));');s.vertexShader='#define USE_UV\n'+s.vertexShader;s.fragmentShader='#define USE_UV\n'+s.fragmentShader;};scene.add(shadow);Object.assign(actor,{rig:actor.rig||explorerRig(root),jet,air,shadow});scene.add(root);avatars.set(id,actor);return actor;}
+ function explorer(id,remote){if(avatars.has(id))return avatars.get(id);const root=assets.get('explorer').clone(true);for(const name of ['explorer-glider','explorer-paraglider','explorer-paramotor','explorer-backpack']){const obj=root.getObjectByName(name);if(obj)obj.visible=false;}const actor=installExplorerSkin({root});if(remote){actor.glider=root.getObjectByName('explorer-glider');actor.paraglider=root.getObjectByName('explorer-paraglider');actor.motor=root.getObjectByName('explorer-paramotor');installPartySkin(actor,assets.get('expedition'));}const jet=assets.get('trailjet').clone(true);const air=assets.get('breathing-mantle').clone(true);mountEquipment(actor,jet,air);
+  const flame=new T.ConeGeometry(.083,.48,7).rotateX(Math.PI).translate(0,-.225,0);
+  const pigment=new T.MeshBasicMaterial({color:0x72eeff,transparent:true,opacity:.86,depthWrite:false});
+  actor.plumes=[];
+  for(const name of ['nozzle--0.38','nozzle-0.38']){
+   const socket=jet.getObjectByName(T.PropertyBinding.sanitizeNodeName(name));if(!socket)continue;
+   const plume=new T.Mesh(flame,pigment);
+   plume.visible=false;socket.add(plume);actor.plumes.push(plume);
+  }
+  const shadow=new T.Mesh(new T.CircleGeometry(.58,24),new T.MeshBasicMaterial({color:'#061016',transparent:true,opacity:.24,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));shadow.material.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.a*=1.-smoothstep(.12,.5,length(vUv-vec2(.5)));');s.vertexShader='#define USE_UV\n'+s.vertexShader;s.fragmentShader='#define USE_UV\n'+s.fragmentShader;};scene.add(shadow);Object.assign(actor,{rig:actor.rig||explorerRig(root),jet,air,shadow});scene.add(root);avatars.set(id,actor);return actor;}
  // The contact disc must lie on the slope, including for remote explorers.
+ const yard=departureSites(world)[0],yardUp=V(yard.normal),yardOrigin=V(yard.position);
  const footLocal=new T.Vector3(),discAxis=new T.Vector3(0,0,1),slope=new T.Vector3();
  function placeShadow(actor,ep,ground){
   if(!ground||ep.clearance>EXPLORER_CLEARANCE+5){actor.shadow.visible=false;return;}
@@ -184,6 +195,12 @@ export async function createFlightView(canvas,world,options={}){
   const hit=ground.sample(ep.up);
   slope.fromArray(hit.normal);
   actor.shadow.position.fromArray(hit.position).addScaledVector(slope,.014);
+  // The flat stone deck sits 35 mm above the underlying planet.
+  if(avenScene&&actor.shadow.position.distanceToSquared(yardOrigin)<8.7**2){
+   slope.copy(yardUp);
+   const height=footLocal.copy(actor.shadow.position).sub(yardOrigin).dot(slope);
+   actor.shadow.position.addScaledVector(slope,.048-height);
+  }
   if(shore){
    // The paving and its flush inlays are just above the planet triangles.
    const q=footLocal.copy(actor.shadow.position).sub(shore.position);
@@ -211,7 +228,7 @@ export async function createFlightView(canvas,world,options={}){
   for(const [key,vehicle] of vehicles)if(!ships[key]){
    scene.remove(vehicle.root,vehicle.stage);vehicles.delete(key);motions.delete(key);
    const actor=avatars.get(key);
-   if(actor){scene.remove(actor.root,actor.shadow);disposeTree(actor.shadow);detachEquipment(actor);disposeExplorerSkin(actor);avatars.delete(key);}
+   if(actor){scene.remove(actor.root,actor.shadow);disposeTree(actor.shadow);actor.plumes[0]?.geometry.dispose();actor.plumes[0]?.material.dispose();detachEquipment(actor);disposeExplorerSkin(actor);avatars.delete(key);}
   }
   for(const [key,marker]of markers)if(!sim.departure.crew[key]?.marker){scene.remove(marker);markers.delete(key);}
   for(const [key,state]of Object.entries(ships)){
@@ -228,9 +245,13 @@ export async function createFlightView(canvas,world,options={}){
     updatePartySkin(actor,centre.distanceTo(actor.root.position),quality.profile.id,camera.position.distanceTo(actor.root.position));
     porters.update(actor,p.qualifiedPack,p.qualifiedAir);
    }
-   deployEquipment(actor,p.qualifiedPack,p.qualifiedAir,p.packFolded,dt,opts.reducedMotion);}}
+   deployEquipment(actor,p.qualifiedPack,p.qualifiedAir,p.packFolded,dt,opts.reducedMotion);
+   for(const plume of actor.plumes){
+    plume.visible=!!p.thrust&&!p.packFolded;
+    if(plume.visible)plume.scale.y=p.thrust*(opts.reducedMotion?1:1+.13*Math.sin(27*sim.time));
+   }}}
   for(const [id,c]of Object.entries(sim.departure.crew)){if(!c.marker)continue;let marker=markers.get(id);if(!marker){marker=assets.get('route-marker').clone(true);scene.add(marker);markers.set(id,marker);}marker.visible=local.world==='aster';marker.position.fromArray(c.marker);marker.quaternion.setFromUnitVectors(Y,V(environment(c.marker).up));}
-  avenScene?.update(sim,{position:local.position,flightScene:true},sim.time);
+  avenScene?.update(sim,{position:local.position,flightScene:true},sim.time,opts.reducedMotion);
   const walking=local.mode==='excursion';
   frameCabin.update(!walking);
   localViewer.walking.value=walking?1:0;
@@ -248,7 +269,21 @@ export async function createFlightView(canvas,world,options={}){
   lastCourse=fwd.toArray();
   if(!opts.follow)fwd.applyAxisAngle(up,Number.isFinite(opts.yaw)?opts.yaw:0);const distance=Math.max(walking?7:17,Math.min(32,Number.isFinite(opts.distance)?opts.distance:walking?7:16)),pitch=Math.max(.08,Math.min(1.25,Number.isFinite(opts.pitch)?opts.pitch:.32)),desired=centre.clone().addScaledVector(fwd,-distance*Math.cos(pitch)).addScaledVector(up,distance*Math.sin(pitch));target.copy(centre).addScaledVector(up,walking?.5:0);const camEnv=environment(desired.toArray());if(camEnv.clearance<2)desired.addScaledVector(V(camEnv.up),2-camEnv.clearance);
   const framing=signal?.(sim.departure.observations,sim.time,walking,atHollow(local),desired,target,options.reducedMotion);
-  if(first||framing||camera.position.distanceTo(desired)>65){camera.position.copy(desired);first=false;}else camera.position.lerp(desired,1-Math.exp(-dt*7));camera.up.copy(up);camera.lookAt(target);lastForward=fwd.toArray();if(shore)frameSaltwake(shore,receiver,camera.position);sky.update(camera,e);surface?.update(camera);sea?.update(camera);renderer.render(scene,camera);
+  if(first||framing||camera.position.distanceTo(desired)>65){camera.position.copy(desired);first=false;}else camera.position.lerp(desired,1-Math.exp(-dt*7));// Parked Wayfarer can completely eclipse a walker at the short end of the yard.
+  // Sweep the sight line against the occupied height of each parked hull.
+  if(walking){
+   arm.subVectors(camera.position,target);
+   const span=arm.lengthSq();
+   if(span>.01)for(const [key,v] of vehicles){
+    if(ships[key]?.mode!=='excursion'||!v.root.visible)continue;
+    toHull.subVectors(v.root.position,target);
+    const t=Math.max(0,Math.min(1,toHull.dot(arm)/span));
+    toHull.addScaledVector(arm,-t);
+    const y=-toHull.dot(up);
+    if(y>-.4&&y<9&&toHull.lengthSq()-y*y<2.5**2)v.root.visible=false;
+   }
+  }
+  camera.up.copy(up);camera.lookAt(target);lastForward=fwd.toArray();if(shore)frameSaltwake(shore,receiver,camera.position);sky.update(camera,e);surface?.update(camera);sea?.update(camera);renderer.render(scene,camera);
  }
  const frameCabin=cabinFraming(camera);
  function resize(){const r=canvas.getBoundingClientRect();const ratio=graphicsPixelRatio(quality.profile,devicePixelRatio,r.width,r.height);if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);renderer.setSize(Math.max(1,r.width),Math.max(1,r.height),false);frameCabin.resize(r.width,r.height);camera.aspect=Math.max(1,r.width)/Math.max(1,r.height);camera.updateProjectionMatrix();}

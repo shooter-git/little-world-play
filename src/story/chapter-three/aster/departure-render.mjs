@@ -59,6 +59,14 @@ export function createDepartureScene(scene,world,loader,prepare=async()=>{},deco
     flag.cut=attr.array.slice();attr.setUsage(T.DynamicDrawUsage);
    }
   }
+  if(name==='trailjet-course'&&g.scene.getObjectByName('heartwood')){
+   const mat=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.82});
+   g.scene.traverse(o=>{if(o.isMesh)o.material=mat;});
+   g.scene.trim=g.scene.getObjectByName('chasing');
+   const tail=g.scene.tail=g.scene.getObjectByName('streamer');
+   const pos=tail.geometry.attributes.position;
+   tail.cut=pos.array.slice();pos.setUsage(T.DynamicDrawUsage);
+  }
   if(name==='gust')mountGust(g.scene);
   if(name==='bellows')mountPump(g.scene);
   if(name==='journey-carriage'){
@@ -96,6 +104,18 @@ export function createDepartureScene(scene,world,loader,prepare=async()=>{},deco
   const pieces=[['bellows',testing,[-5.86,2.039,-4.24]],['forming-jig',true,[-5,0,0]],['forming-stock',!d.workshop.formed,[-5,1.55,0]],['loaded-cradle',d.workshop.hoisted&&!d.workshop.rolled,[d.workshop.cradle.x,0,d.workshop.cradle.z]],['launch-marks',true,[3,0,0]],['journey-instruments',!testing||!models.has('bellows'),[-6.18,1.27,-4.5]],['trailjet-course',d.flags.includes('pack-rig'),[4,0,-6]],...Object.entries(mountPoints).map(([name,[x,y,z]])=>[name,name==='wayfarer-frame'?d.flags.includes('frame')||d.bench.brace>0&&!d.workshop.hoisted:d.flags.includes(name==='wayfarer-cooler'?'cooler':'frame'),[3+x,y,z]]),['trailjet',d.flags.includes('pack-rig'),[-4.56,1.55,-4.15]],['breathing-mantle',d.flags.includes('air-bench'),[-7.72,1.69,-4.3]]];
   const occupied=Object.keys(d.flight.players).length>0;
   for(const [name,show,position]of pieces){if(show)void load(name);const obj=models.get(name);if(obj){if(name==='wayfarer-drive'&&!obj.userData.paired){twinDrive(obj);obj.userData.paired=true;}if(name.startsWith("wayfarer-"))chooseRig(obj,Math.sqrt(distance));obj.visible=show&&!(occupied&&name.startsWith('wayfarer'));obj.matrix.copy(near.matrix).multiply(transform.makeTranslation(...position));if(name==='loaded-cradle')obj.matrix.multiply(transform.makeRotationY(-d.workshop.cradle.yaw));if(show){
+   if(obj.tail&&name==='trailjet-course'){
+    obj.trim.visible=distance<22*22;
+    const tail=obj.tail;
+    if((tail.visible=distance<32*32)&&(!reduced||tail.moving)){
+     const pos=tail.geometry.attributes.position;
+     for(let i=0;i<pos.count;i++){
+      const k=Math.max(0,pos.getX(i)-.98);
+      pos.setZ(i,tail.cut[3*i+2]+(reduced?0:k*.16*Math.sin(time*5-10*k)));
+     }
+     pos.needsUpdate=true;tail.moving=!reduced;
+    }
+   }
    if(name==='bellows')setBench(obj,d,distance<20*20);
    if(name==='forming-stock')poseRib(obj,d.workshop);
    if(name==='forming-jig'){

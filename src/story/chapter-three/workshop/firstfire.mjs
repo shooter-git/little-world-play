@@ -1,7 +1,20 @@
+import {BREATH,mantleTrial,inTrial} from '../departure.mjs';
 import {environment} from '../flight/departure-flight.mjs';
 export function firstReading(d,id){
  const f=d?.flight?.players[id],c=d?.crew[id];
- if(!f||!c?.active||f.world!=='little-world'||f.mode==='excursion')return null;
+ if(!f||!c?.active||f.world!=='little-world')return null;
+ if(inTrial(d,f)||d.flags.includes('ridge')&&!d.flags.includes('pack-proof')&&d.flags.includes('air-proof')){
+  if(f.mode==='landed')return {title:'Personal trial',hint:'Check the collar and jets on foot',value:0,label:'Step outside',action:'flight:leave-cabin'};
+  if(mantleTrial(d,f)){
+   const t=c.airTest||0,done=t>=2*BREATH,n=Math.floor(t/BREATH);
+   const pressure=1-Math.cos(2*Math.PI*t/BREATH);
+   return {title:!c.sealed?'Mantle · outside air':done?'Pressure steady · 2/2':'Sealed · '+(n+1)+' of 2',
+    hint:!c.sealed?'Check the shoulder tank':done?'Both seals held':t%BREATH<BREATH/2?'Breathe in':'Breathe out',
+    value:c.sealed?Math.round(100-9*pressure):0,label:c.sealed?'Open intake':'Close intake',action:'flight:intake',
+    cue:done?'departure-reference':''};
+  }
+ }
+ if(f.mode==='excursion')return null;
  const hop=d.flags.includes('hop'),land=f.mode==='landed';
  if(hop&&!(land&&c.flightTest===2))return null;
  const gauge=(title,hint,value,action='',label='',cue='')=>({title,hint,value:Math.round(Math.max(0,Math.min(1,value))*100),action,label,cue});
@@ -81,6 +94,7 @@ export function firstInstrument(hud,send,sound){
   previous=r.cue;action=r.action;
   change(title,r.title);change(hint,r.hint);change(cmd,r.label);
   if(cmd.hidden===!!action)cmd.hidden=!action;
+  if(r.action==='flight:intake')meter.style.background='#83f1bc';else if(meter.style.background)meter.style.background='';
   if(value!==r.value){value=r.value;meter.style.transform='scaleX('+value/100+')'}
  };
 }

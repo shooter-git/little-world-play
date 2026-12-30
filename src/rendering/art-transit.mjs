@@ -62,5 +62,6 @@ export const ART_TRANSIT={
  "jetty.task": "e34b58c31b04d350",
  "offer.task": "753a4e61aa8476d6",
  "quiver.task": "357e389158afec63",
- "relic.task": "98add0f731081f15"
+ "relic.task": "98add0f731081f15",
+ "trailjet-course.task": "a3ba43860637e55f"
 };

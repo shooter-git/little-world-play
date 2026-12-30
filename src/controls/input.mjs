@@ -12,7 +12,7 @@ export function createInput({target,canvas,joystick,jumpButton,actionButton,glid
  }
  function resetStick(){wingX=wingY=0;coasting=false;indicate('')}
  let motorOff,queuedUntil=0,travel='',armed=false;
- let blocked=true,keepFlightWhileBlocked=false,lookEnabled=false,jumpPending=false,glide=false,running=false,latched=null,reframe=true;
+ let outside=false,blocked=true,keepFlightWhileBlocked=false,lookEnabled=false,jumpPending=false,glide=false,running=false,latched=null,reframe=true;
  const pointers=new Map(),buttonPointers=new Map(),held=new Set();
  const hasTouch=(touches,id)=>{for(let i=0;i<touches.length;i++)if(touches[i].identifier===id)return true;return false;};
  bindings.push(installPanelGestures(globalThis.document));
@@ -135,12 +135,14 @@ export function createInput({target,canvas,joystick,jumpButton,actionButton,glid
  actionButtonBinding(runButton,()=>{
   // Hold a sheet or brake while steering with the other hand. Assistive
   // activation without a pointer uses a toggle, cleared on any transition.
-  if(travel)armed=held.has(runButton)||!armed;
+  if(outside&&held.has(runButton))running=false;
+  else if(travel)armed=held.has(runButton)||!armed;
   else running=!running;
   syncKeys();
  });
  return {
-  sample(normal,forward,walker=null,work=false){
+  sample(normal,forward,walker=null,work=false,onFoot=false){
+   if(outside!==onFoot){outside=onFoot;running=false;syncKeys();}
    if(blocked)return {moveX:0,moveY:0,forward,jump:false,glide:keepFlightWhileBlocked&&glide,sprint:false};
    const mode=walker?.mode==='sail'||walker?.mode==='glide'?walker.mode:'';
    if(coasting&&(!walker||work))resetStick();
@@ -221,7 +223,7 @@ export function createInput({target,canvas,joystick,jumpButton,actionButton,glid
       &&(walker.mode==='walk'||walker.mode==='run'))jump=true;
     queuedUntil=0;
    }
-   const sample={moveX:x,moveY:y,forward:latched||forward,jump,glide,vertical:(keys.has('Space')||held.has(jumpButton)?1:0)-(keys.has('KeyG')||held.has(glideButton)?1:0),sprint:!travel&&(!!fast||keys.has('ShiftLeft')||keys.has('ShiftRight')||running)};
+   const sample={moveX:x,moveY:y,forward:latched||forward,jump,glide,vertical:(keys.has('Space')||held.has(jumpButton)?1:0)-(!outside&&(keys.has('KeyG')||held.has(glideButton))?1:0),sprint:!travel&&(!!fast||keys.has('ShiftLeft')||keys.has('ShiftRight')||running||outside&&held.has(runButton))};
    if(motorOff!==undefined)sample.motorOff=motorOff;
    return sample;
   },finishGlide(){if(!glide)return false;setGlide(false);return true;},bindActionButton:actionButtonBinding,setBlocked(value,allowLook=false,preserveFlight=false){const nextLook=!value||allowLook;if(value!==blocked||nextLook!==lookEnabled){clear(preserveFlight||keepFlightWhileBlocked);}keepFlightWhileBlocked=value&&preserveFlight;blocked=value;lookEnabled=nextLook;},clear,dispose(){clear();bindings.forEach(f=>f());},get blocked(){return blocked;}

@@ -1,4 +1,4 @@
-import {atHollow,CALL_IN,HELLO,RIDGE} from '../story/chapter-three/departure.mjs';
+import {atHollow,departureSites,inTrial,mantleTrial,BREATH,CALL_IN,HELLO,RIDGE} from '../story/chapter-three/departure.mjs';
 export function shoreAction(d,p){
  const o=d.observations;
  if(!o||!atHollow(p))return null;
@@ -24,7 +24,7 @@ export function shoreStep(d,p){
 import {environment,excursionStatus,surfaceFrame} from '../story/chapter-three/flight/departure-flight.mjs';
 import {departureHud,courseStatus} from '../story/chapter-three/flight/departure-navigation.mjs';
 import {nextFlightStation} from '../story/chapter-three/departure-missions.mjs';
-import {WORLD_RADIUS,add,dot,cross,normalize,sub,scale,length} from '../world/world-data.mjs';
+import {WORLD_RADIUS,tangentBasis,add,dot,cross,normalize,sub,scale,length} from '../world/world-data.mjs';
 
 // The flight wire format uses positive port yaw. Convert once at the pilot's
 // controls, before local prediction and transmission. Trailjet uses walking axes.
@@ -74,10 +74,30 @@ function testStep(c,p,e,nav,test){
  }
  return '';
 }
-export function pilotGuidance(d,id){
+function trialBearing(nav,p,world){
+ const site=departureSites(world)[0],axis=tangentBasis(site.normal);
+ const crossbar=add(site.position,add(scale(axis.right,4),scale(axis.forward,6)));
+ const delta=sub(crossbar,p.position),across=dot(delta,axis.forward);
+ const destination=add(crossbar,scale(axis.forward,across>=0?1.4:-1.4));
+ const line=sub(destination,p.position);
+ return {...nav,title:'Rook’s wooden hatch',target:'Frame',range:length(delta),direction:normalize(line),destination,
+  maneuver:!p.packFolded?'Fold the jets to fit':Math.abs(dot(delta,axis.right))>.3?'Line up between the arrows':'Walk straight through'};
+}
+export function pilotGuidance(d,id,world){
  const nav=departureHud(d,id),p=d.flight.players[id],c=d.crew[id],e=environment(p.position);
  const hold=maneuver=>({...nav,hold:true,maneuver});
  if(p.mode==='excursion'){
+  if(inTrial(d,p)&&p.pack>0){
+   const guide=(title,maneuver)=>({...hold(maneuver),title});
+   if(mantleTrial(d,p))return guide('Breathing Mantle',!c.sealed?'Shut the outside line':c.airTest<2*BREATH?'Hold the seal for two breaths':'Open the outside line');
+   if(c.againstWood)return guide('Timber frame',p.packFolded?'Centre between the arrows':'Step back and fold the jets');
+   if(!p.records.includes('trailjet-landing')){
+    const step=c.packBraked?'Keep braking to a soft landing':c.packTest>=.08?(c.assist?'Release thrust · assisted brake':'Release thrust · hold brake'):
+     !p.records.includes('aven-walk-tested')?'Take a running start':p.packFolded?'Unfold the Trailjet':excursionStatus(p).grounded?'Run and hold jump for lift':'Pulse thrust before landing';
+    return guide('Trailjet · short hop',step);
+   }
+   if(world)return trialBearing(nav,p,world);
+  }
   if(p.world==='aster'&&d.flags.includes('arrival')){
    const action=shoreAction(d,p),age=d.observations?.signalAge;
    if(action)return hold(shutterLabel(action));
@@ -85,13 +105,15 @@ export function pilotGuidance(d,id){
    const step=shoreStep(d,p);
    if(step&&p.air>30)return {...nav,maneuver:step};
   }
+  if(p.world==='little-world'&&p.records.includes('personal-trial')&&!d.flags.includes('upper'))nav.title='Trial complete · Wayfarer';
   if(excursionStatus(p).canBoard)return hold('Open instruments to board');
   if(nav.range<3.5)return hold('Slow below 4 m/s to board');
-  const maneuver=p.air<=30?'Low air · Return to cabin':p.packFolded?'Pack folded · Open instruments to unfold':p.pack<=0?'Pack empty · Return on foot':'Cabin bearing · '+Math.ceil(nav.range)+' m';
+  const maneuver=p.air<=30?'Low air · Return to cabin':p.packFolded?'Pack folded · Unfold for thrust':p.pack<=0?'Pack empty · Return on foot':'Cabin bearing · '+Math.ceil(nav.range)+' m';
   return {...nav,maneuver};
  }
  if(p.mode==='pod')return hold('Sealed recovery · Automatic descent');
  if(p.mode==='landed'){
+  if(p.world==='little-world'&&d.flags.includes('ridge')&&!d.flags.includes('pack-proof'))return hold(d.flags.includes('air-proof')?'Step out for the personal trial':'Leave the cabin · test the air bench');
   if(!d.flags.includes('ground-fire'))return hold('Hold thrust for 3 seconds');
   return {...hold('Open instruments for next steps'),title:p.world==='aster'?'Wayfarer · Aster':'Wayfarer · At rest'};
  }

@@ -19,7 +19,7 @@ import {environment as departureEnvironment} from '../story/chapter-three/flight
 import {shoreAction,shutterLabel,pilotAxes,pilotGuidance,paintDepartureCompass} from '../flight/flight-dial.mjs';
 let departurePanel,paintDepartureReadings;
 import {DAWNWELL,FAREWELL,DEPARTURE_STORY} from '../story/chapter-three/departure-story.mjs';
-import {highPulses,HELLO,RIDGE,departureActive} from '../story/chapter-three/departure.mjs';
+import {highPulses,HELLO,RIDGE,mantleTrial,departureActive} from '../story/chapter-three/departure.mjs';
 let observatoryPanel,observatoryEvidence,paintObservationChart;
 import {plateObserver,plateView,ARCHIVE_TIMES} from '../story/chapter-two/observatory/observatory.mjs';
 let heightsPanel,heightsEvidence;
@@ -328,7 +328,8 @@ function doInteraction(secondary=false){if(camera.reel||!launched||camera.map||n
  if(workshop.act())return;
  if(departureActive(sim,network.id)){
   const d=sim.departure,k=shoreAction(d,d.flight.players[network.id]);
-  if(k&&!secondary)network.action('interact','departure:'+k);else showDeparture();
+  if(!secondary&&mantleTrial(d,d.flight.players[network.id]))network.action('interact','departure:flight:intake');
+  else if(k&&!secondary)network.action('interact','departure:'+k);else showDeparture();
   return;
  }
  context=nearby();if(!context){toast('Move closer to a keeper, work site, or landmark.');return;}if(context.kind==='departure'){showDeparture(context.id,'');return;}const target=secondary?context.secondary?.id:context.id;if(!target)return;
@@ -845,7 +846,8 @@ function updateHud(){
  }
  const jumpControl=$('jump-touch');
  const wingAction=wingSwitch(jumpControl,p,craft);
- showFlightControls($('hud'),craft);
+ const collar=craft&&mantleTrial(sim.departure,craft)?(sim.departure.crew[network.id].sealed?'Open intake':'Close intake'):'';
+ showFlightControls($('hud'),craft,collar);
  if(craft&&!burnTask)burnTask=import('../story/chapter-three/workshop/firstfire.mjs').then(m=>{pulse=m.pulseDrive();burnMeter=m.firstInstrument($('hud'),burnAction,sound)}).catch(()=>{burnTask=null});
  burnMeter?.(craft?sim.departure:null,network.id);
  const packed=hasPack(sim);
@@ -855,10 +857,10 @@ function updateHud(){
   $('backpack-btn').hidden=$('journal-btn').hidden=!packed;
   for(const key of document.querySelectorAll('[data-pack-shortcut]'))key.hidden=!packed;
  }
- updateDesktopControls($('desktop-controls'),p,{craft,hasWing:packed,charm:ownsTool(sim,'charm'),wingActive:$('glide-touch').getAttribute('aria-pressed')==='true'});
+ updateDesktopControls($('desktop-controls'),p,{craft,collar,hasWing:packed,charm:ownsTool(sim,'charm'),wingActive:$('glide-touch').getAttribute('aria-pressed')==='true'});
  if(craft){
   sound.departure(sim,network.id);soundSignal(sim.departure,network.id);
-  const nav=pilotGuidance(sim.departure,network.id),place=flightLocation(craft);
+  const nav=pilotGuidance(sim.departure,network.id,sim.world),place=flightLocation(craft);
   if($('context').hidden)$('context').hidden=false;
   setHudText('region-name',place);
   const shutter=shoreAction(sim.departure,craft);
@@ -926,7 +928,7 @@ function worldStep(dt){
  return dt;
 }
 function frame(now){if(ended)return;const diagnosticStart=diagnostics.active?performance.now():0;try{const rawDt=(now-lastFrame)/1000;renderer?.sampleQuality(rawDt,{active:launched&&!document.hidden&&!$('panel').open&&!$('confirm-dialog').open&&!network?.stale});const dt=Math.min(rawDt||.016,.1);lastFrame=now;
- if(launched){const p=sim.players[network.id];if(p){if(checkedLoadoutEpoch!==sim.epoch&&p.grounded&&(!p.flight||p.flight.phase==='idle')){checkedLoadoutEpoch=sim.epoch;const remembered=loadoutPreference(preferenceStorage,loadoutKey(),sim);if(remembered&&remembered!==p.equippedTransport)network.action('equip',remembered);}if(p.flight?.cooldown>0&&input.finishGlide()){if(p.flight.reason==='clearance')toast('Find open ground for takeoff.');else if(p.flight.reason==='water')toast('Reach dry ground to take off.');}if(departureActive(sim,network.id)){const ready=renderer.ready&&!input.blocked&&!document.hidden&&!network.stale;if(!ready)sim.departure.crew[network.id].viewReady=false;const key=network.id+':'+ready;if(departureHoldSent!==key){departureHoldSent=key;network.action('interact','departure:view:'+(ready?'ready':'hold'));}}else departureHoldSent=null;const ship=departureActive(sim,network.id)?sim.departure.flight.players[network.id]:null,controlNormal=ship?departureEnvironment(ship.position).up:p.normal;camera.workbench=workshop.update(sim.departure,network.id);const value=pilotAxes(input.sample(controlNormal,renderer.getForward(controlNormal,true),ship?null:p,!!camera.workbench),ship);workshop.drive(value,input.blocked);pulse?.apply(value,dt,ship,input.blocked||!renderer.ready||network.stale);if(!renderer.ready){value.moveX=value.moveY=value.vertical=0;value.jump=value.sprint=false;}network.input(value);
+ if(launched){const p=sim.players[network.id];if(p){if(checkedLoadoutEpoch!==sim.epoch&&p.grounded&&(!p.flight||p.flight.phase==='idle')){checkedLoadoutEpoch=sim.epoch;const remembered=loadoutPreference(preferenceStorage,loadoutKey(),sim);if(remembered&&remembered!==p.equippedTransport)network.action('equip',remembered);}if(p.flight?.cooldown>0&&input.finishGlide()){if(p.flight.reason==='clearance')toast('Find open ground for takeoff.');else if(p.flight.reason==='water')toast('Reach dry ground to take off.');}if(departureActive(sim,network.id)){const ready=renderer.ready&&!input.blocked&&!document.hidden&&!network.stale;if(!ready)sim.departure.crew[network.id].viewReady=false;const key=network.id+':'+ready;if(departureHoldSent!==key){departureHoldSent=key;network.action('interact','departure:view:'+(ready?'ready':'hold'));}}else departureHoldSent=null;const ship=departureActive(sim,network.id)?sim.departure.flight.players[network.id]:null,controlNormal=ship?departureEnvironment(ship.position).up:p.normal;camera.workbench=workshop.update(sim.departure,network.id);const value=pilotAxes(input.sample(controlNormal,renderer.getForward(controlNormal,true),ship?null:p,!!camera.workbench,ship?.mode==='excursion'),ship);workshop.drive(value,input.blocked);pulse?.apply(value,dt,ship,input.blocked||!renderer.ready||network.stale);if(!renderer.ready){value.moveX=value.moveY=value.vertical=0;value.jump=value.sprint=false;}network.input(value);
  if(skip.epoch!==sim.epoch){skip.owner=null;skip.epoch=sim.epoch;}
  if(skipTurn(skip,!network.stale&&!input.blocked&&sim.chapterOne?.sailStage===3&&p?.sail?.active?p:null,now*.001))sound.cue('reef-vane');
  stepSimulation(sim,dt,null);}
@@ -941,7 +943,12 @@ function frame(now){if(ended)return;const diagnosticStart=diagnostics.active?per
  if(renderer&&launched&&!document.hidden&&(paintDt=worldStep(dt))&&!(now<dissolveUntil&&panelMode==='milestone'&&$('panel').open)&&!(field&&panelMode==='telescope'&&$('panel').open)){camera.performanceCapture=diagnostics.active?diagnostics:null;const localId=network?.id||'preview';camera.identities=network?.social.identities()||[];renderer.update(sim,localId,paintDt,camera);}if(diagnostics.active)diagnostics.frame(rawDt*1000,performance.now()-diagnosticStart,launched&&!document.hidden&&!$('panel').open&&!$('confirm-dialog').open&&!chat?.composing&&!camera.map&&!network?.stale);raf=requestAnimationFrame(frame);
 }catch(error){void saveState().catch(()=>{});launched=false;sceneReady=false;camera.reel?.close();input.setBlocked(true);sound.duck(true);$('hud').hidden=true;$('launch').hidden=false;$('play').disabled=$('silent-play').disabled=true;$('boot-status').textContent='The graphics session was interrupted. Reload to recover your expedition.';$('retry').hidden=false;diagnostics.event('render-error');diagnostics.stop();console.error('Living Wilds rendering interrupted',error);}
 }
-input=createInput({target:window,canvas:$('world'),joystick:$('joystick'),jumpButton:$('jump-touch'),actionButton:$('action-touch'),glideButton:$('glide-touch'),runButton:$('run-touch'),cameraButton:$('camera-lock'),onCameraToggle:toggleFollowCamera,onGlideChange(ready){if(departureActive(sim,network?.id)){if(ready)showDeparture();return;}const p=sim.players[network?.id];if(p?.sail?.active){if(!ready)return;input?.finishGlide();network.action('interact','tool:sailboard');return;}if(ready&&p&&['swim','dive'].includes(p.mode)&&ownsTool(sim,'charm')){network.action('interact','tool:charm');input?.finishGlide();return;}if(ready&&!hasPack(sim)){input?.finishGlide();return;}if(ready&&p?.equippedTransport==='none'){input?.finishGlide();backpack();toast('Equip a wing to take off.');return;}$('glide-touch').title=ready?'Fold glider':'Run, jump and glide';$('glide-touch').setAttribute('aria-label',ready?'Fold glider':`Run, jump and launch the ${equippedTransport(sim,network?.id).name}`);if(ready)toast('↑ Lift · ↓ Dive · Steer sideways to bank.');},onAction:()=>doInteraction(),onMenu:()=>{if(chat?.open){chat.close();return;}if(launched)menu();},onJournal:()=>journal(),onBackpack:backpack,onMap:openWorld,onLook(dx,dy,dz){const changed=!camera.map&&!camera.follow&&dx!==0;adjustCamera(camera,dx,dy,dz);return changed;}});
+input=createInput({target:window,canvas:$('world'),joystick:$('joystick'),jumpButton:$('jump-touch'),actionButton:$('action-touch'),glideButton:$('glide-touch'),runButton:$('run-touch'),cameraButton:$('camera-lock'),onCameraToggle:toggleFollowCamera,onGlideChange(ready){if(departureActive(sim,network?.id)){if(ready){
+ const craft=sim.departure.flight.players[network.id];
+ input?.finishGlide();
+ if(craft?.mode==='excursion'&&craft.qualifiedPack)network.action('interact','departure:flight:fold-pack');
+ else showDeparture();
+}return;}const p=sim.players[network?.id];if(p?.sail?.active){if(!ready)return;input?.finishGlide();network.action('interact','tool:sailboard');return;}if(ready&&p&&['swim','dive'].includes(p.mode)&&ownsTool(sim,'charm')){network.action('interact','tool:charm');input?.finishGlide();return;}if(ready&&!hasPack(sim)){input?.finishGlide();return;}if(ready&&p?.equippedTransport==='none'){input?.finishGlide();backpack();toast('Equip a wing to take off.');return;}$('glide-touch').title=ready?'Fold glider':'Run, jump and glide';$('glide-touch').setAttribute('aria-label',ready?'Fold glider':`Run, jump and launch the ${equippedTransport(sim,network?.id).name}`);if(ready)toast('↑ Lift · ↓ Dive · Steer sideways to bank.');},onAction:()=>doInteraction(),onMenu:()=>{if(chat?.open){chat.close();return;}if(launched)menu();},onJournal:()=>journal(),onBackpack:backpack,onMap:openWorld,onLook(dx,dy,dz){const changed=!camera.map&&!camera.follow&&dx!==0;adjustCamera(camera,dx,dy,dz);return changed;}});
 let scopeDrag=null;const scopePanel=$('panel-content');scopePanel.addEventListener('pointerdown',e=>{if(panelMode==='telescope'&&e.target.closest('.sky-field')&&!e.target.closest('button')){scopeDrag={id:e.pointerId,x:e.clientX,y:e.clientY};scopePanel.setPointerCapture?.(e.pointerId);}});scopePanel.addEventListener('pointermove',e=>{if(scopeDrag?.id!==e.pointerId)return;scopeView=panScope(scopeView,(scopeDrag.x-e.clientX)*.5,(e.clientY-scopeDrag.y)*.5);scopeView.tracking=false;scopeDrag.x=e.clientX;scopeDrag.y=e.clientY;refreshScope();});scopePanel.addEventListener('pointerup',()=>scopeDrag=null);scopePanel.addEventListener('pointercancel',()=>scopeDrag=null);
 window.addEventListener('resize',()=>{renderer?.resize();renderer?.resetQuality();});
 // CSS viewport units can settle after standalone launch, rotation or resume.

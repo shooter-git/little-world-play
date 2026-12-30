@@ -11,7 +11,7 @@ const marks={
 };
 const orbitNames={'little-world':'Aven',aster:'Aster',space:'Interplanetary space'};
 const previous=new WeakMap();
-export function showFlightControls(hud,ship){
+export function showFlightControls(hud,ship,collar=''){
  const prior=previous.get(hud);
  if(!ship){
   if(prior){
@@ -35,7 +35,7 @@ export function showFlightControls(hud,ship){
   const slots=[];
   for(const [id,[text,path]] of Object.entries(marks)){
    const btn=hud.querySelector('#'+id),dial=btn.querySelector('svg'),label=btn.querySelector('.button-label');
-   slots.push({btn,dial,label:label?.textContent,description:[btn.title,btn.getAttribute('aria-label')]});
+   slots.push({id,btn,dial,label:label?.textContent,description:[btn.title,btn.getAttribute('aria-label')]});
    dial.style.display='none';
    const icon=dial.cloneNode(false),shape=document.createElementNS('http://www.w3.org/2000/svg','path');
    icon.style.display='';icon.classList.add('pilot-icon');shape.setAttribute('d',path);icon.append(shape);
@@ -49,6 +49,25 @@ export function showFlightControls(hud,ship){
   hud.querySelector('#flight-instrument').hidden=true;
   const charge=hud.querySelector('#flight-charge');if(charge)charge.hidden=true;
   const secondary=hud.querySelector('#secondary-action');if(secondary)secondary.hidden=true;
+ }
+ const panel=previous.get(hud),walking=ship.mode==='excursion',fold=walking&&ship.qualifiedPack;
+ const layout=walking?(fold?ship.packFolded?'Unfold':'Fold':'Walk'):'Pilot';
+ if(panel.layout!==layout||panel.collar!==collar){
+  panel.layout=layout;panel.collar=collar;
+  for(const {btn,id} of panel){
+   let [text,path]=marks[id];
+   if(id==='glide-touch'&&fold){
+    text=layout;
+    path=ship.packFolded?'M10 8H3v7m11-7h7v7M3 8l7 8m11-8-7 8':'M3 5l7 7m-7 0h7V5m11 0-7 7m7 0h-7V5M8 18h8';
+   }
+   if(id==='jump-touch'&&walking)text=ship.packFolded?'Jump':'Boost';
+   if(id==='action-touch'&&collar)text=collar;
+   const caption=btn.querySelector('.button-label');
+   if(caption)caption.textContent=text;
+   btn.title=text;btn.setAttribute('aria-label',text);
+   btn.querySelector('.pilot-icon path')?.setAttribute('d',path);
+  }
+  hud.querySelector('#interact-desktop').firstChild.data=(collar||'Panel')+' ';
  }
  if(hud.dataset.cockpit!==ship.mode)hud.dataset.cockpit=ship.mode;
 }
@@ -87,7 +106,7 @@ function instrument(strip,name,unit,limit){
 const percent=n=>n>0?Math.max(1,Math.round(n)):0;
 export function paintTelemetry(hud,p,nav){
  const panel=previous.get(hud),outside=p.mode==='excursion',pod=p.mode==='pod';
- const local=nav.scope==='local'&&p.mode==='flight',target=outside?'Cabin':local?'Range':nav.target==='Clearance'?'Height':nav.target;
+ const local=nav.scope==='local'&&p.mode==='flight',target=outside?(nav.target==='Frame'?'Frame':'Cabin'):local?'Range':nav.target==='Clearance'?'Height':nav.target;
  if(panel.target!==target||panel.mode!==p.mode||panel.local!==local||panel.folded!==p.packFolded){
   panel.target=target;panel.mode=p.mode;panel.local=local;panel.folded=p.packFolded;
   const strip=panel.strip??=document.createElement('div');
