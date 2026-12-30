@@ -83,6 +83,24 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
   const transforms=placements.map(p=>p.matrix||ground.matrix(p.normal,p.yaw||0,p.scale||1,placement.bounds,placement.align,.08));
   if(['rock','cavern','shelter','lamp-rest','summit'].includes(key))for(const transform of transforms)for(const part of parts){const proxy=new T.Mesh(part.mesh.geometry,part.mesh.material);proxy.matrixAutoUpdate=false;proxy.matrix.multiplyMatrices(transform,part.local);proxy.updateMatrixWorld(true);proxy.userData.zone=z.name;cameraObjects.push(proxy);}
   const garden=gardenPart(z,key,placements.length,transforms[0]);
+  if(garden?.bloom){
+   // The observation and collision anchors stay untouched. The deep
+   // colony grows out of the exterior face in the vault's tangent frame.
+   const ledges=[1.04,0,.84,0,.26,2.32,0,1.63];
+   const axis=V(tangentBasis(z.anchor).right),up=V(z.anchor);
+   for(const [i,m] of transforms.entries()){
+    const start=new T.Vector3().setFromMatrixPosition(m);
+    const target=start.clone();
+    if(ledges[i]){
+     target.addScaledVector(axis,20.04-start.dot(axis))
+      .addScaledVector(up,WORLD_RADIUS-43+ledges[i]-start.dot(up));
+    }else{
+     const burial=ground.radiusAt(placements[i].normal)-start.length();
+     target.addScaledVector(V(placements[i].normal),Math.max(0,burial-.05));
+    }
+    garden.seats.push({centre:target,offset:target.clone().applyMatrix4(m.clone().invert())});
+   }
+  }
   if(garden){
    for(const {mesh} of parts){z.group.remove(mesh);mesh.dispose();}
    parts.length=0;parts.push(garden);
@@ -283,7 +301,12 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
     if(distance2>max2||!keep(quality,b.key,i,distance2))continue;
     if(flower){
      nearest=Math.min(nearest,distance2);
-     const open=landscapeResponse('anemone',{distance:Math.sqrt(distance2)}).openness;
+     // Use the original 2–5 m response around the interaction point.
+     // On the exposed ledge, keep the same closed radius and let
+     // the crown open fully a half metre sooner in the narrow lane.
+     const reach=b.parts[0].seats[i].centre.distanceTo(observer);
+     const ledge=reach+Math.max(0,reach-2)*.2;
+     const open=landscapeResponse('anemone',{distance:Math.min(Math.sqrt(distance2),ledge)}).openness;
      openFlower(b.parts[0],i,count,open,time,reduced);
     }
     if(tidal){
@@ -305,7 +328,7 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
    }
    for(const part of b.parts){
     if(part.bloom){
-     part.bloom.needsUpdate=true;
+     part.bloom.needsUpdate=part.offset.needsUpdate=true;
      const limit=part.mesh.geometry===part.outer?12:15;
      part.mesh.geometry=nearest>limit*limit?part.outer:part.detail;
     }

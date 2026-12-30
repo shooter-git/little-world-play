@@ -133,20 +133,29 @@ export function gardenPart(zone,key,capacity,station){
  zone.group.add(mesh);
  if(key==='anemone'){
   const bloom=new T.InstancedBufferAttribute(new Float32Array(capacity*3),3).setUsage(T.DynamicDrawUsage);
-  part.bloom=bloom;
-  for(const g of [outer,view.geometry])g.setAttribute('bloom',bloom);
+  part.bloom=bloom;part.seats=[];
+  part.offset=new T.InstancedBufferAttribute(new Float32Array(capacity*3),3).setUsage(T.DynamicDrawUsage);
+  for(const g of [outer,view.geometry])g.setAttribute('bloom',bloom).setAttribute('seat',part.offset);
   mesh.frustumCulled=false;
-  material.customProgramCacheKey=()=> 'reef-anemone-1';
+  material.customProgramCacheKey=()=> 'reef-anemone-2';
   material.onBeforeCompile=shader=>{
-   shader.vertexShader='attribute vec3 bloom;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+   shader.vertexShader='attribute vec3 bloom,seat;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
-    float crown = smoothstep(.25,.66,position.y);
-    float fold = (1.-bloom.x)*crown;
-    float curl = smoothstep(.18,.58,length(position.xz));
-    transformed.xz *= 1. - fold*(.39+.34*curl);
-    transformed.y -= fold*(.23-.09*curl);
-    transformed.xz += crown*bloom.yz*(.42+.58*bloom.x);
-    transformed.y += .36*crown*(position.x*bloom.z-position.z*bloom.y);
+    // The pigment's fourth channel measures distance along a tentacle.
+    // Withdraw the tips in sequence and keep the root below the sand.
+    float reach = color.a < .92 ? color.a : 0.;
+    vColor.a=1.;
+    float crown=smoothstep(.16,.59,position.y);
+    float delay=.17*reach*(position.x-position.z);
+    float fold=crown*(1.-smoothstep(0.,1.,bloom.x+delay*4.*bloom.x*(1.-bloom.x)));
+    float ripple=reach*dot(bloom.yz,vec2(position.z,position.x));
+    transformed.xz *= 1. - fold*(.33+.5*reach);
+    transformed.y -= fold*(.24+.32*(position.y-.70));
+    transformed.xz += crown*bloom.yz*(.54+reach*1.23)*(.36+.64*bloom.x);
+    transformed.y+=ripple*1.77;
+    transformed+=seat;
+    transformed.xz+=vec2(-position.z,position.x)*reach*(fold*.62+ripple*4.);
+    vNormal=normalize(vNormal+normalMatrix*mat3(instanceMatrix)*vec3(-ripple,fold*.21,ripple));
    `);
    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',
      'outgoingLight+=vColor.rgb*.23;\n#include <opaque_fragment>');
@@ -216,6 +225,8 @@ export function finishGarden(part){
 export function openFlower(part,index,slot,open,time,reduced){
  const phase=time*1.14+index*2.4;
  part.bloom.setXYZ(slot,open,reduced?0:.037*Math.sin(phase),reduced?0:.029*Math.cos(phase*.83));
+ const p=part.seats[index].offset;
+ part.offset.setXYZ(slot,p.x,p.y,p.z);
 }
 
 // Both detail levels sample the same wave at the same point. The instance

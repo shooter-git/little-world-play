@@ -1,3 +1,4 @@
+import {unfold} from '../backpack/backpack-view.mjs';
 import {speechBeats} from '../characters/atelier-motion.mjs';
 import {BIOMES} from '../world/world-data.mjs';
 
@@ -103,7 +104,7 @@ export function meetKeeper({guide,sim,message,cue,leave,takePack,heardMill=false
  layout();window.addEventListener('resize',layout);
  w.intro=guide.region==='fernwood'&&lines[0].startsWith('You’ve got clean boots.');
  // Make the handoff available even when the close-up art is still streaming.
- if(w.intro)lines.push('The blue roll is Rowan’s blanket. The two teal sails unfold into one hang glider.',
+ if(w.intro)lines.push('Rowan’s blanket is rolled up on top. The teal sails on either side open into one hang glider.',
   'A hand-stitched journal, half blank. A brass survey pin. One dry pinecone.');
  // These observations belong to this visit alone. Inspecting
  // a pocket never dispatches an interaction or changes expedition state.
@@ -153,15 +154,19 @@ export function meetKeeper({guide,sim,message,cue,leave,takePack,heardMill=false
    back.textContent=item?'‹ Pack':'‹';
    const show=w.mode==='talk'&&(page===6||w.detail===3);
    if(show&&!sail){
-    sail=document.createElement('div');
+    sail=document.createElement('button');
+    sail.type='button';
     sail.className='trailwing-fold';
-    sail.setAttribute('role','img');
-    sail.setAttribute('aria-label','Trailwing hang glider folded on both sides of the backpack, then spread for flight');
-    sail.innerHTML='<img src="./assets/items/trailwing-folded.webp" alt=""><span>Trailwing</span><img src="./assets/items/trailwing.png" alt="">';
-    for(const img of sail.querySelectorAll('img'))img.onerror=()=>sail.remove();
+    sail.innerHTML='<img src="./assets/items/trailwing-folded.webp" alt=""><span>Trailwing<small>▶ Watch it open</small></span><img src="./assets/items/trailwing.png" alt="">';
+    const label=sail.querySelector('small');
+    sail.onclick=()=>unfold(sail,label);
+    for(const img of sail.querySelectorAll('img'))img.onerror=()=>img.hidden=true;
     text.before(sail);
    }
-   if(sail)sail.hidden=!show;
+   if(sail){
+    if(!show&&sail.querySelector('.wing-film'))sail.click();
+    sail.hidden=!show;
+   }
    if(!item)return;
    dialog.querySelector('#keeper-name').textContent=item[0];
    text.textContent=item[1];

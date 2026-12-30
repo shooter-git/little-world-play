@@ -114,17 +114,18 @@ function firstSlot(item){
 export function backpackStateKey(sim,id){return JSON.stringify([sim.quests?.fernwood,sim.departure?.flags?.length,inventoryItems(sim,id).map(i=>[i.id,i.active,i.parked,i.quantity])]);}
 
 // Replay a short rig study only on request. No changes to the equipped wing.
-export async function unfold(button){
- const box=button.parentElement,prior=box.querySelector('.wing-film');
- function reset(){button.textContent='▶ Watch it open'}
- if(prior){prior.remove();reset();return}
+export async function unfold(button,label=button){
+ const box=label===button?button.parentElement:button,prior=box.querySelector('.wing-film');
+ function reset(){label.textContent='▶ Watch it open'}
+ if(prior){prior.getAnimations({subtree:true}).forEach(a=>a.cancel());prior.remove();reset();return}
  const art=new Image(),strip=document.createElement('span'),film=document.createElement('span');
  strip.className='wing-film';
+ strip.setAttribute('aria-hidden','true');
  strip.append(film);box.append(strip);
- button.textContent='Close preview';
+ label.textContent='Close preview';
  art.src='./assets/items/unfold.webp';
  try{await art.decode()}catch{
-  if(strip.isConnected){strip.remove();button.textContent='Retry preview'}
+  if(strip.isConnected){strip.remove();label.textContent='Retry preview'}
   return;
  }
  if(!strip.isConnected)return;
