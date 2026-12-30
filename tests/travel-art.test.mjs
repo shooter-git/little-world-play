@@ -123,3 +123,14 @@ test('portrait pigment blends once over the local dye',()=>{
   m.map.dispose();m.dispose();
  }
 });
+
+test('Hand embroidery keeps its colour over dyed leather in full sun',()=>{
+ const m=brush(new MeshStandardMaterial({vertexColors:true}),new Texture(),6,true);
+ const {vertexShader,fragmentShader}=ShaderLib.standard;
+ const shader={vertexShader,fragmentShader};
+ m.onBeforeCompile(shader);
+ const fragment=shader.fragmentShader;
+ assert.equal(fragment.split('#include <color_fragment>').length,2);
+ assert.match(fragment,/#include <color_fragment>[^]*float gilt=glove[^]*vec3 excess=max[^]*#include <opaque_fragment>/);
+ m.map.dispose();m.dispose();
+});

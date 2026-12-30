@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.84 · A steady hand** — Refined character gestures with shaped fingertips, tooled leather and brighter embroidery.
+
 **1.7.83 · Wind and silk** — Embroidered folds and carved wood bring travel gear closer to its illustrations. Smoother motion makes each takeoff easier to follow.
 
 **1.7.82 · Hand-painted portraits** — Softer skin tones and more expressive eyes bring conversations closer. A folded scarf and swept curls give a familiar face a more natural silhouette.

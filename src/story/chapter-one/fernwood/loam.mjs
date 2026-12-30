@@ -179,7 +179,8 @@ function armPose(g,s,t,rest,wipe,lock=0,line=t){
  if(lock)press+=lock*(.5+.5*Math.cos(line*3+s)-press);
  // The left pad sits slightly higher on the sculpted bed. Alternate
  // pressure between the two hands before raising the right to her brow.
- point.set(s*(.142+.014*press),(right?.1422:.1525)+.012*press,.596+.012*s);
+ const height=right?.1422+.012*press:.1509+.0136*press;
+ point.set(s*(.142+.014*press),height,.596+.012*s);
  // Lift the left palm around the outside of the knee before settling it.
  point.lerp(right?aim.set(.284,.409,.343):aim.set(-.297,.552,.347),rest);
  point.z+=(right?.048:.117)*Math.sin(Math.PI*rest);

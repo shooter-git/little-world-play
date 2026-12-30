@@ -75,18 +75,20 @@ export function brush(material,atlas,tile,guide=false){
   }
   // Three normally multiplies vertex dye after sampling the map. The
   // guild bake already includes that dye, so mix it after vertex colour.
-  if(tile===4||tile===5||tile===2&&!guide){
+  if(tile===4||tile===5||tile===6||tile===2&&!guide){
    shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','');
   }
   // The portrait uses a dedicated bake in linear light. Its UV weight
   // falls to zero at the jaw and hairline. Other tiles carry a tonal wash.
   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
     ${tile===6?`
+    #include <color_fragment>
     vec3 needle=texture2D(map,vMapUv).rgb;
     diffuseColor.rgb*=needle*1.90;
     // Gold thread keeps its warm hue where it crosses indigo dye.
-    float gilt=smoothstep(.17,.34,needle.r-needle.b);
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.83,.44,.104),gilt*.84);
+    float glove=max(step(.63,vMapUv.y),step(.32,vMapUv.x)*step(vMapUv.x,.625)*step(vMapUv.y,.24));
+    float gilt=glove*smoothstep(.16,.37,needle.r-needle.b);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.76,.369,.076),gilt*.82);
     `:tile===5?`
     #include <color_fragment>
     float strand=step(960./1088.,vMapUv.x);
@@ -143,6 +145,12 @@ export function brush(material,atlas,tile,guide=false){
     float contour=smoothstep(.35,.96,edge);
     outgoingLight+=skylight*(pigment*vec3(.43,.264,.115)*veil*veil+
       (pigment*.42+vec3(.154,.081,.032))*contour);
+    `:''}
+    ${tile===6?`
+    // Keep texture on the sunlit fingers, preserving dark leather and
+    // allowing a little more headroom on the warm rim of the hand.
+    vec3 excess=max(outgoingLight-.61,vec3(0.));
+    outgoingLight+=excess/(1.+2.18*excess)-excess;
     `:''}
     #include <opaque_fragment>`);
  };
