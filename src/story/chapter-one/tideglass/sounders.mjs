@@ -23,9 +23,9 @@ export function sessionCrown(world){
  return {goal,stage:'',at:0,voice:null,echo:false,wrong:0};
 }
 const stages={
- wave:['The sleeping Crown','Press the wave key to hear the reef.','Three records from your journey lie under the glass.'],
+ wave:['The sleeping Crown','Fit the key that calls the sea.','Drag a key to its mark below, or tap it.'],
  quiet:['Still the water','Slide the blue pearls into the four gold rings.','Let the reef cancel its own sound.'],
- ridge:['A break in the clouds','Press the mountain key to raise the horizon.','The water falls quiet. A light slips through.'],
+ ridge:['A break in the clouds','Fit the key that lifts the horizon.','The water falls quiet. One key remains.'],
  point:['The far shore','Swing the fork toward the light above the ridge.','Both tips turn blue when they catch the light.'],
  strike:['A familiar sound','Strike the bell to play your mountain recording.','The fork catches a second voice.'],
  send:['The last knock','Watch the four knocks leave the bell.','The mountain sends its call.'],
@@ -44,7 +44,7 @@ function soundTime(l,now){
 export function prepareCrown(m,o,l,now,hear){
  const stage=crownStage(o,l.goal);
  if(stage!==l.stage){
-  l.voice?.stop();l.stage=stage;l.at=now;l.clock=0;l.echo=false;l.wrong=0;
+  l.voice?.stop();l.stage=stage;l.at=now;l.clock=0;l.echo=false;l.wrong=0;l.refused=0;
   l.voice=stage==='listen'?hear?.('mountain-send-b'):stage==='quiet'?hear?.('reef-response'):null;
  }
  let elapsed=soundTime(l,now);
@@ -53,21 +53,46 @@ export function prepareCrown(m,o,l,now,hear){
  }
  const view=stage==='listen'?(!l.echo?'send':elapsed<2480?'echo':'listen'):stage;
  const [title,hint,status]=stages[view];
- Object.assign(m,{mode:'crown',region:'Northlight  ·  Signal Crown',title,hint,status:l.wrong>now?l.miss.startsWith('call')?'That was the call. Look below it for the late answer.':'That reflection is right under its star. Look for one that drifted.':status,stage,view,receiver:l,o,angle:o.angle,shift:o.filter,actions:stage==='saved'?['exit']:[]});
+ Object.assign(m,{mode:'crown',region:'Northlight  ·  Signal Crown',title,hint,status:l.refused>now?l.reason:l.wrong>now?l.miss.startsWith('call')?'That was the call. Look below it for the late answer.':'That reflection is right under its star. Look for one that drifted.':status,stage,view,receiver:l,o,angle:o.angle,shift:o.filter,actions:stage==='saved'?['exit']:[]});
 }
 export function pointArm(m,p){
  const {x,y,r}=m.dial;
  if(Math.hypot(p.x-x,p.y-y)<r*.17)return m.o.angle;
  return (Math.atan2(p.x-x,y-p.y)/D+360)%360;
 }
+// Work in dial coordinates. The same sockets are used in the 3D mount,
+// its fallback, the touch surface and the keyboard control list.
+const plate=['plate=reef','plate=ridge'];
+const socket=i=>(i-1)*.632;
+function refuse(l,now,reason){
+ l.reason=reason;l.refused=now+1900;
+}
 export function crownMotion(m,g,p){
  if(g.stage!==m.stage)return;
+ if(g.k.startsWith('carry/')){
+  const {x,y,r}=m.dial;
+  g.u=(p.x-x)/r;g.v=(p.y-y)/r;
+  return;
+ }
  if(m.stage==='quiet'&&g.k==='slide')g.shift=Math.min(2,Math.max(0,m.o.filter+(p.x-g.sx)/(m.dial.r*.165)));
  if(m.stage==='point'&&g.k!=='none')g.angle=pointArm(m,p);
 }
 export function strikeCrown(m,k,fire,cue,now,g){
  const l=m.receiver;
  if(!l||g&&g.stage!==m.stage)return;
+ if(k.startsWith('carry/')){
+  const i=Number(k.slice(6));
+  if(!plate[i]||m.o.plates.includes(keys[i]))return;
+  if((i===0?'wave':'ridge')!==m.stage){
+   refuse(l,now,'The peaks stay cold. Water is stirring in the basin.');
+   return;
+  }
+  if(g?.moved&&!(Math.hypot(g.u-socket(i),g.v-1.295)<=Math.max(.35,24/m.dial.r))){
+   refuse(l,now,'The key slipped free. Match its shape to the mark below.');
+   return;
+  }
+  k=plate[i];
+ }
  if(k==='wake')k='plate=reef';
  switch(m.stage){
  case 'wave':if(k==='plate=reef')fire(k);break;
@@ -146,7 +171,7 @@ export function paintCrown(c,m,w,h,t,g,{hit,fade,circ,line,type,sparkle,image}){
  // Brass conductors in the lettering light one after another.
  const active={wave:0,quiet:0,ridge:1,point:1,strike:2,listen:2}[stage];
  for(let i=0;i<3;i++){
-  const u=(i-1)*.632,v=m.o.plates.includes(keys[i])?1.199:1.295;
+  const u=socket(i),v=m.o.plates.includes(keys[i])?1.199:1.295;
   const on=i===active,done=m.o.plates.includes(keys[i]),col=on?snow:done?ice:'#caaf89';
   if(!live)ink(u,v,.18,night,gold);
   if(on){
@@ -154,7 +179,12 @@ export function paintCrown(c,m,w,h,t,g,{hit,fade,circ,line,type,sparkle,image}){
    ink(u,v,.162+.021*pulse,null,gold);
    firefly(...point(u,v-.18),r*.024,gold);
   }
-  if(i===0){
+  const fitted=i<2&&done&&image(i?'items/mountain-key':'items/wave-key');
+  if(fitted){
+   const size=.30*r;
+   // The collar hides the shaft once the key is turned.
+   c.drawImage(fitted,0,0,256,164,x+u*r-size/2,y+v*r-size*.32,size,size*.64);
+  }else if(i===0){
    for(const z of [-.022,.029])path([[-.091,0],[-.05,-.024],[0,.003],[.045,.022],[.09,-.006]].map(([a,b])=>[a+u,b+v+z]),col,.017);
   }else if(i===1){
    path([[-.095,v+.052],[-.044,v-.02],[-.014,v+.01],[.033,v-.067],[.101,v+.05]],col,.018);
@@ -164,7 +194,7 @@ export function paintCrown(c,m,w,h,t,g,{hit,fade,circ,line,type,sparkle,image}){
    ink(u,v+.059,.018,col);ink(u,v-.079,.014,col);
   }
   if(on&&['wave','ridge','strike','listen'].includes(stage)){
-   if(view!=='send'&&view!=='echo')pick(stage==='listen'?'replay':'plate='+keys[i],u,v,.52,.43,['Play the reef','Raise the ridge','Play call and answer'][i]);
+   if(view!=='send'&&view!=='echo')pick(stage==='listen'?'replay':'plate='+keys[i],u,v,.52,.43,['Fit the wave key','Fit the mountain key','Play call and answer'][i]);
   }
  }
  c.save();circ(x,y,r*.985);c.clip();
@@ -205,7 +235,7 @@ export function paintCrown(c,m,w,h,t,g,{hit,fade,circ,line,type,sparkle,image}){
    }
    pick('slide',0,0,1.46,.55,'Slide the pearls into the rings');
   }else{
-   glow(0,0,.24,'#8affff72');ink(0,0,.048,snow);pick('wake',0,0,.5,.5,'Wake the Crown');
+   glow(0,0,.24,'#8affff72');
   }
  }else if(['point','ridge','strike'].includes(stage)){
   const [X,Y]=polar(goal,.52),d=angleDistance(m.angle,l.goal),lock=d<=6&&stage!=='ridge';
@@ -303,4 +333,23 @@ export function paintCrown(c,m,w,h,t,g,{hit,fade,circ,line,type,sparkle,image}){
   if(arc.length>1)line(arc,gold+'8c',.006*r);
  }
  c.restore();
+ if(stage==='wave'||stage==='ridge'){
+  const size=Math.max(46,.59*r);
+  for(let i=0;i<2;i++){
+   if(m.o.plates.includes(keys[i]))continue;
+   const k='carry/'+i,held=g?.k===k&&g.moved;
+   const u=stage==='ridge'?0:(i?1:-1)*Math.max(.39,25/r);
+   const X=x+r*u,Y=y+r*.02;
+   const px=held?g.x:X,py=held?g.y:Y+(m.quiet?0:1.6*Math.sin(t*.003+i));
+   const icon=image(i?'items/mountain-key':'items/wave-key');
+   if(icon){
+    fade(px,py,size*.70,'#093240cd');
+    c.drawImage(icon,px-size/2,py-size/2,size,size);
+    hit(k,X,Y,size,size,i?'Mountain key from your pack':'Wave key from your pack');
+   }else if(!i){
+    // The marked sockets also work independently of the artwork.
+    ink(0,0,.048,snow);pick('wake',0,0,.5,.5,'Wake the Crown');
+   }
+  }
+ }
 }

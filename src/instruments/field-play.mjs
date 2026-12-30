@@ -694,6 +694,12 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   const g=gesture;if(!g||g.id!==e.pointerId)return;
   gesture=null;
   const p=point(e),dx=p.x-g.sx,dy=p.y-g.sy;
+  if(mode==='crown'&&g.k.startsWith('carry/')){
+   // Some phones coalesce a quick flick into just down and up.
+   if(Math.hypot(dx,dy)>=7)g.moved=true;
+   crownMotion(state,g,p);
+   strikeCrown(state,g.k,fire,cue,performance.now(),g);dirty=true;return;
+  }
   if(state.gust){
    if(Math.hypot(dx,dy)>=7){g.moved=true;g.x=p.x;g.y=p.y;moveGust(state.gust,g)}
    trigger(g.k,g);return;

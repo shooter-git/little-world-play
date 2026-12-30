@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.114 · Mementos** — New field illustrations, a closer look at collected memories and hands-on instrument controls.
+
 **1.7.113 · In the pack** — New painted illustrations, clearer supply counts and a shortcut to the compass.
 
 **1.7.112 · Mountain light** — Weathered slate and layered stonework give the mountains more depth.

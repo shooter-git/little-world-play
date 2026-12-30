@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createWorldData} from '../src/world/world-data.mjs';
+import {createSimulation,addPlayer} from '../src/core/simulation.mjs';
+import {backpackMarkup,backpackStateKey,inventoryItems} from '../src/backpack/backpack-view.mjs';
+import {createDiscoveryTracker} from '../src/interface/discovery-notices.mjs';
+import {strikeCrown} from '../src/story/chapter-one/tideglass/sounders.mjs';
+
+test('Handed equipment only appears while carried, including on late join',()=>{
+ const s=createSimulation(createWorldData());
+ const keys=()=>inventoryItems(s,'host').filter(i=>i.category==='key').map(i=>i.id);
+ addPlayer(s,'host');
+ const tracker=createDiscoveryTracker();
+ assert.deepEqual(keys(),[]);
+ assert(!backpackMarkup(s,'host',false,'keepsake-shell').includes('pack-memory'));
+ s.quests.fernwood=1;
+ const before=backpackStateKey(s,'host');
+ tracker.observe(s,'host');
+ s.observatory.eira=true;
+ assert.notEqual(before,backpackStateKey(s,'host'));
+ assert.deepEqual(keys(),['wave-key','mountain-key']);
+ assert.deepEqual(tracker.observe(s,'host').notices.filter(n=>n.kind==='item').map(n=>n.itemId).sort(),keys().sort());
+ assert.equal(tracker.observe(s,'host').notices.length,0);
+ const handed=backpackStateKey(s,'host');
+ s.observatory.plates.push('ridge');
+ addPlayer(s,'guest');
+ assert.notEqual(handed,backpackStateKey(s,'host'));
+ assert.deepEqual(keys(),['wave-key']);
+ assert.match(backpackMarkup(s,'guest',false,'wave-key'),/data-secret="northlight-secret"/);
+ s.observatory.plates.push('reef');
+ assert.deepEqual(keys(),[]);
+ assert(!backpackMarkup(s,'guest',false,'wave-key').includes('data-secret="northlight-secret"'));
+ s.secrets.echoes.push('shell');
+ assert.match(backpackMarkup(s,'guest',false,'keepsake-shell'),/pack-memory/);
+});
+
+test('Releasing the wrong object, missing, and stale touches are safe to retry',()=>{
+ const m={receiver:{},o:{plates:[]},stage:'wave',dial:{r:100}},changes=[];
+ const tryKey=(i,g)=>strikeCrown(m,'carry/'+i,k=>changes.push(k),()=>{},1,g);
+ tryKey(1);
+ assert(m.receiver.reason);
+ tryKey(0,{stage:'wave',moved:true,u:1,v:1});
+ assert.match(m.receiver.reason,/slipped/);
+ tryKey(0,{stage:'ridge'});
+ assert.deepEqual(changes,[]);
+ tryKey(0);
+ m.o.plates.push('reef');
+ tryKey(0);
+ assert.deepEqual(changes,['plate=reef']);
+});

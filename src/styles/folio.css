@@ -922,3 +922,16 @@ dialog.explorer-dialog.compact header img{height:42px;width:42px}
  #panel[data-panel=backpack] .first-kit .supply-count{grid-column:2;grid-row:2;justify-self:center;align-self:start}
  #panel[data-panel=backpack] .first-kit .has-count .inventory-name{align-self:end}
 }
+
+/* Leave the inscription with its keepsake, even on a narrow screen. */
+#panel[data-panel=backpack] .inventory-actions:has(.pack-memory){
+ display:grid;grid-template-columns:1fr;gap:14px;margin-top:16px
+}
+#panel[data-panel=backpack] .pack-memory{
+ margin:0;border-left:2px solid #ddba75;padding:2px 0 2px 14px;
+ color:#f4ecd6;font:1.05rem/1.48 var(--display);overflow-wrap:anywhere
+}
+#panel[data-panel=backpack] .pack-memory cite{
+ display:block;margin-bottom:6px;font:600 .74rem/1.35 system-ui;
+ letter-spacing:.09em;text-transform:uppercase;color:#e5c68d
+}

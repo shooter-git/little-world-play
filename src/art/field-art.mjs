@@ -15,7 +15,7 @@ const gold='#ffdf95',cream='#fff7d9',mint='#94ffef',ink='#062331',brass='#a76326
 const pictures=new Map();
 function image(name){
  if(!pictures.has(name)){
-  const pic=new Image();pic.src='./assets/'+name+'.webp';pictures.set(name,pic);
+  const pic=new Image();if(name.startsWith('items/'))pic.src='./assets/'+name+'.png';else pic.src='./assets/'+name+'.webp';pictures.set(name,pic);
  }
  const p=pictures.get(name);return p.naturalWidth?p:null;
 }

@@ -220,7 +220,8 @@ test('Coastal art keeps its placement and rotation at both detail levels',async(
 
 test('Travel illustrations resolve locally and the motion sheet fits all sixteen frames',async()=>{
  const {ITEM_ART}=await import('../src/art/item-art.mjs');
- assert.equal(Object.keys(ITEM_ART).length,30);
+ const {ITEM_CATALOG}=await import('../src/backpack/backpack.mjs');
+ assert.deepEqual(Object.keys(ITEM_ART).sort(),ITEM_CATALOG.map(i=>i.id).sort());
  for(const [key,html] of Object.entries(ITEM_ART)){
   const path='assets/items/'+key+'.png';
   assert.ok(html.includes('src="./'+path+'"'));

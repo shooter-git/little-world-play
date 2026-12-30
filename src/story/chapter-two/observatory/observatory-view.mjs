@@ -27,9 +27,9 @@ export function observatoryPanel(s,id,message='',v=defaultObservationView()){con
   const wave=o.plates.includes('reef'),ridge=o.plates.includes('ridge'),bell=o.plates.includes('response');
   const clean=wave&&o.filter===1;
   html=o.confirmed?'<p>Rowan’s note is tucked inside the Crown. Share the direction with Eira at Northlight.</p>':
-   !wave?`<p>Each key plays one of your records. Start with the wave on the left.</p>${b('plate=reef','Play the reef record')}`:
+   !wave?`<p>Fit the wave key from your pack into the left socket.</p>${b('plate=reef','Fit the wave key')}`:
    !clean?`<p>Slide the four blue pearls into the brass rings to quiet the reef. You can also tap the rings.</p>${b('filter=1','Slide the pearls into the rings')}`:
-   !ridge?`<p>Press the middle key to set the mountain horizon.</p>${b('plate=ridge','Set the ridge reference')}`:
+   !ridge?`<p>Fit the mountain key from your pack into the middle socket.</p>${b('plate=ridge','Fit the mountain key')}`:
    !matched?`<p>Drag the fork toward the brightest light above the mountains. Its tips will glow together. You can also tap the light.</p>${b('aim='+((o.angle+345)%360),'Turn left')}${b('aim='+((o.angle+15)%360),'Turn right')}${b('aim='+ref.bearing,'Point the fork toward the light')}`:
    !bell?`<p>The two tips glow together. Press the bell on the right to play the changed rhythm.</p>${b('plate=response','Strike the bell')}`:
    `<p>The bell sends four knocks. The last one returns a beat late. Touch its new position. Press the bell to listen again.</p>${b('answer='+RETURN_SAMPLES[1].at(-1),'Keep the later knock')}`;
