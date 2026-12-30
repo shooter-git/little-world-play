@@ -79,3 +79,20 @@ test('The forest keeper keeps her curl silhouette and fitted brows within both m
  assert(count>0&&count<=21000);
  assert(far.geometry.index.count/3<=1400);
 });
+
+test('Bound cane stays compact on the same side of both folded gear models',async()=>{
+ const [hand,worn]=await Promise.all([load('loam'),load('quiver')]);
+ for(const [scene,name,sign,rim] of [[hand,'splinter',-1,.533],[worn,'trailwing',1,.496],[worn,'trailwing-far',1,.496]]){
+  const {position:p,color:c}=scene.getObjectByName(name).geometry.attributes;
+  let min=Infinity,max=-Infinity,bottom=Infinity,top=-Infinity;
+  for(let i=0;i<p.count;i++){
+   if(p.getY(i)<rim+.001||c.getX(i)<=.2||c.getY(i)>=.077*c.getX(i)||c.getZ(i)>=.08)continue;
+   const x=sign*p.getX(i);
+   assert(x>.21&&x<.32);
+   min=Math.min(x,min);max=Math.max(x,max);
+   bottom=Math.min(p.getY(i),bottom);top=Math.max(p.getY(i),top);
+  }
+  assert(max-min>.05&&max-min<.073);
+  assert(top-bottom>.041&&top-bottom<.057);
+ }
+});

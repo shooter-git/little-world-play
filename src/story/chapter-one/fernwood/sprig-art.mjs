@@ -1,1 +1,1 @@
-export const SPRIG='83d9d5cb9870baff';
+export const SPRIG='586b255aa27549f8';
