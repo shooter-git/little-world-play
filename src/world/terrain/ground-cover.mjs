@@ -1,6 +1,7 @@
 import {underDeck} from '../../story/chapter-one/shell/pier-layout.mjs';
 import {orchardVerge,meadowBeds,meadowContacts,brushContact} from '../../story/chapter-one/clover/meadow.mjs';
 import * as THREE from '../../../vendor/three.module.min.js';
+import {banks} from './flurry-art.mjs';
 import {chips} from '../../story/chapter-two/heights/ember-chips.mjs';
 import {WORLD_RADIUS,BIOMES,biomeAt,sampleSurface,tangentBasis,dot} from '../world-data.mjs';
 const V=a=>new THREE.Vector3().fromArray(a);
@@ -65,7 +66,28 @@ function* collectCover(world,normal,place=null,summer=false){
  return selected;
 }
 export function coverSamples(world,normal,place=null,summer=false){const work=collectCover(world,normal,place,summer);let result;do{result=work.next();}while(!result.done);return result.value;}
+// Packed wind studies share a single draw per shape, including their painted
+// creases. Keep the three small accents in separate, short-range batches.
+const accents={sedge:{},scallop:{},oats:{}};
+function bankGeometry([count,packed]){
+ const bytes=Uint8Array.from(atob(packed),c=>c.charCodeAt(0)),data=new DataView(bytes.buffer);
+ const geometry=new THREE.BufferGeometry(),p=new Float32Array(3*count),rgb=new Float32Array(3*count);
+ const weights=new Uint8Array(count),paint=new THREE.Color();
+ for(let i=0;i<count;i++){
+  const start=10*i;
+  for(let j=0;j<3;j++)p[3*i+j]=data.getInt16(start+2*j,true)*.001;
+  paint.setRGB(bytes[start+6]/255,bytes[start+7]/255,bytes[start+8]/255,THREE.SRGBColorSpace).toArray(rgb,3*i);
+  weights[i]=bytes[start+9];
+ }
+ geometry.setAttribute('position',new THREE.BufferAttribute(p,3));
+ geometry.setAttribute('color',new THREE.BufferAttribute(rgb,3));
+ geometry.setAttribute('gust',new THREE.BufferAttribute(weights,1,true));
+ geometry.setIndex(new THREE.BufferAttribute(bytes.subarray(10*count),1));
+ geometry.computeVertexNormals();geometry.computeBoundingSphere();
+ return geometry;
+}
 function geometryFor(type){
+ if(banks[type])return bankGeometry(banks[type]);
  if(type==='scoria'){
   const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute(chips.xyz.map(v=>v/10000),3));
@@ -73,11 +95,7 @@ function geometryFor(type){
   g.computeVertexNormals();g.computeBoundingSphere();return g;
  }
  const points=[],colors=[];const triangle=(a,b,c,tone)=>{points.push(...a,...b,...c);for(let i=0;i<3;i++)colors.push(tone,tone,tone);};
- if(['sand','snow'].includes(type)){
-  const snow=type==='snow',width=snow?1.2:1.1,length=snow?.9:.85;
-  const point=(x,z)=>[x*width,(snow?.10:.045)*Math.pow(Math.max(0,1-x*x),2)*Math.pow(Math.max(0,1-z*z),2),z*length];
-  for(let i=0;i<6;i++)for(let j=0;j<2;j++){const x=-1+i/3,z=-1+j,a=point(x,z),b=point(x+1/3,z),c=point(x+1/3,z+1),d=point(x,z+1);triangle(a,d,b,1);triangle(b,d,c,1);}
- }else{
+ {
   const count=type==='fern'?9:type==='grain'?5:8,H=COVER_STYLES[type].height;
   for(let i=0;i<count;i++){const angle=i*2.399,x=Math.sin(angle)*.34,z=Math.cos(angle)*.34,h=H*(.65+(i%4)*.11),w=type==='fern'?.075:.025,dx=Math.cos(angle)*w,dz=Math.sin(angle)*w,lean=type==='fern'?.34:.10;
    const a=[x-dx,0,z-dz],b=[x+dx,0,z+dz],c=[x+dx+Math.sin(angle)*lean,h*.58,z+dz],d=[x-dx+Math.sin(angle)*lean,h*.58,z-dz],tip=[x+Math.sin(angle)*lean*1.4,h,z];triangle(a,b,d,.62);triangle(b,c,d,.78);triangle(d,c,tip,1);
@@ -104,10 +122,49 @@ export function createGroundCover(scene,world,foliageAtlas=null,ground=null,flow
  const group=new THREE.Group();group.name='Living biome ground cover';scene.add(group);
  const uniforms={...contacts.uniforms,coverTime:{value:0},coverWind:{value:.4},coverDay:{value:1},coverViewer:{value:new THREE.Vector3()},coverHero:{value:new THREE.Vector3()}};
  const beds=art?meadowBeds(group,art,uniforms,COVER_LIMIT,harvest?foliageAtlas:null):null;
- const meshes=new Map();for(const [type,style]of Object.entries(COVER_STYLES)){
+ const meshes=new Map();for(const [type,style]of Object.entries({...COVER_STYLES,...accents})){
   if(harvest&&['grass','fern','reeds','grain'].includes(type))continue;
-  const patch=['sand','snow'].includes(type),botanical=foliageAtlas&&['grass','grain','reeds','fern'].includes(type),geometry=botanical?botanicalCoverGeometry(type):geometryFor(type),material=new THREE.MeshStandardMaterial({color:botanical?'#fffce0':style.color,vertexColors:true,roughness:1,side:THREE.DoubleSide,...(patch?{transparent:true,opacity:type==='sand'?.23:.38,depthWrite:false}:{}),...(botanical?{map:foliageAtlas,alphaTest:.43,alphaToCoverage:true}: {})});
-  material.onBeforeCompile=shader=>{Object.assign(shader.uniforms,uniforms);if(patch){shader.vertexShader='varying vec2 vDriftPoint;\n'+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvDriftPoint=position.xz/vec2('+(type==='snow'?'1.2,.9':'1.1,.85')+');');shader.fragmentShader='varying vec2 vDriftPoint;\n'+shader.fragmentShader;shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.a*=1.-smoothstep(.35,1.,length(vDriftPoint));');}shader.fragmentShader='uniform float coverDay;\n'+shader.fragmentShader;if(botanical)shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*coverDay*.68;');shader.vertexShader=brushContact+'uniform float coverTime;uniform float coverWind;uniform vec3 coverViewer;uniform vec3 coverHero;\n'+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+  const patch=!!banks[type],accent=!!accents[type];
+  const botanical=foliageAtlas&&['grass','grain','reeds','fern'].includes(type);
+  const geometry=botanical?botanicalCoverGeometry(type):geometryFor(type);
+  const material=new THREE.MeshStandardMaterial({
+   color:patch?0xffffff:botanical?'#fffce0':style.color,vertexColors:true,roughness:1,side:THREE.DoubleSide,
+   ...(botanical?{map:foliageAtlas,alphaTest:.43,alphaToCoverage:true}:{})
+  });
+  material.onBeforeCompile=shader=>{
+   Object.assign(shader.uniforms,uniforms);
+   if(patch){
+    shader.vertexShader=brushContact+`attribute float gust;
+     uniform float coverTime,coverWind;
+     uniform vec3 coverViewer,coverHero;
+    `+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+     mat4 frame=modelMatrix*instanceMatrix;
+     vec3 origin=frame[3].xyz;
+     float range=distance(origin,coverViewer);
+     float fade=1.-smoothstep(${accent?'10.,16.':'22.,29.'},range);
+     ${type==='sedge'||type==='oats'?`
+      vec3 away=nearestBoot(origin);
+      float press=1.-smoothstep(.14,.68,length(away));
+      transformed.x+=gust*(.081*coverWind*sin(2.1*coverTime+dot(origin,vec3(.41,.12,.63)))+.38*press*dot(away,normalize(frame[0].xyz)));
+      transformed.z+=gust*.38*press*dot(away,normalize(frame[2].xyz));
+      transformed.y*=1.-.71*press*gust;
+     `:''}
+     ${type==='sand'?`
+      // Inland crests weather to ochre. Break up the twin peaks.
+      float gustPhase=sin(dot(origin,vec3(.45,1.53,1.24)));
+      transformed.y-=smoothstep(.025,.1,position.z)*.038*(1.+gustPhase);
+      transformed.x+=position.z*.46*gustPhase;
+     `:''}
+     transformed.y=min(0.,transformed.y)+max(0.,transformed.y)*fade-.052*(1.-fade);
+     #ifdef USE_COLOR
+      vColor.rgb*=.97+.03*sin(dot(origin,vec3(1.1,2.7,.6)));
+     #endif
+    `);
+    shader.fragmentShader='uniform float coverDay;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',
+     '#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*coverDay*'+(accent?'.36':'.13')+';');
+    return;
+   }
+   shader.fragmentShader='uniform float coverDay;\n'+shader.fragmentShader;if(botanical)shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*coverDay*.68;');shader.vertexShader=brushContact+'uniform float coverTime;uniform float coverWind;uniform vec3 coverViewer;uniform vec3 coverHero;\n'+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    vec3 coverOrigin=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;
    float coverFade=1.-smoothstep(28.,36.,distance(coverOrigin,coverViewer));
    float bend=clamp(position.y/${style.height.toFixed(3)},0.,1.);vec3 away=nearestBoot(coverOrigin);
@@ -125,14 +182,24 @@ export function createGroundCover(scene,world,foliageAtlas=null,ground=null,flow
     vColor.rgb*=mix(vec3(.7,.97,.82),vec3(1.46,1.34,1.08),sunPatch);
     vColor.rgb*=mix(vec3(.52,.67,.7),vec3(1.58,1.55,1.28),bend);
    #endif
-  `);};material.customProgramCacheKey=()=>`living-cover-v3-${type}-${!!botanical}`;
-  const mesh=new THREE.InstancedMesh(geometry,material,COVER_LIMIT);mesh.name=`Ground ${type}`;mesh.count=0;mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.castShadow=false;group.add(mesh);meshes.set(type,mesh);
+  `);};material.customProgramCacheKey=()=>`living-cover-v4-${type}-${!!botanical}`;
+  const mesh=new THREE.InstancedMesh(geometry,material,COVER_LIMIT);
+  if(type==='sand')mesh.setColorAt(0,new THREE.Color());
+  mesh.name=`Ground ${type}`;mesh.count=0;mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.castShadow=false;group.add(mesh);meshes.set(type,mesh);
  }
  const verge=flowers?new THREE.InstancedMesh(flowers.geometry,flowers.material,72):null;
  if(verge){
   verge.name='Porcelain daisies';verge.count=0;verge.receiveShadow=true;verge.frustumCulled=false;group.add(verge);
  }
- const bounds=new Map();for(const [type,mesh]of meshes){mesh.geometry.computeBoundingBox();bounds.set(type,mesh.geometry.boundingBox);}
+ const bounds=new Map();
+ for(const [type,mesh]of meshes){
+  mesh.geometry.computeBoundingBox();
+  const foot=mesh.geometry.boundingBox.clone();
+  // Anchor the ground plane. The rolled edges extend below it.
+  if(banks[type])foot.min.y=0;
+  if(type==='sand'){foot.min.x-=.2;foot.max.x+=.2;}
+  bounds.set(type,foot);
+ }
  // Cut a little space for rooted flowers. Index each crown once, before the
  // first meadow sector, so refreshing a cell needs at most one grid lookup.
  const bloomGrid=new Map();
@@ -154,7 +221,9 @@ export function createGroundCover(scene,world,foliageAtlas=null,ground=null,flow
  const vergeHeight=orchardVerge(world,ground);
  const root=new THREE.Vector3();
  const place=ground?sample=>{
-  const m=ground.matrix(sample.normal,sample.yaw,sample.scale,['scoria','sand','snow'].includes(sample.type)?bounds.get(sample.type):null,true,.02);
+  const drift=banks[sample.type];
+  const footprint=drift||sample.type==='scoria'?bounds.get(sample.type):null;
+  const m=ground.matrix(sample.normal,sample.yaw,sample.scale,footprint,true,drift ? .006 : .02);
   if(sample.region==='clover')vergeHeight?.(m);
   if(sample.region==='fernwood'&&beds){
    // Keep every planted root and yaw. Across the banks the runners
@@ -192,6 +261,7 @@ export function createGroundCover(scene,world,foliageAtlas=null,ground=null,flow
   for(let row=0;row<2;row++){const result=pending.work.next();if(result.done){ready=result.value;anchor=pending.center;pending=null;break;}}
   if(!ready)return;samples=ready;rebuild(position);
  }
+ const bank=new THREE.Matrix4(),tint=new THREE.Color();
  let pads=[];
  function setPads(next){
   pads=next;
@@ -228,6 +298,34 @@ export function createGroundCover(scene,world,foliageAtlas=null,ground=null,flow
     beds.add(form,sample);
     continue;
    }
+   if(banks[sample.type]){
+    // The buffer includes eight metres of travel and the next refresh.
+    if(sample.distance>41)continue;
+    // Vary crest dimensions on the old footprint. A few sheltered
+    // ridges retain a deeper pocket for the rooted tufts and shells.
+    const sheltered=hash(sample.cell,815)<.14;
+    const winter=sample.type==='snow';
+    const depth=sheltered?1:.425+.575*hash(sample.cell,581);
+    const width=sheltered?1:.47+.53*hash(sample.cell,753);
+    bank.copy(matrix);
+    for(let i=0;i<3;i++){
+     bank.elements[i]*=width;
+     bank.elements[4+i]*=depth;
+     bank.elements[8+i]*=.52+.48*width;
+    }
+    matrix=bank;
+    if(!winter){
+     tint.setHex(sample.region==='sunstone'?0xe6b9a3:0xfef6e8);
+     mesh.setColorAt(mesh.count,tint);
+    }
+    if(sample.distance<=28&&sheltered){
+     const key=sample.type==='snow'?'sedge':sample.region==='shell'?'scallop':'oats';
+     const detail=meshes.get(key);
+     detail.setMatrixAt(detail.count++,matrix);
+     counts[key]=detail.count;
+     triangles+=detail.geometry.index.count/3;
+    }
+   }
    mesh.setMatrixAt(mesh.count++,matrix);counts[sample.type]=(counts[sample.type]||0)+1;triangles+=(mesh.geometry.index?.count||mesh.geometry.attributes.position.count)/3;}
   if(viewer)beds?.sort(viewer,density,true);
   if(verge){
@@ -235,6 +333,11 @@ export function createGroundCover(scene,world,foliageAtlas=null,ground=null,flow
    if(verge.visible)verge.instanceMatrix.needsUpdate=true;
   }
   for(const mesh of meshes.values())if(mesh.count){
+   if(mesh.instanceColor){
+    mesh.instanceColor.clearUpdateRanges();
+    mesh.instanceColor.addUpdateRange(0,mesh.count*3);
+    mesh.instanceColor.needsUpdate=true;
+   }
    mesh.instanceMatrix.clearUpdateRanges();
    mesh.instanceMatrix.addUpdateRange(0,mesh.count*16);
    mesh.instanceMatrix.needsUpdate=true;

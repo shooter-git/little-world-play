@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.107 · Wind sculpture** — Snowdrifts and sand ripples have new shapes and finer detail. Small tufts of grass bend in the breeze.
+
 **1.7.106 · Wintergreen** — Snow settles on new pine boughs and around their roots. The first visit downloads less scenery code.
 
 **1.7.105 · High country** — Rebuilt alpine scenery with windswept flowers, weathered stone and a clearer view on steep climbs.
