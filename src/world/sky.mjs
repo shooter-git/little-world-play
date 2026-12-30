@@ -5,7 +5,7 @@ import {WORLD_RADIUS} from './world-data.mjs';
 export const ATMOSPHERE_RADIUS=WORLD_RADIUS+90;
 export function atmosphereSegment(origin,direction){const b=origin.reduce((v,x,i)=>v+x*direction[i],0),c=origin.reduce((v,x)=>v+x*x,0)-ATMOSPHERE_RADIUS**2,h=b*b-c;if(h<0)return null;const near=Math.max(0,-b-Math.sqrt(h)),far=-b+Math.sqrt(h);return far>near?[near,far]:null;}
 // A miss is an inverted interval. Never use its positive sentinel as a ground hit.
-export const SKY_FRAGMENT=`varying vec3 vRay;uniform vec3 sunDirection;uniform float cloudiness;uniform float skyTime;uniform vec3 mountainDirection;
+export const SKY_FRAGMENT=`varying vec3 vRay;uniform vec3 sunDirection;uniform float cloudiness;uniform float skyTime,shower;uniform vec3 mountainDirection;
 uniform highp sampler3D cloudVolume;
 uniform sampler2D cloudBank;uniform float paintedSky,stellarWash;
 ${STAR_WASH}
@@ -58,6 +58,10 @@ vec3 night=sampleRiver(ray);
 float window=smoothstep(-.1,.27,elevation);
 color+=stellarWash*night*mix(dark*(.12+.88*window)*(1.-weather*.8),1.,smoothstep(290.,367.,length(o)));
 color+=dark*lowAir*(vec3(.005,.012,.032)+vec3(.03,.053,.10)*ink*visibility);
+// Cool diffuse skylight through a passing curtain of rain.
+float veil=lowAir*noon*shower;
+vec3 slate=mix(vec3(.23,.36,.51),vec3(.57,.72,.74),clamp(ink+warm*.35,0.,1.));
+color=mix(color,slate,veil*.67);
 gl_FragColor=vec4(color,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
@@ -138,7 +142,7 @@ export function createSky(paint=null,river=null){
  volume.format=THREE.RedFormat;
  volume.wrapS=volume.wrapT=volume.wrapR=THREE.RepeatWrapping;
  volume.magFilter=volume.minFilter=THREE.LinearFilter;volume.needsUpdate=true;
- const uniforms={skyMap:{value:river},stellarWash:{value:river?1:0},cloudBank:{value:paint},paintedSky:{value:paint?1:0},cloudVolume:{value:volume},mountainDirection:{value:new THREE.Vector3().fromArray(HIGH_MOUNTAIN)},sunDirection:{value:new THREE.Vector3(1,0,0)},cloudiness:{value:0},skyTime:{value:0},cloudSteps:{value:6}};
+ const uniforms={skyMap:{value:river},stellarWash:{value:river?1:0},cloudBank:{value:paint},paintedSky:{value:paint?1:0},cloudVolume:{value:volume},mountainDirection:{value:new THREE.Vector3().fromArray(HIGH_MOUNTAIN)},sunDirection:{value:new THREE.Vector3(1,0,0)},cloudiness:{value:0},shower:{value:0},skyTime:{value:0},cloudSteps:{value:6}};
  const material=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,depthTest:false,uniforms,vertexShader:'varying vec3 vRay;void main(){vRay=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:SKY_FRAGMENT});
  const dome=new THREE.Mesh(new THREE.SphereGeometry(8000,48,24),material);dome.frustumCulled=false;dome.renderOrder=-100;
  // Physical spherical cloud altitude lets terrain occlude the clouds and clouds occlude celestial bodies.
@@ -166,11 +170,12 @@ export function createSky(paint=null,river=null){
  return {dome,clouds,material,prepareNight,dispose(){
   if(disposed)return;
   disposed=true;volume.dispose();paint?.dispose();river?.dispose();
- },update(camera,sun,cloudiness,time=0,quality='high'){uniforms.cloudSteps.value=quality==='performance'?12:quality==='balanced'?16:24;uniforms.skyTime.value=time;dome.position.copy(camera.position);clouds.position.copy(camera.position);uniforms.sunDirection.value.copy(sun);uniforms.cloudiness.value=cloudiness;}};
+ },update(camera,sun,cloudiness,time=0,quality='high',shower=0){uniforms.shower.value=shower;uniforms.cloudSteps.value=quality==='performance'?12:quality==='balanced'?16:24;uniforms.skyTime.value=time;dome.position.copy(camera.position);clouds.position.copy(camera.position);uniforms.sunDirection.value.copy(sun);uniforms.cloudiness.value=cloudiness;}};
 }
 
 // Keep terrain, water, clouds and the celestial backdrop on the same solar clock.
 export function lightingFor(environment,mapBlend=0){const blend=Math.max(0,Math.min(1,mapBlend)),day=environment.daylight,cloud=environment.cloudiness;
  const sunAbove=Math.max(0,Math.min(1,(environment.sunElevation+.04)/.12));
- return {sun:3.4*(sunAbove*sunAbove*(3-2*sunAbove)*(1-blend)+blend)*(1-cloud*.5),ambient:(.12+day*.92)*(1-blend)+.22*blend,moon:.18*(1-day)*(1-blend)+.12*blend,stars:((1-day)*(1-blend)+blend)*.9,exposure:1.08};
+ const shower=environment.particle==='rain'?environment.intensity**2*(1-blend):0;
+ return {shower,sun:3.4*(1-.64*shower)*(sunAbove*sunAbove*(3-2*sunAbove)*(1-blend)+blend)*(1-cloud*.5),ambient:(.12+day*(.92+.27*shower))*(1-blend)+.22*blend,moon:.18*(1-day)*(1-blend)+.12*blend,stars:((1-day)*(1-blend)+blend)*.9,exposure:1.08};
 }

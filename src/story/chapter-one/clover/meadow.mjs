@@ -55,8 +55,9 @@ export async function loadMeadow(loader){
 export function paintPath(shader,trail){
  if(!trail)return;
  shader.uniforms.terrainBrush={value:trail};
+ shader.uniforms.wetPath={value:0};
  shader.uniforms.groveCentre={value:new T.Vector3().fromArray(BIOMES[0].normal)};
- shader.fragmentShader='uniform sampler2D terrainBrush; uniform vec3 groveCentre;\n'+shader.fragmentShader;
+ shader.fragmentShader='uniform sampler2D terrainBrush; uniform vec3 groveCentre; uniform float wetPath;\n'+shader.fragmentShader;
  shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
   #include <color_fragment>
   // Each painting has its own grain and scale. Off-axis paving breaks
@@ -84,6 +85,18 @@ export function paintPath(shader,trail){
    ground*=mix(vec3(.43,.63,.86),vec3(1.36,1.23,1.05),dapple*.66+patches*.34);
    ground*=1.-.46*contact-.35*bed-.18*verge;
    diffuseColor.rgb=mix(diffuseColor.rgb,ground,summer*.98);
+   // Low worn hollows hold reflected sky. Dry paving, grass and rough
+   // stone take different amounts of water from this same passing front.
+   if(wetPath>.004){
+    float pool=1.-smoothstep(.022,.11,slope);
+    float wet=summer*wetPath;
+    float mirror=smoothstep(.48,.67,.43+.19*broken+.17*fleck+.14*stones-.32*paving.g+.052*wear);
+    float glint=1.-clamp(dot(normalize(cameraPosition-vGroundPosition),radial),0.,1.);
+    float silk=bare*pool*wet*mirror*(1.-.72*contact);
+    diffuseColor.rgb*=mix(vec3(1.),vec3(.56,.73,.83),wet*(.41+.59*bare));
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.25,.47,.58)*(.75+.25*wear),silk*glint*.77);
+    diffuseColor.rgb+=silk*glint*glint*tidalLight*vec3(.12,.22,.26);
+   }
    // Cool reflected light picks out the worn stone beneath the dark canopy.
    // Use the existing path footprint and leave water and the other biomes alone.
    float skylight=summer*(1.-smoothstep(.015,.36,tidalLight));
