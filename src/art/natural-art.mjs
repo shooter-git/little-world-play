@@ -1,6 +1,6 @@
 import * as THREE from '../../vendor/three.module.min.js';
 export const natureUniforms={natureTime:{value:0},natureWind:{value:.4},natureDay:{value:1}};
-export const REGION_ART=Object.freeze({fernwood:{leaf:'#c3e99b',season:0},clover:{leaf:'#ffe8c9',season:1},sunstone:{leaf:'#d6bc78',season:1},shell:{leaf:'#a3dec2',season:0},tideglass:{leaf:'#98d6b6',season:0},ember:{leaf:'#c9a58d',season:1},northlight:{leaf:'#8ba8a7',season:0}});
+export const REGION_ART=Object.freeze({fernwood:{leaf:'#c3e99b',season:0},clover:{leaf:'#ffe8c9',season:1},sunstone:{leaf:'#d6bc78',season:1},shell:{leaf:'#a3dec2',season:0},tideglass:{leaf:'#98d6b6',season:0},ember:{leaf:'#c9a58d',season:1},northlight:{leaf:'#ecfaff',season:0}});
 export function updateNaturalArt(time,wind,day){natureUniforms.natureTime.value=time;natureUniforms.natureWind.value=wind;natureUniforms.natureDay.value=day;}
 // Cut back only the part of a canopy between the eye and the explorer.
 // Work in camera space so FOV changes, portrait layouts and local gravity
@@ -375,7 +375,15 @@ export function installNaturalArt(kit,nature,foliage,terrain,sight){
    }
    shader.vertexShader='varying vec3 vNaturePosition;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vNaturePosition=position;');
    shader.fragmentShader='varying vec3 vNaturePosition;uniform sampler2D natureAtlas;uniform float natureDay;\n'+shader.fragmentShader;
-   if(leaves){shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',`
+   if(m.name==='natural-needles'){
+    // Snow is already painted on each tuft. Keep the penumbra cool and
+    // prevent the afternoon sun from bleaching its shadow into the sky.
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+     outgoingLight=diffuseColor.rgb*(.055+natureDay*vec3(.38,.424,.52))
+      +reflectedLight.indirectDiffuse*.71+reflectedLight.directDiffuse*.49;
+     #include <opaque_fragment>`);
+   }
+   else if(leaves){shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',`
     #include <normal_fragment_begin>
     #ifdef DOUBLE_SIDED
      normal*=faceDirection;

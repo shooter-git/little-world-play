@@ -1,5 +1,10 @@
 import {createRenderer as createAven} from './render.mjs';
-import {createFlightView} from '../story/chapter-three/flight/departure-flight-view.mjs';
+// Keep the off-world renderer out of first play, including the title preview.
+// Acquire it during the same held transition as its models and sky.
+async function createFlightView(...args){
+ const flight=await import('../story/chapter-three/flight/departure-flight-view.mjs');
+ return flight.createFlightView(...args);
+}
 import {departureActive} from '../story/chapter-three/departure.mjs';
 // Dispose the old detailed world before admitting the next. Authority holds the
 // explorer until loading succeeds; a rejected load cannot advance an unseen flight.

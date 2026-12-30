@@ -430,3 +430,22 @@ test('High country has matching streamed and raw silhouettes, anchored details a
  }
  l.dispose();g.dispose();
 });
+
+test('Snowy pine sprays stay folded and sample only their own paint at both distances',async()=>{
+ const kit=await load('natural-kit');
+ for(const name of ['pine','pine-lod']){
+  const mesh=kit.getObjectByName(name+'-needle-sprays');
+  const {position,uv}=mesh.geometry.attributes,index=mesh.geometry.index;
+  let roots=0;
+  for(let i=0;i<uv.count;i++){
+   assert(uv.getX(i)>.515&&uv.getX(i)<.985&&uv.getY(i)>.015&&uv.getY(i)<.485,'Wrong foliage tile');
+   if(uv.getY(i)>.483)roots++;
+  }
+  assert.equal(roots,39*(name==='pine'?3:2));
+  const point=i=>new Vector3().fromBufferAttribute(position,index.getX(i));
+  for(let i=0;i<index.count;i+=3){
+   const a=point(i),b=point(i+1),c=point(i+2);
+   assert(b.sub(a).cross(c.sub(a)).length()>.00005,'Collapsed spray '+name+' '+i);
+  }
+ }
+});
