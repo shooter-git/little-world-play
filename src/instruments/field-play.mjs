@@ -29,7 +29,7 @@ export const ready=new Promise((resolve,reject)=>{
 const clamp=(n,a,b)=>Math.max(a,Math.min(n,b));
 const words=e=>(e?.getAttribute('aria-label')||e?.textContent||'').trim().replace(/\s+/g,' ');
 const set=(e,t)=>{if(e.textContent!==t)e.textContent=t};
-const labels={balance:'Level',housing:'Sight base',foot:'Footing',line:'Haul line',trim:'Trim',brace:'Bracing',mount:'Mount',intake:'Intake',intakeClosed:'Isolation',return:'Return',seal:'Seal',drain:'Drain',reserve:'Reserve',collector:'Collector',yaw:'Nose trim',damping:'Damping',jet:'Jets',latch:'Latch'};
+const labels={balance:'Level',housing:'Sight base',foot:'Footing',line:'Haul line',trim:'Trim',brace:'Bracing',mount:'Mount',intake:'Intake',intakeClosed:'Isolation',return:'Return',seal:'Seal',drain:'Drain',reserve:'Reserve',collector:'Collector',yaw:'Nose trim',damping:'Damping',jet:'Left slide',otherJet:'Right slide',latch:'Latch'};
 const short={ 'work:cool':'Run pump','work:air':'Test seal','work:lift':'Raise bell','work:load':'Lift cabin','work:steer':'Test load','work:pack':'Load harness','work:float':'Take line',stop:'Pause',board:'Board Wayfarer','fit-cooler':'Fit condenser','recorder:crown':'Insert record','recorder:lamp':'Tilt lamp',confirm:'Record match',baseline:'Send original',change:'Send change',sight:'Fit sight',unlock:'Unlock',record:'Record',observe:'Observe'};
 const text=(node)=>short[keyOf(node)]||words(node);
 function keyOf(b){
@@ -559,8 +559,11 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   if(state.gust){
    const current=describe();
    if(state.gust.key!==current.gust?.key)return;
-   const action=gustAction(current.gust,k,g);
+   const action=gustAction(current.gust,k.replace(/Grip$/,''),g);
    if(action)fire(action);
+   else if(k==='latch'&&current.gust.pack&&current.gust.fault&&current.gust.fault!=='latch'){
+    cue('heights-mechanism');art.recoil=performance.now();
+   }
    return;
   }
   if(state.pump){
@@ -604,7 +607,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
  }
  listen(keys,'pointerdown',e=>{
   if(!e.isPrimary||e.button!==0||gesture)return;
-  const k=e.target.closest('button')?.dataset.play||'pan';
+  const k=(e.target.closest('button')?.dataset.play||'pan').replace(/Grip$/,'');
   if(mode==='spring'&&(k!=='free'||state.done||state.locked||requested))return;
   if(mode==='winch'&&(k!=='raise'||state.raised||auto||requested))return;
   const [,i]=k.split('/'),p=point(e);
@@ -612,7 +615,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   if(state.gust){
    if(k==='unlock-jet'){gesture.origin=0;keys.setPointerCapture(e.pointerId);e.preventDefault();return;}
    if(k==='pan'||state.gust.walk){gesture=null;return}
-   gesture.origin=state.gust.b[k==='otherJet'?'jet':k];
+   gesture.origin=state.gust.b[k];
   }
   if(sight)gesture.epoch=state.epoch;
   if(mode==='crown'){
@@ -848,7 +851,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   get atSurvey(){return mode==='level'||mode==='survey'||site==='ridge-nest'},
   get atPump(){return !!state?.pump},
   get atGust(){return !!state?.gust},
-  get gustGesture(){return state?.gust&&(releaseAt===null?gesture:openedJet)},
+  get gustGesture(){return state?.gust&&(releaseAt!==null?openedJet:gesture||(art.recoil?art:null))},
   get wearingJet(){return !!state?.gust&&fitted()},
   view(camera,mill,stations,chimes,comparator,receiver,stand,pump,gust,actor,beach,spring){
    if(mode==='spring'&&spring&&width&&height){

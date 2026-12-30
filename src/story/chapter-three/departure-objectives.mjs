@@ -25,7 +25,7 @@ export function departureObjective(d, id){
  }
  if(has('coast')){
   if(!has('guidance'))return {title:'Let the wind show you',text:'At the high test station, run the suspended nose under load from both ends of the platform. Balance its response on the lee and windward sides.',target:'departure-ridge'};
-  if(!has('pack-rig'))return {title:'Thrust for thin air',text:'At the high station, centre the paired jets and test the folding latch under load. This proves the rig; a personal flight trial comes next.',target:'departure-ridge'};
+  if(!has('pack-rig'))return {title:'Thrust for thin air',text:'At the high station, fire up the stand and slide each nozzle in along its rail. Watch the needle as you test the folding catch. You’ll try the harness yourself back at the yard.',target:'departure-ridge'};
   return {title:'Take the ridge in your stride',text:'Return to Wayfarer. Fly to both the lee and windward receiving areas above the ridge. Slow for a quiet comparison, then return safely with the steadier view recorded.',target:'departure-yard'};
  }
  if(has('hop')){

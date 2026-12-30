@@ -1,4 +1,4 @@
-import {departureSites} from '../../chapter-three/departure.mjs';
+import {departureSites,starboard} from '../../chapter-three/departure.mjs';
 import {sub,dot,tangentBasis} from '../../../world/world-data.mjs';
 
 // Read the existing wind test. A centre run can prove power but never
@@ -17,7 +17,7 @@ export function ridgeReading(sim,id){
  const next=!pack&&(!side||done);
  let hint=busy?'A companion is operating the equipment.':
   next?go:
-  pack?(b.jet!==2?'Centre the paired jets.':b.latch<3?'Lock the folding latch.':''):
+  pack?(b.jet!==2?'Slide the left nozzle in along the brass rail.':starboard(b)!==2?'Slide the right nozzle in to match.':b.latch<3?'Lock the folding latch.':''):
   b.collector!==2?'Balance the two collectors.':
   b.reserve<2?'Raise the reserve to at least half.':
   b.yaw!==target?(b.yaw<target?'Raise':'Lower')+' the nose trim.':

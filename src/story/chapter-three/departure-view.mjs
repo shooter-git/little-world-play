@@ -6,14 +6,14 @@ import {ASTER_FIELDWORK,asterFieldTarget} from './aster/departure-fieldwork.mjs'
 import {paintDepartureChart} from './flight/departure-chart.mjs';
 import {departureObjective,flightTestStatus} from './departure-objectives.mjs';
 import {pilotGuidance as departureHud,shoreAction,shutterLabel,shoreStep} from '../../flight/flight-dial.mjs';
-import {departureLead,departureCraft,departureCrew,departureAct} from './departure.mjs';
+import {starboard,departureLead,departureCraft,departureCrew,departureAct} from './departure.mjs';
 import {DEPARTURE_STORY,DAWNWELL,FAREWELL} from './departure-story.mjs';
 import {environment,length,excursionStatus} from './flight/departure-flight.mjs';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const button=(action,label,selected=false)=>`<button data-departure="${esc(action)}"${selected?' aria-pressed="true"':''}>${esc(label)}</button>`;
 const setText=(node,value)=>{if(node&&node.textContent!==value)node.textContent=value;};
 const group=(...items)=>'<div class="panel-actions">'+items.join('')+'</div>';
-const setting=(d,key,title,labels=['Closed','Low','Balanced','Open','High'],hint=null)=>`<fieldset class="departure-setting"><legend>${esc(title)}</legend>${hint?`<p class="departure-setting-hint" data-lift-check="${key}" data-ready="${hint.ok}">${esc(hint.text)}</p>`:''}${group(...labels.map((l,i)=>button('set:'+key+'='+i,l,d.bench[key]===i)))}</fieldset>`;
+const setting=(d,key,title,labels=['Closed','Low','Balanced','Open','High'],hint=null)=>`<fieldset class="departure-setting"><legend>${esc(title)}</legend>${hint?`<p class="departure-setting-hint" data-lift-check="${key}" data-ready="${hint.ok}">${esc(hint.text)}</p>`:''}${group(...labels.map((l,i)=>button('set:'+key+'='+i,l,(key==='otherJet'?starboard(d.bench):d.bench[key])===i)))}</fieldset>`;
 export function departureJournal(sim,id){const d=sim.departure;if(!d.begun&&!d.flags.length)return `<section class="chapter journal-current"><span class="eyebrow">Chapter 2 complete</span><h3>Another dawn</h3><p>Water, wind and stone have led you to a light on Aster. Your next journey begins with a way to reach it.</p><div class="chapter-actions">${button('begin','Begin Chapter Three')}<button data-milestone="rowans-trail">Remember the journey</button></div></section>`;const lead=departureLead(sim),o=departureObjective(d,id);return `<section class="chapter journal-current"><span class="eyebrow">${lead.complete?'Part One complete':'Your current trail · Chapter 3'}</span><h3>${esc(o.title)}</h3><p>${esc(o.text)}</p><div class="chapter-actions">${button('journal','Read the flight journal')}${o.target?`<button data-secret="${o.target}">Set waypoint ↗</button>`:''}</div>${!d?.begun?button('begin','Begin the next journey'):''}</section>`;}
 // Only earned records receive an image URL. Each large print is independent
 // of the thumbnails so opening the log does not preload a chapter of art.
@@ -133,12 +133,12 @@ function departureContent(sim,id,site,message){
    content=`<section class="instrument-feedback ridge-gauge">
     <strong data-ridge-title>${esc(r.label)}</strong><div class="ridge-strip" aria-hidden="true"><i style="width:${r.progress}%"></i></div>
     <p role="status" data-ridge-hint>${esc(r.hint)}</p></section>`;
-   if(r.pack)content+='<h3>A smaller pair of wings</h3><p>Both wind tests held. Now load the Trailjet harness. The counterweight simulates lighter gravity, but we still need to test it in flight.</p>';
+   if(r.pack)content+='<h3>A smaller pair of wings</h3><p>Both wind tests held. Now load the Trailjet harness. Slide each nozzle towards the body. The needle shows the pull. Lock the catch under power.</p>';
    else content+=`<p class="ridge-pair">${got.includes('lee')?'✓':'○'} Lee &nbsp; · &nbsp; ${got.includes('windward')?'✓':'○'} Windward</p>`;
    if(r.next&&!r.busy)content+='<p>Only the outer ends count. Your settings travel with you.</p><button class="primary" data-do="resume">Walk to the next mark</button>';
    else if(!r.busy){
     content+=r.running?'<p>Test running. Adjust the controls as the load settles.</p>':button('work:'+r.job,r.pack?'Load the harness':'Test the moving load');
-    content+=r.pack?setting(d,'jet','Paired jet balance')+setting(d,'latch','Folded latch',['Open','Resting','Engaged','Locked','Secured']):
+    content+=r.pack?setting(d,'jet','Left slide',['Outer','Middle','Inner'])+setting(d,'otherJet','Right slide',['Outer','Middle','Inner'])+setting(d,'latch','Folded latch',['Open','Resting','Engaged','Locked','Secured']):
      setting(d,'collector','Collector balance',['Far left','Left','Balanced','Right','Far right'])+
      setting(d,'reserve','Power reserve',['Empty','Low','Half','High','Full'])+
      setting(d,'yaw','Nose trim',['Lowest','Low','Centre','High','Highest'])+

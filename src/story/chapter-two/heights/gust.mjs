@@ -1,29 +1,31 @@
 import {Vector3} from '../../../../vendor/three.module.min.js';
+import {starboard} from '../../chapter-three/departure.mjs';
 import {ridgeReading} from './ridge-feedback.mjs';
 const V=new Vector3();
 const clamp=v=>Math.max(0,Math.min(4,v));
-const names={collector:'Balance the brass bird',yaw:'Trim the red weight',reserve:'Pull down the reserve handle',damping:'Lower the green brake',jet:'Align the nozzles',latch:'Fold and lock the jets'};
-const solutions={collector:2,reserve:3,damping:3,jet:2,latch:3};
+const names={collector:'Balance the brass bird',yaw:'Trim the red weight',reserve:'Pull down the reserve handle',damping:'Lower the green brake',jet:'Slide the left nozzle',otherJet:'Slide the right nozzle',latch:'Fold and lock the jets'};
+const solutions={collector:2,reserve:3,damping:3,jet:2,otherJet:2,latch:3};
 function goal(a,k){return k==='yaw'?a.target:solutions[k]}
 function good(a,k){
  const n=a.b[k];
  return k==='reserve'||k==='damping'?n>=2:k==='latch'?n>=3:n===goal(a,k);
 }
 export function prepareGust(m,sim,id,released=false){
- const d=sim.departure,b=d.bench,r=ridgeReading(sim,id);
+ const d=sim.departure,r=ridgeReading(sim,id);
+ const b=r.pack?{...d.bench,jet:2-Math.abs(2-d.bench.jet),otherJet:starboard(d.bench)}:d.bench;
  const complete=d.flags.includes('pack-rig');
- const controls=r.pack?['jet','latch']:['collector','reserve','yaw','damping'];
+ const controls=r.pack?['jet','otherJet','latch']:['collector','reserve','yaw','damping'];
  const a=m.gust={...r,b,complete,controls,released};
  a.key=[r.job,r.side,r.busy,r.running,r.next,complete,released,...controls.map(k=>b[k])].join('/');
  m.dials=[];m.actions=[];
  const across=r.next||r.busy||complete;
  a.walk=across;
  m.mode=across?'perch':r.pack?'pack':'wind';
- m.title=complete?'Ready for the ridge':r.busy?'A shared test':r.pack?'The folding wings':r.next?r.done?'One bearing held':'The two winds':r.side==='lee'?'In the lee':'Into the wind';
+ m.title=complete?'Ready for the ridge':r.busy?'A shared test':r.pack?'Twin thrust':r.next?r.done?'One bearing held':'The two winds':r.side==='lee'?'In the lee':'Into the wind';
  if(across){
   if(complete&&!released){
-   m.actions=['release-jet'];m.hint='Tap the red catch to open the Trailjet arms.';
-   m.status='Load held   ·   The catch is still shut';m.title='A smaller pair of wings';
+   m.actions=['release-jet'];m.hint='Release the red catch to open both arms.';
+   m.status='Load held   ·   Fold locked';m.title='The catch held';
    return;
   }
   m.actions=['exit'];
@@ -39,7 +41,8 @@ export function prepareGust(m,sim,id,released=false){
   yaw:(up?'Lift':'Lower')+' the red weight to the '+(r.side==='lee'?'single bar.':'three bars.'),
   reserve:'Pull down the handle below the fan to store power.',
   damping:'Lower the green brake to calm the swing.',
-  jet:'Drag the tilted nozzle tips until both trails fall straight.',
+  jet:'Slide the left tank right, towards the fan.',
+  otherJet:'Slide the right tank left, towards the fan.',
   latch:'Slide the red catch down until the two arms fold.'
  };
  const clues={
@@ -47,36 +50,45 @@ export function prepareGust(m,sim,id,released=false){
   yaw:r.side==='lee'?'One bar on the post. Which notch matches it?':r.got.includes('lee')?'Three bars here. The trim from the lee won’t hold.':'Three bars on the post. Which notch matches them?',
   reserve:'The handle below the fan is still slack.',
   damping:'A gust passes. The nose keeps swinging.',
-  jet:'Look at the two trails. Can you make them fall straight?',
-  latch:'The wings are level. Will they fit through the frame?'
+  jet:b.jet===b.otherJet?'The needle is steady. Both slides still sit wide.':'The left slide is wide. Follow the brass arrow.',
+  otherJet:'The right slide is wide. Watch its trail.',
+  latch:'The needle holds steady. Pull the red catch down.'
  };
  a.direct=!r.running?'Spin the gold fan to test the '+(r.pack?'harness.':'suspended nose.'):guide[fault]||r.hint;
  m.hint=!r.running?a.direct:clues[fault]||r.hint;
+ if(r.running&&r.pack&&fault==='jet'&&b.jet>b.otherJet)m.hint='The right slide sits farther out. Bring both in.';
  a.focus=!r.running?'rotor':fault;
  const side=r.side==='lee'?'One bar':'Three bars';
 
- const live=r.pack?'Harness':side;
+ const live=r.pack&&r.running&&fault&&fault!=='latch'?
+  b.jet===b.otherJet?'Rails still wide':b.jet<b.otherJet?'Pulling left':'Pulling right':r.pack?'Harness':side;
  m.status=live+'   ·   '+(!r.running?'At rest':fault?(r.pack?'Under load':'In the wind'):r.pack||d.machine.sway<.1?Math.floor(r.progress*.03)+' of 3 seconds':'Settling');
 }
 export function moveGust(a,g){
- const key=g.k==='otherJet'?'jet':g.k;
+ const key=g.k;
  if(key==='rotor'||key==='pan')return;
  const dx=g.x-g.sx,dy=g.y-g.sy;
- const step=Math.max(15,a.scale*(key==='jet'?.095:key==='collector'?.24:key==='reserve'?.097:key==='latch'?.052:.17));
- const value=(key==='collector'||key==='jet'?dx:key==='yaw'?-dy:dy)/step;
+ if(key==='jet'||key==='otherJet'){
+  const delta=dx*(key==='jet'?1:-1)/Math.max(12,a.scale*.087);
+  g.step=Math.max(0,Math.min(2,g.origin+delta));return;
+ }
+ const step=Math.max(15,a.scale*(key==='collector'?.24:key==='reserve'?.097:key==='latch'?.052:.17));
+ const value=(key==='collector'?dx:key==='yaw'?-dy:dy)/step;
  g.step=clamp(g.origin+value);
 }
 export function gustAction(a,key,g){
  if(a.walk||key==='pan')return;
  if(key==='rotor')return a.running?'stop':'work:'+a.job;
- const k=key==='otherJet'?'jet':key;
+ const k=key;
  if(!a.controls.includes(k))return;
  const n=a.b[k];
+ if(k==='latch'&&(!good(a,'jet')||!good(a,'otherJet')))return;
  // The notches are continuous during a drag and lock only on release.
  let next=g?.moved?Math.round(g.step):goal(a,k);
  if(!g?.moved){
   // Taps choose a physical stop. The right stop depends on the end of the deck.
-  if(k==='yaw')next=n===1?3:1;
+  if(k==='jet'||k==='otherJet')next=n===2?0:n+1;
+  else if(k==='yaw')next=n===1?3:1;
   else if(good(a,k))next=0;
  }
  if(next===n||!Number.isInteger(next))return;
@@ -89,9 +101,12 @@ function project(o,x,y,z,lens,box,W,H){
 export function gustView(r,lens,m,g,box,W,H){
  const a=m.gust,pack=a.pack;
  if(!r?.root.visible||!r.airframe||pack&&!r.harness)return;
+ // Keep the adjacent nose trim lever out of the left slide's silhouette.
+ // fitGust restores the world view on the next frame outside the close-up.
+ if(pack){r.nose.visible=false;r.airframe.visible=false}
  const deck=pack?r.pack:r.nose,eye=pack?2.46:4.75;
- const scale=a.scale=Math.min(box.width/(pack?1.43:2.77),box.height/(pack?1.4:3.42),pack?510:254);
- const mid=pack?.136:.445;
+ const scale=a.scale=Math.min(box.width/(pack?1.63:2.77),box.height/(pack?1.63:3.42),pack?510:254);
+ const mid=pack?.15:.445;
  // Frame the fixed suspension point instead of tracking each swing with the eye.
  r.root.updateWorldMatrix(true,true);
  if(pack)r.harness.updateWorldMatrix(true,true);
@@ -113,12 +128,14 @@ export function gustView(r,lens,m,g,box,W,H){
  }
  lens.updateMatrixWorld();
  const point=(obj,x=0,y=0,z=0)=>project(obj,x,y,z,lens,box,W,H);
- a.lean=r.lean||0;
+ a.lean=r.angles;
  a.points=pack?{
   rotor:point(r.release),latch:point(r.bolt),
-  jet:point(r.pods[0],-.227,-.674,-.067),otherJet:point(r.pods[1],.227,-.674,-.067),
+  portSlide:point(r.portSlide,0,0,.18),starboardSlide:point(r.starboardSlide,0,0,.18),
+  jet:point(r.pods[0],-.227,-.416,-.067),otherJet:point(r.pods[1],.227,-.416,-.067),
   left:point(r.pods[0],-.227,-.81,-.067),right:point(r.pods[1],.227,-.81,-.067),
-  track:point(r.saddle,0,.101,.172)
+
+  track:point(r.saddle,0,.08,.205)
  }:{
   rotor:point(r.windmill),collector:point(r.swift,0,0,.08),
   reserve:point(r.drawbar,0,-.081,.08),yaw:point(r.rudder,0,0,.17),damping:point(r.brake,0,0,.17),
@@ -141,7 +158,7 @@ export function paintGust(c,m,w,h,t,g,{hit,circ,line,type,fade}){
  // Watch ribbons bend with the actual setting, even before committing a drag.
  if(a.pack){
   for(const [i,q] of [p.left,p.right].entries()){
-   const lean=Math.tan(a.lean);
+   const lean=Math.tan(a.lean[i]);
    const L=s*.217;
    if(!a.running||a.complete)continue;
    fade(q.x,q.y,s*.108,'#6beaff73');
@@ -151,6 +168,11 @@ export function paintGust(c,m,w,h,t,g,{hit,circ,line,type,fade}){
     const flicker=t?Math.sin(t*.012+j+i)*1.7:0;
     c.quadraticCurveTo(q.x+dx+flicker+lean*L*.5,q.y+L*.5,q.x+lean*L+dx*.46,q.y+L*.94+j*flicker);
     c.strokeStyle=j?'#52ffe5ac':'#fff6bb';c.lineWidth=j?2:3;c.stroke();
+    // Shed hot flecks in the direction of each live plume.
+    if(t){
+     const phase=(t*.0023+i*.35+(j+1)*.33)%1;
+     circ(q.x+lean*L*phase+dx*(1.7+phase),q.y+phase*L*1.22,(1-phase)*s*.009+.45,j?sun:foam);
+    }
    }
   }
  }else if(t&&a.running){
@@ -168,10 +190,12 @@ export function paintGust(c,m,w,h,t,g,{hit,circ,line,type,fade}){
   return;
  }
  const k=a.focus;
- if(a.running&&a.pack&&!good(a,'jet')){
-  for(const q of [p.left,p.right]){
-   const X=q.x-Math.sin(a.lean)*s*.804;
-   for(let i=0;i<4;i++)circ(X,q.y+s*(.023+i*.05),2.1,foam,ink,1);
+ if(a.pack&&a.running){
+  for(const [i,key] of ['jet','otherJet'].entries()){
+   const q=i?p.right:p.left;
+   if(g?.moved&&g.k===key?g.step<1.99:!good(a,key))continue;
+   const x=q.x+(i?1:-1)*.065*s,y=q.y+.115*s;
+   stroke([[x-4,y],[x-1,y+3],[x+5,y-4]],foam,1.8);
   }
  }
  if(!a.pack){
@@ -185,7 +209,9 @@ export function paintGust(c,m,w,h,t,g,{hit,circ,line,type,fade}){
   if(!good(a,'collector'))ring(p.track.x,p.track.y,9,foam);
  }
  if(a.focus&&a.assist&&a.focus!=='rotor'){
-  const end=({collector:p.track,reserve:p.base,damping:p.green,yaw:p.red,latch:p.track})[k];
+  const end=k==='jet'||k==='otherJet'
+   ?{x:p[k].x+(k==='jet'?1:-1)*(2-a.b[k])*.084*s,y:p[k].y}
+   :({collector:p.track,reserve:p.base,damping:p.green,yaw:p.red,latch:p.track})[k];
   if(end){
    const q=p[k],ang=Math.atan2(end.y-q.y,end.x-q.x);
    if(Math.hypot(end.x-q.x,end.y-q.y)>18){
@@ -198,11 +224,21 @@ export function paintGust(c,m,w,h,t,g,{hit,circ,line,type,fade}){
  const d=Math.max(44,Math.min(83,s*(a.pack?.204:.374)));
  const split=a.pack?(p.latch.y+p.rotor.y)/2:0;
  for(const key of a.pack?['rotor','jet','otherJet','latch']:['rotor','collector','yaw','damping','reserve']){
-  const q=p[key],part=key==='otherJet'?'jet':key;
+  const q=p[key],part=key;
   const hot=part===k&&(!a.running||a.assist),col=hot?sun:foam;
   if(hot||g?.k===key)ring(q.x,q.y,d*.47*pulse,col);
   const y=a.pack&&part==='rotor'?Math.min(q.y,split-d*.5):a.pack&&part==='latch'?Math.max(q.y,split+d*.5):q.y;
-  hit(key,q.x,y,key==='reserve'?d*1.38:d,d,part==='rotor'?(a.running?'Pause':'Spin')+' the fan':names[part]+(part==='jet'?(key==='jet'?' on the left':' on the right'):''));
+  const nozzle=key==='jet'||key==='otherJet';
+  const side=key==='jet'?-1:1;
+  // Reserve a clear centre column even while the tanks are folded.
+  const x=nozzle?side*Math.max(side*q.x,side*p.rotor.x+d+1,side*p.latch.x+d+1):q.x;
+  hit(key,x,y,key==='reserve'?d*1.38:d,nozzle?Math.max(d,s*.66):d,part==='rotor'?(a.running?'Pause':'Spin')+' the fan':names[part]+(nozzle?' · '+['outer','middle','inner'][a.b[key]]:''));
+  if(nozzle){
+   // Keep the two slide targets clear of the spinning fan on narrow phones.
+   const head=key==='jet'?p.portSlide:p.starboardSlide;
+   const gripX=p.rotor.x+(key==='jet'?-1:1)*Math.max(Math.abs(head.x-p.rotor.x),d*.5+24);
+   hit(key+'Grip',gripX,head.y,44,44,names[key]+' by its brass grip');
+  }
  }
  if(a.running&&!a.fault){
   const R=Math.max(24,s*(a.pack?.115:.243));

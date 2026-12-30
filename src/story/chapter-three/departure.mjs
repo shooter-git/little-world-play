@@ -14,7 +14,11 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const safeId=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(id)&&!['__proto__','constructor','prototype'].includes(id);
 const finite=n=>typeof n==='number'&&Number.isFinite(n);
 export const DEPARTURE_FLAGS=['yard','frame','ground-fire','hop','condenser','cooler','air-bench','coast','power','guidance','pack-rig','ridge','air-proof','pack-proof','upper','rehearsal','course','arrival','shore','complete'];
-export function newDeparture(){return {version:1,workshop:newWorkshop(),flags:[],records:[],pad:'slip',arrangement:'balanced',route:'shelter',begun:false,bench:{drain:0,foot:0,line:0,brace:0,mount:0,trim:0,intake:0,return:0,seal:0,collector:0,reserve:0,yaw:0,damping:0,jet:0,latch:0,intakeClosed:0},machine:{load:0,sway:0,temperature:18,pressure:0,float:0,cargo:0,proof:0,cargoX:0,cargoZ:7},flight:newFlightSession(),crew:{},observations:{},marker:null};}
+// Old expeditions adjusted both pods with one grip. Keep the existing position
+// until the first adjustment, then detach the controls for good.
+export function starboard(b){return b.otherJet??(2-Math.abs(2-b.jet))}
+export function aligned(b){return b.jet===2&&starboard(b)===2}
+export function newDeparture(){return {version:1,workshop:newWorkshop(),flags:[],records:[],pad:'slip',arrangement:'balanced',route:'shelter',begun:false,bench:{drain:0,foot:0,line:0,brace:0,mount:0,trim:0,intake:0,return:0,seal:0,collector:0,reserve:0,yaw:0,damping:0,jet:0,otherJet:1,latch:0,intakeClosed:0},machine:{load:0,sway:0,temperature:18,pressure:0,float:0,cargo:0,proof:0,cargoX:0,cargoZ:7},flight:newFlightSession(),crew:{},observations:{},marker:null};}
 // Authored sites are static for the lifetime of a world. Keep terrain sampling
 // and allocation out of every player/wildlife collision query.
 const siteCache=new WeakMap();
@@ -43,13 +47,25 @@ export function departureAction(sim,id,target){
  if(action==='arrangement'&&atYard&&!c.active&&['balanced','supplies'].includes(arg)){d.arrangement=arg;return result(arg==='balanced'?'Cabin load centred for gentle handling.':'Storage moved aft: more room, a heavier steering response.');}
  if(action==='route'&&atTide&&['shelter','current'].includes(arg)){d.route=arg;return result(arg==='shelter'?'Use the broad sheltered passage. Keep the load clear of the bottom.':'Use the open service rail. Trim the bladder to counter the current.');}
  if(action==='set'){
-  const [key,raw]=String(arg).split('='),value=Number(raw);if(!Object.hasOwn(d.bench,key)||!Number.isInteger(value)||value<0||value>4)return result('Unknown adjustment.',false);
-  const tidal=['intake','return','seal'].includes(key),ridge=['collector','reserve','yaw','damping','jet','latch'].includes(key);
+  const [key,raw]=String(arg).split('='),value=Number(raw);if((key!=='otherJet'&&!Object.hasOwn(d.bench,key))||!Number.isInteger(value)||value<0||value>4)return result('Unknown adjustment.',false);
+  const tidal=['intake','return','seal'].includes(key),ridge=['collector','reserve','yaw','damping','jet','otherJet','latch'].includes(key);
   if(!(atYard||tidal&&atTide||ridge&&atRidge)||c.active)return result('Make this adjustment beside its workbench.',false);
+  if(key==='jet'||key==='otherJet'||key==='latch'){
+   if(!has(d,'guidance')||has(d,'pack-rig'))return result('The harness is not on the stand.',false);
+   if(Object.keys(d.crew).some(k=>k!==id&&d.crew[k].working))return result('A companion is operating the stand.',false);
+   if(key!=='latch'&&value>2)return result('That stop is beyond the end of the slide.',false);
+   if(key==='latch'&&value>=3&&!aligned(d.bench))return result('The catch springs back. Both slides must meet the brass stops.',false);
+   if(d.bench.otherJet===undefined){
+    const previous=starboard(d.bench);
+    d.bench.jet=d.bench.otherJet=previous;
+   }
+   if(key!=='latch'&&value!==2)d.bench.latch=0;
+  }
   d.bench[key]=value;d.machine.proof=0;return result('Adjustment set. Run the load and watch what changes.');
  }
  if(action==='recorder'&&atYard&&has(d,'yard')){if(arg==='crown'){d.observations.crownMounted=true;return result('The Crown record is seated beside the worn trial strip. Tilt the drafting lamp to compare their marks.');}if(arg==='lamp'&&d.observations.crownMounted){d.observations.drawing=true;evidence(d,0);return result('20 Rainmoot. The last stroke matches the Crown. Someone ran this hoist after Rowan vanished. A Builder hull plan lies under the flap.');}}
  if(action==='work'){
+  if(arg==='pack'&&(!(atYard||atRidge)||!has(d,'guidance')||has(d,'pack-rig')||Object.keys(d.crew).some(k=>k!==id&&d.crew[k].working)))return result('The harness is unavailable.',false);
   if(c.active||!(atYard||atTide||atRidge))return result('Stand beside the equipment to operate it.',false);
   // Each proof measures uninterrupted time on this rig with this operator.
   if(c.working!==arg)d.machine.proof=0;
@@ -173,7 +189,7 @@ export function departureTick(sim,p,input,dt){
    m.sway+=(balance*.4-m.sway)*dt*(.5+b.damping*.25);pass=balance===0&&b.reserve>=2&&b.damping>=2&&m.sway<.1;
    if(pass&&m.proof>3){earn(d,'power');if(exposure){d.observations.ridgeExposures??=[];if(!d.observations.ridgeExposures.includes(exposure))d.observations.ridgeExposures.push(exposure);}if(d.observations.ridgeExposures?.length===2)earn(d,'guidance');}
   }
-  if(operation==='pack'&&(atYard||atRidge)&&has(d,'guidance')){pass=b.jet===2&&b.latch>=3;if(pass&&m.proof>3)earn(d,'pack-rig');}
+  if(operation==='pack'&&(atYard||atRidge)&&has(d,'guidance')){pass=aligned(b)&&b.latch>=3;if(pass&&m.proof>3){earn(d,'pack-rig');c.working=null;}}
   m.proof=pass?m.proof+dt:0;
  }
  if(!c.active)return false;if(!c.viewReady)return true;const f=d.flight.players[p.id];if(!f){c.active=false;return false;}
@@ -216,7 +232,9 @@ export function validDeparture(d){try{
  const required={frame:['yard'],'ground-fire':['frame'],hop:['ground-fire'],condenser:['hop'],cooler:['condenser'],'air-bench':['cooler'],coast:['hop','cooler','air-bench'],power:['coast'],guidance:['power'],'pack-rig':['guidance'],ridge:['coast','guidance','pack-rig'],'air-proof':['air-bench'],'pack-proof':['pack-rig'],upper:['ridge','air-proof','pack-proof'],rehearsal:['upper'],course:['rehearsal'],arrival:['course'],shore:['arrival'],complete:['shore']};if(d.flags.some(k=>(required[k]||[]).some(before=>!has(d,before))))return false;
  if(!Array.isArray(d.records)||new Set(d.records).size!==d.records.length||d.records.some(i=>!Number.isInteger(i)||i<0||i>6))return false;
  if(d.records.some(i=>!has(d,['yard','hop','coast','ridge','upper','course','shore'][i])))return false;
- if(!validWorkshop(d.workshop)||has(d,'frame')&&!d.workshop.rolled)return false;const base=newDeparture();if(Object.keys(d.bench).length!==Object.keys(base.bench).length||Object.keys(base.bench).some(k=>!Number.isInteger(d.bench[k])||d.bench[k]<0||d.bench[k]>4))return false;
+ if(!validWorkshop(d.workshop)||has(d,'frame')&&!d.workshop.rolled)return false;const base=newDeparture();
+ if(!Object.hasOwn(d.bench,'otherJet'))delete base.bench.otherJet;
+ if(Object.keys(d.bench).length!==Object.keys(base.bench).length||Object.keys(base.bench).some(k=>!Number.isInteger(d.bench[k])||d.bench[k]<0||d.bench[k]>((k==='otherJet'||k==='jet'&&'otherJet' in base.bench)?2:4)))return false;
  if(Object.keys(base.machine).some(k=>!finite(d.machine[k])||d.machine[k]<(k.startsWith('cargo')?-20:0)||d.machine[k]>1e5))return false;
  restore(d.flight);if(Object.keys(d.flight.legacy||{}).length||Object.keys(d.flight.players).length>4)return false;if(!d.crew||Object.keys(d.crew).length>4||Object.entries(d.crew).some(([id,c])=>!safeId(id)||typeof c.active!=='boolean'||typeof c.assist!=='boolean'||c.active&&!d.flight.players[id]||['quiet','reference','changed','coastDistance','peak','airTest','packTest'].some(k=>!finite(c[k])||c[k]<0||c[k]>1e8)))return false;
  for(const [id,c]of Object.entries(d.crew)){if(c.viewReady!==undefined&&typeof c.viewReady!=='boolean'||c.working!=null&&!['lift','form','roll','load','float','cool','air','steer','pack'].includes(c.working)||c.destination!==undefined&&!['aster','little-world'].includes(c.destination)||c.lastPosition!==null&&(!Array.isArray(c.lastPosition)||c.lastPosition.length!==3||!c.lastPosition.every(finite)))return false;}
