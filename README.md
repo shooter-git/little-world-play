@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.82 · Hand-painted portraits** — Softer skin tones and more expressive eyes bring conversations closer. A folded scarf and swept curls give a familiar face a more natural silhouette.
+
 **1.7.81 · A closer look at your gear** — Travel gear sits more naturally on the pack. A closer camera view brings the handwork into focus, and the equipment illustrations match what you carry.
 
 **1.7.80 · A familiar face** — The forest keeper has a new sweep of curls and softer expressions. Her eyebrows now sit closer to the skin as she moves.

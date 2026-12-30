@@ -96,3 +96,20 @@ test('Bound cane stays compact on the same side of both folded gear models',asyn
   assert(top-bottom>.041&&top-bottom<.057);
  }
 });
+
+import {MeshStandardMaterial,ShaderLib} from '../vendor/three.module.min.js';
+import {brush} from '../src/characters/atelier-cloth.mjs';
+
+test('portrait pigment blends once over the local dye',()=>{
+ for(const guide of [false,true]){
+  const m=brush(new MeshStandardMaterial({vertexColors:true}),new Texture(),4,guide);
+  const {vertexShader,fragmentShader}=ShaderLib.standard;
+  const shader={vertexShader,fragmentShader};
+  m.onBeforeCompile(shader);
+  const fragment=shader.fragmentShader;
+  assert.equal(fragment.split('#include <color_fragment>').length,2);
+  assert(fragment.indexOf('#include <color_fragment>')<fragment.indexOf('vec3 cheek='));
+  assert.match(fragment,/fade\*=vColor\.a;\s*diffuseColor\.a=opacity;/);
+  m.map.dispose();m.dispose();
+ }
+});

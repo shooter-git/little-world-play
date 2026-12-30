@@ -75,7 +75,7 @@ export function brush(material,atlas,tile,guide=false){
   }
   // Three normally multiplies vertex dye after sampling the map. The
   // guild bake already includes that dye, so mix it after vertex colour.
-  if(tile===5||tile===2&&!guide){
+  if(tile===4||tile===5||tile===2&&!guide){
    shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','');
   }
   // The portrait uses a dedicated bake in linear light. Its UV weight
@@ -97,15 +97,19 @@ export function brush(material,atlas,tile,guide=false){
     locks+=vec3(.065,.042,.027)*smoothstep(.46,.86,glaze.r);
     diffuseColor.rgb=mix(mix(diffuseColor.rgb,glaze,.81*fade),locks,strand);
     `:tile===4?`
+    #include <color_fragment>
     vec3 glaze=texture2D(map,vMapUv).rgb;
     float fade=paintedSkin*(1.-smoothstep(.35,.445,abs(vMapUv.x*1.5-.5)));
-    // The cylindrical grain runs along the lock through each turn.
-    vec3 chestnut=diffuseColor.rgb*clamp(glaze*2.51,.46,2.25);
-    diffuseColor.rgb=mix(diffuseColor.rgb,chestnut,step(.66667,vMapUv.x));
-    // Return a little reflected sky to the warm underpainting.
-    vec3 cheek=mix(diffuseColor.rgb,glaze,.68);
-    float light=dot(cheek,vec3(.213,.715,.072));
-    diffuseColor.rgb=mix(diffuseColor.rgb,mix(cheek,vec3(light),.16)*vec3(1.,1.07,1.09),fade);
+    // The skin panel includes the artist's base pigment. Only the
+    // hair panel contains a multiplier, with its grain along each curl.
+    vec3 chestnut=diffuseColor.rgb*clamp(glaze*2.45,.31,2.38);
+    // A temporary surface mark can reveal the local dye beneath the bake.
+    #ifdef USE_COLOR_ALPHA
+     fade*=vColor.a;
+     diffuseColor.a=opacity;
+    #endif
+    vec3 cheek=mix(diffuseColor.rgb,glaze*vec3(.96,.83,.75),.77*fade);
+    diffuseColor.rgb=mix(cheek,chestnut,step(.66667,vMapUv.x));
     `:`
     vec2 brushUv=vMapUv;
     vec2 clothPatch=vec2(${tile%2}.0,${tile>>1}.0);

@@ -262,7 +262,10 @@ function brow(face){
     const x=p.getX(i)*1000,y=p.getY(i)*1000;
     const drag=ease((32-Math.abs(x-23))/14)*ease((28-Math.abs(y-92-.20*x))/30);
     const earth=drag*(.55+.14*Math.sin(.55*x));
-    if(earth>0)c.setXYZ(i,c.getX(i)*(1-earth),c.getY(i)*(1-.95*earth),c.getZ(i)*(1-.76*earth));
+    if(earth>0){
+     c.setXYZ(i,c.getX(i)*(1-earth),c.getY(i)*(1-.95*earth),c.getZ(i)*(1-.76*earth));
+     if(c.itemSize===4)c.setW(i,1-earth);
+    }
    }
   }
   face.geometry=show?marked:clean;
