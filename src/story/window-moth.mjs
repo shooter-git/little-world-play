@@ -103,7 +103,7 @@ export function meetKeeper({guide,sim,message,cue,leave,takePack,heardMill=false
  layout();window.addEventListener('resize',layout);
  w.intro=guide.region==='fernwood'&&lines[0].startsWith('You’ve got clean boots.');
  // Make the handoff available even when the close-up art is still streaming.
- if(w.intro)lines.push('Rowan’s blanket is rolled up on top. The teal sails on either side unfold into a hang glider.',
+ if(w.intro)lines.push('The blue roll is Rowan’s blanket. The two teal sails unfold into one hang glider.',
   'A hand-stitched journal, half blank. A brass survey pin. One dry pinecone.');
  // These observations belong to this visit alone. Inspecting
  // a pocket never dispatches an interaction or changes expedition state.
@@ -112,7 +112,7 @@ export function meetKeeper({guide,sim,message,cue,leave,takePack,heardMill=false
    ['Field journal','A cedar sprig in green ink. Rowan left the facing page blank.'],
    ['Survey pin','A thin brass needle, tucked safely through the lining.'],
    ['Dry pinecone','A pinecone in a pocket sewn just big enough to hold it.'],
-   ['Trailwing','Red twine holds the cracked spar together. The two teal sails open into one wing.']
+   ['Trailwing','Red twine holds the glider’s cracked left spar together. Jun should see this.']
   ];
   const marks=notes.map(([name],i)=>{
    const b=document.createElement('button');
@@ -142,12 +142,26 @@ export function meetKeeper({guide,sim,message,cue,leave,takePack,heardMill=false
    if(b.lastY!==py){b.lastY=py;b.style.top=py/100+'%'}
    if(b.hidden)b.hidden=false;
   }
+  // Introduce the glider at the lift, before the player opens the inventory.
+  // Keep the illustration out of the initial request and the action row.
+  let sail;
   w.showPocket=()=>{
    if(page!==7||w.mode!=='talk'||!w.pack)w.detail=null;
    const back=find('back'),item=notes[w.detail];
    if(item||page!==7||w.mode!=='talk')for(const b of marks)b.hidden=true;
    back.setAttribute('aria-label',item?'Back to the open pack':'Previous page');
    back.textContent=item?'‹ Pack':'‹';
+   const show=w.mode==='talk'&&(page===6||w.detail===3);
+   if(show&&!sail){
+    sail=document.createElement('div');
+    sail.className='trailwing-fold';
+    sail.setAttribute('role','img');
+    sail.setAttribute('aria-label','Trailwing hang glider folded on both sides of the backpack, then spread for flight');
+    sail.innerHTML='<img src="./assets/items/trailwing-folded.webp" alt=""><span>Trailwing</span><img src="./assets/items/trailwing.png" alt="">';
+    for(const img of sail.querySelectorAll('img'))img.onerror=()=>sail.remove();
+    text.before(sail);
+   }
+   if(sail)sail.hidden=!show;
    if(!item)return;
    dialog.querySelector('#keeper-name').textContent=item[0];
    text.textContent=item[1];

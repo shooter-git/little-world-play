@@ -259,3 +259,20 @@
 #reef-winch.keeper [data-pocket]:is(:hover,:focus-visible,:active)::before{
  background:#ffca58;box-shadow:0 0 0 5px #ffdf845e;
 }
+
+/* The red binding in the handoff belongs to the folded wing. */
+#reef-winch.keeper .trailwing-fold{
+ display:flex;align-items:center;justify-content:center;gap:12px;
+ height:clamp(70px,12dvh,116px);margin:0 auto 8px;pointer-events:none;
+ background:radial-gradient(ellipse,#05212bf0,transparent 72%)
+}
+#reef-winch.keeper .trailwing-fold[hidden]{display:none}
+.trailwing-fold img{height:100%;max-width:32%;object-fit:contain;filter:drop-shadow(0 3px 3px #03131abe)}
+.trailwing-fold span{color:#ffe2a8;font:italic 17px Georgia,serif;text-align:center}
+.trailwing-fold span::after{content:'⟶';display:block;line-height:1;font:22px Georgia,serif}
+@media(max-height:640px){
+ #reef-winch.keeper .trailwing-fold{height:clamp(46px,12dvh,64px);margin-bottom:4px}
+}
+@media(max-height:355px),(max-height:575px) and (max-width:600px) and (orientation:landscape){
+ #reef-winch.keeper .trailwing-fold{display:none}
+}

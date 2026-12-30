@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.98 · Little details** — New illustrations show how travel gear folds away. Flowering vines curl around carved stone along the paths.
+
 **1.7.97 · A steadier step** — Boots flex more naturally on the trail and sit snugly on the board. Landings feel more grounded. Softer expressions and finer costume details bring portraits to life.
 
 **1.7.96 · On the wind** — Your first pack pairs travel gear with a painted landscape. New illustrations match the items you carry, and the controls fit smaller screens.
