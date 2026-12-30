@@ -6,14 +6,14 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 export function inventoryItems(sim,id){
  const pack=backpackContents(sim,id),p=sim.players[id]||{};
  return ITEM_CATALOG.map(item=>{
-  const state=[...pack.keys,...pack.tools,...pack.transports,...pack.supplies,...pack.keepsakes].find(x=>x.id===item.id);
+  const state=[...pack.keys,...pack.records,...pack.tools,...pack.transports,...pack.supplies,...pack.keepsakes].find(x=>x.id===item.id);
   const owned=item.category==='supply'?!!state?.quantity:item.category==='keepsake'?!!state:!!state?.owned;
   const active=item.id==='sailboard'?!!(p.sail?.active||p.sail?.parked):item.id==='lantern'?!!p.lanternOn:item.id==='camp'?!!p.camp:item.id==='charm'?!!p.diving&&!p.surfacing:!!state?.equipped;
   return {...item,...state,owned,active,parked:item.id==='sailboard'&&!!p.sail?.parked,quantity:state?.quantity||0,icon:`./assets/items/${item.id}.png`};
  }).filter(item=>item.owned);
 }
 const picture=(item,large=false)=>large?ITEM_ART[item.id].replace('inventory-art','inventory-portrait'):ITEM_ART[item.id];
-const status=item=>item.category==='key'?'From Eira · Northlight':item.id==='sailboard'?(item.active?(item.parked?'On the water':'In use'):'Packed away'):item.category==='supply'?(item.region?`Expedition · ${item.quantity} of 3 gathered`:`${item.quantity} in the pack`):item.active?(item.category==='transport'?'Equipped':'Active'):'Collected';
+const status=item=>item.category==='record'?'Expedition papers':item.category==='key'?'From Eira · Northlight':item.id==='sailboard'?(item.active?(item.parked?'On the water':'In use'):'Packed away'):item.category==='supply'?(item.region?`Expedition · ${item.quantity} of 3 gathered`:`${item.quantity} in the pack`):item.active?(item.category==='transport'?'Equipped':'Active'):'Collected';
 function quickAction(item){
  if(item.category==='transport')return `<button class="inventory-quick" data-equip="${item.active?'none':item.id}" data-pack-quick data-quick-item="${item.id}" aria-pressed="${item.active}" aria-label="${item.active?'Stow':'Equip'} ${esc(item.name)}"><span>${item.active?'Stow':'Equip'}</span><span class="quick-switch" aria-hidden="true"></span></button>`;
  if(item.category!=='tool')return '';
@@ -53,8 +53,14 @@ function detail(item,sim,id,back){
  }
  if(item.id==='trailwing'&&sim.quests?.fernwood&&!sim.wingTier)description+=(item.active?'':' The left spar is damaged.')+' Ask Jun before a high drop.';
  if(item.id==='cell')description='The brass is warm against my palm. The green crystal inside powers the old signal stations.';
- if(item.category==='key'){
+ if(item.category==='key'&&!sim.observatory?.confirmed){
   action='<button data-secret="northlight-secret">Mark Signal Crown ↗</button>';
+ }
+ if(item.category==='record'){
+  const o=sim.observatory;
+  const entry=item.id==='trace-original'?'0 · 2 · 5 · 8':item.id==='trace-altered'?'0 · 3 · 5 · 9':'';
+  if(entry)action='<p class="supply-target">Knocks on the strip · '+entry+'</p>';
+  if(item.id==='crown-recording'&&!o.reported)action='<button data-secret="northlight-npc">Find Eira ↗</button>';
  }
  if(item.category==='keepsake'){
   // The keepsake and the journal share the same earned record. Opening
@@ -84,7 +90,7 @@ function detail(item,sim,id,back){
  return `<button class="inventory-back" data-pack-back>← ${back}</button><article class="inventory-detail">${equipmentPortrait(item)}<div><span class="eyebrow">${status(item)}</span><h3>${esc(item.name)}</h3><p>${esc(description||'')}</p><div class="inventory-actions">${action.replace('<button ','<button class="primary" ')}</div></div></article>`;
 }
 const pockets=[
- ['kit','Kit',[['key','Signal Crown'],['tool','Travelling kit'],['attachment','Instrument attachments']]],
+ ['kit','Kit',[['key','Signal Crown'],['record','Expedition papers'],['tool','Travelling kit'],['attachment','Instrument attachments']]],
  ['flight','Flight',[['transport','Flight gear']]],
  ['finds','Finds',[['supply','Supplies'],['keepsake','Camp keepsakes'],['misc','Little things']]]
 ];
@@ -106,7 +112,7 @@ export function backpackMarkup(sim,id,owner=false,selectedId=null,feedback='',po
  const compact=items.length<=4;
  const groups=(current?[current]:available).flatMap(([, ,sections])=>sections);
  // Keep the wings directly below the tools in the combined view.
- const order=['key','tool','transport','supply','keepsake','attachment','misc'];
+ const order=['key','record','tool','transport','supply','keepsake','attachment','misc'];
  groups.sort(([a],[b])=>order.indexOf(a)-order.indexOf(b));
  const sections=compact?`<section class="inventory-compartment first-kit" aria-label="Your items"><div class="inventory-grid">${items.map(firstSlot).join('')}</div>${flight}</section>`:
   groups.map(([category,title])=>{

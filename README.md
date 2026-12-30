@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.115 · Undertow** — Guide small parts by hand and hear them settle. Improved touch and keyboard controls for a field instrument.
+
 **1.7.114 · Mementos** — New field illustrations, a closer look at collected memories and hands-on instrument controls.
 
 **1.7.113 · In the pack** — New painted illustrations, clearer supply counts and a shortcut to the compass.

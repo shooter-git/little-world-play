@@ -23,15 +23,17 @@ export function sessionCrown(world){
  return {goal,stage:'',at:0,voice:null,echo:false,wrong:0};
 }
 const stages={
- wave:['The sleeping Crown','Fit the key that calls the sea.','Drag a key to its mark below, or tap it.'],
- quiet:['Still the water','Slide the blue pearls into the four gold rings.','Let the reef cancel its own sound.'],
+ wave:['The sleeping Crown','Two keys. Two marks along the rim.','Drag a key to its mark, or tap both in turn.'],
+ quiet:['Still the water','Guide each pearl along its current into brass.','Drag a pearl, or tap it and its ring.'],
  ridge:['A break in the clouds','Fit the key that lifts the horizon.','The water falls quiet. One key remains.'],
  point:['The far shore','Swing the fork toward the light above the ridge.','Both tips turn blue when they catch the light.'],
- strike:['A familiar sound','Strike the bell to play your mountain recording.','The fork catches a second voice.'],
+ strike:['A familiar sound','Two traces from the mountain. One brass reader.','The pins remember where each knock fell.'],
+ loaded:['The paper catches','The brass bell is free to move.','Strike the bell.'],
+ tray:['A line through the snow','A brass-rimmed recording slips out of the drum.','Lift it from the tray. Both keys come free.'],
  send:['The last knock','Watch the four knocks leave the bell.','The mountain sends its call.'],
  echo:['The last knock','Listen for the last knock coming back.','Three lights have found their reflections…'],
  listen:['The last knock','Which reflection came back late?','Touch a light in the lake. Ring the bell to play it again.'],
- saved:['Another dawn','The direction is saved. Take it to Eira at Northlight.','Record 07 · 19 Rainmoot, midnight']
+ saved:['Another dawn','Recording saved. Take it to Eira at Northlight.','Record 07 · 19 Rainmoot, midnight']
 };
 // Slow decode, interrupted audio, a suspended tab or a muted browser
 // must never hold the player at a silent bell.
@@ -44,16 +46,34 @@ function soundTime(l,now){
 export function prepareCrown(m,o,l,now,hear){
  const stage=crownStage(o,l.goal);
  if(stage!==l.stage){
-  l.voice?.stop();l.stage=stage;l.at=now;l.clock=0;l.echo=false;l.wrong=0;l.refused=0;
+  l.voice?.stop();l.stage=stage;l.at=now;
+  l.selected='';l.loaded=false;l.tray=false;l.seated=0;l.last=-1;
+  l.feedAt=null;l.bounce=-Infinity;l.clock=0;l.echo=false;l.wrong=0;l.refused=0;
   l.voice=stage==='listen'?hear?.('mountain-send-b'):stage==='quiet'?hear?.('reef-response'):null;
  }
+ // A dropped network acknowledgement must never leave the mechanism locked.
+ if(l.feedAt!=null&&now-l.feedAt>=2400){
+  l.feedAt=null;
+  if(stage==='quiet')l.seated&=~(1<<l.last);
+  refuse(l,now,stage==='quiet'?'One pearl drifted loose. Set it again.':l.tray?'Lift the recording again.':'The bell is ready. Strike it again.');
+ }
+ l.hear=hear;
  let elapsed=soundTime(l,now);
  if(stage==='listen'&&!l.echo&&elapsed>=2620){
   l.voice?.stop();l.echo=true;l.at=now;l.clock=0;elapsed=0;l.voice=hear?.('mountain-reply-b');
  }
- const view=stage==='listen'?(!l.echo?'send':elapsed<2480?'echo':'listen'):stage;
- const [title,hint,status]=stages[view];
- Object.assign(m,{mode:'crown',region:'Northlight  ·  Signal Crown',title,hint,status:l.refused>now?l.reason:l.wrong>now?l.miss.startsWith('call')?'That was the call. Look below it for the late answer.':'That reflection is right under its star. Look for one that drifted.':status,stage,view,receiver:l,o,angle:o.angle,shift:o.filter,actions:stage==='saved'?['exit']:[]});
+ const view=l.tray?'tray':l.loaded?'loaded':stage==='listen'?(!l.echo?'send':elapsed<2480?'echo':'listen'):stage;
+ const [title,hint,base]=stages[view];
+ let status=base;
+ if(stage==='quiet'){
+  const count=LOCAL_SAMPLE.reduce((n,_,i)=>n+((l.seated>>i)&1),0);
+  if(count)status=count+' of 4 still. '+(count===4?'The pool is listening.':'Follow the remaining ripples.');
+ }
+ if(l.selected)status=stage==='quiet'?'Touch the ring on the same current.':
+  stage==='strike'?'Line up the ink with the pins. Tap the rollers.':'Tap the matching socket below.';
+ if(stage==='saved'&&o.reported)status='The chart and recording are in the pack.';
+ if(stage==='strike'&&l.feedAt!=null)status='The teeth catch. Listen…';
+ Object.assign(m,{mode:'crown',region:'Northlight  ·  Signal Crown',title,hint:stage==='saved'&&o.reported?'Eira traced the bearing onto linen.':hint,status:l.refused>now?l.reason:l.wrong>now?l.miss.startsWith('call')?'That was the call. Look below it for the late answer.':'That reflection is right under its star. Look for one that drifted.':status,stage,view,receiver:l,o,angle:o.angle,shift:o.filter,actions:stage==='saved'?['exit']:[]});
 }
 export function pointArm(m,p){
  const {x,y,r}=m.dial;
@@ -63,45 +83,114 @@ export function pointArm(m,p){
 // Work in dial coordinates. The same sockets are used in the 3D mount,
 // its fallback, the touch surface and the keyboard control list.
 const plate=['plate=reef','plate=ridge'];
+const lane=i=>(LOCAL_SAMPLE[i]-4)*.15;
+const spring=i=>[.35,-.48,.45,-.34][i];
+// The two paper returns share the same baseline. The player can compare
+// their ink to the pitch of the four pins on the reader without audio.
+const records=[RETURN_SAMPLES[1],RETURN_SAMPLES[0]];
+const paperY=i=>i===0?-.13:.32;
+const mouth=-.565;
+function select(l,k,cue){
+ l.selected=l.selected===k?'':k;l.refused=0;
+ cue('heights-mechanism');
+}
+function match(m,i,g){
+ const {r}=m.dial;
+ return Math.abs(g.u-lane(i))<=Math.min(.23,Math.max(.14,22/r))&&Math.abs(g.v)<=Math.max(.145,18/r);
+}
 const socket=i=>(i-1)*.632;
 function refuse(l,now,reason){
  l.reason=reason;l.refused=now+1900;
 }
 export function crownMotion(m,g,p){
  if(g.stage!==m.stage)return;
- if(g.k.startsWith('carry/')){
+ if(/^(carry|pearl|paper)\//.test(g.k)){
   const {x,y,r}=m.dial;
   g.u=(p.x-x)/r;g.v=(p.y-y)/r;
   return;
  }
- if(m.stage==='quiet'&&g.k==='slide')g.shift=Math.min(2,Math.max(0,m.o.filter+(p.x-g.sx)/(m.dial.r*.165)));
- if(m.stage==='point'&&g.k!=='none')g.angle=pointArm(m,p);
+
+ if(m.stage==='point'&&g.k!=='none'&&g.moved)g.angle=pointArm(m,p);
 }
 export function strikeCrown(m,k,fire,cue,now,g){
  const l=m.receiver;
  if(!l||g&&g.stage!==m.stage)return;
- if(k.startsWith('carry/')){
-  const i=Number(k.slice(6));
-  if(!plate[i]||m.o.plates.includes(keys[i]))return;
-  if((i===0?'wave':'ridge')!==m.stage){
-   refuse(l,now,'The peaks stay cold. Water is stirring in the basin.');
+ if(g?.moved)l.selected='';
+ if(m.stage==='wave'||m.stage==='ridge'){
+  const drag=!!g?.moved;
+  if(k.startsWith('carry/')&&m.o.plates.includes(keys[Number(k.slice(6))]))return;
+  if(k.startsWith('carry/')&&!drag){
+   select(l,k,cue);return;
+  }
+  const held=drag?k:l.selected;
+  if(!held?.startsWith('carry/')){
+   if(plate.includes(k))refuse(l,now,'Pick up one of the keys inside the Crown.');
    return;
   }
-  if(g?.moved&&!(Math.hypot(g.u-socket(i),g.v-1.295)<=Math.max(.35,24/m.dial.r))){
+  const i=Number(held.slice(6));
+  if(!plate[i]||m.o.plates.includes(keys[i]))return;
+  if(drag?!(Math.abs(g.u-socket(i))<.31&&Math.abs(g.v-1.295)<.35):k!==plate[i]){
    refuse(l,now,'The key slipped free. Match its shape to the mark below.');
    return;
   }
-  k=plate[i];
+  if((i===0?'wave':'ridge')!==m.stage){
+   l.selected='';refuse(l,now,'The peaks stay cold. Water is stirring in the basin.');return;
+  }
+  l.selected='';fire(plate[i]);return;
  }
- if(k==='wake')k='plate=reef';
+ if(m.stage==='quiet'){
+  if(k.startsWith('pearl/')&&l.seated&(1<<Number(k.slice(6))))return;
+  if(k.startsWith('pearl/')&&!g?.moved){
+   select(l,k,cue);return;
+  }
+  const held=g?.moved?k:l.selected;
+  if(!held?.startsWith('pearl/')){
+   if(k.startsWith('ring/'))refuse(l,now,'Catch a pearl first.');
+   return;
+  }
+  const i=Number(held.slice(6));
+  if(!Number.isInteger(i)||i<0||i>=4)return;
+  if(g?.moved?!match(m,i,g):k!=='ring/'+i){
+   refuse(l,now,'The current carried it back. Follow its thread.');
+   cue('heights-mechanism');return;
+  }
+  l.selected='';l.refused=0;l.last=i;l.plunk=now;
+  l.seated|=1<<i;
+  cue('observatory-fit');
+  // Keep the shared checkpoint atomic, including when an older client
+  // seats the comparison first. A missed input never undoes another pearl.
+  if(l.seated===15){l.feedAt=now;fire('filter=1')}
+  return;
+ }
+ if(m.stage==='strike'){
+  if(l.feedAt!=null)return;
+  if(l.loaded){
+   if(k==='bell'){l.feedAt=now;fire('plate=response')}
+   return;
+  }
+  if(k.startsWith('paper/')&&!g?.moved){
+   select(l,k,cue);return;
+  }
+  const held=g?.moved?k:l.selected;
+  if(!held?.startsWith('paper/')){
+   if(k==='roller')refuse(l,now,'Pick a recording to thread through the rollers.');
+   return;
+  }
+  const i=Number(held.slice(6)),paper=records[i];
+  if(!paper)return;
+  if(g?.moved?!(Math.abs(g.u)<.67&&Math.abs(g.v-mouth)<.25):k!=='roller'){
+   refuse(l,now,'Slide the paper up to the brass roller.');return;
+  }
+  if(!paper.every((n,j)=>n===RETURN_SAMPLES[1][j])){
+   l.selected='';l.bounce=now;
+   l.voice?.stop();l.voice=l.hear?.('mountain-reply-a');
+   refuse(l,now,'Four knocks. The water stays still. The strip slides back.');
+   l.refused=now+3100;return;
+  }
+  l.selected='';l.refused=0;l.loaded=true;
+  l.voice?.stop();l.voice=null;cue('heights-mechanism');return;
+ }
  switch(m.stage){
- case 'wave':if(k==='plate=reef')fire(k);break;
- case 'quiet':
-  if(k!=='slide')return;
-  if(!g?.moved||Math.abs(g.shift-1)<=.6)fire('filter=1');
-  else if(g?.moved)cue('heights-mechanism');
-  break;
- case 'ridge':if(k==='plate=ridge')fire(k);break;
  case 'point':{
   const a=g?.angle??(k==='left'?m.angle-15:k==='right'?m.angle+15:k==='beacon'?l.goal:null);
   if(a==null)return;
@@ -109,12 +198,23 @@ export function strikeCrown(m,k,fire,cue,now,g){
   const value=angleDistance(a,l.goal)<=6?l.goal:(Math.round(a)+360)%360;
   fire('aim='+value);break;
  }
- case 'strike':if(k==='plate=response')fire(k);break;
+
  case 'listen':
+  // A fingertip finds the signal. Only collecting the printed record
+  // commits the existing shared milestone, even if another player joins.
+  if(l.tray){
+   if(k==='take'&&l.feedAt==null){l.feedAt=now;fire('answer='+RETURN_SAMPLES[1].at(-1))}
+   return;
+  }
   if(k==='replay'){l.stage='';return}
   if(m.view!=='listen')return;
-  if(k.startsWith('call')||k.startsWith('still')){l.miss=k;l.wrong=now+3000;cue('heights-mechanism')}
-  if(k==='reply')fire('answer='+RETURN_SAMPLES[1].at(-1));
+  if(k.startsWith('call')||k.startsWith('still')){
+   l.miss=k;l.wrong=now+3000;cue('observatory-fit');
+  }
+  if(k==='reply'){
+   l.tray=true;l.printAt=now;l.wrong=0;l.voice?.stop();l.voice=null;
+   cue('observatory-record');
+  }
   break;
  }
 }
@@ -122,6 +222,7 @@ export function displayCrown(m,w,h,g,now,quiet,cue){
  m.dial=layout(w,h);
  const l=m.receiver;
  m.age=quiet?1e4:now-l.at;
+ m.worldTime=now;
  m.quiet=quiet;
  m.shift=g?.shift??m.o.filter;
  m.angle=g?.angle??m.o.angle;
@@ -139,6 +240,26 @@ const callKey=i=>i===3?'call':'call'+i;
 // Native targets remain at least 44px. On small screens their rectangles
 // overlap, so choose by distance to the actual pair of lights instead of DOM order.
 export function crownPick(m,p,key){
+ if(m.stage==='quiet'){
+  // Overlapping 44px hit zones on short landscape screens use the
+  // closest visible centre rather than the last button in DOM order.
+  const {x,y,r}=m.dial;
+  let best=Math.max(29,.18*r),choice='pan';
+  for(let i=0;i<4;i++)if(!(m.receiver.seated&(1<<i))){
+   for(const kind of ['pearl','ring']){
+    const d=Math.hypot(p.x-x-r*lane(i),p.y-y-(kind==='pearl'?spring(i)*r:0));
+    if(d<best){choice=kind+'/'+i;best=d}
+   }
+  }
+  return choice;
+ }
+ if(m.stage==='strike'&&!m.receiver?.loaded){
+  const {x,y,r}=m.dial;
+  if(Math.abs(p.x-x)>.66*r)return 'pan';
+  const v=(p.y-y)/r;
+  if(v<mouth-.24||v>paperY(1)+.22)return 'pan';
+  return v<(mouth+paperY(0))/2?'roller':v<(paperY(0)+paperY(1))/2?'paper/0':'paper/1';
+ }
  if(m.view!=='listen'||key==='replay')return key;
  if(Math.abs(p.y-m.dial.y)<m.dial.r*.085)return 'pan';
  const {x,y,r}=m.dial,below=p.y>=y,notes=below?RETURN_SAMPLES[1]:CHALLENGE_SAMPLE;
@@ -155,6 +276,12 @@ export function paintCrown(c,m,w,h,t,g,{hit,fade,circ,line,type,sparkle,image}){
  const {x,y,r}=m.dial,{stage,view,receiver:l}=m;
  const live=m.hardware;
  const lake=image('sounding/reflection');
+ const finish=image('sounding/moonpool');
+ const tile=(i,u,v,b,d=b)=>{
+  if(!finish)return false;
+  c.drawImage(finish,i===1?208:0,i<2?0:i===2?164:312,i<2?160:384,i<2?160:144,x+(u-b/2)*r,y+(v-d/2)*r,b*r,d*r);
+  return true;
+ };
  const a=m.angle*D,goal=l.goal*D;
  const pulse=t?.5+.5*Math.sin(t*.005):.8;
  const point=(u,v)=>[x+r*u,y+r*v],polar=(a,d)=>point(Math.sin(a)*d,-Math.cos(a)*d);
@@ -169,10 +296,12 @@ export function paintCrown(c,m,w,h,t,g,{hit,fade,circ,line,type,sparkle,image}){
   if(texture){c.save();circ(x,y,r);c.clip();c.drawImage(texture,x-r,y-r,r*2,r*2);c.restore()}
  }
  // Brass conductors in the lettering light one after another.
- const active={wave:0,quiet:0,ridge:1,point:1,strike:2,listen:2}[stage];
+ const approach=g?.moved&&g.k.startsWith('carry/')&&Math.abs(g.v-1.295)<.35;
  for(let i=0;i<3;i++){
-  const u=socket(i),v=m.o.plates.includes(keys[i])?1.199:1.295;
-  const on=i===active,done=m.o.plates.includes(keys[i]),col=on?snow:done?ice:'#caaf89';
+  const u=socket(i),v=m.o.plates.includes(keys[i])&&!(stage==='saved'&&i<2)?1.199:1.295;
+  const done=m.o.plates.includes(keys[i])&&!(i<2&&stage==='saved');
+  const on=i===2?(stage==='listen'&&!l.tray||l.loaded):!done&&approach&&Math.abs(g.u-u)<.31;
+  const col=on?snow:done?ice:'#caaf89';
   if(!live)ink(u,v,.18,night,gold);
   if(on){
    glow(u,v,.31,'#ffd04799');
@@ -193,8 +322,9 @@ export function paintCrown(c,m,w,h,t,g,{hit,fade,circ,line,type,sparkle,image}){
    path([[-.073,.031],[-.05,0],[-.045,-.043],[0,-.061],[.045,-.043],[.05,0],[.073,.031],[-.073,.031]].map(([a,b])=>[a+u,b+v]),col,.016);
    ink(u,v+.059,.018,col);ink(u,v-.079,.014,col);
   }
-  if(on&&['wave','ridge','strike','listen'].includes(stage)){
-   if(view!=='send'&&view!=='echo')pick(stage==='listen'?'replay':'plate='+keys[i],u,v,.52,.43,['Fit the wave key','Fit the mountain key','Play call and answer'][i]);
+  if(i===2&&l.loaded)pick('bell',u,v,.52,.43,'Strike the brass bell');
+  if((i<2&&!done&&['wave','ridge'].includes(stage))||(on&&stage==='listen')){
+   if(view!=='send'&&view!=='echo')pick(stage==='listen'?'replay':'plate='+keys[i],u,v,.52,.43,['Wave socket','Mountain socket','Play call and answer'][i]);
   }
  }
  c.save();circ(x,y,r*.985);c.clip();
@@ -220,24 +350,73 @@ export function paintCrown(c,m,w,h,t,g,{hit,fade,circ,line,type,sparkle,image}){
    ink(0,0,q+.055,null,'#92fff9'+Math.floor(125*(1-q/.512)).toString(16).padStart(2,'0'),.009);
   }
   if(comb){
-   const d=(m.shift-1)*.168;
-   path([[-.61,0],[.61,0]],night,.113);
-   path([[d-.485,0],[d+.485,0]],'#916034',.075);
-   for(const n of LOCAL_SAMPLE){
-    const u=(n-4)*.105;
-    ink(u,0,.067,night,gold,.016);
-    glow(u+d,0,.08,'#79ffeecc');ink(u+d,0,.041,ice,snow);
+   // Four independent streams, their spacing taken from the reef record.
+   for(let i=0;i<4;i++){
+    const a=lane(i),b=spring(i),fixed=l.seated&(1<<i);
+    const held=g?.k==='pearl/'+i&&g.moved;
+    const chosen=l.selected==='pearl/'+i||held;
+    const py=fixed?0:held?Math.max(-.62,Math.min(.62,g.v)):b;
+    if(!fixed){
+     path([[a,b],[a,0]],'#042437',.064);
+     path([[a,b],[a,0]],chosen?gold:'#3a919a',.012);
+     for(let j=0;j<5;j++){
+      const q=(j/5+t*.00048)%1;
+      ink(a,b*(1-q),.008+.006*Math.sin(q*3.14),snow);
+     }
+    }
+    if(chosen)glow(a,0,.25,'#ffd57d99');
+    if(!tile(0,a,0,.275))ink(a,0,.105,night,gold,.022);
+    if(!fixed){
+     pick('ring/'+i,a,0,.28,.27,'Ring '+(i+1));
+     pick('pearl/'+i,a,b,.29,.30,'Pearl '+(i+1)+(chosen?', held':''));
+    }
+    if(chosen)ink(a,py,.132,null,gold);
+    const age=m.worldTime-l.plunk;
+    if(!m.quiet&&fixed&&l.last===i&&age<680)ink(a,0,.1+age*.0004,null,ice,.018*(1-age/680));
+    glow(a,py,.21,fixed?'#9cffeeb5':'#4bb4ffa0');
+    if(!tile(1,a,py,fixed?.151:.196))ink(a,py,.083,ice,snow);
    }
-   const dir=m.o.filter===2?-1:1;
-   for(const j of [0,1]){
-    const u=d+dir*(.131*j+.05*pulse);
-    path([[u-dir*.051,.157],[u,.20],[u-dir*.051,.243]],snow,.017);
-   }
-   pick('slide',0,0,1.46,.55,'Slide the pearls into the rings');
   }else{
    glow(0,0,.24,'#8affff72');
   }
- }else if(['point','ridge','strike'].includes(stage)){
+ }else if(stage==='strike'){
+  const px=n=>(n-4.5)*.093;
+  glow(0,0,.86,'#05182bff');
+  if(!tile(3,0,mouth,1.28,.45))ink(0,mouth,.12,night,gold);
+  for(const n of RETURN_SAMPLES[1]){
+   path([[px(n),mouth-.044],[px(n),mouth+.042]],gold,.024);
+   ink(px(n),mouth+.046,.022,snow);
+  }
+  const notch=(y,scale=1)=>{
+   const x=px(3),h=.045*scale;
+   path([[x-h,y],[x,y+h],[x+h,y]],'#fff4d0',.045);
+   path([[x-h,y],[x,y+h],[x+h,y]],'#ad2420',.026);
+  };
+  notch(mouth+.104);
+  if(!l.loaded)pick('roller',0,mouth,1.23,.34,'Roller with a V notch and pins at '+RETURN_SAMPLES[1].join(', '));
+  const moving=g?.moved&&g.k.startsWith('paper/')?Number(g.k.slice(6)):-1;
+  for(const i of l.loaded?[0]:moving===0?[1,0]:[0,1]){
+   const active=moving===i||l.selected==='paper/'+i;
+   const b=paperY(i);
+   const bounce=i===1&&!m.quiet&&m.worldTime-l.bounce<390?.05*Math.sin((m.worldTime-l.bounce)*.032):0;
+   const d=l.loaded?mouth+.195:moving===i?Math.max(mouth,Math.min(.54,g.v)):b+bounce;
+   if(active)glow(0,d,.87,'#edb94ca0');
+   if(!tile(2,0,d,1.21,.355))path([[-.55,d],[.55,d]],snow,.30);
+   for(const n of records[i]){
+    path([[px(n),d-.075],[px(n),d+.075]],'#662e23',.032);
+    ink(px(n),d,.024,night);
+   }
+   if(i===0)notch(d-.135);
+   if(i===1&&m.worldTime-l.bounce<2300){
+    const n=RETURN_SAMPLES[0].find(n=>Math.abs((m.worldTime-l.bounce)/250-n)<.7);
+    if(n!=null){glow(px(n),d,.13,'#ffe692cc');ink(px(n),d,.043,night,gold)}
+   }
+   if(active){
+    for(const n of records[i])path([[px(n),d-.10],[px(n),mouth+.07]],ice+'a3',.007);
+   }
+   if(!l.loaded)pick('paper/'+i,0,b,1.14,.32,(i?'Plain':'Red V notch')+' · marks at '+records[i].join(', '));
+  }
+ }else if(['point','ridge'].includes(stage)){
   const [X,Y]=polar(goal,.52),d=angleDistance(m.angle,l.goal),lock=d<=6&&stage!=='ridge';
   for(let i=0;i<30;i++){
    const ang=goal+(i-15)*.064;
@@ -266,6 +445,15 @@ export function paintCrown(c,m,w,h,t,g,{hit,fade,circ,line,type,sparkle,image}){
     hit('beacon',X,Y,Math.max(44,r*.32),Math.max(44,r*.32),'Swing to the light');
    }
   }
+ }else if(view==='tray'){
+  const record=image('items/crown-recording');
+  const f=m.quiet?1:Math.min(1,Math.max(0,(m.worldTime-l.printAt)/540));
+  const y0=.21-.21*(1-(1-f)**3);
+  glow(0,y0,.74,'#ffc35ba6');
+  for(let i=-3;i<=3;i++)firefly(...polar(i*.348,.69),r*.027,gold);
+  if(record)c.drawImage(record,x-r*.61,y+(y0-.61)*r,r*1.22,r*1.22);
+  else {path([[-.5,y0],[.5,y0]],snow,.4);for(const n of RETURN_SAMPLES[1])ink(u(n),y0,.03,night)}
+  pick('take',0,y0,1.2,.58,'Lift the Signal Crown recording');
  }else if(stage==='listen'){
   // Sound becomes a constellation. Each knock has its own height above
   // the pass. Only the fourth reflection drifts out of the vertical.
@@ -343,12 +531,15 @@ export function paintCrown(c,m,w,h,t,g,{hit,fade,circ,line,type,sparkle,image}){
    const px=held?g.x:X,py=held?g.y:Y+(m.quiet?0:1.6*Math.sin(t*.003+i));
    const icon=image(i?'items/mountain-key':'items/wave-key');
    if(icon){
+    if(l.selected===k||held)circ(px,py,size*.57,null,gold,2);
     fade(px,py,size*.70,'#093240cd');
     c.drawImage(icon,px-size/2,py-size/2,size,size);
     hit(k,X,Y,size,size,i?'Mountain key from your pack':'Wave key from your pack');
-   }else if(!i){
-    // The marked sockets also work independently of the artwork.
-    ink(0,0,.048,snow);pick('wake',0,0,.5,.5,'Wake the Crown');
+   }else{
+    // Keep both selectable keys available while the illustrations load.
+    circ(px,py,size*.33,night,gold,2);
+    type(i?'Peak':'Wave',px,py,13,snow,size);
+    hit(k,X,Y,size,size,i?'Mountain key':'Wave key');
    }
   }
  }

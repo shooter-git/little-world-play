@@ -1,5 +1,10 @@
 // Keep every path literal for the host and offline catalog checks.
 const icons=[
+ './assets/items/trace-original.png',
+ './assets/items/trace-altered.png',
+ './assets/items/crown-recording.png',
+ './assets/items/parallax-chart.png',
+
  './assets/items/wave-key.png',
  './assets/items/mountain-key.png',
  './assets/items/survey-sight.png',

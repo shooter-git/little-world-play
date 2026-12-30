@@ -113,6 +113,11 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   if(!open){el('.help').focus({preventScroll:true});return}
   const back=document.createElement('button');back.textContent='← Return to the instrument';back.onclick=()=>guideOpen(false);
   guide.replaceChildren(back);
+  if(mode==='crown'&&state.stage!=='saved'){
+   const help=document.createElement('p');
+   help.textContent=state.hint+' Drag the part into place, or select it and then its destination. Arrow keys move focus. Enter selects. On the fork, left and right turn the arm.';
+   guide.append(help);back.focus({preventScroll:true});guide.scrollTop=0;return;
+  }
   const seen=new Set();
   for(const n of all('h3,p,summary,button,figcaption,[data-level],.scope-sequence,.bell-message,.pulse-track,.departure-beats')){
    if(n.matches('[data-do=resume],.yard-strip')||n.closest('button')!==null&&!n.matches('button'))continue;
@@ -405,7 +410,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
  function turn(dir){
   if(mode==='ram')setPeg(+(dir>0));
   else if(mode==='survey'){until=0;sight.view.angle=(360+sight.view.angle+dir*4)%360;dirty=true}
-  else if(mode==='crown')trigger(state.stage==='quiet'?'slide':dir>0?'right':'left');
+  else if(mode==='crown'&&state.stage==='point')trigger(dir>0?'right':'left');
   else if(mode==='sluice'&&dir>0)act('return');
   else if(mode==='scope')fire('skyPan:'+(dir>0?'right':'left'));
   else if(mode==='chart'){
@@ -530,12 +535,18 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
      b.onclick=ev=>{if(ev.detail===0)trigger(k)};
     }
     if(state.watch)b.style.zIndex=wanted.size;
+    if(mode==='crown'&&/^(carry|paper|pearl)\//.test(k)){
+     const pressed=String(state.receiver.selected===k);
+     if(b.getAttribute('aria-pressed')!==pressed)b.setAttribute('aria-pressed',pressed);
+    }
     const name=label||title(k);
     if(b.getAttribute('aria-label')!==name)b.setAttribute('aria-label',name);
     const layout=`left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
     if(b.layout!==layout){b.style.cssText=layout;b.layout=layout}
    }
+   const refocus=mode==='crown'&&keys.contains(document.activeElement)&&!wanted.has(document.activeElement.dataset.play);
    for(const b of [...keys.children])if(!wanted.has(b.dataset.play))b.remove();
+   if(refocus)(keys.firstElementChild||el('.help')).focus({preventScroll:true});
   }
   raf=requestAnimationFrame(frame);
  }
@@ -694,7 +705,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   const g=gesture;if(!g||g.id!==e.pointerId)return;
   gesture=null;
   const p=point(e),dx=p.x-g.sx,dy=p.y-g.sy;
-  if(mode==='crown'&&g.k.startsWith('carry/')){
+  if(mode==='crown'&&/^(carry|pearl|paper)\//.test(g.k)){
    // Some phones coalesce a quick flick into just down and up.
    if(Math.hypot(dx,dy)>=7)g.moved=true;
    crownMotion(state,g,p);
@@ -766,7 +777,8 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   }
   if(mode==='crown'){
    // Reject abandoned presses. The fork and the pearl rail are draggable.
-   if(state.stage!=='quiet'&&state.stage!=='point'&&Math.hypot(dx,dy)>Math.max(24,state.dial.r*.22))return;
+   if(state.stage!=='point'&&Math.hypot(dx,dy)>Math.max(24,state.dial.r*.22))return;
+   if(Math.hypot(dx,dy)>=7)g.moved=true;
    crownMotion(state,g,p);
    strikeCrown(state,g.k,fire,cue,performance.now(),g);dirty=true;return;
   }
@@ -790,7 +802,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   }
   else if(state.pump&&e.key==='e'&&!e.repeat)trigger(keys.contains(document.activeElement)?document.activeElement.dataset.play:state.pump.fit?'fit-cooler':'turbine');
   else if(state.gust&&e.key==='e'&&!e.repeat&&!state.gust.walk)trigger(keys.contains(document.activeElement)?document.activeElement.dataset.play:'rotor');
-  else if((state.pump||state.gust)&&e.key.startsWith('Arrow')){
+  else if((state.pump||state.gust||mode==='crown'&&state.stage!=='point')&&e.key.startsWith('Arrow')){
    const parts=Array.from(keys.children),n=parts.indexOf(document.activeElement);
    parts[n<0?0:(n+parts.length+(['ArrowLeft','ArrowUp'].includes(e.key)?-1:1))%parts.length]?.focus();
   }
@@ -804,9 +816,9 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    else if(state.dials.length){activeDial=(activeDial+dir+state.dials.length)%state.dials.length;keys.querySelector('[data-play="dial/'+activeDial+'"]')?.focus()}
    else if(mode==='scope')fire('skyPan:'+(dir<0?'up':'down'));
   }else if(e.key==='e'&&!e.repeat&&mode==='crown'){
-   const k={wave:'plate=reef',quiet:'slide',ridge:'plate=ridge',strike:'plate=response',listen:'replay'}[state.stage];
    if(state.stage==='saved')exit();
-   else if(k&&state.view===state.stage)trigger(k);
+   else if(keys.contains(document.activeElement))trigger(document.activeElement.dataset.play);
+   else keys.firstElementChild?.focus({preventScroll:true});
   }else if(e.key==='e'&&!e.repeat&&chime)trigger(mode==='ram'?'strike':'dial/0');
   else if(e.key==='e'&&!e.repeat)act(state.actions[commandIndex]||'');
   else return;
@@ -901,8 +913,10 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
     base.updateWorldMatrix(true,false);
     const box=keys.getBoundingClientRect(),range=3.05;
     setCrown(receiver,state.o,state.angle,state.shift,['plate=reef','plate=ridge','plate=response'].indexOf(gesture?.k));
-    receiver.fork.visible=state.stage==='point'||state.stage==='strike';
-    receiver.bell.visible=!receiver.fork.visible&&!receiver.comb.visible;
+    receiver.fork.visible=state.stage==='point';
+    if(state.stage==='saved')for(const key of receiver.keys.slice(0,2))key.position.y=2.445;
+    receiver.bell.visible=(state.stage!=='strike'||state.receiver.loaded)&&!receiver.fork.visible&&!receiver.comb.visible;
+    if(state.stage==='quiet')receiver.comb.visible=false;
     anchor.copy(receiver.sea.position);anchor.z+=.009;anchor.applyMatrix4(base.matrixWorld);
     lens.up.setFromMatrixColumn(base.matrixWorld,1);
     lens.position.copy(anchor).addScaledVector(z.setFromMatrixColumn(base.matrixWorld,2),range);

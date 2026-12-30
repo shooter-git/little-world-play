@@ -18,6 +18,8 @@ export function createDiscoveryTracker(){
   for(const [id,quantity]of next.items){const item=itemById.get(id),gain=quantity-(previous.items.get(id)||0);if(gain<=0)continue;
    // The handoff shows the folded wing and pocket keepsake together.
    if(!previous.quests.fernwood&&next.quests.fernwood&&(id==='trailwing'||id==='pinecone'))continue;
+   // Returning both keys to the sleeve isn't a second gift from Eira.
+   if(item.category==='key'&&previous.observatory.eira&&next.observatory.confirmed)continue;
    notices.push({key:`item:${id}`,kind:'item',itemId:id,title:item.name,quantity:item.category==='supply'?gain:0,label:id==='sailboard'&&next.chapter.sailStage===2?'Borrowed for Nori’s errand':item.category==='supply'?'Supplies gathered':item.category==='transport'?'Flight gear crafted':item.category==='keepsake'?'Keepsake found':'New in your backpack',detail:item.category==='key'?'From Eira · Signal Crown':item.category==='keepsake'?'Rowan’s record is tucked beside it.':item.landmark?`For ${item.landmark}`:id==='trail-provisions'?'Dried apple rings from a trail cache.':'Ready in your backpack.'});
   }
   if(next.observatory.compared.length>previous.observatory.compared.length)notices.push({key:'sky-comparison',kind:'discovery',itemId:'atlas',label:'Sky comparison recorded',title:'A moving mark',detail:'Kept with your sky records in the field journal.'});
