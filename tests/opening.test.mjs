@@ -101,3 +101,26 @@ test('Flight illustrations follow ownership and the currently equipped design',(
   assert.doesNotMatch(inspect(id),/On your pack|camp blanket/);
  }
 });
+
+test('Only the equipped first wing shows a second view of the pack',()=>{
+ const s=createSimulation(world);addPlayer(s,'solo');
+ const open=()=>backpackMarkup(s,'solo');
+ assert.doesNotMatch(open(),/wing-pair|trailwing|journal.png|pinecone.png/);
+ s.quests.fernwood=1;s.players.solo.equippedTransport='trailwing';
+ const equipped=open();
+ assert.match(equipped,/trailwing-folded.webp[^]*trailwing.png/);
+ assert.match(equipped,/Folded on both sides/);
+ assert.match(equipped,/aria-label="Read Living field journal"/);
+ assert.match(equipped,/data-quick-item="trailwing" aria-pressed="true"/);
+ assert.equal((equipped.match(/data-pack-item=/g)||[]).length,3);
+ s.players.solo.equippedTransport='none';
+ assert.doesNotMatch(open(),/trailwing-folded.webp|Folded on both sides/);
+ assert.match(open(),/Packed away/);
+ assert.match(open(),/data-quick-item="trailwing" aria-pressed="false"/);
+ assert.match(open(),/data-quick-item="journal"/);
+ s.quests.fernwood=4;
+ s.quests.clover=4;
+ s.wingTier=2;
+ assert.match(open(),/pack-index/);
+ assert.doesNotMatch(open(),/wing-pair|first-wing/);
+});

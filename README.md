@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.96 · On the wind** — Your first pack pairs travel gear with a painted landscape. New illustrations match the items you carry, and the controls fit smaller screens.
+
 **1.7.95 · Ready for the breeze** — Clearer equipment silhouettes, smoother takeoffs and a refreshed backpack preview.
 
 **1.7.94 · Familiar faces** — New character portraits and lighter background rendering for the menu and journal.

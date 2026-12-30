@@ -33,7 +33,7 @@ let journalMarkup;
 import {restoreCoastalExplorer} from './simulation.mjs';
 
 import {campsiteMarkup,createRestUI} from '../backpack/campsite-ui.mjs';
-import {createDiscoveryUI} from '../interface/discovery-ui.mjs';
+let discoveries;
 import {BODY_BY_ID,bodyVisibility,celestialDirection} from '../world/celestial-model.mjs';
 import {createPerformanceDiagnostics,diagnosticsDevice,diagnosticsMarkup,requestKind} from '../rendering/performance-diagnostics.mjs';
 import {playerWaypointId,resolveWaypoint} from '../interface/waypoints.mjs';
@@ -52,7 +52,7 @@ import {ownsTool,STORY} from '../story/secrets.mjs';
 import {CONSTELLATIONS,skyAvailable} from '../story/chapter-one/astronomy.mjs';
 let telescopeMarkup,starAtlasMarkup;
 import {hasPack,equippedTransport,loadoutPreference,rememberLoadout} from '../backpack/backpack.mjs';
-import {backpackMarkup,inventoryItems,backpackStateKey,unfold} from '../backpack/backpack-view.mjs';
+let backpackMarkup,inventoryItems,backpackStateKey,unfold;
 
 import {adjustCamera,inputAvailability,fitMapDistance} from '../controls/camera-controls.mjs';
 import {sampleEnvironment} from '../world/environment.mjs';
@@ -82,9 +82,8 @@ function beginDiagnostics(){if(!diagnostics.start())return;closePanel();const up
 window.addEventListener('error',e=>diagnostics.event(e.target===window?'error':'resource-failure'),true);
 window.addEventListener('unhandledrejection',()=>diagnostics.event('unhandled-rejection'));
 $('world').addEventListener('webglcontextrestored',()=>diagnostics.event('context-restored'));
-const discoveries=createDiscoveryUI({element:$('discovery-notice'),getSim:()=>sim,getId:()=>network?.id,isReady:()=>launched&&!network?.stale&&!!sim.players[network?.id],isPaused:()=>$('panel').open||$('confirm-dialog').open||camera.map||!!document.querySelector('.expedition-chat.is-open')});
 function toast(message){$('toast').textContent=String(message).slice(0,700);$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,6500);}
-function showClosed(message){camera.reel?.close();discoveries.clear();diagnostics.stop();ended=true;launched=false;cancelAnimationFrame(raf);chat?.dispose();input?.dispose();sound.dispose();renderer?.dispose();network?.stop();$('hud').hidden=true;$('launch').hidden=true;$('panel').close();$('confirm-dialog').close();$('closed-copy').textContent=message;$('closed').hidden=false;}
+function showClosed(message){camera.reel?.close();discoveries?.clear();diagnostics.stop();ended=true;launched=false;cancelAnimationFrame(raf);chat?.dispose();input?.dispose();sound.dispose();renderer?.dispose();network?.stop();$('hud').hidden=true;$('launch').hidden=true;$('panel').close();$('confirm-dialog').close();$('closed-copy').textContent=message;$('closed').hidden=false;}
 function updateBlock(){const access=inputAvailability({launched,panelOpen:!!camera.reel||$('panel').open||!!chat?.composing,confirmOpen:$('confirm-dialog').open,hidden:document.hidden,stale:network?.stale,map:camera.map});camera.obscured=access.blocked;input?.setBlocked(access.blocked,access.allowLook,!!chat?.composing&&sim.players[network?.id]?.mode==='glide');if(access.blocked){pulse?.stop();jumpToSend=false;if(departureActive(sim,network?.id)){const c=sim.departure.crew[network.id];c.viewReady=false;const key=network.id+':false';if(departureHoldSent!==key){departureHoldSent=key;network.action('interact','departure:view:hold');}}}}
 function setWorldView(enabled){camera.map=enabled;document.body.classList.toggle('map-view',enabled);$('map-tools').hidden=!enabled;$('map-btn').setAttribute('aria-pressed',String(enabled));input?.clear();updateBlock();}
 let collectionScroll=0;let fieldRecordCategory='all',fieldRecordSelected=null,fieldJournalScroll=0;let panelBackpackReturn=false;let scopeNight=null;let scopeView=centreScope(CONSTELLATIONS[0],sim.players[network?.id]?.position||[0,0,0],sim.time);
@@ -732,7 +731,8 @@ async function launch(withSound){if(!sceneReady||joining||launched)return;joinin
  }
 if(withSound){sound.mute(false);void sound.unlock().then(()=>sound.load());}else sound.mute(true);$('play').disabled=$('silent-play').disabled=true;$('boot-status').textContent='Opening Aven…';
  try{
-  const [sights,winch,keepers,cockpit,...panels]=await Promise.all([import('../instruments/iris-play.mjs'),import('../instruments/reef-winch.mjs'),import('../story/cove-talk.mjs'),import('../story/chapter-three/flight/cockpit.mjs'),
+  const [sights,winch,keepers,cockpit,{createDiscoveryUI},pack,...panels]=await Promise.all([import('../instruments/iris-play.mjs'),import('../instruments/reef-winch.mjs'),import('../story/cove-talk.mjs'),import('../story/chapter-three/flight/cockpit.mjs'),
+   import('../interface/discovery-ui.mjs'),import('../backpack/backpack-view.mjs'),
    import('../story/chapter-three/departure-view.mjs'),
    import('../story/chapter-two/observatory/observatory-view.mjs'),
    import('../story/chapter-two/heights/heights-view.mjs'),
@@ -742,6 +742,8 @@ if(withSound){sound.mute(false);void sound.unlock().then(()=>sound.load());}else
    import('../journal/journal-view.mjs'),
    import('../interface/social-ui.mjs'),
    import('../story/secrets-view.mjs')]);
+  ({backpackMarkup,inventoryItems,backpackStateKey,unfold}=pack);
+  discoveries=createDiscoveryUI({element:$('discovery-notice'),getSim:()=>sim,getId:()=>network?.id,isReady:()=>launched&&!network?.stale&&!!sim.players[network?.id],isPaused:()=>$('panel').open||$('confirm-dialog').open||camera.map||!!document.querySelector('.expedition-chat.is-open')});
   // Join with the views ready before a restored expedition can dispatch its first interaction.
   let defaultObservationView;
   ([

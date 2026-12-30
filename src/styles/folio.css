@@ -642,7 +642,6 @@ dialog.explorer-dialog.compact header img{height:42px;width:42px}
  flex:none;min-height:0;border-radius:10px 24px;
  background:radial-gradient(ellipse at 52% 38%,#497364,#194643 58%,#103237);padding:16px 8px
 }
-#panel[data-panel=backpack] .first-kit .inventory-art{height:clamp(106px,35vw,192px)}
 #panel[data-panel=backpack] .first-kit .inventory-name{font:400 clamp(17px,4.7vw,24px)/1.12 var(--display);min-height:2.24em;display:grid;place-items:center;color:#ffedc6}
 #panel[data-panel=backpack] .inventory-portrait{background:radial-gradient(ellipse,#406351,#133c3b 69%,#102f30);border:1px solid #bda46982;box-shadow:inset 0 0 0 4px #103533,inset 0 0 0 5px #89b49435}
 #panel[data-panel=backpack] .inventory-compartment .pack-charge{margin:16px 0 0}
@@ -652,7 +651,6 @@ dialog.explorer-dialog.compact header img{height:42px;width:42px}
  #panel[data-panel=backpack] .inventory-quick[aria-pressed=true] .quick-switch:after{transform:translateX(6px)}
 }
 @media(max-height:470px){
- #panel[data-panel=backpack] .first-kit .inventory-art{height:96px}
  #panel[data-panel=backpack] .pack-index{position:relative;z-index:1}
  #panel[data-panel=backpack] .pack-index~.pack-feedback{top:0}
 }
@@ -853,4 +851,50 @@ dialog.explorer-dialog.compact header img{height:42px;width:42px}
 }
 @media(max-height:620px){
  #panel .flight-study:has([data-unfold]) img{max-height:85px}
+}
+
+/* The two halves of the silk are folded for travel. Show where they go. */
+#panel[data-panel=backpack] .first-wing{grid-column:1/-1}
+#panel[data-panel=backpack] .first-wing .inventory-slot{
+ width:100%;gap:4px;justify-content:end;isolation:isolate;overflow:hidden;
+ background:#125459 linear-gradient(transparent 32%,#04292de6 73%,#082426 100%);
+ padding:4px 6px 13px
+}
+#panel[data-panel=backpack] .first-wing .inventory-slot::before{
+ content:"";position:absolute;inset:2px;z-index:-1;border-radius:inherit;
+ background:linear-gradient(transparent 33%,#04292d4d 48%,#04292deb 76%,#082426),url('./assets/folio/windward.webp') center/cover;
+}
+#panel[data-panel=backpack] .first-wing .inventory-name{min-height:0;font-size:clamp(21px,5vw,27px)}
+#panel[data-panel=backpack] .wing-state{color:#d7ebe0;font-size:13px;line-height:1.4}
+#panel[data-panel=backpack] .wing-pair{
+ display:grid;width:min(100%,474px);grid-template-columns:1fr 24px 1fr;align-items:center;
+ color:#ffe7a6;font:28px/1 var(--display);text-shadow:0 2px 4px #011b23
+}
+#panel[data-panel=backpack] .wing-pair img:only-child{grid-column:1/-1}
+#panel[data-panel=backpack] .first-kit .wing-pair .inventory-art{
+ height:clamp(90px,17dvh,148px);filter:drop-shadow(0 5px 3px #00192880)
+}
+#panel[data-panel=backpack] .first-kit .inventory-art{height:clamp(80px,15dvh,136px)}
+#panel[data-panel=backpack] .first-kit{margin:0}
+#panel[data-panel=backpack] .first-kit .inventory-cell:not(.first-wing) .inventory-slot{padding:8px 5px 10px;gap:4px}
+#panel[data-panel=backpack] .first-kit .inventory-cell:last-child:nth-child(even){grid-column:1/-1}
+#panel[data-panel=backpack] .first-kit+.pack-footer{margin-top:14px;padding-top:14px}
+@media(min-width:601px){
+ #panel[data-panel=backpack] .first-kit .first-wing{grid-column:1;grid-row:span 2}
+ #panel[data-panel=backpack] .first-kit .first-wing .inventory-slot{flex:1;justify-content:center}
+ #panel[data-panel=backpack] .first-kit .inventory-cell:not(.first-wing) .inventory-slot{display:grid;grid-template-columns:40% 1fr;align-items:center}
+ #panel[data-panel=backpack] .first-kit .inventory-cell:not(.first-wing) .inventory-art{height:clamp(70px,14dvh,105px)}
+ #panel[data-panel=backpack] .first-kit .inventory-name{font-size:clamp(17px,2.4vw,21px)}
+}
+
+@media(max-height:620px){
+ #panel[data-panel=backpack] .first-kit+.pack-footer{margin-top:10px;padding:0;border:0}
+ #panel[data-panel=backpack] .first-kit .wing-pair .inventory-art{height:74px}
+ #panel[data-panel=backpack] .first-kit .inventory-cell:not(.first-wing) .inventory-art{height:68px}
+ #panel[data-panel=backpack] .first-kit .wing-state{font-size:12px}
+}
+@media(min-width:601px) and (max-height:430px){
+ #panel[data-panel=backpack] .first-kit .inventory-cell:not(.first-wing) .inventory-art{height:51px}
+ #panel[data-panel=backpack] .first-kit .inventory-cell:not(.first-wing) .inventory-slot{padding-block:5px}
+ #panel[data-panel=backpack] .first-kit .inventory-grid{row-gap:7px}
 }
