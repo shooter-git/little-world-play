@@ -7,7 +7,25 @@ import {BIOMES} from '../world/world-data.mjs';
 // Stable item identities; inventory reads the authoritative campaign ledgers.
 // Quantities and unlocks have one source, so spending supplies cannot leave a stale copy.
 export const TRANSPORTS=WINGS.map((wing,tier)=>({id:['trailwing','canopywing','sunspindle'][tier],category:'transport',tier,name:wing.name,description:['A quick running takeoff and a fast glide.','A gentler descent and longer flights.','Powered flight with a rechargeable crystal cell.'][tier],keeper:UPGRADES.find(u=>u.tier===tier)?.npc}));
-export const SUPPLIES=[...BIOMES.map(b=>({id:`supply-${b.id}`,category:'supply',name:b.resource,source:b.resource,description:`Used to restore ${b.landmark}.`,region:b.id})),{id:'trail-provisions',category:'supply',name:'Trail provisions',source:'Trail provisions',description:'Some wildlife approaches while these are in your pack.'}];
+// Keep the legacy Shell Cove key for saves and mixed-version parties.
+// The pack and pickup notice describe the glassware Nori actually asks for.
+const fieldNotes={
+ fernwood:'A bead of water hangs from the first pair of leaves.',
+ clover:'The heads bow under the weight of the grain. A red tie holds the stems together.',
+ shell:'A ridged lens and two flasks of lamp oil, packed together for the lighthouse.',
+ tideglass:'The tide has worn the sharp edges of the glass smooth.',
+ sunstone:'Turn a shard in the sun and a band of colour travels along its edge.',
+ ember:'Even in the shade, heat seeps through the dark crust.',
+ northlight:'Six points of ice meet in a violet star.'
+};
+export const SUPPLIES=[
+ ...BIOMES.map(b=>({
+  id:`supply-${b.id}`,category:'supply',region:b.id,source:b.resource,
+  name:b.id==='shell'?'Lens and oil':b.resource,description:fieldNotes[b.id],landmark:b.landmark
+ })),
+ {id:'trail-provisions',category:'supply',name:'Trail provisions',source:'Trail provisions',
+  description:'Dried apple rings wrapped in cloth. The scent sometimes draws a curious animal close.'}
+];
 export const ITEM_CATALOG=Object.freeze([SURVEY_SIGHT,...COASTAL_ATTACHMENTS,...TRANSPORTS,...SUPPLIES,...TOOLS.map(t=>({...t,category:"tool"})),SAILBOARD,{id:'pinecone',category:'misc',name:'Small pinecone',description:'A small pinecone.'},...KEEPSAKES.map((name,i)=>({id:`keepsake-${BIOMES[i].id}`,name,category:"keepsake"}))]);
 export const STOWED_TRANSPORT={id:'none',name:'Stowed flight gear',tier:0};
 // Mira hands over the journal, pack and first wing in one shared story beat.

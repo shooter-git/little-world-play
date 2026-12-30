@@ -12,14 +12,14 @@ export function inventoryItems(sim,id){
  }).filter(item=>item.owned);
 }
 const picture=(item,large=false)=>large?ITEM_ART[item.id].replace('inventory-art','inventory-portrait'):ITEM_ART[item.id];
-const status=item=>item.id==='sailboard'?(item.active?(item.parked?'On the water':'In use'):'Packed away'):item.category==='supply'?`${item.quantity} available`:item.active?(item.category==='transport'?'Equipped':'Active'):'Collected';
+const status=item=>item.id==='sailboard'?(item.active?(item.parked?'On the water':'In use'):'Packed away'):item.category==='supply'?(item.region?`Expedition · ${item.quantity} of 3 gathered`:`${item.quantity} in the pack`):item.active?(item.category==='transport'?'Equipped':'Active'):'Collected';
 function quickAction(item){
  if(item.category==='transport')return `<button class="inventory-quick" data-equip="${item.active?'none':item.id}" data-pack-quick data-quick-item="${item.id}" aria-pressed="${item.active}" aria-label="${item.active?'Stow':'Equip'} ${esc(item.name)}"><span>${item.active?'Stow':'Equip'}</span><span class="quick-switch" aria-hidden="true"></span></button>`;
  if(item.category!=='tool')return '';
  const toggle=['lantern','charm','camp','sailboard'].includes(item.id),verb=item.id==='sailboard'?(item.active?'Pack away':'Launch'):item.id==='lantern'?(item.active?'Extinguish':'Light'):item.id==='charm'?(item.active?'Surface':'Dive'):item.id==='camp'?(item.active?'Pack away':'Pitch'):item.id==='journal'?'Read':'Use';
  return `<button class="inventory-quick" data-tool="${item.id}" data-pack-quick data-quick-item="${item.id}" ${toggle?`aria-pressed="${item.active}"`:''} aria-label="${verb} ${esc(item.name)}"><span>${item.id==='lantern'&&item.active?'Put out':(item.id==='camp'||item.id==='sailboard')&&item.active?'Pack':verb}</span>${toggle?'<span class="quick-switch" aria-hidden="true"></span>':'<span aria-hidden="true">↗</span>'}</button>`;
 }
-function tile(item){return `<article class="inventory-cell"><button class="inventory-slot ${item.active?'is-active':''}" data-pack-item="${item.id}" aria-label="Examine ${esc(item.name)} · ${status(item)}">${picture(item)}${item.quantity?`<span class="inventory-badge">×${item.quantity}</span>`:item.active?'<span class="inventory-badge">✓</span>':''}<span class="inventory-name">${esc(item.name)}</span></button>${quickAction(item)}</article>`;}
+function tile(item){return `<article class="inventory-cell"><button class="inventory-slot ${item.quantity?'has-count ':''}${item.active?'is-active':''}" data-pack-item="${item.id}" aria-label="Examine ${esc(item.name)} · ${status(item)}">${picture(item)}${item.quantity?`<span class="supply-count" aria-hidden="true">${item.region?`${item.quantity} / 3`:`×${item.quantity}`}</span>`:item.active?'<span class="inventory-badge">✓</span>':''}<span class="inventory-name">${esc(item.name)}</span></button>${quickAction(item)}</article>`;}
 const foldedArt={
  trailwing:'./assets/items/trailwing-folded.webp',
  canopywing:'./assets/items/canopywing-folded.webp',
@@ -51,12 +51,22 @@ function detail(item,sim,id,back){
    (item.id==='trailwing'&&!sim.wingTier?'':' '+description);
  }
  if(item.id==='trailwing'&&sim.quests?.fernwood&&!sim.wingTier)description+=(item.active?'':' The left spar is damaged.')+' Ask Jun before a high drop.';
+ if(item.id==='cell')description='The brass is warm against my palm. The green crystal inside powers the old signal stations.';
  if(item.category==='keepsake')description='A keepsake from Rowan’s hidden trail. Pitch your foldaway campsite to display it.';
  if(item.category==='transport')action=`<button data-equip="${item.active?'none':item.id}" aria-pressed="${item.active}">${item.active?'Stow wing':'Equip wing'}</button>`;
  else if(item.owned&&item.category==='tool')action=`<button data-tool="${item.id}" ${['lantern','charm','camp','sailboard'].includes(item.id)?`aria-pressed="${item.active}"`:''}>${item.id==='sailboard'?(item.active?'Pack away':'Launch board'):item.id==='lantern'?(item.active?'Extinguish':'Light lantern'):item.id==='camp'?(item.active?'Pack camp':'Pitch camp'):item.id==='charm'?(item.active?'Rise to surface':p.surfacing?'Resume diving':'Dive'):item.verb}</button>${item.id==='camp'&&p.camp?'<button data-rest="night">Wait for night · shared world</button><button data-rest="morning">Wait for morning · shared world</button>':''}`;
  else if(item.id==='survey-sight')action='<button data-heights-notes>Read the survey notes</button>';
  else if(item.category==='attachment')action='<button data-coast-notes="read">Read the field notes</button>';
- else if(item.category==='supply')action=`<p class="pack-note">${item.quantity?'Used automatically by the activities that need them. Shared with your expedition.':'None left in your pack.'}</p>`;
+ else if(item.category==='supply'){
+  if(!item.region)action='<p class="pack-note">Keep these in the pack. There’s no need to feed the animals.</p>';
+  else{
+   const ready=sim.quests[item.region]===2;
+   const next=sim.world.resources.find(site=>site.region===item.region&&!sim.workProgress[site.id].complete);
+   const target=ready?item.landmark:next?.name;
+   action=`<p class="supply-target">${ready?'Ready for':'Next stop'} · ${esc(target||item.landmark)}</p>`;
+   if(target&&(ready||sim.quests[item.region]===1))action+=`<button data-track="${item.region}">Set waypoint ↗</button>`;
+  }
+ }
  return `<button class="inventory-back" data-pack-back>← ${back}</button><article class="inventory-detail">${equipmentPortrait(item)}<div><span class="eyebrow">${status(item)}</span><h3>${esc(item.name)}</h3><p>${esc(description||'')}</p><div class="inventory-actions">${action.replace('<button ','<button class="primary" ')}</div></div></article>`;
 }
 const pockets=[

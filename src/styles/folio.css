@@ -898,3 +898,27 @@ dialog.explorer-dialog.compact header img{height:42px;width:42px}
  #panel[data-panel=backpack] .first-kit .inventory-cell:not(.first-wing) .inventory-slot{padding-block:5px}
  #panel[data-panel=backpack] .first-kit .inventory-grid{row-gap:7px}
 }
+
+/* Keep the count below the sprite, including during the inspection lift. */
+#panel[data-panel=backpack] .inventory-slot.has-count{gap:5px}
+#panel[data-panel=backpack] .has-count .inventory-art{height:76px}
+#panel[data-panel=backpack] .supply-count{
+ display:inline-block;min-width:42px;padding:2px 8px;border-radius:7px;
+ background:#122e30;color:#ffe2a0;border:1px solid #cfa36180;
+ font-size:13px;font-weight:650;line-height:1.2;font-variant-numeric:tabular-nums
+}
+#panel[data-panel=backpack] .supply-target{
+ margin:0;color:#ffe9ba;font-weight:600;text-wrap:balance
+}
+#panel[data-panel=backpack] .inventory-actions:has(.supply-target){
+ grid-template-columns:1fr;gap:14px;margin-top:16px
+}
+#panel[data-panel=backpack] .inventory-actions .pack-note{margin:0;font-size:14px!important}
+@media(max-width:600px),(max-height:470px){
+ #panel[data-panel=backpack] .has-count .inventory-art{height:64px}
+}
+@media(min-width:601px){
+ #panel[data-panel=backpack] .first-kit .has-count .inventory-art{grid-row:1 / span 2}
+ #panel[data-panel=backpack] .first-kit .supply-count{grid-column:2;grid-row:2;justify-self:center;align-self:start}
+ #panel[data-panel=backpack] .first-kit .has-count .inventory-name{align-self:end}
+}
