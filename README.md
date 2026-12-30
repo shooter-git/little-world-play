@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.119 · In the cockpit** — A hand-built flight instrument with direct touch and keyboard controls. Flight notes now keep a visual record.
+
 **1.7.118 · Fieldwork** — More responsive controls on foot, clearer instruments and new hand-built scenery.
 
 **1.7.117 · Copperwork** — New workshop fittings, moving gauges and more precise tool handling.

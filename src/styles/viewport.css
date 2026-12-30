@@ -109,3 +109,63 @@ html,body{height:var(--view-height);min-height:var(--view-height);padding:0;over
 @media(min-width:760px),(orientation:landscape){#first-burn{top:calc(var(--safe-top) + 8px);max-width:58vw}}
 
 #panel[data-field="loading"]{opacity:0}#panel[data-field]::backdrop{background:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+
+/* Radio replaces the waypoint for the duration of the upper-air test.
+   Artwork datum 360 × 100. Keep physical hit areas at least 44 CSS px. */
+#hud[data-sounder] .compass,body:is(.modal,.chat-composing,.map-view) #sounder{display:none}
+#sounder{
+ position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--safe-top) + 72px);
+ width:min(360px,88vw);aspect-ratio:3.6;pointer-events:none;z-index:4;
+ border-radius:999px;background:#11383e;box-shadow:0 5px 14px #00132573
+}
+#sounder.enamel{background:none;box-shadow:none}
+#sounder img,#sounder canvas{position:absolute;inset:0;width:100%;height:100%;user-select:none}
+#sounder img{filter:drop-shadow(0 3px 3px #04192599)}
+#sounder canvas{background:#ffe6b5;clip-path:inset(30% 33% 30% 34%)}
+#sounder.enamel canvas{background:none}
+#sounder :is(i,b){position:absolute;display:block}
+#sounder i{left:14.78%;width:1%;height:34%;bottom:35%;transform-origin:50% 100%;
+ background:#b71c0f;clip-path:polygon(47% 0,100% 100%,0 100%);transition:transform .09s ease-out}
+#sounder b{left:8.33%;top:69%;border-radius:50%;width:2.8%;height:10%;transform:translate(-50%,-50%)}
+#sounder b+b{left:22.22%;color:#63ffbe}
+#sounder b.lit{background:#fffee4;box-shadow:0 0 6px 4px currentColor,0 0 15px 6px currentColor}
+#sounder b:first-of-type{color:#ff9c2d}
+#sounder button{
+ position:absolute;top:50%;left:86.11%;width:18%;height:64.8%;min-height:44px;min-width:44px;
+ transform:translate(-50%,-50%);border-radius:50%;padding:0;margin:0;pointer-events:auto;
+ transition:none;border:0;background:#bf3c1a;color:#ffe49f;touch-action:manipulation;font-size:23px
+}
+#hud #sounder.enamel button{color:transparent;background:transparent}
+#sounder button:enabled{box-shadow:inset 0 0 0 2px #ffedab,0 0 13px 3px #ffb332a6}
+#sounder button:focus-visible{outline:3px solid white;outline-offset:3px}
+#sounder button:disabled{opacity:1;box-shadow:inset 0 0 0 50px #06172b7a}
+#sounder button:is(:active,.down){box-shadow:inset 0 4px 9px 5px #481603c4}
+#sounder span{
+ position:absolute;left:50%;transform:translateX(-50%);top:100%;white-space:nowrap;
+ background:#071e2df0;color:#ffefbf;padding:5px 12px;border-radius:5px 5px 14px 14px;
+ font-size:13px;line-height:1.25;font-weight:600
+}
+@media(pointer:fine){#sounder button:enabled+span:after{content:"  ·  T"}}
+@media(orientation:landscape),(min-width:780px){
+ #sounder{top:calc(var(--safe-top) + 8px);width:min(370px,43vw,51vh)}
+}
+@media(orientation:landscape) and (max-height:560px){
+ #sounder{width:clamp(224px,32vw,274px)}
+ #sounder span{font-size:12px;padding:3px 9px}
+}
+@media(orientation:portrait) and (max-height:685px){
+ #sounder{width:min(69vw,224px);top:calc(var(--safe-top) + 68px)}
+}
+@media(orientation:portrait) and (max-height:615px){
+ #sounder{left:auto;right:calc(var(--safe-right) + 68px);transform:none;top:calc(var(--safe-top) + 6px);width:calc(100vw - 152px)}
+ #hud[data-sounder] #mini-map-button{width:58px;min-width:58px;padding:0}
+ #hud[data-sounder] #day-phase{display:none}
+ #sounder span{font-size:11px;padding:4px 6px}
+}
+@media(prefers-reduced-motion:reduce){#sounder i{transition:none}}
+.receiver-copy{margin:1rem 0;color:#ffe2a4}
+.receiver-copy div{position:relative;height:44px;margin:7px 0;background:linear-gradient(#e2be86,#fff3cd 15%,#ffebbb 88%,#dfbf87);border-radius:2px}
+.receiver-copy i{position:absolute;width:1.3%;height:54%;top:28%;background:#12393c}
+.receiver-copy .sent{background:#8f4427;top:21%;height:40%}
+.receiver-copy .short{background:#a12e18;top:42%;height:21%}
+.receiver-copy small{color:#cae3e0;line-height:1.5}

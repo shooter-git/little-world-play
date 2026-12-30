@@ -57,14 +57,14 @@ function testStep(c,p,e,nav,test){
   if(peak<=120)return 'Climb above 120 m';
   if(c.reference&&!c.changed&&c.callSeconds!=null){
    const t=c.callSeconds;
-   if(t<CALL_IN[0])return 'Harbour call  ·  0   2   5   7';
+   if(t<CALL_IN[0])return 'Harbour call · Watch the tape';
    if(t<CALL_IN[4])return 'Listening  ·  '+'◆ '.repeat(CALL_IN.filter(x=>x<=t).length);
    return t<HELLO[0]?'Five beats  ·  Listen…':t<HELLO[1]?'Short':'Short, short';
   }
   if(c.callSeconds==null||!c.changed){
    if(e.altitude<110)return 'Climb to 110 m altitude';
    if(!(c.quiet>=1))return 'Coast without braking for a second';
-   return 'Send the harbour reference in instruments';
+   return 'Press the star to send the harbour reference';
   }
  }else if(test===6){
   if(peak<=180)return 'Climb above 180 m';

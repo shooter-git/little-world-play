@@ -1,3 +1,4 @@
+import {cellInstrument} from '../../../flight/sounder.mjs';
 import {BREATH,mantleTrial,inTrial} from '../departure.mjs';
 import {environment} from '../flight/departure-flight.mjs';
 export function firstReading(d,id){
@@ -66,6 +67,7 @@ export function pulseDrive(timers=globalThis){
 }
 
 export function firstInstrument(hud,send,sound){
+ const radio=cellInstrument(hud,send);
  const strip=document.createElement('div');
  strip.id='first-burn';
  strip.innerHTML='<div><strong></strong><span></span><i></i></div><button id="hop-command"></button>';
@@ -80,6 +82,7 @@ export function firstInstrument(hud,send,sound){
  };
  function change(el,text){if(el.textContent!==text)el.textContent=text}
  return (d,id)=>{
+  radio(d,id);
   const r=firstReading(d,id);
   if(!r){
    if(strip.parentNode){strip.remove();hud.removeAttribute('data-burn');previous=action=''}
