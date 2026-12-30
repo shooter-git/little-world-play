@@ -297,9 +297,8 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
  }else if(motion.teleported||swimming||mode==='sail'||actor.rollRemaining>0){
   actor.deployment=Number(mode==='glide');
  }else{
-  // Advance the spar at a bounded speed. The hinge and chord each ease
-  // separately. Reversing midway keeps the same position on both tracks.
-  const travel=mode==='glide'?4.4:-3.25;
+  // Give the hinge time to swing. Reversals keep their place.
+  const travel=mode==='glide'?(motion.reducedMotion?4.4:2.65):-3.25;
   actor.deployment=clamp((actor.deployment||0)+dt*travel,0,1);
  }
  for(let index=0;index<2;index++){const wing=index?actor.paraglider:actor.glider;if(!wing)continue;wing.visible=(gear===0?index===0:index===1)&&actor.deployment>.02;wing.scale.set(Math.max(.02,actor.deployment),Math.max(.08,actor.deployment),Math.max(.08,actor.deployment));}

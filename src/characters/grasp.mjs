@@ -37,6 +37,8 @@ export function poseGrips(actor,mode,gear,dt,lantern,fresh,land,motion){
  // Keep the thumb up until the brake actually leaves the palm.
  const braking=actor.brakeSeated;
  const hold=sail||braking?1:glide?Math.max(0,Math.min(1,wing?(actor.deployment-.73)/.24:(actor.deployment-.46)/.37)):0;
+ // Turn thumbs in while the bar rises. Curl only when it reaches the palms.
+ const aim=wing?Math.max(0,Math.min(1,(actor.deployment-.34)/.21)):hold;
  for(let i=0;i<2;i++){
   const l=rig.sides[i],side=i?1:-1;
   const carry=lantern&&i===1&&!glide&&!sail&&!braking;
@@ -44,7 +46,7 @@ export function poseGrips(actor,mode,gear,dt,lantern,fresh,land,motion){
   // turn limit is for picking it up or coming off another control.
   const reaching=carry&&!fresh&&(!actor.lampInHand||actor.releaseTime>0);
   if(i===1)actor.retrievingLamp=false;
-  if(carry||hold){
+  if(carry||aim){
    parent.copy(rig.chest.quaternion).multiply(l.arm.quaternion).multiply(l.elbow.quaternion).invert();
    // The shoulder harness tips with the diver. Counter it before
    // closing the thumb so the lantern handle stays horizontal.
@@ -58,7 +60,7 @@ export function poseGrips(actor,mode,gear,dt,lantern,fresh,land,motion){
    if(reaching){
     l.hand.quaternion.rotateTowards(target,17*dt);
     actor.retrievingLamp=l.hand.quaternion.angleTo(target)>.01;
-   }else l.hand.quaternion.slerp(target,carry?1:hold);
+   }else l.hand.quaternion.slerp(target,carry?1:aim);
   }
   if(actor.takeTime>0){
    // Interpolate the final solved pose, never the intermediate Euler turn.

@@ -9,18 +9,15 @@ function hinges(part){
  const g=part.geometry,p=g.attributes.position;
  const sweep=new Float32Array(p.count*3),nest=new Float32Array(p.count*3);
  const canopy=!part.name.startsWith('trailwing');
- // The Blender pattern marks the leather returns, belts and brass keepers.
- // They reel into the two side pockets while the silk fans out.
+ // Retract belts and keepers into side pockets.
  const ties=part.userData.regions?.ties;
  const ring=part.name.endsWith('-far')?5:7;
- // Keep the joint thickness from the mesh. The last vertex in each
- // circular section is the UV seam, so omit it from the centre.
+ // Skip the repeated UV seam when averaging each pivot.
  let pivotX,pivotY,pivotZ;
  for(let i=0,j=0;i<p.count;i++,j+=3){
   const x=p.getX(i),y=p.getY(i),z=p.getZ(i),side=Math.sign(x);
   const u=Math.abs(x)-.21-.1*y,v=y-.03,w=z+.373+.045*y;
-  // Guide the lower mounting link from the pack socket to the leading cane.
-  // Both LODs start each side with three complete rings on the joint.
+  // Both LODs start with three hinge rings.
   const link=ties&&i-ties[x<0?0:ties.length/2][0];
   if(ties&&link<3*ring){
    if(link%ring===0){
@@ -108,14 +105,22 @@ export function flightCases(loader){
    }
    holder.caseId=choice;holder.far=far;holder.geometry=model.geometry;holder.updateMorphTargets();
   }
-  const open=ease(d,0,.21),seat=ease(d,.21,.44);
-  const canopy=choice!=='trailwing',blend=ease(d,.36,.465);
+  const canopy=choice!=='trailwing';
+  const open=ease(d,0,.21),seat=ease(d,.21,canopy?.44:.394);
+  const blend=ease(d,.36,.465);
   holder.visible=true;
   holder.morphTargetInfluences[0]=open*(1-seat);
   holder.morphTargetInfluences[1]=seat;
   // Settle into the chord as the full-size wing takes over.
-  holder.scale.set(1,1-blend,1-blend);
-  holder.position.set(0,blend*(canopy?.72:.54),blend*(canopy?-.61:-.47));
+  // Tuck the last fold under the moving sail in chest space.
+  if(canopy){
+   holder.scale.set(1,1-blend,1-blend);
+   holder.position.set(0,blend*.72,blend*-.61);
+  }else{
+   const lift=ease(d,.4,.465);
+   holder.scale.set(1-.23*seat,1-.999*blend,1-blend);
+   holder.position.set(0,blend*.351+.125*lift,-.48*blend-.206*lift);
+  }
  }
  return {request,update,dispose(){
   disposed=true;

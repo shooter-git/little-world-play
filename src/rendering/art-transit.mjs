@@ -46,7 +46,7 @@ export const ART_TRANSIT={
  "bellows.task": "a260823537c06529",
  "gust.task": "d9198eca56081f44",
  "cradle.task": "0d1a4bafd134f82b",
- "loam.task": "53ddc1de14239b86",
+ "loam.task": "8db3af6f1806cd0b",
  "sprig.task": "34d1e92835000505",
  "sap.task": "2d2742d78ee1f2ac",
  "ink.task": "d00136b5710eceb0",
@@ -61,5 +61,5 @@ export const ART_TRANSIT={
  "wick.task": "8804d91e896c24f1",
  "jetty.task": "e34b58c31b04d350",
  "offer.task": "753a4e61aa8476d6",
- "quiver.task": "c29e006f3dc1b489"
+ "quiver.task": "7db675ebb752132a"
 };
