@@ -143,6 +143,74 @@ function receiveCedar(mira,glove,s){
   glove.position.add(gift.position);
  }
 }
+// The sleeve moves over the short edge of the paper. Both faces clear
+// the folds. Only after the bottom seam takes the weight does Nori let go.
+const pouchGrip=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(
+ new T.Vector3(0,1,0),new T.Vector3(-1,0,0),new T.Vector3(0,0,1)));
+// Fingers behind the leather, thumb over its bound edge. Separate relative
+// pose for a sideways grip, keeping Mira's cupped hand untouched.
+function wrapSleeve(mesh){
+ const {regions:r,splitStart,parents}=mesh.userData;
+ const geo=mesh.geometry,p=geo.attributes.position;
+ const delta=new T.Float32BufferAttribute(new Float32Array(p.count*3),3);
+ const turn=new T.Quaternion().setFromUnitVectors(new T.Vector3(.393,.642,-.97).normalize(),new T.Vector3(-.58,.58,.91).normalize());
+ for(let j=0;j<p.count;j++){
+  const k=j<splitStart?j:parents[j-splitStart];
+  const x=p.getX(j),y=p.getY(j),z=p.getZ(j);
+  if(k>=r.gauntlet||k<r.wrist){
+   const h=Math.hypot(x,y,z);
+   const roll=k>=r.gauntlet?ease((h-.035)/.077):ease((y+.008)/.05);
+   aim.set(x,y,z).applyQuaternion(turn);
+   delta.setXYZ(j,roll*(aim.x-x),roll*(aim.y-y),roll*(aim.z-z));
+  }else if(k>=r.thumb){
+   const ring=Math.floor((k-r.thumb)/7);
+   delta.setXYZ(j,-.017*ease(ring/5),[0,.012,.021,.011,-.012,-.021][ring],[0,.014,.038,.060,.057,.049][ring]);
+  }else if(k>=r.finger0){
+   const ring=Math.floor((k-r.finger0)%24/6);
+   delta.setZ(j,[0,.005,.0007,.001][ring]);
+  }
+ }
+ // Recompute the glove’s wrapped normals without altering the existing cedar pose.
+ const temp=new T.BufferGeometry();
+ const shaped=p.clone(),n=geo.attributes.normal;
+ temp.setIndex(geo.index);temp.setAttribute('position',shaped);
+ geo.morphAttributes.position.push(delta);
+ for(let j=0;j<p.count;j++){
+  aim.fromBufferAttribute(p,j).add(back.fromBufferAttribute(delta,j));
+  shaped.setXYZ(j,aim.x,aim.y,aim.z);
+ }
+ temp.computeVertexNormals();
+ const diff=temp.attributes.normal;
+ for(let j=0;j<p.count;j++){
+  aim.fromBufferAttribute(diff,j).sub(back.fromBufferAttribute(n,j));
+  diff.setXYZ(j,aim.x,aim.y,aim.z);
+ }
+ geo.morphAttributes.normal=[new T.Float32BufferAttribute(new Float32Array(p.count*3),3),diff.clone()];
+ temp.dispose();
+ mesh.updateMorphTargets();
+}
+function fileCard(nori,sleeve,glove,s){
+ const card=nori.gift,g=nori.userData.guideRig;
+ const rise=ease((s-1.16)/.77),seat=ease((s-2.15)/.31),release=ease((s-2.46)/.55);
+ const stow=ease((s-3.02)/.74),look=ease((s-1.12)/.6)*(1-ease((s-3.28)/.63));
+ g.head.rotation.x+=.26*look;g.head.rotation.y+=.16*look;
+ g['arm-R'].rotation.x+=.38*release;
+ g['elbow-R'].rotation.x+=.36*release;
+ g.right[0]=.6*release;
+ const away=ease((s-4.02)/.95);
+ const x=-.256+.108*ease((s-1.92)/.23)+.044*seat+.196*stow;
+ // Ease back toward the explorer. Use the unmodified hand frame throughout
+ // the release, so an interrupted or replayed shot has no state to unwind.
+ card.position.add(aim.set(-.11*stow-.082*ease((s-2.62)/.51),
+  -.036*stow-.043*release,.115*stow+.1*release).applyQuaternion(card.quaternion));
+ card.position.x-=.86*away;
+ card.position.y-=1.18*away;
+ sleeve.position.copy(card.position).add(aim.set(x,-.73*(1-rise)+.009*seat,.34*(1-rise)).applyQuaternion(card.quaternion));
+ sleeve.quaternion.copy(card.quaternion);
+ glove.quaternion.copy(card.quaternion).multiply(pouchGrip);
+ glove.position.copy(sleeve.position).add(aim.set(-.391,.016,-.057).applyQuaternion(card.quaternion));
+ glove.morphTargetInfluences[0]=0;glove.morphTargetInfluences[1]=1;
+}
 const strap=new T.Quaternion(.58597,.3289,.28205,.68477).normalize();
 const paper=new T.Quaternion(.67295,.14997,.01691,.72413).normalize();
 const buckleOrigin=new T.Vector3(.0868,-.44986,.0728);
@@ -202,6 +270,10 @@ function pose(actor,i,active,t,s,reduced,viewer){
  if(actor.gift){
   actor.gift.visible=focus;
   if(focus){
+   if(i===4&&!reduced){
+    // Nori feeds the first corner into the sleeve with her forearm.
+    g['arm-R'].rotation.y-=.149*ease((s-1.91)/.55)*(1-ease((s-2.62)/.51));
+   }
    const arm=g['elbow-R'];
    arm.updateWorldMatrix(true,false);
    if(i===0){
@@ -346,7 +418,10 @@ export function compose({kit,parts,sky,art,offer,aster,knock,owned=[offer,art,..
  material.side=T.DoubleSide;material.roughness=.76;
 
  const glove=offer.getObjectByName('receiving-glove');
- curlGlove(glove);
+ const sleeve=offer.getObjectByName('chart-sleeve');
+ sleeve.material=sleeve.material.clone();
+ sleeve.material.roughness=.78;
+ curlGlove(glove);wrapSleeve(glove);
  glove.material.roughness=.79;
  scene.add(art,offer);
  const ship=new T.Group();
@@ -380,12 +455,21 @@ export function compose({kit,parts,sky,art,offer,aster,knock,owned=[offer,art,..
    }
    t+=dt;s+=dt;
    for(let i=0;i<people.length;i++)pose(people[i],i,active,t,s,reduced,viewer);
+   glove.morphTargetInfluences[1]=0;
    glove.visible=active===0&&!full&&!reduced&&s>2.4;
    if(glove.visible)receiveCedar(people[0],glove,s);
+   sleeve.visible=active===4&&!full&&!reduced&&s>1.16&&s<4.97;
+   if(sleeve.visible){glove.visible=true;fileCard(people[4],sleeve,glove,s)}
+   if(active===4&&!full&&!reduced&&s>=4.97){
+    // Once stowed, keep the hand relaxed until the next speaker.
+    const g=people[4].userData.guideRig;
+    people[4].gift.visible=false;
+    g['arm-R'].rotation.x+=.38;g['elbow-R'].rotation.x+=.36;g.right[0]=.6;
+   }
    const actor=people[active],portrait=aspect<1;
    const horizontal=aspect>=1.1&&renderer.domElement.clientHeight<=520;
    const wide=full?1:active===0&&!reduced?1-ease((s-.8)/1.23):0;
-   const receiving=glove.visible?ease((s-2.4)/.94):0;
+   const receiving=active===0&&glove.visible?ease((s-2.4)/.94):0;
    const height=Math.max(horizontal?1.36+.31*receiving:1.73,(active===6?1.32:1.06)/aspect);
    const span=height+(Math.max(5.4,9.96/aspect)-height)*wide;
    const yaw=(active===3?-.13:active===6?-.41:actor.rotation.y*.49)*(1-wide);
@@ -396,6 +480,13 @@ export function compose({kit,parts,sky,art,offer,aster,knock,owned=[offer,art,..
    target.y=1.36-shift*height+wide*(1.1-height*.07);
    // In portrait, frame the whole sprig beside Mira, including the outer tips.
    target.x+=(active===6?-.24:active===3?.05:active===0&&portrait?.119:.021)*(1-wide);
+   if(active===4&&!full){
+    // Leave a clear strip for the extra line of handwriting on short phones.
+    const compact=portrait&&renderer.domElement.clientHeight<=685;
+    const show=sleeve.visible?ease((s-1.16)/.83)*(1-ease((s-4.34)/.63)):0;
+    target.y-=(compact?.142:0)+(horizontal?.046:compact?.056:.026)*show;
+    target.x+=.025-.085*show;
+   }
    const push=horizontal?.212*span*aspect*(1-wide):0;
    target.x+=push*Math.cos(yaw);
    target.z-=push*Math.sin(yaw);

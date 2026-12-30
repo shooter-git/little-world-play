@@ -28,7 +28,8 @@ const pictures={
  sill:new URL('../../assets/folio/port-sill.webp',import.meta.url),
  clip:new URL('../../assets/folio/port-clip.webp',import.meta.url),
  cedar:new URL('../../assets/folio/port-cedar.webp',import.meta.url),
- note:new URL('../../assets/folio/port-card.webp',import.meta.url),
+ note:new URL('../../assets/tideline.webp',import.meta.url),
+ pocket:new URL('../../assets/folio/tuck.webp',import.meta.url),
  bow:new URL('../../assets/folio/port-bow.webp',import.meta.url),
  cone:new URL('../../assets/items/pinecone.png',import.meta.url),
  cell:new URL('../../assets/items/cell.png',import.meta.url),
@@ -40,7 +41,7 @@ const pictures={
 const kit=tokens.slice(0,5),farewell=tokens.slice(5);
 const loose=(items,k)=>!((kit.includes(k)?items.fitted:items.kept)&(1<<(kit.includes(k)?kit:farewell).indexOf(k)));
 const set=(el,value)=>{if(el.textContent!==value)el.textContent=value};
-const at=(k,rack)=>rack?[...places[k]]:kit.includes(k)?[116+192*kit.indexOf(k),746,170]:[k==='cedar'?277:715,734,k==='cedar'?186:322];
+const at=(k,rack)=>rack?[...places[k]]:kit.includes(k)?[116+192*kit.indexOf(k),746,170]:[k==='cedar'?248:751,734,k==='cedar'?186:308];
 const tile=(parent,name)=>{
  const c=document.createElement('canvas');c.width=1500;c.height=1290;c.setAttribute('aria-hidden','true');c.className=name;parent.append(c);return c;
 };
@@ -49,6 +50,7 @@ function painting(canvas,phase,redraw){
  const requested=['sill','clip','cone','cup','cell','atlas','linen','worlds',home?'twilight':'sky'];
  if(!build)requested.push('cedar','note');
  if(home)requested.push('bow');
+ if(!home&&!build)requested.push('pocket');
  const pending=requested.map(k=>{
   const img=new Image();
   img.onload=()=>{images[k]=img;redraw()};
@@ -65,10 +67,6 @@ function painting(canvas,phase,redraw){
   const h=w*img.height/img.width;
   if(shadow){g.shadowBlur=shadow*1.4;g.shadowOffsetY=shadow;g.shadowColor='#120b0bd9'}
   g.drawImage(img,-w/2,-h/2,w,h);
-  if(k==='note'){
-   g.shadowColor='transparent';g.fillStyle='#16343a';g.font='italic bold '+w*.081+'px Georgia,serif';g.textAlign='center';
-   for(const [j,line]of ['Mark the way back','as carefully as','the way out.'].entries())g.fillText(line,0,(j-1)*w*.106+w*.024);
-  }
   g.restore();
  }
  function render({items,course,selected,drag,inspect,motion}){
@@ -108,6 +106,13 @@ function painting(canvas,phase,redraw){
    object(k,from[0]+(a-from[0])*f,from[1]+(b-from[1])*f-48*Math.sin(t*Math.PI),
     w+(from[2]-w)*(1-f),r*f+Math.sin(t*Math.PI)*.12,8+14*(1-t));
   }
+  if(!build&&!home&&loose(items,'note')){
+   // Draw the paper behind the open lip until the pilot takes hold of it.
+   if(!drag?.moving||drag.k!=='note'){
+    object('note',selected==='note'?777:739,selected==='note'?711:735,306,.032);
+   }
+   object('pocket',525,733,269,-.035);
+  }
   if(inspect&&!drag){
    const k=inspect;
    g.save();
@@ -121,7 +126,7 @@ function painting(canvas,phase,redraw){
    g.beginPath();g.arc(x,y,w*.46,0,Math.PI*2);g.stroke();g.restore();
   }
   for(const k of group){
-   if(inspect||!loose(items,k)||drag?.moving&&drag.k===k)continue;
+   if(k==='note'||inspect||!loose(items,k)||drag?.moving&&drag.k===k)continue;
    const [x,y,w]=at(k,false);
    object(k,x,y-(k===selected?26:0),w,k==='note'?.08:k==='atlas'?-.05:0);
   }
@@ -234,7 +239,11 @@ export function porthole(root,phase,commit,reduced,click){
   const next=choices.find(k=>loose(items,k));
   for(const [k,from,to] of buttons){
    from.hidden=!!inspect||build&&!kit.includes(k);to.hidden=k!==selected;
-   if(!from.hidden)position(from,at(k,!loose(items,k)));
+   if(!from.hidden){
+    const pocket=k==='note'&&loose(items,k);
+    position(from,pocket?[646,733,570]:at(k,!loose(items,k)));
+    if(k==='note')from.style.borderRadius=pocket?'12%':'';
+   }
    if(!to.hidden)position(to,at(k,true));
   }
   const what=selected||next;

@@ -60,7 +60,7 @@ export const ART_TRANSIT={
  "saltbox.task": "fa0cc6fa53c2cf46",
  "wick.task": "8804d91e896c24f1",
  "jetty.task": "e34b58c31b04d350",
- "offer.task": "753a4e61aa8476d6",
+ "offer.task": "188365f930414fc4",
  "quiver.task": "357e389158afec63",
  "relic.task": "98add0f731081f15",
  "trailjet-course.task": "a3ba43860637e55f",
