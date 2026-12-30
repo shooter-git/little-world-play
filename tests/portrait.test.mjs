@@ -1,3 +1,8 @@
+import {installExplorerSkin} from '../src/characters/explorer-skin.mjs';
+import {installExplorerRoll,applyExplorerRoll} from '../src/characters/explorer-roll.mjs';
+import {installFlightVisual} from '../src/flight/flight-visual.mjs';
+import {animateExplorer} from '../src/characters/explorer-animation.mjs';
+import {trailCoat} from '../src/characters/trail-coat.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -82,5 +87,41 @@ test('Each portrait closes both eyelids on the authored arc',async()=>{
     }
    }
   }
+ }
+});
+
+test('Landing rolls follow the visible coat with either equipment load',async()=>{
+ for(const packed of [false,true]){
+  const root=(await cast(packed)).getObjectByName('explorer');
+  const actor=installExplorerSkin({root,glider:root.getObjectByName('explorer-glider'),
+   paraglider:root.getObjectByName('explorer-paraglider'),motor:root.getObjectByName('explorer-paramotor')});
+  installExplorerRoll(actor);
+  installFlightVisual(actor);
+  const coat=trailCoat(new Map([['local',actor]]));
+  if(!packed)coat.unpack();
+  const displayed=actor.rollSupport.map(s=>s.mesh).filter(m=>m.visible).map(mesh=>{
+   const {index,drawRange:{start,count}}=mesh.geometry;
+   return [mesh,new Set(index.array.subarray(start,start+count))];
+  });
+  let contacts=0;
+  const v=new Vector3();
+  for(let i=-60;i<60;i++){
+   root.position.set(0,0,0);
+   animateExplorer(actor,1+i/60,4,i<-30?'glide':i<0?'jump':'walk',1/60,0,1,
+    {jumpAge:.5+i/60,verticalVelocity:i<0?-19:0,clearance:i<0?-19*i/60:0});
+   applyExplorerRoll(actor);
+   root.position.y=actor.bodyOffset;
+   root.updateMatrixWorld(true);
+   if(actor.rollRemaining<=0||i%3)continue;
+   let lowest=Infinity;
+   for(const [mesh,vertices] of displayed)for(const j of vertices){
+    mesh.getVertexPosition(j,v).applyMatrix4(mesh.matrixWorld);
+    lowest=Math.min(lowest,v.y);
+   }
+   assert(Math.abs(lowest)<.00001,'Ground contact lost at '+i);
+   contacts++;
+  }
+  assert(contacts>=10);
+  coat.dispose();
  }
 });

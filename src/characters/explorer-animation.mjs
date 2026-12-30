@@ -378,7 +378,7 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
    const pull=foot.contact?0:Math.sin(Math.PI*part);
    const lift=foot.lift*amount*(1-brace);
    const footPitch=(swing?mix(.22,-.16,ease(0,1,part)):-.16*(1-ease(0,.18,part))+.22*ease(.72,1,part))*amount*(1-brace);
-   const bootRise=rockSole(limb,footPitch)+(foot.height||0);
+   const bootRise=rockSole(limb,footPitch)/(foot.pitch?Math.cos(foot.pitch):1)+(foot.height||0);
    [hip,knee]=solveLimb(-.79-actor.bodyOffset+lift+bootRise,z,.39,.40,1,angles);
    ankle=-hip-knee+footPitch+(foot.pitch||0)+pull*(.18+.66*sprint)*(1-ease(.31,.74,part))*amount*momentum;
    // The free boot has no ground constraint yet. Carry the actual
@@ -390,6 +390,13 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
     hip=mix(hip,limb.leg.rotation.x,weight);
     knee=mix(knee,limb.knee.rotation.x,weight);
     ankle=mix(ankle,limb.ankle.rotation.x,weight);
+   }
+   // Once the toe clears the trail let it point behind the knee.
+   // This anatomical limit also holds when reduced motion drops the
+   // accent above. Leave heel strike and toe-off to the support solver.
+   if(swing&&ankle<-.43){
+    const flex=ankle+.43;
+    ankle=mix(ankle,-.43+flex/(1-4*flex),ease(.024,.132,lift));
    }
    // Swing the upper arm back as the same-side foot advances. The old
    // forward bias left both hands in front of the chest during a sprint.

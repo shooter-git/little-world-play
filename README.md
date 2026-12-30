@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.97 · A steadier step** — Boots flex more naturally on the trail and sit snugly on the board. Landings feel more grounded. Softer expressions and finer costume details bring portraits to life.
+
 **1.7.96 · On the wind** — Your first pack pairs travel gear with a painted landscape. New illustrations match the items you carry, and the controls fit smaller screens.
 
 **1.7.95 · Ready for the breeze** — Clearer equipment silhouettes, smoother takeoffs and a refreshed backpack preview.

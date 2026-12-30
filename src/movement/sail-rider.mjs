@@ -1,5 +1,8 @@
 import {Vector3,Quaternion,Euler,Matrix4} from '../../vendor/three.module.min.js';
 import {WORLD_RADIUS} from '../world/world-data.mjs';
+// Standing pads are 1 mm proud of the hull. A further 20 μm keeps the two
+// meshes separated through round-off at the far side of the planet.
+const pad=.17102;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const down=new Vector3(0,-1,0),yaw=new Quaternion().setFromAxisAngle(new Vector3(0,1,0),-Math.PI/2),inverseYaw=yaw.clone().invert();
 // Same deck motion for the vessel and its rider; no independent foot sliding.
@@ -45,10 +48,22 @@ export function poseSailRider(actor,time,speed,dt,motion={}){
  const carve=Math.abs(heel)*state.load;
  const crouch=-.16-state.load*.041-.036*carve-.025*Math.min(1,state.hop*5)-state.compression+
    .021*rise+Math.sin(time*2)*.006*life;
- state.height+=(crouch-state.height)*gain;actor.bodyOffset=state.height;
+ state.height+=(crouch-state.height)*gain;
  state.x=.30+.023*heel-.037*landing;
  state.z=.10+.048*heel-.044*rise-.37*landing;
- offset.set(state.x,.17+state.height,state.z);
+ // On a slow heelside turn the forward knee can straighten completely.
+ // Lower the hips by the remaining few millimetres instead of lifting
+ // a boot. The rider faces across the deck, so hip X runs along deck Z.
+ actor.bodyOffset=state.height;
+ for(let i=0;i<2;i++){
+  const l=rig.sides[i];
+  const x=state.x-(i?.025:-.025),z=state.z+l.leg.position.x-(i?.60:-.22);
+  const reach=-l.knee.position.y-l.ankle.position.y-.0002;
+  const hip=l.leg.position.y+(actor.rollPivot?.position.y||0)+(actor.flightPivot?.position.y||0);
+  const limit=pad-l.soleFloor-.17-hip+Math.sqrt(Math.max(0,reach*reach-x*x-z*z));
+  actor.bodyOffset=Math.min(actor.bodyOffset,limit);
+ }
+ offset.set(state.x,.17+actor.bodyOffset,state.z);
  const chest=rig.chest;
  if(chest){
   chest.rotation.set(-.331-.053*state.load+.047*state.lean-.041*rise+.98*landing,
@@ -64,7 +79,7 @@ export function poseSailRider(actor,time,speed,dt,motion={}){
  const inParent=(target,joint)=>target.applyMatrix4(rootToParent.copy(joint.parent.matrixWorld).invert().multiply(actor.root.matrixWorld));
  for(let i=0;i<2;i++){
   const limb=rig.sides[i];
-  const ankle=socket.set(i===0?-.025:.025,.17-limb.soleFloor,i===0?-.22:.60).sub(offset).applyQuaternion(inverseYaw);
+  const ankle=socket.set(i===0?-.025:.025,pad-limb.soleFloor,i===0?-.22:.60).sub(offset).applyQuaternion(inverseYaw);
   solve(limb.leg,limb.knee,limb.ankle,inParent(ankle,limb.leg),pole.set(.28*heel+.14*rise,0,1));
   // Two positions on the actual sloping boom in chapter-one-kit, plus wrist-to-palm offset.
   const grip=i===0?.60:.10;

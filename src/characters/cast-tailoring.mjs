@@ -167,7 +167,9 @@ export function stitch(root,parts,name,material=studio,skin=false,coat=null){
      const w=.082*t*t*(3-2*t)*drop*drop;
      ids.push(bone,collar,0,0);weights.push(1-w,w,0,0);
     }else if(shaft){
-     const u=Math.max(0,Math.min(1,(attr.position.getY(i)+.012)/.105)),w=u*u*(3-2*u);
+     // Spread flex evenly between the heel seat and the rigid cuff.
+     // Easing here concentrated the bend and inverted the vamp on kicks.
+     const w=Math.max(0,Math.min(1,(attr.position.getY(i)+.049)/.153));
      ids.push(bone,calf,0,0);weights.push(1-w,w,0,0);
     }else if(part.weave){
      const d=Math.min(part.weave.length-1,-attr.position.getY(i)/-part.weave[1].position.y);
