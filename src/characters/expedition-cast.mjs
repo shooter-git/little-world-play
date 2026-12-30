@@ -21,6 +21,9 @@ export function dressCast(kit,wardrobe){
  };
  const glass=new MeshStandardMaterial({vertexColors:true,roughness:.71});
  glass.onBeforeCompile=softenPointLight;
+ const palm=wardrobe.userData.palm;
+ const palms=palm&&brush(paint.clone(),palm,6,true);
+ if(palms)palms.roughness=.87;
  const pigment=wardrobe.userData.guild;
  const guild=pigment&&brush(paint.clone(),pigment,5,true);
  for(const name of ['explorer',...BIOMES.map(b=>b.id)]){
@@ -106,7 +109,7 @@ export function dressCast(kit,wardrobe){
   root.add(costume);
   for(const side of ['L','R'])for(const piece of ['arm','elbow']){
    const mesh=wardrobe.getObjectByName(prefix+piece+'-'+side);
-   mesh.material=piece==='arm'?cloth:skin;
+   mesh.material=piece==='arm'?cloth:(palms||skin);
    mesh.castShadow=mesh.receiveShadow=true;
    if(piece==='elbow')keeperWrist(mesh,side==='R'?1:-1);
    const joint=root.getObjectByName(id+'-'+piece+'-'+side);

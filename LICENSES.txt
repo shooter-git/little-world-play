@@ -74,3 +74,5 @@ A lighter touch. Original Blender models, a synthesized sound effect and enamel 
 Details in motion. Original Blender models, synthesized sound effects, foliage and metal textures, and illustrations created with OpenAI image generation are covered by the MIT license.
 
 A closer look. Original Blender models, a synthesized sound effect and illustrations created with OpenAI image generation are covered by the MIT license.
+
+Travel kit update: original Blender geometry and hand-painted details for the pack, gloves and hands. Equipment portraits rendered from the game models. MIT.

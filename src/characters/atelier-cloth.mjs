@@ -27,15 +27,21 @@ export async function loadWardrobe(loader,base){
   fetchPart(ATELIER.wardrobe),fetchPart(ATELIER.tailor),import('../../vendor/meshopt_decoder.mjs')]);
  await MeshoptDecoder.ready;
  loader.setMeshoptDecoder(MeshoptDecoder);
- const art=Promise.all([ATELIER.glaze,ATELIER.sienna,ATELIER.guild].map(id=>
+ const art=Promise.all([ATELIER.glaze,ATELIER.sienna,ATELIER.guild,ATELIER.palm].map(id=>
   new TextureLoader().loadAsync(base+'stream/'+id+'.webp').catch(()=>null)));
  let loaded;
  try{
-  const [glb,ktx]=await Promise.all([new Response(mesh.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(),texture.arrayBuffer()]);
+  const inflate=r=>new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  const [glb,ktx]=await Promise.all([inflate(mesh),inflate(texture)]);
   loaded=await loader.parseAsync(glb,base);
   loaded.scene.userData.tailor=unpackPigment(ktx);
  }catch(e){for(const map of await art)map?.dispose();throw e}
- const [glaze,sienna,guild]=await art;
+ const [glaze,sienna,guild,palm]=await art;
+ if(palm){
+  // Linear dye multipliers, in glTF orientation.
+  palm.flipY=false;
+  loaded.scene.userData.palm=palm;
+ }
  for(const [key,map] of Object.entries({glaze,sienna,guild}))if(map){
   map.colorSpace=SRGBColorSpace;
   loaded.scene.userData[key]=map;
@@ -75,7 +81,13 @@ export function brush(material,atlas,tile,guide=false){
   // The portrait uses a dedicated bake in linear light. Its UV weight
   // falls to zero at the jaw and hairline. Other tiles carry a tonal wash.
   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
-    ${tile===5?`
+    ${tile===6?`
+    vec3 needle=texture2D(map,vMapUv).rgb;
+    diffuseColor.rgb*=needle*1.90;
+    // Gold thread keeps its warm hue where it crosses indigo dye.
+    float gilt=smoothstep(.17,.34,needle.r-needle.b);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.83,.44,.104),gilt*.84);
+    `:tile===5?`
     #include <color_fragment>
     float strand=step(960./1088.,vMapUv.x);
     vec2 tileEdge=abs(fract(vMapUv*vec2(1088./320.,2.))-.5);

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createSimulation,addPlayer,applySnapshot,getSnapshot,equipTransport,stepSimulation,setInput} from '../src/core/simulation.mjs';
 import {createWorldData,tangentBasis,positionAt} from '../src/world/world-data.mjs';
-import {inventoryItems} from '../src/backpack/backpack-view.mjs';
+import {inventoryItems,backpackMarkup} from '../src/backpack/backpack-view.mjs';
 import {interactOnce} from '../src/instruments/reef-command.mjs';
 import {activityControls} from '../src/controls/desktop-controls.mjs';
 import {hasPack,loadoutPreference} from '../src/backpack/backpack.mjs';
@@ -80,4 +80,24 @@ test('Hidden flight input cannot carry over to a new control',t=>{
  assert.equal(sample().vertical,0);
  press('keyup');press('keydown');
  assert.equal(sample().glide,true);
+});
+
+test('Flight illustrations follow ownership and the currently equipped design',()=>{
+ const s=createSimulation(world),p=addPlayer(s,'solo');
+ const inspect=id=>backpackMarkup(s,'solo',true,id);
+ assert.doesNotMatch(inspect('trailwing'),/flight-study/);
+ s.quests.fernwood=1;
+ for(const [tier,id] of ['trailwing','canopywing','sunspindle'].entries()){
+  if(tier)assert.doesNotMatch(inspect(id),/flight-study/);
+  s.wingTier=tier;
+  p.equippedTransport=id;
+  const html=inspect(id);
+  assert(html.includes(id+'-folded.webp')&&html.includes(id+'.png'));
+  assert.match(html,/On your pack/);
+  assert.match(html,/In flight/);
+  assert.match(html,/camp blanket/);
+  p.equippedTransport='none';
+  assert.match(inspect(id),/Folded/);
+  assert.doesNotMatch(inspect(id),/On your pack|camp blanket/);
+ }
 });

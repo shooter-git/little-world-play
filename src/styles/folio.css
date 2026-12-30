@@ -824,3 +824,16 @@ dialog.explorer-dialog.compact header img{height:42px;width:42px}
  #panel .watch-leaf{padding:8% 3% 18%;font-size:14px}
  #panel .watch-leaf small{font-size:11px;max-width:8ch}
 }
+
+/* The same equipment in both states. Keep a shared baseline under the art. */
+#panel[data-panel=backpack] .flight-study{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;
+ height:auto;padding:12px 6px 14px;gap:6px;
+ background:radial-gradient(ellipse at 35% 36%,#386457,#103532 85%);
+}
+#panel .flight-study figure{margin:0;text-align:center;min-width:0}
+#panel .flight-study img{display:block;width:100%;height:auto;max-height:164px;object-fit:contain;margin:0 auto}
+#panel .flight-study figcaption{color:#f0d797;font-size:.84rem;font-weight:600;line-height:1.3;margin-top:6px}
+@media(min-width:601px) and (max-width:830px), (max-height:520px) and (orientation:landscape){
+ #panel .flight-study figcaption{font-size:.78rem}
+}

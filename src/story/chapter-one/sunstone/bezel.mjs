@@ -12,20 +12,14 @@ const contact=new T.Quaternion().setFromUnitVectors(down,new T.Vector3(.848,.502
 
 // Bend the last three fingers around the palm, preserving the index pad.
 // The thumb is on the positive X side of this particular Blender hand.
-function glove(mesh,point){
+function glove(mesh){
  const original=mesh.geometry,geo=original.clone(),p=geo.attributes.position;
- const color=geo.attributes.color,{regions:r,splitStart,parents}=mesh.userData;
+ const {regions:r,splitStart,parents}=mesh.userData;
  const turns=new T.Float32BufferAttribute(new Float32Array(p.count*3),3);
  turns.name='measure';
  for(let i=0;i<p.count;i++){
   const k=i<splitStart?i:parents[i-splitStart];
-  if(k<r.skin)continue;
-  const shade=color.getX(i);
-  // Indigo leather, folded ochre binding and sun-bleached fingertip.
-  const tip=k>=r.finger0+6&&k<r.finger1;
-  if(k<r.wrist||tip)color.setXYZ(i,Math.min(1,shade*1.85),shade*1.19,shade*.31);
-  else color.setXYZ(i,.044*shade,.21*shade,.39*shade);
-  if(!point||k<r.finger1||k>=r.thumb)continue;
+  if(k<r.finger1||k>=r.thumb)continue;
   const d=Math.floor((k-r.finger0)/24),j=Math.floor((k-r.finger0)%24/6);
   if(j<1)continue;
   const length=[0,.039,.095,.104][j]-(j>1?[0,0,.01,.029][d]:0);
@@ -37,7 +31,7 @@ function glove(mesh,point){
   turns.setXYZ(i,0,y-p.getY(i),z-p.getZ(i));
  }
  const weights=mesh.morphTargetInfluences,slot=weights.length;
- if(point){geo.morphAttributes.position.push(turns);weights.push(0)}
+ geo.morphAttributes.position.push(turns);weights.push(0)
  mesh.geometry=geo;mesh.updateMorphTargets();mesh.morphTargetInfluences=weights;
  return ()=>{mesh.geometry=original;weights.length=slot;mesh.updateMorphTargets();mesh.morphTargetInfluences=weights;geo.dispose()};
 }
@@ -49,7 +43,7 @@ export function demonstration(obj,attach,kit){
  const channel=attach({obj:mount,goal:3,lesson:true});
  const right=obj.getObjectByName('trade-sunstone-elbow-R');
  const point=right.morphTargetInfluences.length;
- const reset=glove(right,true),restore=glove(obj.getObjectByName('trade-sunstone-elbow-L'),false);
+ const reset=glove(right);
  const reader=kit.getObjectByName('explorer').clone(true);
  const actor=installExplorerSkin({root:reader});
  for(const m of reader.children)if(/glider|motor/.test(m.name))m.visible=false;
@@ -122,5 +116,5 @@ export function demonstration(obj,attach,kit){
   else frame(.51,1.33,.02,-.24,.138,1.16,1.04);
   return true;
  }
- return {draw,base,dispose(){base.removeFromParent();reset();restore();disposeExplorerSkin(actor)}};
+ return {draw,base,dispose(){base.removeFromParent();reset();disposeExplorerSkin(actor)}};
 }

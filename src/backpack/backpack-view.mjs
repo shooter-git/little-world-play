@@ -21,6 +21,19 @@ function quickAction(item){
 }
 function tile(item){return `<article class="inventory-cell"><button class="inventory-slot ${item.active?'is-active':''}" data-pack-item="${item.id}" aria-label="Examine ${esc(item.name)} · ${status(item)}">${picture(item)}${item.quantity?`<span class="inventory-badge">×${item.quantity}</span>`:item.active?'<span class="inventory-badge">✓</span>':''}<span class="inventory-name">${esc(item.name)}</span></button>${quickAction(item)}</article>`;}
 
+const foldedArt={
+ trailwing:'./assets/items/trailwing-folded.webp',
+ canopywing:'./assets/items/canopywing-folded.webp',
+ sunspindle:'./assets/items/sunspindle-folded.webp'
+};
+function equipmentPortrait(item){
+ const folded=foldedArt[item.id];
+ if(!folded)return picture(item,true);
+ return `<div class="inventory-portrait flight-study">
+  <figure><img src="${folded}" width="416" height="416" alt="${esc(item.name)} strapped to the pack" draggable="false"><figcaption>${item.active?'On your pack':'Folded'}</figcaption></figure>
+  <figure>${picture(item)}<figcaption>In flight</figcaption></figure>
+ </div>`;
+}
 function detail(item,sim,id,back){
  const p=sim.players[id]||{};
  let description=item.description,action='';if(item.id==='sailboard'&&sim.chapterOne?.sailStage===2)description='Borrowed from Nori. Secure both channel markers to earn it permanently. '+description;
@@ -28,14 +41,21 @@ function detail(item,sim,id,back){
   const d=sim.departure;
   description='I found this dry pinecone in the corner pocket of Rowan’s pack.'+(d?.flags?.includes('course')?(d.flags.includes('complete')&&d.observations?.ridgeLit?' I rested Mira’s cedar sprig in the crease of my journal.':' Mira’s fresh cedar sprig is tucked beside it.'):'');
  }
- if(item.id==='trailwing'&&sim.quests?.fernwood&&!sim.wingTier)description+=' The left spar is damaged. Mira said to let Jun check the stitching before I try a high drop.';
+ if(item.category==='transport'&&item.active){
+  const folded=['The teal cases hold the wing. Red twine binds the cracked left spar.',
+   'The gold folds are the tips of the canopy.',
+   'The blue housings hold the folded blades.'][item.tier];
+  description=folded+' The blue roll on top is Rowan’s camp blanket.'+
+   (item.id==='trailwing'&&!sim.wingTier?'':' '+description);
+ }
+ if(item.id==='trailwing'&&sim.quests?.fernwood&&!sim.wingTier)description+=(item.active?'':' The left spar is damaged.')+' Let Jun check the stitching before a high drop.';
  if(item.category==='keepsake')description='A keepsake from Rowan’s hidden trail. Pitch your foldaway campsite to display it.';
  if(item.category==='transport')action=`<button data-equip="${item.active?'none':item.id}" aria-pressed="${item.active}">${item.active?'Stow wing':'Equip wing'}</button>`;
  else if(item.owned&&item.category==='tool')action=`<button data-tool="${item.id}" ${['lantern','charm','camp','sailboard'].includes(item.id)?`aria-pressed="${item.active}"`:''}>${item.id==='sailboard'?(item.active?'Pack away':'Launch board'):item.id==='lantern'?(item.active?'Extinguish':'Light lantern'):item.id==='camp'?(item.active?'Pack camp':'Pitch camp'):item.id==='charm'?(item.active?'Rise to surface':p.surfacing?'Resume diving':'Dive'):item.verb}</button>${item.id==='camp'&&p.camp?'<button data-rest="night">Wait for night · shared world</button><button data-rest="morning">Wait for morning · shared world</button>':''}`;
  else if(item.id==='survey-sight')action='<button data-heights-notes>Read the survey notes</button>';
  else if(item.category==='attachment')action='<button data-coast-notes="read">Read the field notes</button>';
  else if(item.category==='supply')action=`<p class="pack-note">${item.quantity?'Used automatically by the activities that need them. Shared with your expedition.':'None left in your pack.'}</p>`;
- return `<button class="inventory-back" data-pack-back>← ${back}</button><article class="inventory-detail">${picture(item,true)}<div><span class="eyebrow">${status(item)}</span><h3>${esc(item.name)}</h3><p>${esc(description||'')}</p><div class="inventory-actions">${action.replace('<button ','<button class="primary" ')}</div></div></article>`;
+ return `<button class="inventory-back" data-pack-back>← ${back}</button><article class="inventory-detail">${equipmentPortrait(item)}<div><span class="eyebrow">${status(item)}</span><h3>${esc(item.name)}</h3><p>${esc(description||'')}</p><div class="inventory-actions">${action.replace('<button ','<button class="primary" ')}</div></div></article>`;
 }
 const pockets=[
  ['kit','Kit',[['tool','Travelling kit'],['attachment','Instrument attachments']]],

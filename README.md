@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.78 · A closer look** — Compare folded and open flight gear in the backpack. New stitching, glove details and hand poses bring close-up gestures to life.
+
 **1.7.77 · Ready to travel** — Your pack now shows which flight gear you’re wearing. Watch it unfold as you take off and fold away on landing.
 
 **1.7.76 · Packed for the trail** — A closer view of your travel gear keeps both faces in frame. New stitching and clearer descriptions help you tell what’s strapped where.
