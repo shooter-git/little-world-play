@@ -25,6 +25,8 @@ const stroke={
   vNormal = normalize(vNormal + normalMatrix * mat3(instanceMatrix) *
    vec3(0.,0.,gain*aft*(2.*sin(wave)-5.4*aft*cos(wave))*normal.x));`,
  ray:`
+  vOpal=vec4(position,color.a);
+  vColor.a=1.;
   float span = max(abs(position.x)-.24,0.);
   float wave = beat.x-span*2.7+position.z*1.5;
   float lift = beat.y*(.37+beat.w*.1);
@@ -34,26 +36,31 @@ const stroke={
   vNormal = normalize(vNormal + normalMatrix * mat3(instanceMatrix) *
    vec3(-sign(position.x)*normal.y*lift*span*(2.*sin(wave)-2.7*span*cos(wave)),0.,0.));`,
  jelly:`
-  float pulse = sin(beat.x);
+  vOpal=vec4(position,color.a);
+  vColor.a=1.;
+  // Contract slightly faster than the bell releases. The wake reaches
+  // the tips after the rim, while the centre of each arm stays attached.
+  float pulse = sin(beat.x)+.23*sin(2.*beat.x+.37);
   vColor.rgb*=vec3(1.+beat.w*.3,1.-beat.w*.16,1.);
   float fringe = max(.1-position.y,0.);
   float sway = beat.x-3.6*fringe;
-  transformed.xz *= 1.+.116*beat.y*sin(sway)*(1.-smoothstep(.1,.66,position.y));
+  transformed.xz *= 1.+.116*beat.y*(sin(sway)+.23*sin(2.*sway+.37))*(1.-smoothstep(.1,.66,position.y));
   transformed.y -= beat.y*pulse*.1*position.y;
   transformed.y+=.13*beat.w*fringe;
-  transformed.xz += beat.y*.14*fringe*vec2(sin(sway),cos(sway+position.x*4.));`
+  transformed.xz += beat.y*fringe*(.122*vec2(sin(sway),cos(sway))
+    +.058*vec2(sin(1.5*sway+position.x*8.),cos(1.5*sway+position.z*8.)));`
 };
 
 export function tideMaterial(material,kind){
  const form=kind==='jelly'||kind==='ray'?kind:'fish';
  const fish=form==='fish';
  if(fish||kind==='jelly')material.side=T.DoubleSide;
- const scales=fish?'varying vec3 vScales;\n':'';
- material.customProgramCacheKey=()=> 'tideglass-2-'+kind;
+ const scales=fish?'varying vec3 vScales;\n':'varying vec4 vOpal;\n';
+ material.customProgramCacheKey=()=> 'tideglass-3-'+kind;
  material.onBeforeCompile=shader=>{
   shader.vertexShader=scales+'#ifdef USE_INSTANCING\nattribute vec4 beat;\n#endif\n'+shader.vertexShader.replace(
    '#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n'+stroke[form]+'\n#endif');
-  const glow=kind==='glassfin'?'.20 + .34*pow(1.-abs(dot(normal,normalize(vViewPosition))),2.)':kind==='jelly'?'.54':kind==='lanternfish'?'.16 + 2.05*smoothstep(.79,.99,vColor.g)*(1.-smoothstep(.36,.65,vColor.r))':'.095';
+  const glow=kind==='glassfin'?'.20 + .34*pow(1.-abs(dot(normal,normalize(vViewPosition))),2.)':kind==='jelly'?'.32':kind==='lanternfish'?'.16 + 2.05*smoothstep(.79,.99,vColor.g)*(1.-smoothstep(.36,.65,vColor.r))':'.095';
   const pigment=fish?`
    // A staggered crescent at the trailing lip of each scale. Fade before
    // the mark falls below one pixel and the school starts to shimmer.
@@ -79,7 +86,56 @@ export function tideMaterial(material,kind){
    vec3 shoulder=max(vec3(0.),outgoingLight-.47);
    outgoingLight=min(outgoingLight,vec3(.47))+shoulder/(1.+shoulder*1.08);
    outgoingLight*=mix(vec3(1.),vColor.rgb+.18,smoothstep(1.3,5.,max(shoulder.g,shoulder.r))*.55);
-  `:'';
+  `:`
+   // A few strokes in local metres, with no texture bind or alpha pass.
+   vec2 brush=vOpal.xz*vec2(23.,30.);
+   brush.x+=.35*brush.y;
+   brush+=vOpal.y*vec2(4.,11.);
+   vec3 seed=fract(floor(brush).xyx*vec3(.1031,.11369,.13787));
+   seed+=dot(seed,seed.yzx+19.19);
+   vec3 ink=fract((seed.xxy+seed.yxx)*seed.zyx);
+   vec2 within=fract(brush)-.32-.36*ink.xy;
+   float stroke=max(0.,1.-dot(within,within)*6.4);
+   float flake=ink.z;
+   float weight=stroke*(1.-smoothstep(.19,.85,max(fwidth(brush.x),fwidth(brush.y))));
+   ${form==='jelly'?`
+   // Eight long cream petals and the short spear between each pair.
+   float r=length(vOpal.xz);
+   vec2 q=vOpal.xz/max(r,.001);
+   q=vec2(q.x*q.x-q.y*q.y,2.*q.x*q.y);
+   q=vec2(q.x*q.x-q.y*q.y,2.*q.x*q.y);
+   float petals=abs(q.y)*r;
+   float veins=min(q.x*q.x,q.y*q.y);
+   float rim=1.-abs(dot(normal,normalize(vViewPosition)));
+   vec3 wash=vec3(.011,.12,.2)*(1.-rim)*smoothstep(.27,.82,vOpal.w);
+   outgoingLight=outgoingLight*.62+wash+vColor.rgb*(.31*rim*rim);
+   float fall=smoothstep(.38,.52,vOpal.y);
+   float blade=length(vec2(petals*.91,(r-.135)));
+   float bud=length(vec2(abs(q.x)*r*.94,r-.096));
+   float petal=max(1.-smoothstep(.116,.124,blade),1.-smoothstep(.082,.091,bud));
+   vec3 edge=vec3(1.,.56,.19);
+   outgoingLight+=vec3(.22,.12,.08)*(1.-smoothstep(.001,.017,veins))*smoothstep(.21,.38,vOpal.y);
+   outgoingLight=mix(outgoingLight,mix(edge,vec3(1.43,1.22,.84),1.-smoothstep(.035,.101,blade)),petal*fall);
+   outgoingLight+=vec3(.22,.4,.54)*weight*(flake-.25)*smoothstep(.52,.91,vOpal.w);
+   `:`
+   // Shallow crescent mouth and paired gill folds on the pale underside.
+   vec2 vent=vec2(abs(vOpal.x),vOpal.z);
+   float below=step(vOpal.y,-.021)*(1.-step(.02,vOpal.w));
+   float back=abs(vent.y-.46-1.7*vent.x*vent.x);
+   float mouth=(1.-smoothstep(.002,.013,back))*(1.-smoothstep(.073,.094,vent.x));
+   float gill=abs(fract((vent.y-vent.x*.38)*19.)-.5);
+   float fold=(1.-smoothstep(.02,.22,gill))*smoothstep(.076,.122,vent.y)*(1.-smoothstep(.29,.33,vent.y));
+   fold*=smoothstep(.07,.105,vent.x)*(1.-smoothstep(.193,.245,vent.x));
+   outgoingLight*=1.-below*(.68*mouth+.29*fold);
+   float paint=weight*smoothstep(.45,.91,vOpal.w);
+   outgoingLight*=1.+paint*(flake-.54)*.7;
+   outgoingLight+=vec3(1.,.72,.32)*paint*smoothstep(.73,.98,flake)*.58;
+   float keel=1.-smoothstep(.001,.023,abs(vOpal.x));
+   outgoingLight+=vec3(.09,.08,.064)*keel*vOpal.w;
+   `}
+   vec3 glare=max(vec3(0.),outgoingLight-.58);
+   outgoingLight=min(vec3(.58),outgoingLight)+glare/(1.+glare*1.22);
+  `;
   shader.fragmentShader=scales+shader.fragmentShader.replace('#include <opaque_fragment>',
    'outgoingLight += vColor.rgb*('+glow+');\n'+pigment+'\n#include <opaque_fragment>');
  };
