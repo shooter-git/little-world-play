@@ -216,27 +216,28 @@ function honeybell(material,clock,day,contacts,sight,viewer,reach){
 // positions. Crossing a tier or distance threshold never changes a root.
 function rosettes(zone,mesh,geometry,herb=false,hollow=false){
  const near=new T.InstancedMesh(geometry,mesh.material,mesh.count);
- near.receiveShadow=true;near.name=mesh.name==='Horizon cinder'?'Basalt shelves':herb?mesh.name+' · unfurled':'Aloe · carved veins';near.visible=false;
+ near.receiveShadow=true;near.name=mesh.userData.form==='ice'?'Drift ice':mesh.name==='Horizon cinder'?'Basalt shelves':herb?mesh.name+' · unfurled':'Aloe · carved veins';near.visible=false;
  near.boundingSphere=mesh.boundingSphere.clone();
  const poses=mesh.instanceMatrix.array.slice(),tints=mesh.instanceColor.array.slice();
  const last=new T.Vector3(0,0,0),close=new Uint8Array(mesh.count);
  const tint=new T.Color(),pose=new T.Matrix4();
- const nearest=herb?null:new Float64Array(16);
+ const ice=mesh.userData.form==='ice';
+ const nearest=herb&&!ice?null:new Float64Array(16);
  let mode,crowded;
  zone.root.add(near);
  return {near,select(position,tier,partySize=1){
   const rock=mesh.userData.form==='cinder';
-  const thin=herb&&!rock&&tier==='performance'&&partySize>=3;
+  const thin=herb&&!rock&&!ice&&tier==='performance'&&partySize>=3;
   if(mode===tier&&thin===crowded&&position.distanceToSquared(last)<.36)return;
   crowded=thin;
   mode=tier;last.copy(position);
   const low=tier==='performance',med=tier==='balanced',range=rock?(low?6:med?10:13):herb?(low?10:med?15:19):low?5:med?8:11;
-  const count=rock||hollow&&close.length<30?close.length:Math.ceil(close.length*(herb?(low?.49:med?.84:1):(low?.199:med?.58:1)));
+  const count=rock||(hollow||ice)&&close.length<30?close.length:Math.ceil(close.length*(herb?(low?.49:med?.84:1):(low?.199:med?.58:1)));
   // Keep real fruit on nearby shrubs on phones as well. Reuse the
   // same split and hysteresis as the other two meadow species.
   let a=0,b=0;
   const cap=low?4:med?9:16;
-  const outer=nearest?(flowerReach(tier)+1)**2:Infinity;
+  const outer=nearest&&!ice?(flowerReach(tier)+1)**2:Infinity;
   if(nearest){
    nearest.fill(Infinity);
    for(let i=0;i<count;i++){
@@ -266,7 +267,7 @@ function rosettes(zone,mesh,geometry,herb=false,hollow=false){
     if(d2>edge*edge){close[i]=0;continue;}
    }
    const limit=range+close[i]*1.8;
-   close[i]=d2<limit*limit&&(herb||a<cap&&d2*(close[i] ? .84 : 1)<=nearest[cap-1]);
+   close[i]=d2<limit*limit&&(!nearest||a<cap&&d2*(close[i] ? .84 : 1)<=nearest[cap-1]);
    const out=close[i]?near:mesh,j=close[i]?a++:b++;
    out.setMatrixAt(j,pose.fromArray(poses,k));
    out.setColorAt(j,tint.fromArray(tints,i*3));
@@ -470,6 +471,18 @@ export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,
  const vergeHeight=orchardVerge(world,ground);
  const distantGate=kit.getObjectByName('festoon-far');
  const basalt=stoneFace(new T.MeshStandardMaterial({vertexColors:true,roughness:1}),atlas);
+ // Frozen faces share the painted drift with the near and distant snow lips.
+ const glacier=new T.MeshStandardMaterial({vertexColors:true,roughness:.49});
+ glacier.customProgramCacheKey=()=>'winter-shelf';
+ glacier.onBeforeCompile=s=>{
+  s.uniforms.shelfDay=day;
+  s.fragmentShader='uniform float shelfDay;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+   float glass=smoothstep(.065,.39,diffuseColor.g-diffuseColor.r);
+   float frost=1.-abs(dot(normal,normalize(vViewPosition)));
+   roughnessFactor=mix(.84,.32,glass);
+   totalEmissiveRadiance+=(.025+.21*shelfDay)*glass*(diffuseColor.rgb+vec3(.12,.51,.77)*frost*frost);
+  `);
+ };
  const simpler={
   agave:'agaveSoft',ice:'iceSoft',cinder:'cinderSoft'
  };
@@ -535,6 +548,11 @@ export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,
    for(let i=0;i<mesh.count;i++){
     mesh.getMatrixAt(i,matrix);bounds.copy(g.boundingSphere).applyMatrix4(matrix);
     mesh.boundingSphere.union(bounds);
+   }
+   if(key==='ice'){
+    mesh.material=glacier;
+    zone.ice=rosettes(zone,mesh,mesh.geometry,true);
+    mesh.geometry=g;
    }
    if(key==='cinder'){
     // Select shelves from the viewer's location, even on the far edge of a zone.
@@ -735,6 +753,7 @@ export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,
     if(mesh.userData.select){mesh.userData.select(position,quality,partySize);continue;}
     if(mesh.userData.gate){selectGate(mesh,position,quality);continue;}
     if((form==='bracken'||form==='lupine'||form==='oak'||form==='poppy'||form==='flowers')&&z[form]){z[form].select(position,quality,partySize);continue;}
+    if(form==='ice'){z.ice.select(position,quality);continue;}
     if(form==='cinder'){z.cinder.select(position,quality);continue;}
     if(form==='agave'){z.aloe.select(position,quality);continue;}
     if(coarse)mesh.geometry=low||medium&&(n>32||distance>(mesh.geometry===coarse?49:57))?coarse:fine;
