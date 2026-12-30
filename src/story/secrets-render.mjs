@@ -1,3 +1,4 @@
+import {fieldStand} from './folding-scope.mjs';
 import {campTime} from '../backpack/campsite.mjs';
 import {underDeck} from './chapter-one/shell/pier-layout.mjs';
 import {lampAssembly,lampDetail,placeLamp,clipLamp} from './chapter-one/shell/tide-lantern.mjs';
@@ -10,7 +11,7 @@ import {lanternProfile} from './secrets.mjs';
 import {sampleSunlight} from '../world/environment.mjs';
 const V=a=>new THREE.Vector3().fromArray(a);
 function pose(normal,position,yaw=0,size=1){const up=V(normal),forward=V(tangentBasis(normal).forward).applyAxisAngle(up,yaw),right=new THREE.Vector3().crossVectors(up,forward).normalize();return new THREE.Matrix4().makeBasis(right,up,forward).scale(new THREE.Vector3().setScalar(size)).setPosition(V(position));}
-export function createSecretsScene(scene,kit,world,atlas,glowMap=null,paint=null,aster=new THREE.Group()){
+export function createSecretsScene(scene,kit,world,atlas,glowMap=null,paint=null,aster=new THREE.Group(),ground=null){
  const workshop=lampAssembly(kit,paint),lanterns=new WeakMap();
  atlas.colorSpace=THREE.SRGBColorSpace;const sway=new THREE.Matrix4(),clones=[],lights=new Map(),camps=new Map(),plants=[],fauna=[];
  const prototype=kit.getObjectByName('echo-stone');if(!prototype)throw Error('Missing secrets asset kit');
@@ -112,7 +113,7 @@ export function createSecretsScene(scene,kit,world,atlas,glowMap=null,paint=null
   }
   pins.visible=!!ids.length&&night>0;pins.material.opacity=.47*night;
  }
- function update(sim,localId,camera,mapBlend,time,actors=null,graphics={},quiet=false,hideLocal=false,canvasReady=false){const p=sim.players[localId];if(!p)return;const pos=V(p.position),day=sampleSunlight(p.campSun?campTime(sim,localId):time,p.normal).daylight;for(const item of clones){item.obj.visible=mapBlend<.4&&item.position.distanceTo(pos)<(item.range||100);if(item.lamp&&!item.carried)lampDetail(item.lamp,camera.position.distanceTo(item.position),true);}
+ function update(sim,localId,camera,mapBlend,time,actors=null,graphics={},quiet=false,hideLocal=false,canvasReady=false,dt){const p=sim.players[localId];if(!p)return;const pos=V(p.position),day=sampleSunlight(p.campSun?campTime(sim,localId):time,p.normal).daylight;for(const item of clones){item.obj.visible=mapBlend<.4&&item.position.distanceTo(pos)<(item.range||100);if(item.lamp&&!item.carried)lampDetail(item.lamp,camera.position.distanceTo(item.position),true);}
  // The camera can face out to sea while the entire bank is behind it.
  const cull=!!camera?.projectionMatrix&&!hideLocal;
  if(cull)camera.updateMatrixWorld();
@@ -139,7 +140,7 @@ export function createSecretsScene(scene,kit,world,atlas,glowMap=null,paint=null
    const obj=model('tide-lantern',player.normal,player.position,.65),light=new THREE.PointLight('#ffe0a1',0,20,2);
    light.name=`Tide lantern light ${id}`;light.castShadow=id===localId;light.shadow.mapSize.set(512,512);light.shadow.bias=-.0001;light.shadow.normalBias=.02;light.shadow.radius=2;
    const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:glowMap,color:'#ffd68c',transparent:true,opacity:0,depthWrite:false,depthTest:true,blending:THREE.AdditiveBlending,toneMapped:false}));halo.name='Tide lantern glow';halo.scale.setScalar(.7);const bounce=new THREE.PointLight('#ffe0a1',0,3.5,2);bounce.name='Lantern ground bounce';scene.add(light,halo,bounce);
-   const scope=model('folding-telescope',player.normal,player.position);item={obj,light,scope,halo,bounce,parts:lanterns.get(obj).lamp};
+   const scope=model('folding-telescope',player.normal,player.position);item={obj,light,scope,stand:fieldStand(scope,kit.getObjectByName('oriel-far')?.geometry),halo,bounce,parts:lanterns.get(obj).lamp};
    // A diffused lantern does not project its centimetre-wide cage across the world.
    obj.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;}if(o.name==='lantern-light'){if(!item.parts){o.material=o.material.clone();o.material.emissive.set('#ffd080');item.bulb=o.material;}item.emitter=o;}});
    lanterns.get(obj).carried=true;
@@ -186,7 +187,7 @@ export function createSecretsScene(scene,kit,world,atlas,glowMap=null,paint=null
   const shadowCamera=item.light.shadow.camera;if(shadowCamera.near!==profile.shadowNear||shadowCamera.far!==profile.shadowFar){shadowCamera.near=profile.shadowNear;shadowCamera.far=profile.shadowFar;shadowCamera.updateProjectionMatrix();}
   if(item.bulb)item.bulb.emissiveIntensity=profile.glow;
   item.halo.visible=item.obj.visible&&!!glowMap;item.halo.position.copy(item.light.position);item.halo.material.opacity=profile.halo;item.halo.material.color.copy(item.light.color);
-  item.scope.visible=!!player.scoping&&mapBlend<.2;item.scope.matrix.copy(pose(player.normal,V(player.position).addScaledVector(normal,-1).addScaledVector(V(player.heading),1).toArray()));
+  item.stand(player,basis.forward,camera.position,ground,mapBlend,hideLocal&&id===localId,quiet,dt);
  let camp=camps.get(id);if(player.camp&&!canvasReady){if(!camp){camp={obj:model('traveller-camp',player.camp,positionAt(player.camp))};camps.set(id,camp)}camp.obj.matrix.copy(pose(player.camp,positionAt(player.camp)));camp.obj.visible=mapBlend<.2&&V(positionAt(player.camp)).distanceTo(pos)<100}else if(camp)camp.obj.visible=false;}
  for(const [id,item]of lights)if(!sim.players[id]){scene.remove(item.obj,item.scope,item.light,item.halo,item.bounce);item.light.shadow.dispose();item.bulb?.dispose();item.halo.material.dispose();lights.delete(id);for(let i=clones.length-1;i>=0;i--)if([item.obj,item.scope].includes(clones[i].obj))clones.splice(i,1);}for(const [id,camp]of camps)if(!sim.players[id]){scene.remove(camp.obj);camps.delete(id);for(let i=clones.length-1;i>=0;i--)if(camp.obj===clones[i].obj)clones.splice(i,1);}
  for(const f of fauna){const a=time*.10+f.index,n=offsetNormal(reef.normal,Math.sin(a)*(3+f.index),Math.cos(a)*(3+f.index)),floor=sampleSurface(n);const h=Math.max(floor+1.1,Math.min(-1.2,floor+2.4+Math.sin(time*.4+f.index)*.3));f.obj.visible=mapBlend<.2&&floor< -2.3&&V(positionAt(n)).distanceTo(pos)<70;const next=V(offsetNormal(reef.normal,Math.sin(a+.01)*(3+f.index),Math.cos(a+.01)*(3+f.index))),up=V(n),forward=next.sub(up).projectOnPlane(up).normalize(),right=new THREE.Vector3().crossVectors(up,forward).normalize();if(f.index===0){const home={normal:n,position:up.clone().multiplyScalar(WORLD_RADIUS+h).toArray(),heading:forward.toArray()};f.motion||=createMarineMotion(home);const state=stepMarineMotion(f.motion,home,time,Object.values(sim.players),'ray'),nose=V(state.heading),side=new THREE.Vector3().crossVectors(V(state.normal),nose).normalize(),back=new THREE.Vector3().crossVectors(nose,side).normalize();f.obj.matrix.makeBasis(side,back,nose).setPosition(V(state.position));}else f.obj.matrix.makeBasis(right,up,forward).scale(new THREE.Vector3().setScalar(.65)).setPosition(up.multiplyScalar(WORLD_RADIUS+h));}

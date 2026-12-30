@@ -1,1 +1,1 @@
-export const TIDELIGHT='c11ef21f621791e2';
+export const TIDELIGHT='80d641459c167b97';

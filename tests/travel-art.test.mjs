@@ -298,3 +298,77 @@ function verifySails(root){
  }
 }
 test('Both sails stay separate at each distance',async()=>verifySails(await load('actor-kit')));
+import {fieldStand} from '../src/story/folding-scope.mjs';
+import {createTerrainContact} from '../src/world/terrain/terrain-contact.mjs';
+import {createTerrainGeometry} from '../src/world/terrain/terrain-geometry.mjs';
+import {BIOMES,offsetNormal,tangentBasis,positionAt,sampleSurface} from '../src/world/world-data.mjs';
+test('The field telescope seats three feet while raising its sight, independently per player',async()=>{
+ const kit=await load('secrets-kit'),far=kit.getObjectByName('oriel-far').geometry;
+ const surfaceMesh=createTerrainGeometry();surfaceMesh.computeBoundingSphere();
+ const terrain=createTerrainContact(surfaceMesh),v=new Vector3();
+ const rigs=Array.from({length:4},()=>{
+  const root=kit.getObjectByName('folding-telescope').clone(true);
+  root.matrixAutoUpdate=false;
+  const tube=root.getObjectByName('telescope-barrel'),glass=root.getObjectByName('telescope-lens');
+  return {root,tube,glass,near:tube.geometry,place:fieldStand(root,far)};
+ });
+ let total=0,slopes=0,cliffs=0;
+ const edges=[[-56,-48],[44,44],[68,-48],[-12,76],[-44,-36],[76,-32],[-64,36]];
+ for(const [biome,{normal}] of BIOMES.entries()){
+  for(const n of [normal,offsetNormal(normal,9,17),offsetNormal(normal,-16,-12),offsetNormal(normal,28,-21),offsetNormal(normal,...edges[biome])]){
+   if(sampleSurface(n)<.1)continue;
+   const p={normal:n,position:positionAt(n,1),scoping:true,grounded:true};
+   const up=new Vector3(...n),eye=new Vector3(...p.position);
+   for(const [i,{root,tube,glass,near,place}]of rigs.entries()){
+    const h=new Vector3(...tangentBasis(n).forward).applyAxisAngle(up,i*Math.PI/2);
+    const face=h.toArray();
+    const show=(dt,quiet=false,cam=eye)=>{
+     place(p,face,cam,terrain,0,false,quiet,dt);root.updateMatrixWorld(true);
+    };
+    show(.016);
+    if(!root.visible){
+     assert([4,5].includes(biome)&&n!==normal);
+     show(.3);assert(!root.visible);assert(p.scoping);
+     place({...p,scoping:false},face,eye,terrain,0,false);cliffs++;continue;
+    }
+    const start=tube.position.y,separation=glass.position.y-start;
+    assert(start<1.13);
+    let queries=terrain.stats().queries;
+    for(const step of [.14,.18]){
+     show(step);assert.equal(terrain.stats().queries,queries);
+     assert(Math.abs(glass.position.y-tube.position.y-separation)<1e-6);
+     const lengths=[];
+     for(const leg of root.children.filter(c=>c.name.startsWith('telescope-tripod'))){
+      let floor=Infinity,hinge=Infinity;
+      const a=leg.geometry.attributes.position;
+      const pivot=new Vector3(0,tube.position.y-.23,0).applyMatrix4(root.matrixWorld);
+      for(let j=0;j<a.count;j++){
+       v.fromBufferAttribute(a,j).applyMatrix4(leg.matrixWorld);
+       hinge=Math.min(hinge,v.distanceTo(pivot));
+       const r=v.length();
+       floor=Math.min(floor,r-terrain.radiusAt(v.normalize().toArray()));
+      }
+      assert(floor<0&&floor>-.065,'foot '+floor);
+      assert(hinge<.125,'hinge '+hinge);
+      lengths.push(leg.matrix.determinant()/(leg.scale.x*leg.scale.y*leg.scale.z));
+     }
+     assert.equal(lengths.length,3);
+     queries=terrain.stats().queries;
+     if(Math.max(...lengths)-Math.min(...lengths)>.08)slopes++;
+    }
+    assert(Math.abs(tube.position.y-1.35)<1e-5);
+    assert(Math.abs(v.set(0,1,0).transformDirection(tube.matrixWorld).dot(h)-Math.cos(.3))<1e-5);
+    assert.equal(tube.geometry,near);
+    show(0,false,eye.clone().addScaledVector(up,14));assert.equal(tube.geometry,far);
+    show(0);assert.equal(tube.geometry,near);
+    place(p,face,eye,terrain,1,false);assert(!root.visible);
+    place({...p,scoping:false},face,eye,terrain,0,false);assert(!root.visible);
+    show(.001,true);assert(Math.abs(tube.position.y-1.35)<1e-5);
+    place({...p,scoping:false},face,eye,terrain,0,false);
+    total++;
+   }
+   assert.equal(new Set(rigs.map(o=>o.root.matrix.elements.join())).size,4);
+  }
+ }
+ console.log({total,slopes,cliffs});assert(total>=132&&cliffs>0&&slopes>=8,total+' / '+slopes);
+});
