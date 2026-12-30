@@ -103,8 +103,56 @@ export function meetKeeper({guide,sim,message,cue,leave,takePack,heardMill=false
  layout();window.addEventListener('resize',layout);
  w.intro=guide.region==='fernwood'&&lines[0].startsWith('You’ve got clean boots.');
  // Make the handoff available even when the close-up art is still streaming.
- if(w.intro)lines.push('Rowan’s blue camp blanket is buckled on top. The folded Trailwing hugs both sides.',
+ if(w.intro)lines.push('The blue roll is Rowan’s camp blanket. The wings fold against the sides for travel.',
   'A hand-stitched journal, half blank. A brass survey pin. One dry pinecone.');
+ // The three observations belong to this visit alone. Inspecting
+ // a pocket never dispatches an interaction or changes expedition state.
+ if(w.intro){
+  const notes=[
+   ['Field journal','A cedar sprig in green ink. Rowan left the facing page blank.'],
+   ['Survey pin','A thin brass needle, tucked safely through the lining.'],
+   ['Dry pinecone','A pinecone in a pocket sewn just big enough to hold it.']
+  ];
+  const marks=notes.map(([name],i)=>{
+   const b=document.createElement('button');
+   b.type='button';b.dataset.pocket=name;b.setAttribute('aria-label','Examine '+name.toLowerCase());
+   b.hidden=true;dialog.insertBefore(b,dialog.querySelector('.winch-desk'));
+   b.onclick=()=>{
+    if(!w.inspected||w.mode!=='talk'||page!==7||b.hidden)return;
+    w.detail=i;cue('observatory-fit');paint();find('back').focus({preventScroll:true});
+   };
+   return b;
+  });
+  w.locate=(i,x,y)=>{
+   const b=marks[i];
+   if(x==null){if(!b.hidden)b.hidden=true;return}
+   // Keep the two small fittings a finger-width apart in short landscape views.
+   const px=Math.round(x*100),py=Math.round(y*100);
+   if(i===1){b.pinX=px;b.pinY=py;return}
+   if(i===2){
+    const pin=marks[1],gap=Math.ceil(480000/innerHeight);
+    const shift=Math.max(0,Math.ceil((gap-py+pin.pinY)/2));
+    place(pin,pin.pinX,pin.pinY-shift);
+    place(b,px,py+shift);
+   }else place(b,px,py);
+  };
+  function place(b,px,py){
+   if(b.lastX!==px){b.lastX=px;b.style.left=px/100+'%'}
+   if(b.lastY!==py){b.lastY=py;b.style.top=py/100+'%'}
+   if(b.hidden)b.hidden=false;
+  }
+  w.showPocket=()=>{
+   if(page!==7||w.mode!=='talk'||!w.pack)w.detail=null;
+   const back=find('back'),item=notes[w.detail];
+   if(item||page!==7||w.mode!=='talk')for(const b of marks)b.hidden=true;
+   back.setAttribute('aria-label',item?'Back to the open pack':'Previous page');
+   back.textContent=item?'‹ Pack':'‹';
+   if(!item)return;
+   dialog.querySelector('#keeper-name').textContent=item[0];
+   text.textContent=item[1];
+   find('moth').hidden=true;
+  };
+ }
  w.returnBook=guide.region==='fernwood'&&lines[0].startsWith('There. Even the conservatory');
  if(guide.region==='clover')w.orchard=lines[0].startsWith('Hold on—is that Rowan’s old canvas?')?'grain':lines[0].startsWith('Now listen to her.')?'wing':null;
  // Local listeners can still step back. Skips, late arrivals and old saves
@@ -173,6 +221,7 @@ export function meetKeeper({guide,sim,message,cue,leave,takePack,heardMill=false
    w.lifting=page>=6;
    w.pack?.();
   }
+  w.showPocket?.();
   w.sketch?.(dialog,page,lines);
   if(w.returnBook&&w.inkReady){
    if(lines.length===5){
@@ -242,6 +291,9 @@ export function meetKeeper({guide,sim,message,cue,leave,takePack,heardMill=false
  function key(e){
   e.stopPropagation();
   if(e.repeat)return;
+  if(w.detail!=null&&(e.code==='Escape'||e.code==='KeyE')){
+   e.preventDefault();find('back').click();return;
+  }
   if(e.code==='Escape'){e.preventDefault();close();}
   if(e.code==='KeyE'){e.preventDefault();if(w.mode==='talk'&&page<lines.length-1)find('next').click();else if(w.mode==='visit'||w.mode==='talk')close();}
   if(w.mode==='answer'&&['Digit1','Digit2'].includes(e.code))flash(e.code==='Digit1'?'S':'L');
@@ -252,7 +304,10 @@ export function meetKeeper({guide,sim,message,cue,leave,takePack,heardMill=false
   if(w.mode==='watch'||w.mode==='answer'){if(w.intro){lines.length=6;page=5}w.intro=false;w.lower=w.time;w.mode='talk';w.clock=0;w.beat=-1;paint();}
   else close();
  };
- find('back').onclick=()=>{if(!page)return;page--;w.clock=0;paint();};
+ find('back').onclick=()=>{
+  if(w.detail!=null){w.detail=null;paint();return}
+  if(!page)return;page--;w.clock=0;paint();
+ };
  find('next').onclick=()=>{if(page>=lines.length-1||assembly?.play())return;
   if(w.intro&&page===5&&!w.taken){
    w.taken=true;takePack?.();

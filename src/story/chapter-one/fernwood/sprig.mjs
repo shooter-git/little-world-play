@@ -122,8 +122,13 @@ export async function unfold(kit,field,shelf,loader){
   else shelf.add(part);
  }
  let lid,coat,session;
+ // Pivot around the held object. Projection uses the gameplay camera, so
+ // zoom, safe orientation changes and the side layout share one transform.
+ const anchors=[new Vector3(-.044,.214,.2),new Vector3(.117,.274,.19),new Vector3(.132,.164,.221)];
+ const focus=new Vector3(),sample=new Vector3(),closeEye=new Vector3(),closeAim=new Vector3();
+ let zoom=0,previous=0,selected=0;
  function reset(){
-  reader.visible=false;shelf.position.set(.865,-.012,.023);shelf.rotation.x=hinge.rotation.x=0;
+  zoom=0;reader.visible=false;shelf.position.set(.865,-.012,.023);shelf.rotation.x=hinge.rotation.x=0;
  }
  function page(){
   if(session.page===6&&session.inspected)session.clock=2.54;
@@ -138,10 +143,14 @@ export async function unfold(kit,field,shelf,loader){
    coat=scarf.geometry.clone();coat.setDrawRange(0,seam);scarf.geometry=coat;
   }
   if(session!==w){
-   session=w;w.pack=page;w.paint?.();
+   session=w;previous=w.time||0;zoom=0;w.pack=page;w.paint?.();
   }
   if(!w.lifting){reset();return false}
   const over=w.page===7,t=w.clock;
+  const elapsed=Math.max(0,Math.min(.1,(w.time||0)-previous));previous=w.time||0;
+  if(!over)zoom=0;
+  else if(reduced)zoom=w.detail==null?0:1;
+  else zoom=Math.max(0,Math.min(1,zoom+elapsed*(w.detail==null?-4:3.4)));
   reader.visible=true;
   for(const o of hide)o.visible=!over;
   actor.trim.geometry=over?hands:g;
@@ -156,6 +165,17 @@ export async function unfold(kit,field,shelf,loader){
   if(over){
    eye.set(x*.13,side?.54:.47,.18+span/tan);
    target.set(side?x*.971:x,.273-(side?0:Math.min(.16,w.shift)*span),.18);
+   if(zoom>0){
+    if(w.detail!=null)selected=w.detail;
+    focus.copy(anchors[selected]);
+    const radius=selected===0?.151:.092;
+    const half=Math.max(radius*(side?1.43:1.76),radius/(aspect*(side?.45:1)));
+    const offset=side?.51*half*aspect:0;
+    const rise=side?0:half*.11;
+    closeAim.set(focus.x+offset,focus.y-rise,focus.z);
+    closeEye.copy(closeAim);closeEye.z+=half/tan;
+    eye.lerp(closeEye,ease(zoom));target.lerp(closeAim,ease(zoom));
+   }
   }else{
    // Ease around the bag as it rises. Keep the stump clear at ground level
    // and frame Mira beside the roll when the visitor looks inside.
@@ -170,6 +190,13 @@ export async function unfold(kit,field,shelf,loader){
   camera.up.copy(up).transformDirection(mat.matrixWorld);
   camera.position.copy(eye).applyMatrix4(mat.matrixWorld);
   camera.lookAt(target.applyMatrix4(mat.matrixWorld));camera.updateMatrixWorld(true);
+  if(over&&w.locate){
+   for(let i=0;i<3;i++){
+    if(zoom>0||w.detail!=null||(!reduced&&t<.84)){w.locate(i,null);continue}
+    sample.copy(anchors[i]).applyMatrix4(shelf.matrixWorld).project(camera);
+    w.locate(i,50*(1+sample.x),50*(1-sample.y));
+   }
+  }
   return true;
  },dispose(){
   actor.trim.geometry=g;hands.dispose();disposeExplorerSkin(actor);coat?.dispose();reader.removeFromParent();material.dispose();

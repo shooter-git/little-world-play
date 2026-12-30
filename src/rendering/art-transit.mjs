@@ -47,7 +47,7 @@ export const ART_TRANSIT={
  "gust.task": "d9198eca56081f44",
  "cradle.task": "0d1a4bafd134f82b",
  "loam.task": "74e459ec1596955b",
- "sprig.task": "7213bcaed6548ca0",
+ "sprig.task": "34d1e92835000505",
  "sap.task": "2d2742d78ee1f2ac",
  "ink.task": "d00136b5710eceb0",
  "cedar.task": "2a57fc32551070ea",

@@ -246,3 +246,16 @@
 #reef-winch.keeper [data-scrap]{position:absolute;transform:translate(-50%,-50%);aspect-ratio:1;background:transparent;box-shadow:none;touch-action:none;padding:0;border:none;cursor:grab}
 #reef-winch.keeper [data-scrap]:active{cursor:grabbing}
 #reef-winch.survey .winch-desk,#reef-winch.survey .winch-top{z-index:1}
+
+/* Touch targets follow the projected journal, survey pin and cone. */
+#reef-winch.keeper [data-pocket]{
+ position:absolute;transform:translate(-50%,-50%);width:46px;height:46px;
+ background:none;box-shadow:none;padding:0;border:none;cursor:zoom-in;
+}
+#reef-winch.keeper [data-pocket]::before{
+ content:'';position:absolute;inset:16px;border-radius:50%;
+ background:#173334b0;border:2px solid #ffedb8;box-shadow:0 1px 4px #2d1006a8;
+}
+#reef-winch.keeper [data-pocket]:is(:hover,:focus-visible,:active)::before{
+ background:#ffca58;box-shadow:0 0 0 5px #ffdf845e;
+}
