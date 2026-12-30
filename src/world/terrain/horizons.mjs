@@ -150,6 +150,67 @@ function add(entries,key,matrix,color){
  if(!entries.has(key))entries.set(key,[]);
  entries.get(key).push({matrix,color});
 }
+// The hand-painted leaf chart is shared by both silhouettes. UVs below
+// the midpoint name the blade, from buried heel to its burnt orange point.
+const flowerReach=tier=>tier==='performance'?28:tier==='balanced'?44:59;
+function honeybell(material,clock,day,contacts,sight,viewer,reach){
+ material.customProgramCacheKey=()=>'honeybell-1';
+ material.onBeforeCompile=s=>{
+  sight?.bind(s);
+  Object.assign(s.uniforms,contacts.uniforms,{plantTime:clock,plantDay:day,plantViewer:viewer,plantReach:reach});
+  s.vertexShader=brushContact+'uniform float plantTime,plantReach; uniform vec3 plantViewer; varying vec2 leafChart;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+   #include <begin_vertex>
+   leafChart=uv;
+   vec3 base=instanceMatrix[3].xyz;
+   vec3 right=instanceMatrix[0].xyz,forward=instanceMatrix[2].xyz;
+   float width=length(right);
+   vec3 away=nearestBoot(base);
+   float rise=max(0.,position.y-.09);
+   float flex=rise*rise;
+   float contact=1.-smoothstep(.05,width*.55+.19,length(away));
+   vec2 local=vec2(dot(away,right),dot(away,forward))/max(.05,width*width);
+   transformed.xz+=.64*contact*rise*local;
+   transformed.y-=contact*.19*rise;
+   if(plantTime>0.){
+    float breeze=sin(1.84*plantTime+dot(base,vec3(.95,.27,.63)));
+    transformed.xz+=flex*vec2(.046,.023)*breeze;
+    transformed.y-=.038*position.x*rise*breeze;
+   }
+   // Brush past a foreground bloom without clipping through the lens.
+   vec3 lens=base-cameraPosition;
+   float space=smoothstep(.33,1.06,length(lens)/max(width,.62));
+   transformed.y-=rise*(1.-space)*.78;
+   transformed.xz*=.72+.28*space;
+   // Retreat into the root before the batch drops this plant.
+   transformed*=1.-smoothstep(plantReach-7.,plantReach,distance(base,plantViewer));
+  `);
+  s.fragmentShader='uniform float plantDay; varying vec2 leafChart;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+   #include <color_fragment>
+   if(leafChart.y<.5){
+    float v=clamp((.465-leafChart.y)*2.26,0.,1.);
+    float u=abs(leafChart.x-.5)*2.06;
+    float ripple=sin(leafChart.x*63.+v*4.);
+    float width=.19+.085*sin(5.*v-1.)+.022*ripple;
+    float stripe=1.-smoothstep(width-.11,width+.095,u);
+    float rim=smoothstep(.91,.97,u);
+    float fleck=smoothstep(.91,.99,sin(u*49.+v*7.)*sin(v*23.+u*4.))*smoothstep(.38,.62,v);
+    float tip=smoothstep(.84,.996,v);
+    vec3 paint=mix(vec3(.52,.69,.135),vec3(.95,.76,.26),v);
+    diffuseColor.rgb=mix(diffuseColor.rgb,paint,stripe*smoothstep(.08,.72,v)*.84);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.99,.59,.12),rim*(.32+.67*v));
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.171,.043),tip*.83);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.87,.42),fleck*.79);
+    diffuseColor.rgb*=(.92+.08*ripple)*(.53+.47*smoothstep(.11,.52,v));
+   }
+  `).replace('#include <normal_fragment_begin>',`
+   #include <normal_fragment_begin>
+   normal=normalize(normal*.73+mat3(viewMatrix)*normalize(cameraPosition)*.46);
+  `).replace('#include <emissivemap_fragment>',`
+   #include <emissivemap_fragment>
+   totalEmissiveRadiance+=diffuseColor.rgb*(.065+.31*plantDay);
+  `);
+ };
+}
 // Within a single rosette bank, keep the sculpted leaf veins for nearby
 // plants and the full painted silhouette for distant ones. All tiers share
 // positions. Crossing a tier or distance threshold never changes a root.
@@ -160,6 +221,7 @@ function rosettes(zone,mesh,geometry,herb=false,hollow=false){
  const poses=mesh.instanceMatrix.array.slice(),tints=mesh.instanceColor.array.slice();
  const last=new T.Vector3(0,0,0),close=new Uint8Array(mesh.count);
  const tint=new T.Color(),pose=new T.Matrix4();
+ const nearest=herb?null:new Float64Array(16);
  let mode,crowded;
  zone.root.add(near);
  return {near,select(position,tier,partySize=1){
@@ -168,14 +230,29 @@ function rosettes(zone,mesh,geometry,herb=false,hollow=false){
   if(mode===tier&&thin===crowded&&position.distanceToSquared(last)<.36)return;
   crowded=thin;
   mode=tier;last.copy(position);
-  const low=tier==='performance',med=tier==='balanced',range=rock?(low?6:med?10:13):herb?(low?10:med?15:19):med?6:12;
+  const low=tier==='performance',med=tier==='balanced',range=rock?(low?6:med?10:13):herb?(low?10:med?15:19):low?5:med?8:11;
   const count=rock||hollow&&close.length<30?close.length:Math.ceil(close.length*(herb?(low?.49:med?.84:1):(low?.199:med?.58:1)));
   // Keep real fruit on nearby shrubs on phones as well. Reuse the
   // same split and hysteresis as the other two meadow species.
   let a=0,b=0;
+  const cap=low?4:med?9:16;
+  const outer=nearest?(flowerReach(tier)+1)**2:Infinity;
+  if(nearest){
+   nearest.fill(Infinity);
+   for(let i=0;i<count;i++){
+    const k=16*i;
+    const d2=(poses[k+12]-position.x)**2+(poses[k+13]-position.y)**2+(poses[k+14]-position.z)**2;
+    const weight=d2*(close[i] ? .84 : 1);
+    if(d2>(range+1.8)**2||weight>nearest[cap-1])continue;
+    let j=cap-1;
+    while(j>0&&weight<nearest[j-1]){nearest[j]=nearest[j-1];j--;}
+    nearest[j]=weight;
+   }
+  }
   for(let i=0;i<count;i++){
    const k=16*i,dx=poses[k+12]-position.x,dy=poses[k+13]-position.y,dz=poses[k+14]-position.z;
    const d2=dx*dx+dy*dy+dz*dz;
+   if(d2>outer){close[i]=0;continue;}
    // Clip distant banks outside the local growing area. Vary the
    // outer ring by root index so an entire hillside never vanishes together.
    if(hollow){
@@ -189,7 +266,7 @@ function rosettes(zone,mesh,geometry,herb=false,hollow=false){
     if(d2>edge*edge){close[i]=0;continue;}
    }
    const limit=range+close[i]*1.8;
-   close[i]=(herb||(!low&&a<(med?14:34)))&&d2<limit*limit;
+   close[i]=d2<limit*limit&&(herb||a<cap&&d2*(close[i] ? .84 : 1)<=nearest[cap-1]);
    const out=close[i]?near:mesh,j=close[i]?a++:b++;
    out.setMatrixAt(j,pose.fromArray(poses,k));
    out.setColorAt(j,tint.fromArray(tints,i*3));
@@ -324,6 +401,8 @@ function airAndWater(scene,clock,hero,day){
 export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,meadow=null,loom=null,contacts=meadowContacts(),sight){
  const clock={value:0},day={value:1},hero={value:new T.Vector3()},rand=sequence(world.seed+711);
  const drift=airAndWater(scene,clock,hero,day);
+ const reach={value:0};
+ honeybell(kit.getObjectByName('agave').material,clock,day,contacts,sight,hero,reach);
  const canopyMat=atlasMaterial(canopy,clock,day,contacts,false,sight);
  flowers.flipY=false;
  const sculpted=meadow?.kit.getObjectByName('hollow-flowers');
@@ -431,6 +510,7 @@ export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,
     mesh.geometry=g;
    }
    if(key==='agave'){
+    mesh.boundingSphere.radius+=.46;
     zone.aloe=rosettes(zone,mesh,mesh.geometry);
     mesh.geometry=g;
    }
@@ -607,6 +687,7 @@ export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,
   }
  });
  return {zones,roots,blooms,update(position,time,light,map,under,reduced,quality,partySize=1){
+  reach.value=flowerReach(quality);
   hero.value.copy(position);day.value=light;clock.value=reduced?0:time;
   drift(under,!reduced&&map<.1&&quality!=='performance'&&position.length()<310);
   for(const z of zones){
