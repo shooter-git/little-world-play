@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.117 · Copperwork** — New workshop fittings, moving gauges and more precise tool handling.
+
 **1.7.116 · Caliper** — New mechanical artwork, independent controls and clearer feedback under load.
 
 **1.7.115 · Undertow** — Guide small parts by hand and hear them settle. Improved touch and keyboard controls for a field instrument.

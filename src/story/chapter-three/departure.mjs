@@ -18,7 +18,7 @@ export const DEPARTURE_FLAGS=['yard','frame','ground-fire','hop','condenser','co
 // until the first adjustment, then detach the controls for good.
 export function starboard(b){return b.otherJet??(2-Math.abs(2-b.jet))}
 export function aligned(b){return b.jet===2&&starboard(b)===2}
-export function newDeparture(){return {version:1,workshop:newWorkshop(),flags:[],records:[],pad:'slip',arrangement:'balanced',route:'shelter',begun:false,bench:{drain:0,foot:0,line:0,brace:0,mount:0,trim:0,intake:0,return:0,seal:0,collector:0,reserve:0,yaw:0,damping:0,jet:0,otherJet:1,latch:0,intakeClosed:0},machine:{load:0,sway:0,temperature:18,pressure:0,float:0,cargo:0,proof:0,cargoX:0,cargoZ:7},flight:newFlightSession(),crew:{},observations:{},marker:null};}
+export function newDeparture(){return {version:1,workshop:newWorkshop(),flags:[],records:[],pad:'slip',arrangement:'balanced',route:'shelter',begun:false,bench:{drain:0,foot:0,line:0,brace:0,mount:0,trim:0,intake:0,return:0,seal:0,collector:0,reserve:0,yaw:0,damping:0,jet:0,otherJet:1,latch:0,intakeClosed:0,bypass:0},machine:{coolant:0,load:0,sway:0,temperature:18,pressure:0,float:0,cargo:0,proof:0,cargoX:0,cargoZ:7},flight:newFlightSession(),crew:{},observations:{},marker:null};}
 // Authored sites are static for the lifetime of a world. Keep terrain sampling
 // and allocation out of every player/wildlife collision query.
 const siteCache=new WeakMap();
@@ -47,9 +47,19 @@ export function departureAction(sim,id,target){
  if(action==='arrangement'&&atYard&&!c.active&&['balanced','supplies'].includes(arg)){d.arrangement=arg;return result(arg==='balanced'?'Cabin load centred for gentle handling.':'Storage moved aft: more room, a heavier steering response.');}
  if(action==='route'&&atTide&&['shelter','current'].includes(arg)){d.route=arg;return result(arg==='shelter'?'Use the broad sheltered passage. Keep the load clear of the bottom.':'Use the open service rail. Trim the bladder to counter the current.');}
  if(action==='set'){
-  const [key,raw]=String(arg).split('='),value=Number(raw);if((key!=='otherJet'&&!Object.hasOwn(d.bench,key))||!Number.isInteger(value)||value<0||value>4)return result('Unknown adjustment.',false);
+  const [key,raw]=String(arg).split('='),value=Number(raw);if((key!=='otherJet'&&key!=='bypass'&&!Object.hasOwn(d.bench,key))||!Number.isInteger(value)||value<0||value>4)return result('Unknown adjustment.',false);
   const tidal=['intake','return','seal'].includes(key),ridge=['collector','reserve','yaw','damping','jet','otherJet','latch'].includes(key);
   if(!(atYard||tidal&&atTide||ridge&&atRidge)||c.active)return result('Make this adjustment beside its workbench.',false);
+  const cooling=has(d,'cooler')&&!has(d,'air-bench');
+  if(key==='bypass'&&(!cooling||!atYard||value>1))return result('The bypass belongs to the cooling loop.',false);
+  if(cooling&&tidal&&!atYard)return result('The condenser is in the service berth.',false);
+  if(cooling&&key==='seal'){
+   if(value!==2||d.bench.seal>=2)return result('The union only needs one quarter turn.',false);
+   if(!d.observations.seep)return result('Put the loop under pressure to find the leak.',false);
+   // The wrench closes the union. Let the impeller coast down before the repeat test.
+   for(const person of Object.values(d.crew))if(person.working==='cool')person.working=null;
+   d.machine.coolant=0;
+  }
   if(key==='jet'||key==='otherJet'||key==='latch'){
    if(!has(d,'guidance')||has(d,'pack-rig'))return result('The harness is not on the stand.',false);
    if(Object.keys(d.crew).some(k=>k!==id&&d.crew[k].working))return result('A companion is operating the stand.',false);
@@ -65,19 +75,23 @@ export function departureAction(sim,id,target){
  }
  if(action==='recorder'&&atYard&&has(d,'yard')){if(arg==='crown'){d.observations.crownMounted=true;return result('The Crown record is seated beside the worn trial strip. Tilt the drafting lamp to compare their marks.');}if(arg==='lamp'&&d.observations.crownMounted){d.observations.drawing=true;evidence(d,0);return result('20 Rainmoot. The last stroke matches the Crown. Someone ran this hoist after Rowan vanished. A Builder hull plan lies under the flap.');}}
  if(action==='work'){
+  if(arg==='air'&&(!atYard||!has(d,'air-bench')))return result('Test the cooling loop first.',false);
+  if(arg==='cool'&&(!atYard||!has(d,'cooler')||has(d,'air-bench')||Object.keys(d.crew).some(k=>k!==id&&d.crew[k].working==='cool')))return result('The pump is unavailable.',false);
   if(arg==='pack'&&(!(atYard||atRidge)||!has(d,'guidance')||has(d,'pack-rig')||Object.keys(d.crew).some(k=>k!==id&&d.crew[k].working)))return result('The harness is unavailable.',false);
   if(c.active||!(atYard||atTide||atRidge))return result('Stand beside the equipment to operate it.',false);
+  if(!['lift','form','roll','load','float','cool','air','steer','pack'].includes(arg))return result('Choose a test.',false);
+  if(c.working!==arg&&(arg==='cool'||Object.values(d.crew).some(person=>person.working==='cool')))d.machine.coolant=0;
   // Each proof measures uninterrupted time on this rig with this operator.
   if(c.working!==arg)d.machine.proof=0;
   for(const other of Object.values(d.crew))other.working=null;
-  d.begun=true;c.working=['lift','form','roll','load','float','cool','air','steer','pack'].includes(arg)?arg:null;return c.working?{...result(arg==='float'?'The haul line is yours. Swim beside the load and guide it through the passage.':'The test is running. You can adjust it while watching the response.'),resume:['float','form','roll'].includes(arg)}:result('Choose a test.',false);
+  d.begun=true;c.working=arg;return {...result(arg==='float'?'The haul line is yours. Swim beside the load and guide it through the passage.':'The test is running. You can adjust it while watching the response.'),resume:['float','form','roll'].includes(arg)};
  }
  if(action==='rib'&&atYard&&d.observations.drawing){const ok=checkRib(d.workshop,c.assist);if(d.workshop.formed)c.working=null;return result(ok?(d.workshop.formed?'The three bends follow the cabin profile. The reusable jig has formed the frame stock. Brace and mount it before the hoist test.':'Bend seated. Feed the stock to the next marked bend.'):'The stock does not yet follow the template. Bend further, or ease the lever back.',ok);}
- if(action==='stop'){c.working=null;return result('Test paused; your adjustments are retained.');}
+ if(action==='stop'){if(c.working==='cool')d.machine.coolant=d.machine.proof=0;c.working=null;return result('Test paused; your adjustments are retained.');}
  if(action==='fit-cooler'&&atYard&&has(d,'condenser')){
   if(!has(d,'cooler')){
    // The bladder controls and the newly fitted coolant loop use different valves.
-   d.bench.intake=d.bench.return=d.bench.seal=d.machine.proof=0;
+   d.bench.intake=d.bench.return=d.bench.seal=d.bench.bypass=d.machine.coolant=d.machine.proof=0;
   }
   earn(d,'cooler');return result('The recovered condenser is fitted. Open the return, close the bypass and trace the circulation.');}
  if(action==='recall'&&atYard&&!c.active&&f?.world==='little-world'&&f.mode==='landed'&&f.homeBerth){f.position=[...f.homeBerth];f.checkpoint={world:'little-world',position:[...f.position]};f.heading=normalize(f.position);f.velocity=[0,0,0];return result('Wayfarer is recovered to its service berth. Your flight records and fitted equipment are retained.');}
@@ -87,7 +101,7 @@ export function departureAction(sim,id,target){
   if(!existing&&!atYard)return result('Your craft is in the service yard.',false);
   const ship=join(d.flight,id),site=departureSites(sim.world)[0];
   if(!existing){ship.position=positionAt(offsetNormal(site.normal,3,d.pad==='terrace'?4:0),2);ship.checkpoint={world:'little-world',position:[...ship.position]};ship.homeBerth=[...ship.position];ship.world='little-world';ship.heading=normalize(ship.position);ship.velocity=[0,0,0];ship.mode='landed';}
-  ship.approach=d.course||'outer';ship.qualifiedAir=has(d,'air-proof');ship.qualifiedPack=has(d,'pack-rig');ship.coolingReady=has(d,'cooler');ship.arrangement=d.arrangement;c.active=true;c.viewReady=false;c.working=null;c.message='Seated in Wayfarer. Hold thrust to fire on the stand, or launch when ready.';return result(c.message);
+  ship.approach=d.course||'outer';ship.qualifiedAir=has(d,'air-proof');ship.qualifiedPack=has(d,'pack-rig');ship.coolingReady=has(d,'air-bench');ship.arrangement=d.arrangement;c.active=true;c.viewReady=false;c.working=null;c.message='Seated in Wayfarer. Hold thrust to fire on the stand, or launch when ready.';return result(c.message);
  }
  if(action==='leave'&&c.active&&f?.mode==='landed'&&f.world==='little-world'){
   const p=sim.players[id],normal=offsetNormal(normalize(f.position),5,0);p.normal=normal;p.position=positionAt(normal,1);p.velocity=[0,0,0];p.grounded=false;p.mode='jump';c.active=false;c.viewReady=false;return result('Back on Aven. Wayfarer stays where you landed; its position is in the flight journal.');
@@ -176,13 +190,27 @@ export function departureTick(sim,p,input,dt){
  const d=sim.departure,c=d?.crew[p.id];if(!c)return false;
  if(c.working){
   const b=d.bench,m=d.machine,operation=c.working,atYard=near(sim,p.id,'departure-yard'),atTide=near(sim,p.id,'departure-tidal'),atRidge=near(sim,p.id,'departure-ridge');
+  if(operation==='cool'&&!atYard){m.coolant=m.proof=0;c.working=null;return false}
   if(!(atYard||atTide||atRidge)){c.working=null;return false;}
   let pass=false;
   if(operation==='lift'&&atYard){m.load=Math.min(1,m.load+dt*.22);m.sway+=(Math.abs(b.line-2)*.3-m.sway)*dt;pass=b.drain>=3&&Math.abs(b.foot-(d.pad==='slip'?3:2))<=1&&b.line===2&&m.load>.8;if(pass&&m.proof>2)earn(d,'yard');}
   if(operation==='load'&&atYard&&has(d,'yard')&&d.observations.drawing&&d.workshop.formed){m.sway+=(Math.abs(b.trim-2)*.45+(b.brace<2?.6:0)-m.sway)*dt;pass=b.brace>=2&&b.mount>=1&&Math.abs(b.trim-2)<=.5&&m.sway<.15;if(pass&&m.proof>2)d.workshop.hoisted=true;}
   if(['form','roll'].includes(operation)&&atYard&&d.observations.drawing){workshopStep(d.workshop,operation,input,dt,c.assist);if(d.workshop.rolled){earn(d,'frame');c.working=null;}return true;}
   if(operation==='float'&&atTide&&has(d,'hop')){m.float=clamp(m.float+(b.intake-b.return)*dt*.16,0,4);pass=m.float>1.3&&m.float<2.7&&b.seal>=2;if(pass){const site=departureSites(sim.world)[1],basis=tangentBasis(site.normal),delta=sub(p.position,site.position),x=dot(delta,basis.right),z=-dot(delta,basis.forward),distance=Math.hypot(x-m.cargoX,z-m.cargoZ);if(distance<5&&Math.hypot(input.moveX,input.moveY)>.1){moveCargo(m,d.route,x,z,dt);}}if(cargoExit(d.route,m.cargoX,m.cargoZ)){m.cargo=1;earn(d,'condenser');c.working=null;}}
-  if(operation==='cool'&&atYard&&has(d,'cooler')){const circulation=b.intake>=2&&b.return>=3&&b.seal>=2;m.temperature+=(circulation?22-m.temperature:70-m.temperature)*dt*.2;pass=circulation&&m.temperature<30;if(pass&&m.proof>3){earn(d,'air-bench');c.working=null;}}
+  if(operation==='cool'&&atYard&&has(d,'cooler')&&!has(d,'air-bench')){
+   // A dry inlet, short circuit, leaking union and sealed loop have different head.
+   // This gauge never contributes to the later breathing reserve.
+   const feed=b.intake>=2,route=feed&&b.return>=3&&b.bypass===1;
+   const tight=route&&b.seal>=2;
+   const head=!feed?0:!route?0.13:tight?1:0.46;
+   const previous=m.coolant??0;
+   m.coolant=previous+(head-previous)*Math.min(1,dt*1.45);
+   if(route&&!tight&&m.coolant>=.425)d.observations.seep=true;
+   const flowing=tight&&m.coolant>=.8;
+   m.temperature+=((flowing?24:feed?62:49)-m.temperature)*Math.min(1,dt*(flowing?.97:.42));
+   pass=flowing&&m.temperature<30;
+   if(pass&&m.proof>3){earn(d,'air-bench');c.working=null;}
+  }
   if(operation==='air'&&atYard&&has(d,'air-bench')){m.pressure+=(b.seal>=3&&b.return>=2?1-m.pressure:-m.pressure)*dt*.5;pass=b.intakeClosed>=3&&m.pressure>.85;if(pass&&m.proof>3){earn(d,'air-proof');c.working=null;}}
   if(operation==='steer'&&atRidge&&has(d,'coast')){
    const site=departureSites(sim.world)[2],x=dot(sub(p.position,site.position),tangentBasis(site.normal).right),exposure=x<-6?'lee':x>6?'windward':null,target=exposure==='lee'?1:exposure==='windward'?3:2,balance=Math.abs(b.collector-2)+Math.abs(b.yaw-target);
@@ -208,6 +236,8 @@ export function departureTick(sim,p,input,dt){
  if(c.assist&&brake){heading=normalize(scale(f.velocity,-1));}
  const control={heading,throttle,brake,fire:f.mode==='landed'&&throttle>0,walk:add(scale(basis.forward,input.moveY),scale(basis.right,input.moveX))};
  if(input.jumpPending&&f.mode==='excursion'){command(d.flight,p.id,'jump');input.jumpPending=false;}
+ // Existing seats can span a save migration or a companion's successful bench test.
+ f.coolingReady=has(d,'air-bench');
  const wasMode=f.mode,oldPosition=[...f.position];step(d.flight,p.id,control,dt);
  if(f.mode==='excursion'&&f.world==='little-world'){
   const oldNormal=normalize(oldPosition),nextNormal=normalize(f.position),height=length(f.position)-WORLD_RADIUS-EXPLORER_CLEARANCE;
@@ -222,7 +252,7 @@ export function departureTick(sim,p,input,dt){
  const station=observeFlightStation(c,f,e);if(station){c.message=station.name+' recorded. '+(c.stationRecords.length===2?'Both views agree. Return safely to keep this comparison.':'Fly to the second view and compare it with this trace.');if(c.flightTest===3)c.lowTrace=true;}
  c.peak=Math.max(c.peak,e.clearance);c.quiet=throttle===0&&!brake?c.quiet+dt:0;
  if(c.lastPosition&&f.mode==='flight')c.coastDistance+=length(sub(f.position,c.lastPosition));c.lastPosition=[...f.position];
- if(!has(d,'course')&&f.mode==='flight'&&((!has(d,'cooler')&&e.clearance>55)||(!has(d,'guidance')&&e.clearance>95)||(!has(d,'air-proof')&&e.clearance>140))){command(d.flight,p.id,'abort');c.message='This configuration has reached its tested envelope. The sealed cabin is recovering; all observations are kept.';}
+ if(!has(d,'course')&&f.mode==='flight'&&((!has(d,'air-bench')&&e.clearance>55)||(!has(d,'guidance')&&e.clearance>95)||(!has(d,'air-proof')&&e.clearance>140))){command(d.flight,p.id,'abort');c.message='This configuration has reached its tested envelope. The sealed cabin is recovering; all observations are kept.';}
  if(wasMode!=='landed'&&f.mode==='landed')recordLanding(d,c,f);
  return true;
 }
@@ -233,6 +263,11 @@ export function validDeparture(d){try{
  if(!Array.isArray(d.records)||new Set(d.records).size!==d.records.length||d.records.some(i=>!Number.isInteger(i)||i<0||i>6))return false;
  if(d.records.some(i=>!has(d,['yard','hop','coast','ridge','upper','course','shore'][i])))return false;
  if(!validWorkshop(d.workshop)||has(d,'frame')&&!d.workshop.rolled)return false;const base=newDeparture();
+ // Pre-bypass saves keep completed proofs and the original handle positions.
+ if(!Object.hasOwn(d.bench,'bypass'))delete base.bench.bypass;
+ else if(d.bench.bypass>1)return false;
+ if(!Object.hasOwn(d.machine,'coolant'))delete base.machine.coolant;
+ else if(d.machine.coolant>1)return false;
  if(!Object.hasOwn(d.bench,'otherJet'))delete base.bench.otherJet;
  if(Object.keys(d.bench).length!==Object.keys(base.bench).length||Object.keys(base.bench).some(k=>!Number.isInteger(d.bench[k])||d.bench[k]<0||d.bench[k]>((k==='otherJet'||k==='jet'&&'otherJet' in base.bench)?2:4)))return false;
  if(Object.keys(base.machine).some(k=>!finite(d.machine[k])||d.machine[k]<(k.startsWith('cargo')?-20:0)||d.machine[k]>1e5))return false;
@@ -242,7 +277,8 @@ export function validDeparture(d){try{
  if(Object.keys(d.flight.players).some(id=>!d.crew[id])||Object.keys(d.flight.players).length&&!has(d,'frame'))return false;
  if(!d.observations||typeof d.observations!=='object'||Array.isArray(d.observations))return false;if(d.observations.asterField!==undefined&&(!Array.isArray(d.observations.asterField)||new Set(d.observations.asterField).size!==d.observations.asterField.length||d.observations.asterField.some(id=>!ASTER_FIELDWORK.some(q=>q.id===id))))return false;
  const o=d.observations;
- for(const k of ['bail','firstFlash','ridgeLit'])if(k in o&&o[k]!==true)return false;
+ if('seep' in o&&!has(d,'cooler'))return false;
+ for(const k of ['bail','firstFlash','ridgeLit','seep'])if(k in o&&o[k]!==true)return false;
  if(o.bail&&!has(d,'shore')||o.firstFlash&&!o.bail||o.ridgeLit&&!o.firstFlash)return false;
  if('signalAge' in o&&(!o.firstFlash||o.ridgeLit||!finite(o.signalAge)||o.signalAge<0||o.signalAge>=RIDGE[2]))return false;
  for(const c of Object.values(d.crew))if('callSeconds' in c&&(!finite(c.callSeconds)||c.callSeconds<0||c.callSeconds>CALL_END||!c.reference||c.flightTest!==5||!!c.changed!==(c.callSeconds===CALL_END)))return false;

@@ -13,7 +13,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const button=(action,label,selected=false)=>`<button data-departure="${esc(action)}"${selected?' aria-pressed="true"':''}>${esc(label)}</button>`;
 const setText=(node,value)=>{if(node&&node.textContent!==value)node.textContent=value;};
 const group=(...items)=>'<div class="panel-actions">'+items.join('')+'</div>';
-const setting=(d,key,title,labels=['Closed','Low','Balanced','Open','High'],hint=null)=>`<fieldset class="departure-setting"><legend>${esc(title)}</legend>${hint?`<p class="departure-setting-hint" data-lift-check="${key}" data-ready="${hint.ok}">${esc(hint.text)}</p>`:''}${group(...labels.map((l,i)=>button('set:'+key+'='+i,l,(key==='otherJet'?starboard(d.bench):d.bench[key])===i)))}</fieldset>`;
+const setting=(d,key,title,labels=['Closed','Low','Balanced','Open','High'],hint=null)=>`<fieldset class="departure-setting"><legend>${esc(title)}</legend>${hint?`<p class="departure-setting-hint" data-lift-check="${key}" data-ready="${hint.ok}">${esc(hint.text)}</p>`:''}${group(...labels.map((l,i)=>button('set:'+key+'='+i,l,(key==='otherJet'?starboard(d.bench):key==='bypass'?d.bench.bypass??0:d.bench[key])===i)))}</fieldset>`;
 export function departureJournal(sim,id){const d=sim.departure;if(!d.begun&&!d.flags.length)return `<section class="chapter journal-current"><span class="eyebrow">Chapter 2 complete</span><h3>Another dawn</h3><p>Water, wind and stone have led you to a light on Aster. Your next journey begins with a way to reach it.</p><div class="chapter-actions">${button('begin','Begin Chapter Three')}<button data-milestone="rowans-trail">Remember the journey</button></div></section>`;const lead=departureLead(sim),o=departureObjective(d,id);return `<section class="chapter journal-current"><span class="eyebrow">${lead.complete?'Part One complete':'Your current trail · Chapter 3'}</span><h3>${esc(o.title)}</h3><p>${esc(o.text)}</p><div class="chapter-actions">${button('journal','Read the flight journal')}${o.target?`<button data-secret="${o.target}">Set waypoint ↗</button>`:''}</div>${!d?.begun?button('begin','Begin the next journey'):''}</section>`;}
 // Only earned records receive an image URL. Each large print is independent
 // of the thumbnails so opening the log does not preload a chapter of art.
@@ -99,7 +99,7 @@ function departureContent(sim,id,site,message){
    return frameDesk(d,id,button)+leave;
   }
   if(has('condenser')&&!has('cooler'))content+=button('fit-cooler','Fit the recovered condenser');
-  if(has('cooler')&&!has('air-bench'))content+=`<h3>Trace the circulation</h3><p>The loop should carry heat away and return freely. A leak at the loose joint interrupts the circulation.</p>${setting(d,'intake','Cooling intake')}${setting(d,'return','Return line')}${setting(d,'seal','Joint seal',['Loose','Leaking','Seated','Sealed','Sealed and checked'])}${button('work:cool','Run the cooling load')}`;
+  if(has('cooler')&&!has('air-bench'))content+=`<h3>Trace the circulation</h3><p>Watch the blue sight glass and follow the water back to the drive.</p>${setting(d,'intake','Cooling intake')}${setting(d,'return','Return line')}${setting(d,'bypass','Bypass',['Open','Closed'])}${d.bench.seal>=2?'<p>Lower union seated.</p>':button('set:seal=2','Lower union · Turn Rook’s wrench clockwise')}${button('work:cool','Run the cooling load')}`;
   if(has('air-bench')&&!has('air-proof'))content+=`<h3>Prove independent air</h3><p>Seal the joint, establish flow and close the outside intake. The reserve must hold with the intake isolated.</p>${setting(d,'seal','Joint seal')}${setting(d,'return','Regulator flow')}${setting(d,'intakeClosed','Outside intake',['Open','Mostly open','Half closed','Isolated','Isolated and checked'])}${button('work:air','Run the sealed-circuit test')}`;
   if(has('frame')){
    const recover=f?.world==='little-world'&&f.mode==='landed'&&f.homeBerth?button('recall','Recover landed craft to yard'):'';
@@ -148,7 +148,7 @@ function departureContent(sim,id,site,message){
   }
   return content+group(button('journal','Read the flight journal'))+(content.includes('data-do="resume"')?'':'<button class="primary" data-do="resume">Back to exploring</button>');
  }
- content+=`${site==='departure-tidal'||site==='departure-yard'&&!has('yard')?'':`<div class="departure-readings" role="status"><p>Load ${(d.machine.load*100).toFixed(0)}% · Sway ${d.machine.sway.toFixed(2)} · Temperature ${d.machine.temperature.toFixed(0)} · Air ${(d.machine.pressure*100).toFixed(0)}%</p><p>Lift ${d.machine.float.toFixed(1)} · Condenser travel ${(d.machine.cargo*100).toFixed(0)}%</p></div>`}${group(button('stop','Pause equipment'),button('journal','Read the flight journal'))}<button class="primary" data-do="resume">Back to exploring</button>`;
+ content+=`${site==='departure-tidal'||site==='departure-yard'&&!has('yard')?'':`<div class="departure-readings" role="status"><p>Load ${(d.machine.load*100).toFixed(0)}% · Sway ${d.machine.sway.toFixed(2)} · Loop ${Math.round((d.machine.coolant??0)*100)}% · Temperature ${d.machine.temperature.toFixed(0)} · Air ${(d.machine.pressure*100).toFixed(0)}%</p><p>Lift ${d.machine.float.toFixed(1)} · Condenser travel ${(d.machine.cargo*100).toFixed(0)}%</p></div>`}${group(button('stop','Pause equipment'),button('journal','Read the flight journal'))}<button class="primary" data-do="resume">Back to exploring</button>`;
  return content;
 }
 function flightReserves(f){
@@ -182,7 +182,7 @@ export function paintDepartureReadings(root,sim,id){
   if(track.dataset.at!==at){track.dataset.at=at;track.style.left=at;}
  }
  const el=root.querySelector('.departure-readings');
- if(el)setText(el,`Load ${Math.round(m.load*100)}% · Sway ${m.sway.toFixed(2)} · Temperature ${Math.round(m.temperature)}° · Air ${Math.round(m.pressure*100)}% · Lift ${m.float.toFixed(1)} · Load travel ${Math.round(m.cargo*100)}%`);
+ if(el)setText(el,`Load ${Math.round(m.load*100)}% · Sway ${m.sway.toFixed(2)} · Loop ${Math.round((m.coolant??0)*100)}% · Temperature ${Math.round(m.temperature)}° · Air ${Math.round(m.pressure*100)}% · Lift ${m.float.toFixed(1)} · Load travel ${Math.round(m.cargo*100)}%`);
  const status=root.querySelector('.departure-flight-readings');
  if(!status)return;
  const f=departureCraft(sim,id);

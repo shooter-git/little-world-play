@@ -31,7 +31,7 @@ export function departureObjective(d, id){
  if(has('hop')){
   if(!has('condenser'))return {title:'Water for the journey',text:'Follow the coast to the flooded works. Someone moved the lamp bracket to clear the rail. Trim the condenser’s lift bladder, take its haul line and swim beside the load to guide it out.',target:'departure-tidal'};
   if(!has('cooler'))return {title:'Fit the condenser',text:'Return to the service yard and fit the recovered condenser to Wayfarer.',target:'departure-yard'};
-  if(!has('air-bench'))return {title:'Trace the returning water',text:'Open the cooling intake and return, seal the joint and run the cooling load. The temperature should settle as the loop circulates.',target:'departure-yard'};
+  if(!has('air-bench'))return {title:'Trace the returning water',text:'Run the pump and follow the water. Watch for a shortcut through the bypass and a glint on the lower pipe. The drive needs steady pressure under load.',target:'departure-yard'};
   return {title:'Beyond the headland',text:'Fly to the headland and open-coast receiving areas shown by your flight bearing. Coast quietly at both, then land safely. The drive masks the bearing. Listen while the engine cools.',target:'departure-yard'};
  }
  if(has('frame'))return has('ground-fire')?{title:'The first clear view',text:'Launch Wayfarer above the yard. Release thrust for a quiet coast, then return in the sealed cabin. A careful early landing keeps the observation.',target:'departure-yard'}:{title:'First fire',text:'Board Wayfarer on its stand. Hold the drive control for a restrained firing before you launch. The craft remains secured while you test.',target:'departure-yard'};

@@ -43,7 +43,7 @@ export const ART_TRANSIT={
  "forming-stock.task": "2170237debc6a64b",
  "launch-marks.task": "b04409e00b021573",
  "sky-silk.task": "d446f916581a33fb",
- "bellows.task": "a260823537c06529",
+ "bellows.task": "cc1e8230c184a1ac",
  "gust.task": "9e13a036004fc26f",
  "cradle.task": "0d1a4bafd134f82b",
  "loam.task": "09afde2144c387d8",

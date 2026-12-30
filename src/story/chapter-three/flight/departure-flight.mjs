@@ -84,7 +84,10 @@ export function step(session,id,input={},dt=1/60){
   const env=environment(p.position),throttle=number(input.throttle)?bound(input.throttle,0,1):0;
   if(vector(input.heading)&&length(input.heading)>.001)p.heading=unit(input.heading);
   const braking=input.brake===true;p.thrust=0;
-  p.heat=Math.max(0,p.heat-dt*(p.coolingReady?13:9));
+  // With a proved loop, continuous full thrust settles near 24 on the heat dial.
+  // Coasting still sheds heat. The unmodified first hop keeps its original limits.
+  const rejection=p.coolingReady?9+Math.min(6,p.heat*.125):9;
+  p.heat=Math.max(0,p.heat-dt*rejection);
   if(p.mode==='landed'){
     if(input.fire===true){p.thrust=1;p.firingSeconds+=dt;p.heat=Math.min(100,p.heat+dt*15);if(p.firingSeconds>=3)record(p,'ground-fire-observed');p.lastMessage='Restrained firing. The receiver repeats a pulse under drive noise.';}
     p.air=p.pack=p.reserve=100;return;

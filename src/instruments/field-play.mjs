@@ -1,7 +1,7 @@
 import {rush} from '../story/chapter-two/coast/tide-rush.mjs';
 import {turns,latchAt,windBy,chainGroan} from '../story/chapter-two/coast/ratchet.mjs';
 import {watchState,prepareWatch,watchAction} from './nightwatch.mjs';
-import {benchState,pumpAction,pumpPull,pumpView} from '../story/chapter-three/workshop/bellows.mjs';
+import {benchState,pumpAction,pumpPull,pumpView,samePumpControl} from '../story/chapter-three/workshop/bellows.mjs';
 import {terrace,prepareSight,sightCamera,pan,slide,geometry} from '../story/chapter-two/heights/swallow.mjs';
 import {glassState,prepareGlass,linkGlass,indexRim,pressGlass,moveRim} from '../story/chapter-one/starglass.mjs';
 import {chimeMode,prepareChime,moveChime,setChime} from '../story/chapter-two/heights/chime.mjs';
@@ -29,7 +29,7 @@ export const ready=new Promise((resolve,reject)=>{
 const clamp=(n,a,b)=>Math.max(a,Math.min(n,b));
 const words=e=>(e?.getAttribute('aria-label')||e?.textContent||'').trim().replace(/\s+/g,' ');
 const set=(e,t)=>{if(e.textContent!==t)e.textContent=t};
-const labels={balance:'Level',housing:'Sight base',foot:'Footing',line:'Haul line',trim:'Trim',brace:'Bracing',mount:'Mount',intake:'Intake',intakeClosed:'Isolation',return:'Return',seal:'Seal',drain:'Drain',reserve:'Reserve',collector:'Collector',yaw:'Nose trim',damping:'Damping',jet:'Left slide',otherJet:'Right slide',latch:'Latch'};
+const labels={bypass:'Bypass',balance:'Level',housing:'Sight base',foot:'Footing',line:'Haul line',trim:'Trim',brace:'Bracing',mount:'Mount',intake:'Intake',intakeClosed:'Isolation',return:'Return',seal:'Seal',drain:'Drain',reserve:'Reserve',collector:'Collector',yaw:'Nose trim',damping:'Damping',jet:'Left slide',otherJet:'Right slide',latch:'Latch'};
 const short={ 'work:cool':'Run pump','work:air':'Test seal','work:lift':'Raise bell','work:load':'Lift cabin','work:steer':'Test load','work:pack':'Load harness','work:float':'Take line',stop:'Pause',board:'Board Wayfarer','fit-cooler':'Fit condenser','recorder:crown':'Insert record','recorder:lamp':'Tilt lamp',confirm:'Record match',baseline:'Send original',change:'Send change',sight:'Fit sight',unlock:'Unlock',record:'Record',observe:'Observe'};
 const text=(node)=>short[keyOf(node)]||words(node);
 function keyOf(b){
@@ -98,7 +98,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   if(k.startsWith('obsFrame')||k.startsWith('obsPlate')||k.startsWith('register=')||k.startsWith('compare='))optical=false;
   if(k.startsWith('set:')&&b.getAttribute('aria-pressed')==='true')return;
   if(glass&&k.startsWith('obsPlate:'))cue('observatory-fit');
-  if(state?.gust||state?.pump)cue(k.startsWith('work:')?'departure-rig':k==='fit-cooler'?'departure-fit':'heights-mechanism');
+  if(state?.gust||state?.pump)cue(k.startsWith('work:')?'departure-rig':state?.pump&&k==='set:seal=2'?'tighten':k==='fit-cooler'?'departure-fit':'heights-mechanism');
   else if(!watch&&!sight&&!glass&&!crown&&!reef&&kind!=='investigation'&&!k.startsWith('coastListen'))cue('reef-vane');
   flash=performance.now();
   b.click();dirty=true;
@@ -132,6 +132,9 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
     if(chime&&mode==='ram'&&(state.busy||state.block||k==='change'&&!state.baseline))btn.disabled=true;
     if(reef&&k==='record'&&state.block&&!state.saved)btn.disabled=true;
     if(k.startsWith('set:')&&!label.includes('·'))label=labels[k.split(/[:=]/)[1]]+' · '+label;
+    if(mode==='cool'&&k==='set:seal=2'&&!read().departure.observations.seep){
+     label='Lower union · Check under pressure first';btn.disabled=true;
+    }
     btn.textContent=(n.getAttribute('aria-pressed')==='true'?'✓ ':'')+label;btn.disabled=btn.disabled||n.disabled;
     btn.onclick=()=>{guideOpen(false);if(mode==='winch'||mode==='spring')act(k);else fire(k)};
     guide.append(btn);
@@ -168,7 +171,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    const names=[...new Set(settings.map(k=>k.split(/[:=]/)[1]))];
    for(const name of names){
     const items=settings.filter(k=>k.startsWith('set:'+name+'='));
-    dial(name,items,d.bench[name],site==='departure-tidal'?({return:'Release',seal:'Sling'})[name]:name==='return'&&has('work:air')?'Flow':undefined);
+    dial(name,items,d.bench[name]??0,site==='departure-tidal'?({return:'Release',seal:'Sling'})[name]:name==='return'&&has('work:air')?'Flow':undefined);
    }
    m.title=words(one('h3'))||m.title;
    if(crew?.active){
@@ -466,8 +469,10 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
     if(a.assist&&a.direct)fresh.hint=a.direct;
    }
    if(fresh.pump){
+    if(fresh.pump.leaking&&!state?.pump?.leaking)cue('departure-air');
     if(state?.pump?.key!==fresh.pump.key){
-     gesture=null;art.started=t;
+     if(gesture&&!samePumpControl(state,fresh,gesture.k))gesture=null;
+     art.started=t;
     }
     fresh.pump.assist=t-art.started>5300||read().departure.crew[id]?.assist;
     if(fresh.running&&fresh.pump.fault&&!fresh.pump.assist)fresh.hint=fresh.pump.clue;
@@ -544,7 +549,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
     const layout=`left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
     if(b.layout!==layout){b.style.cssText=layout;b.layout=layout}
    }
-   const refocus=mode==='crown'&&keys.contains(document.activeElement)&&!wanted.has(document.activeElement.dataset.play);
+   const refocus=(mode==='crown'||state.pump)&&keys.contains(document.activeElement)&&!wanted.has(document.activeElement.dataset.play);
    for(const b of [...keys.children])if(!wanted.has(b.dataset.play))b.remove();
    if(refocus)(keys.firstElementChild||el('.help')).focus({preventScroll:true});
   }
@@ -568,8 +573,8 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   }
   if(state.pump){
    const current=describe();
-   if(current.pump?.key!==state.pump.key)return;
-   const action=pumpAction(state,k,g);
+   if(!samePumpControl(state,current,k))return;
+   const action=pumpAction(current,k,g);
    if(action)fire(action);
    return;
   }
