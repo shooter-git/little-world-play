@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.89 · Silk and brass** — Folded sails show their curved edges and brass fastenings as you travel. Inspect the stitching up close in your pack.
+
 **1.7.88 · Under canvas** — See how a rolled shelter opens into a campsite. Sewn edges, leather straps and brass fittings carry through from the trail to your pack.
 
 **1.7.87 · Unfolding** — Embroidered travel gear opens in the wind. Replay the motion in your pack, with a still view for reduced motion.

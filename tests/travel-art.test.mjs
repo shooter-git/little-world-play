@@ -84,17 +84,20 @@ test('Bound cane stays compact on the same side of both folded gear models',asyn
  const [hand,worn]=await Promise.all([load('loam'),load('quiver')]);
  for(const [scene,name,sign,rim] of [[hand,'splinter',-1,.533],[worn,'trailwing',1,.496],[worn,'trailwing-far',1,.496]]){
   const {position:p,color:c}=scene.getObjectByName(name).geometry.attributes;
-  // The new scarlet cloth has a few red vertices above the opposite
-  // rim. Only the binding climbs the cane in several complete coils.
+  // Measure each side against its own cane. The offered end sits lower
+  // so the brass cap clears the reader's face during the handoff.
+  const intact=name==='splinter'?.534:.526;
   let min=Infinity,max=-Infinity,bottom=Infinity,top=-Infinity,cord=0,hem=0;
   for(let i=0;i<p.count;i++){
-   if(p.getY(i)<rim+.001||c.getX(i)<=.2||c.getY(i)>=.077*c.getX(i)||c.getZ(i)>=.08)continue;
+   if(c.getX(i)<=.2||c.getY(i)>=.077*c.getX(i)||c.getZ(i)>=.08)continue;
    const x=sign*p.getX(i);
    if(x<0){
-    assert(p.getY(i)<rim+.026);
+    if(p.getY(i)<intact-.04)continue;
+    assert(p.getY(i)<intact);
     hem++;
     continue;
    }
+   if(p.getY(i)<rim+.001)continue;
    assert(x>.21&&x<.32);
    cord++;
    min=Math.min(x,min);max=Math.max(x,max);

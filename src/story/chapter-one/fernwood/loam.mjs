@@ -182,7 +182,7 @@ function armPose(g,s,t,rest,wipe,lock=0,line=t){
  const height=right?.1422+.012*press:.1509+.0136*press;
  point.set(s*(.142+.014*press),height,.596+.012*s);
  // Lift the left palm around the outside of the knee before settling it.
- point.lerp(right?aim.set(.284,.409,.343):aim.set(-.297,.552,.347),rest);
+ point.lerp(right?aim.set(.284,.409,.343):aim.set(-.297,.551,.347),rest);
  point.z+=(right?.048:.117)*Math.sin(Math.PI*rest);
  palm.set(0,-1,.05);
  if(right)palm.lerp(aim.set(-.67,-.52,-.43),rest*(1-wipe));
@@ -353,7 +353,7 @@ function stage(root,g){
     const release=pause?0:reduced?1:ease((t-.84)/1.16);
     const joke=!pause&&!reduced?Math.sin(Math.PI*ease((t-4.93)/2.02)):0;
     face[1]=.37+.26*remember+.18*concern-.49*release+.37*joke;
-    face[2]=-.19-.38*remember-.24*concern+.65*release+.32*joke;
+    face[2]=-.19-.38*remember-.39*concern+.65*release+.32*joke;
    }
   }
   if(w?.lifting){
