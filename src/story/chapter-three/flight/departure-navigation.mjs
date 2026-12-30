@@ -1,10 +1,16 @@
 import {missionNavigation} from '../departure-missions.mjs';
 import {BODIES,environment,length} from './departure-flight.mjs';
 const sub=(a,b)=>a.map((x,i)=>x-b[i]),dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),add=(a,b)=>a.map((x,i)=>x+b[i]),scale=(a,k)=>a.map(x=>x*k),unit=a=>scale(a,1/(length(a)||1));
+// The chart uses the same marks as the pilot dial. Distances here are in
+// world metres. The two painted globes on the linen are enlarged for clarity.
+export function chartMarks(){
+ const b=BODIES[1];
+ return {turn:add(b.centre,[-350,650,0]),bay:add(b.centre,[0,b.radius+7,0])};
+}
 export function courseStatus(p,target='aster'){
- const b=BODIES.find(b=>b.id===target)||BODIES[1],destination=b.id==='aster'?add(b.centre,p.approach==='outer'&&length(sub(p.position,b.centre))>750?[-350,650,0]:[0,b.radius+7,0]):p.homeBerth||[0,242,0],delta=sub(destination,p.position),range=length(delta),speed=length(p.velocity),closing=range?dot(p.velocity,unit(delta)):0,t=speed>.1?Math.max(0,dot(delta,p.velocity)/(speed*speed)):0,miss=length(sub(delta,scale(p.velocity,t))),brakeDistance=speed*speed/70;
+ const b=BODIES.find(b=>b.id===target)||BODIES[1],marks=b.id==='aster'?chartMarks():null,destination=marks?(p.approach==='outer'&&length(sub(p.position,b.centre))>750?marks.turn:marks.bay):p.homeBerth||[0,242,0],delta=sub(destination,p.position),range=length(delta),speed=length(p.velocity),closing=range?dot(p.velocity,unit(delta)):0,t=speed>.1?Math.max(0,dot(delta,p.velocity)/(speed*speed)):0,miss=length(sub(delta,scale(p.velocity,t))),brakeDistance=speed*speed/70;
  const e=environment(p.position),inside=e.body.id!==b.id&&e.clearance<e.body.atmosphere+25;
- return {target:b.name,destination,direction:inside?e.up:unit(delta),range,closing,speed,closest:miss,closestIn:t,brakeDistance,maneuver:inside?'Climb above the atmosphere before turning towards your destination.':closing<-.5?'You are moving away. Turn towards the bearing and add a short drive burn.':range<brakeDistance+100?'Brake now. Watch relative speed fall before the approach.':miss>80?'A short correction can bring the closest approach nearer the shore.':'Coast and watch the approach. Brake before reaching the shore.'};
+ return {target:b.name,turning:!!marks&&destination===marks.turn,destination,direction:inside?e.up:unit(delta),range,closing,speed,closest:miss,closestIn:t,brakeDistance,maneuver:inside?'Climb above the atmosphere before turning towards your destination.':closing<-.5?'You are moving away. Turn towards the bearing and add a short drive burn.':range<brakeDistance+100?'Brake now. Watch relative speed fall before the approach.':miss>80?'A short correction can bring the closest approach nearer the shore.':'Coast and watch the approach. Brake before reaching the shore.'};
 }
 
 function pointStatus(p,q){const delta=sub(q.destination,p.position),range=length(delta),speed=length(p.velocity),t=speed>.1?Math.max(0,dot(delta,p.velocity)/(speed*speed)):0;return {...q,range,speed,closing:range?dot(p.velocity,unit(delta)):0,closest:length(sub(delta,scale(p.velocity,t))),closestIn:t,brakeDistance:speed*speed/70,scope:'local'};}

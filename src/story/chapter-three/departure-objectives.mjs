@@ -16,8 +16,8 @@ export function departureObjective(d, id){
   return shore('Back to Wayfarer','Board beside the cabin to finish your expedition. You can take the shore walks later.');
  }
  if(has('course')&&c?.active&&f?.mode==='flight')return {title:'The bearing to Aster',text:'Follow the dial. Coast between corrections and start braking before you reach the bay.',target:null};
- if(has('course'))return {title:'The shore beyond the chart',text:'Board Wayfarer, launch and climb clear of Aven. Use the course bearing to turn towards Aster, coast, then brake early. The chart shows your motion as well as the destination.',target:'departure-yard'};
- if(has('rehearsal'))return {title:'Put the records together',text:'Return to the yard. Lay the coastal trace, ridge sighting and orbital bearing together. Choose your approach to the bay.',target:'departure-yard'};
+ if(has('course'))return {title:'The shore beyond the chart',text:'Board Wayfarer and climb clear of Aven. '+(d.course==='outer'?'Follow the outer course. Coast to the turn and realign for the cove.':'Follow the direct line. Make short burns and brake early for the gap.'),target:'departure-yard'};
+ if(has('rehearsal'))return {title:'Put the records together',text:'Return to the yard. Three bearings meet at the bay. Trace a course on Eira’s chart, then mark the way home.',target:'departure-yard'};
  if(has('upper'))return {title:'One more test, with a way back',text:'Climb beyond Aven’s air. Coast for two seconds, then tap thrust. Pull down the red handle and let the Listening Cup settle before you recover the cabin.',target:'departure-yard'};
  if(has('ridge')){
   if(!has('air-proof'))return {title:'Air of your own',text:'The Reef Siphon needs dissolved air. Prove the Breathing Mantle’s closed circuit at the yard. The reserve must hold under the test load.',target:'departure-yard'};

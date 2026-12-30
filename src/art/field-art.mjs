@@ -171,22 +171,6 @@ export function drawField(c,m,W,H,t,a,g,since){
  if(mode==='flight'&&m.screen){
   const sw=Math.min(w,h*(m.traces.length?.99:1.6));draw(m.screen,cx,h*(m.traces.length?.31:.5),sw,sw*.515);
  }
- if(mode==='course'){
-  const r=Math.min(h*.26,w*.21);
-  for(const [i,name] of ['outer','direct'].entries()){
-   const sign=i?1:-1,side=i?.46:1.25,pts=[];
-   for(let j=0;j<=40;j++){
-    const f=j/40;
-    pts.push([cx+sign*side*Math.sin(Math.PI*f)*r,cy+r*(1-2*f)]);
-   }
-   line(pts,ink,8);line(pts,m.course===name?mint:gold,3);
-   const [x,y]=pts[Math.floor(t/110)%41];sparkle(x,y,7,cream);
-   type(i?'Direct':'Wide',cx+sign*r*1.54,cy+24,15,i?(m.course==='direct'?mint:gold):(m.course==='outer'?mint:gold));
-   hit('course:'+name,cx+sign*w*.22,cy,w*.43,r*1.9);
-  }
-  circ(cx,cy+r,r*.2,'#477766',cream,2);circ(cx,cy-r,r*.14,'#4598bb',mint,2);
-  type('Aster',cx,cy-r-30);type('Aven',cx,cy+r+35);
- }
  if(mode==='spring'){
   if(m.done||m.locked)return targets;
   const {x,y,r}=m.mount||{x:cx,y:cy,r:44};

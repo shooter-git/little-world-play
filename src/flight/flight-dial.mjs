@@ -108,6 +108,7 @@ export function pilotGuidance(d,id,world){
  }
  if(p.mode==='pod')return hold('Sealed recovery · Automatic descent');
  if(p.mode==='landed'){
+  if(p.world==='little-world'&&d.flags.includes('rehearsal')&&!d.flags.includes('course'))return hold('Leave the cabin · Plot a course at the yard');
   if(p.world==='little-world'&&d.flags.includes('ridge')&&!d.flags.includes('pack-proof'))return hold(d.flags.includes('air-proof')?'Step out for the personal trial':'Leave the cabin · test the air bench');
   if(!d.flags.includes('ground-fire'))return hold('Hold thrust for 3 seconds');
   return {...hold('Open instruments for next steps'),title:p.world==='aster'?'Wayfarer · Aster':'Wayfarer · At rest'};
@@ -127,8 +128,10 @@ export function pilotGuidance(d,id,world){
   return {...courseStatus(p,'little-world'),hold:true,title:'Flight test '+test+' · Trace ready',maneuver:nav.speed>=30?'Brake below 30 m/s before landing':'Land gently or use sealed recovery'};
  }
  if(e.body.id!==(c.destination||'aster')&&e.clearance<e.body.atmosphere+25)return hold('Climb clear of the atmosphere');
- const maneuver=nav.range<nav.brakeDistance+100&&nav.speed>=25?'Brake for approach':nav.range<100?'Approach below 30 m/s':nav.closing<.1?'Face the bearing · Tap thrust':nav.closest>80?'Correct course with short burns':'On course · Coast';
- return {...nav,maneuver};
+ const outbound=c.destination!=='little-world',wide=outbound&&nav.turning;
+ const margin=outbound&&!wide&&p.approach==='direct'?170:100;
+ const maneuver=nav.range<nav.brakeDistance+margin&&nav.speed>=25?(wide?'Brake for the turn':'Brake for approach'):nav.range<100?'Approach below 30 m/s':nav.closing<.1?'Face the bearing · Tap thrust':nav.closest>80?'Correct course with short burns':'On course · Coast';
+ return {...nav,title:wide?'Outer course · Turn':outbound?(p.approach==='outer'?'Outer course · Cove':'Direct line · Cove'):'Return to Aven',maneuver};
 }
 
 function tangent(v,up){return sub(v,scale(up,dot(v,up)));}

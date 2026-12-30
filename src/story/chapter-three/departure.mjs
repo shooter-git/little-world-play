@@ -142,7 +142,12 @@ export function departureAction(sim,id,target){
   if(ok&&beforeMode!=='landed'&&f.mode==='landed')recordLanding(d,c,f);
   // Recovery can restock the cabin, but only a walk back and a real boarding finish the chapter.
   if(ok&&arg==='board'&&beforeMode==='excursion'&&f.world==='aster'&&d.observations.ridgeLit&&f.records.includes('aster-excursion-returned'))earn(d,'complete');
-  if(ok&&arg==='launch'){c.flightTest=!has(d,'hop')?2:!has(d,'coast')?3:!has(d,'ridge')?4:!has(d,'upper')?5:!has(d,'rehearsal')?6:7;c.lowTrace=false;c.stationRecords=[];c.reference=c.changed=0;delete c.callSeconds;delete c.bearingTime;c.peak=0;c.quiet=0;c.restart=false;c.coastTime=0;c.courseTurn=0;c.startHeading=[...f.heading];}
+  if(ok&&arg==='launch'){
+   if(has(d,'course')){
+    f.approach=d.course||'outer';
+    c.destination=f.world==='aster'?'little-world':'aster';
+   }
+   c.flightTest=!has(d,'hop')?2:!has(d,'coast')?3:!has(d,'ridge')?4:!has(d,'upper')?5:!has(d,'rehearsal')?6:7;c.lowTrace=false;c.stationRecords=[];c.reference=c.changed=0;delete c.callSeconds;delete c.bearingTime;c.peak=0;c.quiet=0;c.restart=false;c.coastTime=0;c.courseTurn=0;c.startHeading=[...f.heading];}
   return result(ok?f.lastMessage:'That action is outside the current safe envelope.',ok,arg==='separate'?'departure-stage':'departure-fit');
  }
  if(action==='bearing'&&arg==='test'&&c.active&&f){const nav=missionNavigation(c,f,environment(f.position));if(!nav)return result('Both views are recorded. Return safely to keep the flight report.',false);if(nav.hold&&!nav.climb)return result(nav.maneuver);
@@ -161,7 +166,14 @@ export function departureAction(sim,id,target){
   c.reference=1;c.changed=0;c.callSeconds=0;
   return {...result('Four beats sent. Watch the tape.',true,null),resume:true};
  }
-  if(action==='course'&&atYard&&has(d,'rehearsal')&&['outer','direct'].includes(arg)){d.course=arg;for(const craft of Object.values(d.flight.players))craft.approach=arg;earn(d,'course');evidence(d,5);return result('The coastal, upper-air and independent bearings overlap near Aster. Your chosen course is saved; depart when you are ready.');}
+ if(action==='course'&&atYard&&has(d,'rehearsal')&&['outer','direct'].includes(arg)){
+  // Only change the next trip. A companion already under way owns the
+  // approach currently on his dial, even if the yard revises its chart.
+  d.course=arg;
+  for(const ship of Object.values(d.flight.players))if(ship.mode==='landed'&&ship.world==='little-world')ship.approach=arg;
+  earn(d,'course');evidence(d,5);
+  return result((arg==='outer'?'Outer course':'Direct line')+' marked. Aven’s berth is on the return line.');
+ }
  if(action==='marker'&&c.active&&f?.world==='aster'&&f.mode==='excursion'){const env=environment(f.position);if(env.clearance>1.2)return result('Settle on the shore before planting the return marker.',false);d.marker=add(env.body.centre,scale(env.up,env.body.radius+departureGround('aster',env.up)));c.marker=[...d.marker];if(!f.records.includes('aster-marker-placed'))f.records.push('aster-marker-placed');return result('Return marker planted. The cabin bearing remains on your display.');}
  if(action==='field'&&c.active&&f?.world==='aster'&&f.mode==='excursion'){
   const item=ASTER_FIELDWORK.find(q=>q.id===arg);if(!item)return result('Unknown field observation.',false);const env=environment(f.position),n=asterFieldTarget(item);if(length(sub(env.up,n))*140>5)return result('Move closer to the feature to make this comparison.',false);
@@ -310,7 +322,11 @@ export function departureTick(sim,p,input,dt){
   }
  }else heading=normalize(add(scale(e.up,.8),add(scale(basis.forward,input.moveY),scale(basis.right,input.moveX))));
  if(c.assist&&brake){heading=normalize(scale(f.velocity,-1));}
- const control={heading,throttle,brake,fire:f.mode==='landed'&&throttle>0,walk:add(scale(basis.forward,input.moveY),scale(basis.right,input.moveX))};
+ // The outer approach diverts extra propellant through the proved
+ // cooling loop during outbound burns. Local trials and returns keep the
+ // normal mixture. The pilot still steers and meters all thrust.
+ const flowReturn=has(d,'course')&&f.approach==='outer'&&c.destination!=='little-world'&&f.checkpoint.world==='little-world'&&f.world==='space';
+ const control={heading,throttle,brake,flowReturn,fire:f.mode==='landed'&&throttle>0,walk:add(scale(basis.forward,input.moveY),scale(basis.right,input.moveX))};
  if(input.jumpPending&&f.mode==='excursion'){command(d.flight,p.id,'jump');input.jumpPending=false;}
  // Existing seats can span a save migration or a companion's successful bench test.
  f.coolingReady=has(d,'air-bench');

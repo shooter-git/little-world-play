@@ -1,3 +1,4 @@
+import {chartBench} from './chartbench.mjs';
 import {rush} from '../story/chapter-two/coast/tide-rush.mjs';
 import {turns,latchAt,windBy,chainGroan} from '../story/chapter-two/coast/ratchet.mjs';
 import {watchState,prepareWatch,watchAction} from './nightwatch.mjs';
@@ -80,6 +81,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   releaseAt=performance.now();dirty=true;cue('departure-fit');
  }
  let pulled=0,freed=false;
+ let bench;
  let wind=0,auto=false,requested=0,lastPaint=0,raf,dirty=true,next=0,state,gesture,mode='',listKey='',commandIndex=0,flash=0,optical=false,notice='',until=0,prev='',activeDial=0,art={},width=0,height=0;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const millAxis=new T.Vector3(),lens=new T.PerspectiveCamera(43,1,.05,1300),v=new T.Vector3(),normal=new T.Vector3(),x=new T.Vector3(),z=new T.Vector3(),anchor=new T.Vector3();
@@ -104,7 +106,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   b.click();dirty=true;
  }
  function guideOpen(open){
-  gesture=null;guide.hidden=!open;if(open){
+  bench?.cancel();gesture=null;guide.hidden=!open;if(open){
    silence();
    if(mode==='survey')refreshSurvey?.();
    if(crown?.voice){crown.voice.stop();crown.voice=null}
@@ -117,6 +119,11 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    const help=document.createElement('p');
    help.textContent=state.hint+' Drag the part into place, or select it and then its destination. Arrow keys move focus. Enter selects. On the fork, left and right turn the arm.';
    guide.append(help);back.focus({preventScroll:true});guide.scrollTop=0;return;
+  }
+  if(mode==='course'){
+   const p=document.createElement('p');
+   p.textContent='Three bearings cross at Aster’s bay. Take the blue outer course for cooler burns and more room to turn. The shorter red line uses less fuel and needs earlier braking. Draw either line to Aster or tap its name. Follow the green dots back to Aven to keep the plan. With a keyboard, use ← or → to choose, then Enter to mark the return.';
+   guide.append(p);back.focus({preventScroll:true});return;
   }
   const seen=new Set();
   for(const n of all('h3,p,summary,button,figcaption,[data-level],.scope-sequence,.bell-message,.pulse-track,.departure-beats')){
@@ -204,7 +211,10 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
      m.title='Independent air proved';m.hint='The reserve held. Board Wayfarer for the coast test.';
     }
     if(has('work:form'))m.hint='Lower the lever until the copper reaches the stop. Seat each bend.';
-    if(has('course:outer')){m.mode='course';m.hint='Take the wide approach for room to correct, or brake early on the direct route.';m.actions=m.actions.filter(k=>!k.startsWith('course:'));m.course=d.course}
+    if(has('course:outer')&&has('course:direct')){
+     m.mode='course';m.title='Eira’s parallax chart';m.region='Old Service Yard';
+     m.actions=take(k=>k==='recall'||d.course&&k==='board');m.course=d.course;
+    }
     if(has('work:roll'))m.hint='Push forward to roll. Steer sideways to align the cradle with the tracks.';
    }
    if(m.dials.length){
@@ -308,7 +318,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    }
    if(site==='reef-well')prepareReef(m,c,s.players[id]);
   }
-  if(!chime&&!m.gust&&!m.actions.length&&!m.dials.length&&!['crown','chart','rubbing','sluice','well'].includes(m.mode))m.actions=['exit'];
+  if(!chime&&!m.gust&&!m.actions.length&&!m.dials.length&&!['crown','chart','rubbing','sluice','well','course'].includes(m.mode))m.actions=['exit'];
   if(['socket','air','cool'].includes(m.mode))benchState(m,d,id);
   if(msg&&prev!==msg&&(prev||flash)){notice=msg;until=performance.now()+3900}
   prev=msg;
@@ -459,6 +469,12 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    if(gesture&&!millCurrent(mode,gesture,read().investigation))gesture=null;
    const fresh=describe();
    if(mode!==fresh.mode){until=0;activeDial=commandIndex=0;art={};gesture=null;mode=fresh.mode;root.dataset.scene=mode;root.toggleAttribute('data-pump',!!fresh.pump||!!fresh.gust);root.toggleAttribute('data-night',mode==='scope');}
+   if(mode==='course'){
+    if(!bench){
+     keys.replaceChildren();keys.hidden=canvas.hidden=true;
+     bench=chartBench(root,{cue,scratch,commit:k=>fire('course:'+k)});
+    }
+   }else if(bench){bench.dispose();bench=null;keys.hidden=canvas.hidden=false}
    if(fresh.gust){
     const a=fresh.gust;
     if(a.key!==state?.gust?.key){gesture=null;art.started=t}
@@ -498,14 +514,22 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
     if(fresh.watch?.ink&&fresh.watch.ink!==state?.watch?.ink)scratch?.(.68);
    }
    state=fresh;dirty=false;next=t+150;
-   canvas.hidden=mode==='spring'&&(state.locked||state.done);
-   set(el('.name'),state.title);set(el('.region'),state.region);set(el('.hint'),state.hint);
-   const alert=!(mode==='spring'&&state.done)&&!(mode==='winch'&&state.raised)&&(!state.pump&&!state.gust||notice.startsWith('Move beside'))&&(!chime||/^(Move beside|Show Rook|Show Jun|Share the reef)/.test(notice))&&(!reef||/^(Move beside|Pause beside|Silt visibility|Normal silt|Dive beside|Share the coastal)/.test(notice))&&until>t&&notice&&(!state.dials.length||['level','phase','switch','tension','vane','water','gallery','intake'].includes(mode))&&!['paper','water','sluice','rubbing'].includes(mode)&&(!sight||/^(Keep turning|Move beside|Free the)/.test(notice))&&
-    (mode!=='chart'||notice.startsWith('Move beside'))&&
-    (mode!=='crown'||notice.startsWith('Move beside'))&&
-    (!['flight','dock'].includes(mode)||notice.length<125);
-   set(el('.read'),alert?notice:state.status);
+   if(bench){
+    set(el('.name'),state.title);set(el('.region'),state.region);
+   }else{
+    canvas.hidden=mode==='spring'&&(state.locked||state.done);
+    set(el('.name'),state.title);set(el('.region'),state.region);set(el('.hint'),state.hint);
+    const alert=!(mode==='spring'&&state.done)&&!(mode==='winch'&&state.raised)&&(!state.pump&&!state.gust||notice.startsWith('Move beside'))&&(!chime||/^(Move beside|Show Rook|Show Jun|Share the reef)/.test(notice))&&(!reef||/^(Move beside|Pause beside|Silt visibility|Normal silt|Dive beside|Share the coastal)/.test(notice))&&until>t&&notice&&(!state.dials.length||['level','phase','switch','tension','vane','water','gallery','intake'].includes(mode))&&!['paper','water','sluice','rubbing'].includes(mode)&&(!sight||/^(Keep turning|Move beside|Free the)/.test(notice))&&
+     (mode!=='chart'||notice.startsWith('Move beside'))&&
+     (mode!=='crown'||notice.startsWith('Move beside'))&&
+     (!['flight','dock'].includes(mode)||notice.length<125);
+    set(el('.read'),alert?notice:state.status);
+   }
    controls(state);
+  }
+  if(bench){
+   bench.update(state.course,t<until&&notice.startsWith('Move beside')?notice:'');
+   raf=requestAnimationFrame(frame);return;
   }
   if(mode==='door'&&state.gate<1){
    const f=clamp((t-openedAt-350)/1330,0,1);
@@ -804,6 +828,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   if(e.key==='Escape'&&!guide.hidden){e.preventDefault();e.stopPropagation();guideOpen(false);return}
   if(!guide.hidden)return;
   if(e.key==='?'||e.key==='h')guideOpen(true);
+  else if(bench)return bench.key(e);
   else if(state.watch&&e.key==='e'&&!e.repeat){
    const w=state.watch,k='star:'+w.c.id+':'+w.step;
    act(w.ready&&!w.wide&&!w.done&&!w.slip&&keys.querySelector('[data-play="'+k+'"]')?k:state.actions[0]);
@@ -1058,6 +1083,6 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    if(lens.aspect!==camera.aspect||!lens.view||lens.view.offsetX!==(landscape?177:0))
     lens.setViewOffset(1000*camera.aspect,1000,landscape?177:0,0,1000*camera.aspect,1000);return lens;
   },
-  dispose(){crown?.voice?.stop();silence();if(curtain)curtain.value=Number(read()?.investigation?.opened??true);abort.abort();observer.disconnect();cancelAnimationFrame(raf);root.remove();canvas.width=canvas.height=1}
+  dispose(){bench?.dispose();crown?.voice?.stop();silence();if(curtain)curtain.value=Number(read()?.investigation?.opened??true);abort.abort();observer.disconnect();cancelAnimationFrame(raf);root.remove();canvas.width=canvas.height=1}
  };
 }

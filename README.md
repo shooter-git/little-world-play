@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.121 · On the drawing board** — Hand-painted details, new touch and keyboard gestures, and clearer travel feedback.
+
 **1.7.120 · Clear skies** — Smoother flight interactions, clearer guidance and new recovery animations.
 
 **1.7.119 · In the cockpit** — A hand-built flight instrument with direct touch and keyboard controls. Flight notes now keep a visual record.

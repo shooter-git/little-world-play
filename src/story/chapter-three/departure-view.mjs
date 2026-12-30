@@ -62,7 +62,7 @@ function flightLog(d,id,f,objective,message){
   ${links?`<div class="chapter-actions">${links}</div>`:''}</section>`+
   group('Flight notes',work)+
   (d.flags.includes('upper')?finishedTape()+conversation('The tape at Dawnwell',DAWNWELL):'')+
-  (d.flags.includes('course')?'<details class="log-leaf" data-tide><summary>Nori’s tide card</summary><img loading="lazy" width="800" height="480" style="display:block;width:100%;height:auto" src="./assets/tideline.webp" alt="A dashed line leads back to the lighthouse. Mark the way back as carefully as the way out."></details><button data-do="watch-farewell">Return to the farewell</button>'+conversation('Seven friends at the cradle',FAREWELL):'')+group('On Aster',field)+
+  (d.flags.includes('course')?'<p><strong>'+(d.course==='outer'?'Outer course':'Direct line')+'</strong> · '+(d.course==='outer'?'Coast wide and realign for the cove.':'Brake early for the gap.')+' Return bearing marked for Aven.</p><details class="log-leaf" data-tide><summary>Nori’s tide card</summary><img loading="lazy" width="800" height="480" style="display:block;width:100%;height:auto" src="./assets/tideline.webp" alt="A dashed line leads back to the lighthouse. Mark the way back as carefully as the way out."></details><button data-do="watch-farewell">Return to the farewell</button>'+conversation('Seven friends at the cradle',FAREWELL):'')+group('On Aster',field)+
   '<button class="primary" data-do="resume">Back to exploring</button>';
 }
 function finishedTape(){
@@ -111,7 +111,7 @@ function departureContent(sim,id,site,message){
    if(!has('ground-fire'))return `<div class="bell-drawing"><img src="./assets/wayfarer-cabin-record.webp" alt="Wayfarer’s cabin"><p>The curve on the page is a cabin now. Time to hear her engines.</p></div><h3>First fire</h3><p>${esc(objective.text)}</p>${group(button('board','Climb into Wayfarer'),recover)}${group(button('journal','Flight journal'),'<button data-do="resume">Back to exploring</button>')}`;
    content+=group(button('board','Climb into Wayfarer'),recover);
   }
-  if(has('rehearsal'))content+=`<h3>Choose your departure</h3><p>The coastal trace, ridge sighting and orbital bearing cross in one narrow bay on Aster. The signal comes from beyond the cliffs.</p><p>Arc wide for room to line up or head straight for the gap and brake early. Both courses keep a way home.</p>${group(button('course:outer','Wide outer approach'),button('course:direct','Direct approach'))}`;
+  if(has('rehearsal'))content+=`<h3>Eira’s parallax chart</h3><p>The coastal trace, ridge sighting and orbital bearing cross in one narrow bay. The signal comes from beyond the cliffs.</p><p>Trace either course from Aven to Aster, then trace the dotted return to Aven. You can also tap a course and tap Aven. Use the arrow keys to choose, then Enter to mark the return.</p>${group(button('course:outer','Wide outer approach'),button('course:direct','Direct approach'))}`;
  }
  if(site==='departure-tidal'&&has('hop')){
   if(has('condenser'))content=`<h3>Condenser recovered</h3><p>${esc(objective.text)}</p>`;

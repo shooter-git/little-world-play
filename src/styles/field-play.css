@@ -153,3 +153,48 @@ body #panel[data-field]>.panel-shell,body #panel[data-field]::before,body #panel
 @media (min-height:546px) and (min-aspect-ratio:1/1){
  #instrument[data-scene="rubbing"]{background:linear-gradient(#03151de6, #06253192 10%, transparent 18%, transparent 83%, #051e2bde 94%, #02151e)}
 }
+
+/* Eira’s linen chart */
+#instrument[data-scene=course]{
+ background:linear-gradient(#07121bd6,transparent 27%,transparent 70%,#07121bd4),#35211a url('./assets/folio/bench.webp') center/cover no-repeat;
+ gap:8px
+}
+#instrument[data-scene=course] .glass{
+ display:grid;place-items:center;container-type:size;min-width:0
+}
+#instrument[data-scene=course] .hint{min-height:2.7em}
+#instrument[data-scene=course] .read{min-height:2.8em;align-content:center;color:#ffe0a7}
+#instrument[data-scene=course] .commands:empty{display:none}
+#instrument .linen-map{
+ position:relative;width:min(100cqw,100cqh,790px);aspect-ratio:1;
+ cursor:crosshair;box-shadow:0 8px 22px #0009;border-radius:12px;overflow:hidden
+}
+#panel #instrument .linen-map button{
+ background:none;box-shadow:none;border:0;
+ position:absolute;translate:-50% -50%;width:32%;height:11%;color:transparent;
+ pointer-events:none
+}
+#panel #instrument .linen-map button:focus-visible{outline:3px solid #005559;outline-offset:-4px}
+@media (orientation:landscape) and (max-height:545px){
+ #instrument[data-scene=course]{padding-left:calc(52px + var(--safe-left));gap:4px}
+ #instrument[data-scene=course] .hint{margin:0}
+ #instrument[data-scene=course] .read{font-size:13px}
+}
+@media(orientation:portrait){
+ #instrument[data-scene=course]{
+  grid-template-rows:auto minmax(0,min(100vw,790px)) auto auto;
+  align-content:center;gap:clamp(6px,2vh,22px);
+  background:linear-gradient(#09172099,#09172044 20%,transparent 48%,#061322bf),#35211a
+ }
+ #instrument[data-scene=course]::before{
+  content:"";position:absolute;z-index:-1;top:50%;left:50%;width:100dvh;height:100vw;
+  transform:translate(-50%,-50%) rotate(90deg);
+  background:linear-gradient(90deg,#04111ecc,transparent 28%,transparent 66%,#061421dd),url('./assets/folio/bench.webp') center/cover;
+ }
+ #instrument[data-scene=course] .head{position:static;padding-inline:4px}
+ #instrument[data-scene=course] .hint{padding:0;margin:0}
+ #instrument[data-scene=course] .back,#instrument[data-scene=course] .help{top:calc(10px + var(--safe-top))}
+ #instrument[data-scene=course] .back{left:calc(12px + var(--safe-left))}
+ #instrument[data-scene=course] .help{right:calc(12px + var(--safe-right))}
+ #instrument[data-scene=course] .name{margin:6px 30px 10px}
+}

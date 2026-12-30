@@ -142,7 +142,12 @@ export function step(session,id,input={},dt=1/60){
     const canThrust=outside?p.qualifiedPack&&!p.packFolded&&p.pack>0:p.reserve>0&&p.heat<85;
     const thrust=canThrust?throttle*(outside?30:p.stage==='separated'?34:p.arrangement==='supplies'?50:55):0;
     acceleration=add(acceleration,mul(p.heading,thrust));
-    p.thrust=thrust?throttle:0;if(thrust){if(outside){p.pack=Math.max(0,p.pack-dt*3*throttle);record(p,env.body.id==='aster'?'aster-personal-thrust-tested':'aven-personal-thrust-tested');}else{p.reserve=Math.max(0,p.reserve-dt*.25*throttle);p.heat+=dt*12*throttle;}}
+    p.thrust=thrust?throttle:0;
+    if(thrust&&outside){p.pack=Math.max(0,p.pack-dt*3*throttle);record(p,env.body.id==='aster'?'aster-personal-thrust-tested':'aven-personal-thrust-tested');}else if(thrust){
+      const vent=input.flowReturn===true&&p.coolingReady&&p.mode==='flight'&&env.world==='space';
+      p.reserve=Math.max(0,p.reserve-dt*(vent?.31:.25)*throttle);
+      p.heat+=dt*(vent?10:12)*throttle;
+    }
     if(braking&&outside&&length(p.velocity)>1)record(p,env.body.id==='aster'?'aster-brake-tested':'aven-brake-tested');
     if(braking&&outside&&env.body.id==='little-world'&&!excursionStatus(p).grounded&&p.qualifiedPack&&!p.packFolded){
      // Bring horizontal motion to rest, then sink at walking speed while held.
