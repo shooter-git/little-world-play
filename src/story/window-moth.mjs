@@ -103,15 +103,16 @@ export function meetKeeper({guide,sim,message,cue,leave,takePack,heardMill=false
  layout();window.addEventListener('resize',layout);
  w.intro=guide.region==='fernwood'&&lines[0].startsWith('You’ve got clean boots.');
  // Make the handoff available even when the close-up art is still streaming.
- if(w.intro)lines.push('The blue roll is Rowan’s camp blanket. The wings fold against the sides for travel.',
+ if(w.intro)lines.push('Rowan’s blanket is rolled up on top. The teal sails on either side unfold into a hang glider.',
   'A hand-stitched journal, half blank. A brass survey pin. One dry pinecone.');
- // The three observations belong to this visit alone. Inspecting
+ // These observations belong to this visit alone. Inspecting
  // a pocket never dispatches an interaction or changes expedition state.
  if(w.intro){
   const notes=[
    ['Field journal','A cedar sprig in green ink. Rowan left the facing page blank.'],
    ['Survey pin','A thin brass needle, tucked safely through the lining.'],
-   ['Dry pinecone','A pinecone in a pocket sewn just big enough to hold it.']
+   ['Dry pinecone','A pinecone in a pocket sewn just big enough to hold it.'],
+   ['Trailwing','Red twine holds the cracked spar together. The two teal sails open into one wing.']
   ];
   const marks=notes.map(([name],i)=>{
    const b=document.createElement('button');

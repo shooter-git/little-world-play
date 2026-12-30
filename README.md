@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.92 · Canvas and cord** — Travel gear has a clearer silhouette and an optional close-up. The pack is easier to inspect on small landscape screens.
+
 **1.7.91 · A face in the wind** — The explorer squints into the wind, catches his breath and looks up as he lifts his pack.
 
 **1.7.90 · Under the flap** — The travel pack has new handcrafted details and optional close-ups with touch and keyboard support.

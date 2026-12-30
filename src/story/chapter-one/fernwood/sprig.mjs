@@ -135,7 +135,7 @@ export async function unfold(kit,field,shelf,loader){
  let lid,coat,session;
  // Pivot around the held object. Projection uses the gameplay camera, so
  // zoom, safe orientation changes and the side layout share one transform.
- const anchors=[new Vector3(-.044,.214,.2),new Vector3(.117,.274,.19),new Vector3(.132,.164,.221)];
+ const anchors=[new Vector3(-.044,.214,.2),new Vector3(.117,.274,.19),new Vector3(.132,.164,.221),new Vector3(-.255,.554,.285)];
  const focus=new Vector3(),sample=new Vector3(),closeEye=new Vector3(),closeAim=new Vector3();
  let zoom=0,previous=0,selected=0;
  function reset(){
@@ -170,16 +170,17 @@ export async function unfold(kit,field,shelf,loader){
   // Hand off from the profile to an insert along the pouch normal.
   const side=w.side,tan=Math.tan(camera.fov*Math.PI/360),aspect=camera.aspect;
   const mat=over?shelf:reader;mat.updateWorldMatrix(true,false);
-  const span=over?Math.max(side?.529:.48,.368/(aspect*(side?.46:1)))
+  const span=over?Math.max(side?.578:.48,.368/(aspect*(side?.46:1)))
    :Math.max(side?1.45:w.shift>.2?1.84:1.52,.923/(aspect*(side?.52:1)));
   const x=side?span*aspect*.51:0;
   if(over){
    eye.set(x*.13,side?.54:.47,.18+span/tan);
-   target.set(side?x*.971:x,.273-(side?0:Math.min(.16,w.shift)*span),.18);
+   target.set(side?x*.816:x,.273-(side?0:Math.min(.16,w.shift)*span),.18);
    if(zoom>0){
     if(w.detail!=null)selected=w.detail;
     focus.copy(anchors[selected]);
-    const radius=selected===0?.151:.092;
+    if(selected===3)focus.y-=.061;
+    const radius=selected===0?.151:selected===3?.115:.092;
     const half=Math.max(radius*(side?1.43:1.76),radius/(aspect*(side?.45:1)));
     const offset=side?.51*half*aspect:0;
     const rise=side?0:half*.11;
@@ -202,7 +203,7 @@ export async function unfold(kit,field,shelf,loader){
   camera.position.copy(eye).applyMatrix4(mat.matrixWorld);
   camera.lookAt(target.applyMatrix4(mat.matrixWorld));camera.updateMatrixWorld(true);
   if(over&&w.locate){
-   for(let i=0;i<3;i++){
+   for(let i=0;i<anchors.length;i++){
     if(zoom>0||w.detail!=null||(!reduced&&t<.84)){w.locate(i,null);continue}
     sample.copy(anchors[i]).applyMatrix4(shelf.matrixWorld).project(camera);
     w.locate(i,50*(1+sample.x),50*(1-sample.y));

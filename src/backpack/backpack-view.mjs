@@ -43,7 +43,7 @@ function detail(item,sim,id,back){
   description='I found this dry pinecone in the corner pocket of Rowan’s pack.'+(d?.flags?.includes('course')?(d.flags.includes('complete')&&d.observations?.ridgeLit?' I rested Mira’s cedar sprig in the crease of my journal.':' Mira’s fresh cedar sprig is tucked beside it.'):'');
  }
  if(item.category==='transport'&&item.active){
-  const folded=['The teal silk is the folded wing. Red twine braces the split left spar.',
+  const folded=['The teal silk is the folded wing. Red twine holds the cracked left spar together.',
    'The gold folds are the tips of the canopy.',
    'The blue housings hold the folded blades.'][item.tier];
   description=folded+' The blue roll on top is Rowan’s camp blanket.'+
