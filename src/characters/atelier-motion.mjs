@@ -40,7 +40,7 @@ const lipDrop=[-.011,-.011,-.010,.002,.001],lipWidth=17,seamSides=5;
 export function expressions(face,eyes){
  if(!face.userData.regions||!eyes.userData.regions)return;
  // Dialogue rigs share jaw and lip channels. Only the explorer flies.
- // Keep five morphs across the cast so the portrait uses the same shader.
+ // A separate breath shape keeps the explorer’s mouth independent of his hair.
  const keeper=eyes.userData.regions.hazel===0;
  const guild=face.userData.regions.speaking!==undefined;
  // Jun and Rook have a shorter lid. Derive its half-width once from
@@ -49,8 +49,8 @@ export function expressions(face,eyes){
  const bearded=guild&&face.userData.regions.brush1!==undefined;
  const halfWidth=bearded?(eyeX.getX(socket+16)-eyeX.getX(socket))*.5:keeper?.035:.034;
  const orchard=bearded&&halfWidth>.028;
- const channels=keeper||guild?['breeze','curiosity','smile','jaw','purse']:['breeze','curiosity','smile','crosswind','lift'];
- targets(face,channels,([wind,brow,smile,side,lift],i,k,r,x,y,z)=>{
+ const channels=keeper||guild?['breeze','curiosity','smile','jaw','purse']:['breeze','curiosity','smile','crosswind','lift','breath'];
+ targets(face,channels,([wind,brow,smile,side,lift,breath],i,k,r,x,y,z)=>{
   if(keeper){
    const jaw=side,purse=lift;
    if(k>=r.smile&&k<r.locks){
@@ -98,6 +98,18 @@ export function expressions(face,eyes){
      const gather=Math.exp(-(((Math.abs(x)-.072)/.041)**2+((y+.041)/.038)**2));
      smile.setXYZ(i,.025*x*gather,(orchard&&x<0?.006:.004)*gather+.002*dimple,.0025*gather);
     }else smile.setXYZ(i,0,.0038*dimple,.0012*dimple);
+   }
+  }
+  // The lower lip and jaw ease away from the same dark seam. The mouth
+  // corners stay planted when he inhales, even at the peak of a grin.
+  if(breath){
+   if(k>=r.smile&&k<r.locks){
+    const arc=Math.max(0,1-(x/.042)**2),row=Math.floor((k-r.smile)/15);
+    const drop=row<4?-.012:.001;
+    breath.setXYZ(i,-.055*x*arc,drop*arc,.0009*arc);
+   }else if(k<r.endSkin&&z>0&&y<-.044){
+    const jaw=Math.min(1,(-y-.044)/.057)*Math.min(1,z/.1);
+    breath.setXYZ(i,0,-.008*jaw,-.002*jaw);
    }
   }
   // Skin and lip share a dimple, tapering to zero before the lower lid.
@@ -198,7 +210,7 @@ export function expressions(face,eyes){
     // The globe recesses as a unit. Never squash the pupil or the glints.
     // The reflection disappears first as the lid rolls forward.
     const highlight=iris && k>=r['glint'+side];
-    shut.setXYZ(i,0,0,highlight?-.016:-.0075);
+    shut.setXYZ(i,0,0,highlight?(guide?-.016:-.009):-.0075);
     return;
    }
    if(k>=hood){
@@ -273,6 +285,7 @@ export function express(rig,t,scan,turn,travel,flight,landing,reduced){
  const flick=Math.sin(t*3.7+.6*Math.sin(t*2.3));
  face[0]=reduced?0:(.14+.12*flick+.17*Math.sin(7.6*t)+travel*.42+flight*.42);
  face[1]=reduced?0:Math.abs(scan)*.96+flight*.54-landing*.33;
+ if(rig.face.morphTargetDictionary?.breath===5)face[5]=0;
  // The explorer reacts to a sighting, a bank or a landing. Relax between glances.
  if(rig.face.morphTargetDictionary?.crosswind===3)
   face[2]=reduced?0:Math.min(.9,.53*Math.abs(scan)+.44*flight+.19*travel+.17*Math.abs(turn))-.88*landing;

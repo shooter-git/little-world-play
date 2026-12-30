@@ -649,6 +649,38 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
  const scan=idle*Math.pow(.5+.5*Math.sin(beat*.77),3)*Math.sin(beat*.41);
 
  express(rig,beat,scan,turn+.6*bank,amount,grounded||swimming?0:1,land,motion.reducedMotion);
+ // Let the lids lead the brace and soften after touchdown. Apply to the
+ // open portion of the blink so the timing and full closure stay intact.
+ if(rig.eyes?.morphTargetDictionary?.close===1){
+  const gust=Number.isFinite(motion.wind)?clamp(motion.wind,0,1):0;
+  const air=flying?ease(4,18,speed)*(.095+.12*gust+.045*Math.abs(bank))
+   :mode==='jump'?.17*ease(4,16,-velocity)
+   :grounded?sprint*(.045+.052*gust)+.05*handWind
+   :mode==='sail'?.14*ease(3,13,speed)*gust:0;
+  const brace=Math.max(.34*tuck,land*(.18+.34*(actor.impactStrength||0)));
+  const narrow=Math.max(air,brace);
+  const prior=actor.squint||0;
+  const weight=actor.squint=motion.reducedMotion?0:fresh?narrow:
+   mix(prior,narrow,1-Math.exp(-dt*(narrow>prior?26:10)));
+  const eyes=rig.eyes.morphTargetInfluences;
+  eyes[1]+=(1-eyes[1])*weight;
+  // The inner brow rises with curiosity at rest but settles against wind.
+  if(rig.face?.morphTargetDictionary?.crosswind===3){
+   const face=rig.face.morphTargetInfluences;
+   face[1]-=Math.min(.68,weight*2.8);
+   if(rig.face.morphTargetDictionary.breath===5){
+    // A quick intake on leaving the ground, a broad grin in free air,
+    // and a shorter exhale after landing. No breathing underwater.
+    const joy=flying?.24+.38*ease(.12,.85,Math.abs(bank))+.14*Math.sin(beat*2.32):
+     mode==='jump'?.68*ease(0,.16,age)*(1-ease(.26,.6,age)):0;
+    const pant=grounded?sprint*(.29+.18*Math.sin(beat*6.7))+.34*land:0;
+    const breath=swimming?0:Math.max(joy,pant)*(1-tuck);
+    actor.breath=motion.reducedMotion||swimming?0:fresh?breath:
+     mix(actor.breath||0,breath,1-Math.exp(-dt*15));
+    face[5]=actor.breath;
+   }
+  }
+ }
  if(relief&&rig.face?.morphTargetDictionary?.smile===2){
   const face=rig.face.morphTargetInfluences;
   face[2]=mix(face[2],.94,relief);

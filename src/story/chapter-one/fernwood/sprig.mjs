@@ -44,6 +44,17 @@ export function gather(actor,shelf,clock,reduced){
  }
  rig.wrap?.(head.rotation.x);
  blink(rig.eyes,t,1.22,reduced);
+ // He checks the weight, looks up to Mira before his head turns, then
+ // follows the flap down. The scene double is reused on a second visit.
+ if(rig.face?.morphTargetDictionary?.breath===5){
+  const face=rig.face.morphTargetInfluences,eyes=rig.eyes.morphTargetInfluences;
+  const meet=reduced?0:Math.sin(Math.PI*ease((t-1.23)/1.19));
+  eyes[0]=.82*meet;
+  eyes[1]+=(1-eyes[1])*(reduced?0:.26*weight+.085*read);
+  face[1]=.61*meet-.45*weight;
+  face[2]=.81*glance-.59*weight;
+  face[5]=.28*weight+.41*meet;
+ }
  shelf.position.y=-.012+.877*load-.031*settle;
  shelf.position.z=.023+.137*load;
  shelf.rotation.x=-.052*load-.47*read;
