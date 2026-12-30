@@ -15,6 +15,33 @@ function springTip(a,ribbons){
  }
  return {indices:new Uint16Array(indices),rest:new Float32Array(rest),weight:new Float32Array(weight),bend:0};
 }
+// The two halves ride outside the shoulder straps, then telescope in
+// front of the gloves. Cache authored coordinates, including UV splits.
+function slidingGrip(a,{regions,splitStart,parents}){
+ const slides=[];
+ if(regions.rightGrip===undefined)return slides;
+ for(let i=0;i<a.count;i++){
+  const x=a.getX(i),y=a.getY(i),z=a.getZ(i);
+  const elbow=y>.52&&y<.81&&z>.3&&z<.54&&Math.abs(x)>.32;
+  if(!elbow&&y>=-.19)continue;
+  const id=i<splitStart?i:parents[i-splitStart];
+  const sign=id<regions.gripEnd?(id<regions.rightGrip?-1:1):Math.sign(x);
+  slides.push({i,x,sign,elbow});
+ }
+ return slides;
+}
+function easeTravel(d){d=clamp(d,0,1);return d*d*(3-2*d)}
+function travelGrip(band,d,span){
+ if(!band.slides.length||d===band.travel)return false;
+ band.travel=d;
+ const open=1-easeTravel((d-.905)/.095);
+ const gap=(.18+.315*easeTravel((d-.32)/.37))/span;
+ for(const {i,x,sign,elbow} of band.slides){
+  const shift=elbow?sign*.132/span:sign*gap-x*.69;
+  band.a.setX(i,x+shift*open);
+ }
+ return true;
+}
 export function installFlightVisual(actor){
  const pivot=new Group();pivot.name='explorer-flight-pivot';pivot.position.y=1.3;
  const children=[...actor.root.children];actor.root.add(pivot);for(const child of children){pivot.add(child);child.position.y-=1.3;}
@@ -26,7 +53,7 @@ export function installFlightVisual(actor){
   for(const frame of actor.wingDetails){
    const {regions,splitStart,parents}=frame.userData;
    if(regions?.bridle1===undefined)continue;
-   // Only two short bands follow the chest. Leave the rest of the frame
+   // Two short bands follow the chest. Leave the docked grips
    // rigid and upload the changed ranges on each player's own buffer.
    const g=frame.geometry=frame.geometry.clone();
    const a=g.attributes.position.setUsage(DynamicDrawUsage);
@@ -67,7 +94,7 @@ export function installFlightVisual(actor){
     ribbons.push({sign,rows,count,columns,normal,rootX:a.getX(centre),rootY:a.getY(centre),
      range:{start:start*3,count:6*count}});
    }
-   actor.bridles.push({frame,a,links,ribbons,spring:springTip(a,ribbons),pose:frame.quaternion.clone(),scale:-1,stretch:1});
+   actor.bridles.push({frame,a,links,ribbons,slides:slidingGrip(a,frame.userData),travel:1,spring:springTip(a,ribbons),pose:frame.quaternion.clone(),scale:-1,stretch:1});
   }
  }
  if(actor.paraglider?.getObjectByName('Canopywing-silk')){
@@ -187,7 +214,7 @@ export function attachTrailwing(actor){
    for(const r of ranges)a.updateRanges.push(r);
   }
   // Bindings are split across the frame. Use one upload while they move.
-  if(flex)a.clearUpdateRanges();
+  if(travelGrip(band,actor.deployment,wing.scale.x)||flex)a.clearUpdateRanges();
   a.needsUpdate=true;
  }
 }

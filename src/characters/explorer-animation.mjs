@@ -294,8 +294,14 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
  if(actor.canopyRig&&gear>0){
   const clear=motion.teleported||swimming||mode==='sail'||actor.rollRemaining>0;
   actor.deployment=actor.layTime?reel(actor.layTime):clear?Number(mode==='glide'):clamp((actor.deployment||0)+dt*(mode==='glide'?3.5:-2.22),0,1);
- }else if(motion.teleported&&mode!=='glide')actor.deployment=0;
- else actor.deployment=(actor.deployment||0)+((mode==='glide'?1:0)-(actor.deployment||0))*(1-Math.exp(-dt*12));
+ }else if(motion.teleported||swimming||mode==='sail'||actor.rollRemaining>0){
+  actor.deployment=Number(mode==='glide');
+ }else{
+  // Advance the spar at a bounded speed. The hinge and chord each ease
+  // separately. Reversing midway keeps the same position on both tracks.
+  const travel=mode==='glide'?4.4:-3.25;
+  actor.deployment=clamp((actor.deployment||0)+dt*travel,0,1);
+ }
  for(let index=0;index<2;index++){const wing=index?actor.paraglider:actor.glider;if(!wing)continue;wing.visible=(gear===0?index===0:index===1)&&actor.deployment>.02;wing.scale.set(Math.max(.02,actor.deployment),Math.max(.08,actor.deployment),Math.max(.08,actor.deployment));}
  if(actor.motor){actor.motor.visible=gear===2&&actor.deployment>.02;const prop=actor.propeller||actor.motor.getObjectByName('Sunspindle-propeller'),spin=Number.isFinite(motion.propSpeed)?motion.propSpeed:mode==='glide'&&energy>0?45:0;if(prop)prop.rotation.z=(prop.rotation.z+dt*spin)%TAU;}
  // The folded spar retracts behind the pack before the leading edge
