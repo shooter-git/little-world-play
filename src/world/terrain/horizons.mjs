@@ -44,7 +44,7 @@ export function finishes(kit){
  const polished=new T.MeshStandardMaterial({vertexColors:true,roughness:.36,metalness:.19});
  for(const part of kit.children){
   if(!part.geometry?.attributes.color)throw Error('Missing painted geometry for '+part.name);
-  part.material=part.name.startsWith('agave')?petals:part.name==='vault'?pearls:['seaLace','tideTrim'].includes(part.name)?phosphor:['fairing','driveTrim','outfitter','quartz'].includes(part.name)?polished:paint;
+  part.material=part.name.startsWith('agave')?petals:part.name==='vault'?pearls:['seaLace','tideTrim'].includes(part.name)?phosphor:part.name==='quartz'?polished:paint;
   part.receiveShadow=true;
  }
  return kit;
@@ -73,8 +73,8 @@ const shapes={
 };
 const regions={
  fernwood:['oak','lupine','bracken'],clover:['maple','poppy','flowers'],
- shell:['sandspire','agave','flowers'],tideglass:['agave','bracken','lupine'],
- sunstone:['sandspire','agave','poppy'],ember:['cinder','agave','bracken'],
+ shell:[null,'agave','flowers'],tideglass:['agave','bracken','lupine'],
+ sunstone:[null,'agave','poppy'],ember:['cinder','agave','bracken'],
  northlight:['spruce','ice','spruce']
 };
 function atlasMaterial(map,clock,day,contacts,herbarium=false,sight,hollow=false){
@@ -295,7 +295,7 @@ const backgroundKits={
  sunstone:['mesa',19,1.24],
  shell:['chalk',15,1.31],tideglass:['chalk',13,.92],ember:['caldera',22,.93],northlight:['rime',23,1.02]
 };
-function distantPaint(eye,atlas=null){
+function distantPaint(eye,atlas=null,aven=false){
  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:1});
  m.onBeforeCompile=s=>{
   s.uniforms.vistaEye=eye;
@@ -320,14 +320,20 @@ function distantPaint(eye,atlas=null){
    float band=cos(97.*vRidge.y+7.*stone.g+2.7*sin(vRidge.x*21.+vRidge.z*15.));
    diffuseColor.rgb*=mix(.61,1.38,smoothstep(.04,.37,stone.g))*(1.+.107*band);
   `);
+  // Keep the original orbital haze. On Aven, preserve dark fissures
+  // while the regular scene fog still softens the distant silhouette.
+  if(aven)s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',`
+   diffuseColor.rgb*=smoothstep(vec3(.002),vec3(.43),diffuseColor.rgb)*.73+.36;
+   #include <roughnessmap_fragment>
+  `);
   s.fragmentShader='varying float vistaDepth;varying vec3 vRidge;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
    #ifdef USE_FOG
-    outgoingLight=mix(outgoingLight,fogColor,.047+.253*vistaDepth);
+    outgoingLight=mix(outgoingLight,fogColor,${aven?'.015+.152':'.047+.253'}*vistaDepth);
    #endif
    #include <opaque_fragment>
   `);
  };
- m.customProgramCacheKey=()=>atlas?'haven-strata':'aster-strata';
+ m.customProgramCacheKey=()=> (aven?'aven-':'')+(atlas?'haven-strata':'aster-strata');
  return m;
 }
 function vistaRows(kit,paint,scene,ground,region,seed){
@@ -351,6 +357,33 @@ function vistaRows(kit,paint,scene,ground,region,seed){
   add(rows,name,m,new T.Color(tint).multiplyScalar(.73+rng()*.51));
  }
  zone.meshes=batches(zone.root,rows,k=>({geometry:kit.getObjectByName(k).geometry,material:paint}));
+ // A skyline has at most six formations. Submit only those with height
+ // in the shader. Retain a metre of overlap at both ends of the fade.
+ const bank=zone.meshes[0],forms=rows.get(name);
+ const origin=new T.Vector3(),delta=new T.Vector3(),axis=new T.Vector3();
+ let previous=-1;
+ zone.selectVista=eye=>{
+  let mask=0;
+  for(let i=0;i<forms.length;i++){
+   const matrix=forms[i].matrix;
+   origin.setFromMatrixPosition(matrix);
+   delta.subVectors(eye,origin);
+   if(delta.lengthSq()>126*126)continue;
+   const cutoff=7+.98*axis.setFromMatrixColumn(matrix,0).length();
+   if(delta.cross(origin.normalize()).lengthSq()>cutoff*cutoff)mask|=1<<i;
+  }
+  if(mask===previous)return;
+  previous=mask;
+  bank.visible=mask!==0;
+  if(!mask)return;
+  let count=0;
+  for(let i=0;i<forms.length;i++)if(mask&(1<<i)){
+   bank.setMatrixAt(count,forms[i].matrix);
+   bank.setColorAt(count++,forms[i].color);
+  }
+  bank.count=count;
+  bank.instanceMatrix.needsUpdate=bank.instanceColor.needsUpdate=true;
+ };
  zone.vista=true;return zone;
 }
 // A wrapped volume keeps the drifting specks fixed in world space during
@@ -438,7 +471,7 @@ export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,
  const distantGate=kit.getObjectByName('festoon-far');
  const basalt=stoneFace(new T.MeshStandardMaterial({vertexColors:true,roughness:1}),atlas);
  const simpler={
-  agave:'agaveSoft',ice:'iceSoft',sandspire:'sandspireSoft',cinder:'cinderSoft'
+  agave:'agaveSoft',ice:'iceSoft',cinder:'cinderSoft'
  };
  function build(label,anchor,radius,fill){
   const zone=layer(scene,label,anchor,radius),rows=new Map();
@@ -616,7 +649,7 @@ export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,
    }
   });
  }
- const vista=distantPaint(hero,atlas);
+ const vista=distantPaint(hero,atlas,true);
  for(const biome of BIOMES)if(backgroundKits[biome.id])zones.push(vistaRows(kit,vista,scene,ground,biome,world.seed));
  for(const site of DEPARTURE_SITES){
   build('Windbreak '+site.id,site.normal,93,plant=>{
@@ -695,6 +728,7 @@ export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,
    z.root.visible=map<.3&&distance<z.radius&&(z.underwater?under:!under);
    if(z.underwater)column(position,time,z.root.visible&&!reduced,quality);
    if(!z.root.visible)continue;
+   if(z.vista){z.selectVista(position);continue;}
    for(const mesh of z.meshes){
     const n=mesh.instanceMatrix.count,{form,coarse,fine}=mesh.userData;
     const low=quality==='performance',medium=quality==='balanced';

@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.109 · Distant shores** — New cliffs, mesas and snowy peaks give the horizon a more distinct silhouette. The game loads less scenery data at startup.
+
 **1.7.108 · Honeybell** — Flowering rosettes have curved leaves and golden bells. Nearby plants keep their finer details on phones.
 
 **1.7.107 · Wind sculpture** — Snowdrifts and sand ripples have new shapes and finer detail. Small tufts of grass bend in the breeze.
