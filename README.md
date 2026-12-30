@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.111 · Cut stone** — New mineral formations catch the light at different angles. More scenery loads only when needed.
+
 **1.7.110 · Winter light** — Snow now curls over sculpted blue ice. Nearby outcrops keep their detail on smaller screens.
 
 **1.7.109 · Distant shores** — New cliffs, mesas and snowy peaks give the horizon a more distinct silhouette. The game loads less scenery data at startup.

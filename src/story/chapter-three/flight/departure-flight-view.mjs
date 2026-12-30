@@ -6,6 +6,8 @@ import {plateShell} from '../workshop/shipwright.mjs';
 import {fitVessel,flyVessel} from './departure-fleet.mjs';
 import {dressCast} from '../../../characters/expedition-cast.mjs';
 import {installExplorerSkin,disposeExplorerSkin,installPartySkin,updatePartySkin} from '../../../characters/explorer-skin.mjs';
+import {loadSculpture} from '../../../rendering/packed-sculpture.mjs';
+import {FAIRWEEK} from '../../../world/settlements/fairweek-art.mjs';
 import {finishes,crystalCoast} from '../../../world/terrain/horizons.mjs';
 import {artLoader} from '../../../rendering/material-library.mjs';
 import {starRiver,orbitalAven} from '../../../art/orbital-art.mjs';
@@ -79,6 +81,11 @@ export async function createFlightView(canvas,world,options={}){
   const textures=new T.TextureLoader();
   const jobs=[
    loadSaltwake(new GLTFLoader(),assets),
+   // Keep decorative minerals off the initial Aven download. Losing both
+   // forms of the art stream must never strand a crew on approach.
+   loadSculpture(new GLTFLoader(),FAIRWEEK.geode,'geode.task').then(group=>{
+    assets.set('geode',finishes(group));
+   }).catch(()=>{}),
    loadGyre(new GLTFLoader(),true).then(art=>{gyre=art.globe;scene.add(gyre)}),
    panorama.then(map=>{sky=starRiver(map);scene.add(sky.dome);}),
    textures.loadAsync('./assets/actor-materials.webp').then(map=>{actorMap=map;}),
@@ -100,7 +107,7 @@ export async function createFlightView(canvas,world,options={}){
  const distant=new Map();for(const b of BODIES){const globe=b.id==='aster'?gyre:orbitalAven(b);if(globe===gyre)globe.position.fromArray(b.centre);else scene.add(globe);distant.set(b.id,globe);}
  const localViewer={value:new T.Vector3(),walking:{value:0}};
  let signal=null,surface=null,sea=null,terrain=null,contact=null,terrainBody=null,avenScene=null,shore=null,receiver=null;const vehicles=new Map(),avatars=new Map(),markers=new Map();let target=new T.Vector3(),lastForward=[0,0,1],lastCourse=[0,0,1],first=true;
- function changeWorld(id){if(id===terrainBody)return;surface=null;localViewer.shelves=null;
+ function changeWorld(id){if(id===terrainBody)return;surface=null;localViewer.shelves=localViewer.crystals=null;
   if(terrainBody==='aster'&&sea){
    // The orbital mesh owns these shared textures across re-entry and ascent.
    sea.mesh.material.map=sea.mesh.material.emissiveMap=null;
@@ -158,7 +165,7 @@ export async function createFlightView(canvas,world,options={}){
    new T.Mesh(new T.SphereGeometry(body.radius-.2,96,48),new T.MeshStandardMaterial({color:'#397a87',roughness:.4,transparent:true,opacity:.72}));
   sea=createTerrainStream(water,24,12);terrain.add(sea.mesh);
   if(id==='little-world')avenScene=createDepartureScene(scene,world,loader,undefined,assets.get('horizons'));
-  else{crystalCoast(terrain,assets.get('horizons'),localViewer,terrainMap);shore=assets.get('aster-shore').clone(true);const n=V(ASTER_SHORE_NORMAL),p=n.clone().multiplyScalar(body.radius+departureGround('aster',ASTER_SHORE_NORMAL));shore.position.copy(p).add(V(body.centre)).addScaledVector(n,.035);shore.quaternion.setFromUnitVectors(Y,n);scene.add(shore);signal=makeSignal(shore);receiver=assets.get('shore-receiver').clone(true);const rn=asterFieldTarget({x:17,z:31});receiver.position.fromArray(rn.map((v,i)=>v*(140+departureGround('aster',rn))+(i===0?1600:0)));receiver.quaternion.setFromUnitVectors(Y,V(rn));scene.add(receiver);}
+  else{crystalCoast(terrain,assets.get('horizons'),localViewer,terrainMap,assets.get('geode'));shore=assets.get('aster-shore').clone(true);const n=V(ASTER_SHORE_NORMAL),p=n.clone().multiplyScalar(body.radius+departureGround('aster',ASTER_SHORE_NORMAL));shore.position.copy(p).add(V(body.centre)).addScaledVector(n,.035);shore.quaternion.setFromUnitVectors(Y,n);scene.add(shore);signal=makeSignal(shore);receiver=assets.get('shore-receiver').clone(true);const rn=asterFieldTarget({x:17,z:31});receiver.position.fromArray(rn.map((v,i)=>v*(140+departureGround('aster',rn))+(i===0?1600:0)));receiver.quaternion.setFromUnitVectors(Y,V(rn));scene.add(receiver);}
  }
  function craft(id){
   if(!vehicles.has(id))vehicles.set(id,fitVessel(scene,assets));
@@ -190,6 +197,7 @@ export async function createFlightView(canvas,world,options={}){
  }
  function update(sim,id,dt,opts={}){if(disposed)return;const local=sim.departure.flight.players[id];if(!local)return;const e=environment(local.position);changeWorld(e.world);const centre=V(local.position),up=V(e.up),heading=V(local.heading);ambient.position.copy(up);const detailed=e.world==='little-world'||e.world==='aster';scene.background.set(detailed&&e.density>.08?(e.world==='aster'?'#1d3036':'#699cba'):'#030c1a');
   if(terrain)localViewer.value.copy(centre).sub(terrain.position);localViewer.shelves?.select(localViewer.value,quality.profile.id);
+  localViewer.crystals?.select(localViewer.value,quality.profile.id);
   // Less scattered daylight on air-poor Aster, with a cooler ground bounce.
   const aster=terrainBody==='aster';
   ambient.color.set(aster?'#97ddf4':'#c7dced');ambient.groundColor.set(aster?'#6d678a':'#696156');

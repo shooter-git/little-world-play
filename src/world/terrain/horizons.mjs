@@ -216,28 +216,28 @@ function honeybell(material,clock,day,contacts,sight,viewer,reach){
 // positions. Crossing a tier or distance threshold never changes a root.
 function rosettes(zone,mesh,geometry,herb=false,hollow=false){
  const near=new T.InstancedMesh(geometry,mesh.material,mesh.count);
- near.receiveShadow=true;near.name=mesh.userData.form==='ice'?'Drift ice':mesh.name==='Horizon cinder'?'Basalt shelves':herb?mesh.name+' · unfurled':'Aloe · carved veins';near.visible=false;
+ near.receiveShadow=true;near.name=mesh.userData.form==='quartz'?'Mineral fans':mesh.userData.form==='ice'?'Drift ice':mesh.name==='Horizon cinder'?'Basalt shelves':herb?mesh.name+' · unfurled':'Aloe · carved veins';near.visible=false;
  near.boundingSphere=mesh.boundingSphere.clone();
  const poses=mesh.instanceMatrix.array.slice(),tints=mesh.instanceColor.array.slice();
  const last=new T.Vector3(0,0,0),close=new Uint8Array(mesh.count);
  const tint=new T.Color(),pose=new T.Matrix4();
- const ice=mesh.userData.form==='ice';
- const nearest=herb&&!ice?null:new Float64Array(16);
+ const ice=mesh.userData.form==='ice',quartz=mesh.userData.form==='quartz';
+ const nearest=herb&&!ice&&!quartz?null:new Float64Array(16);
  let mode,crowded;
  zone.root.add(near);
  return {near,select(position,tier,partySize=1){
   const rock=mesh.userData.form==='cinder';
-  const thin=herb&&!rock&&!ice&&tier==='performance'&&partySize>=3;
+  const thin=herb&&!rock&&!ice&&!quartz&&tier==='performance'&&partySize>=3;
   if(mode===tier&&thin===crowded&&position.distanceToSquared(last)<.36)return;
   crowded=thin;
   mode=tier;last.copy(position);
-  const low=tier==='performance',med=tier==='balanced',range=rock?(low?6:med?10:13):herb?(low?10:med?15:19):low?5:med?8:11;
-  const count=rock||(hollow||ice)&&close.length<30?close.length:Math.ceil(close.length*(herb?(low?.49:med?.84:1):(low?.199:med?.58:1)));
+  const low=tier==='performance',med=tier==='balanced',range=quartz?(low?5:med?8:10):rock?(low?6:med?10:13):herb?(low?10:med?15:19):low?5:med?8:11;
+  const count=quartz||rock||(hollow||ice)&&close.length<30?close.length:Math.ceil(close.length*(herb?(low?.49:med?.84:1):(low?.199:med?.58:1)));
   // Keep real fruit on nearby shrubs on phones as well. Reuse the
   // same split and hysteresis as the other two meadow species.
   let a=0,b=0;
   const cap=low?4:med?9:16;
-  const outer=nearest&&!ice?(flowerReach(tier)+1)**2:Infinity;
+  const outer=nearest&&!ice&&!quartz?(flowerReach(tier)+1)**2:Infinity;
   if(nearest){
    nearest.fill(Infinity);
    for(let i=0;i<count;i++){
@@ -821,10 +821,10 @@ function stoneFace(basalt,atlas){
  return basalt;
 }
 
-export function crystalCoast(terrain,kit,viewer={value:new T.Vector3()},atlas=null){
+export function crystalCoast(terrain,kit,viewer={value:new T.Vector3()},atlas=null,minerals=null){
  const rows=new Map(),rand=sequence(702),shelf=sequence(401);
  // A ring of mineral spines outside the shelf and flight apron.
- const distant=distantPaint(viewer,atlas);
+ const distant=minerals?distantPaint(viewer,atlas):null;
  for(let i=0;i<12;i++){
   const a=i*2.399962,r=46+14*shelf();
   const x=Math.cos(a)*r,z=Math.sin(a)*r;
@@ -832,7 +832,7 @@ export function crystalCoast(terrain,kit,viewer={value:new T.Vector3()},atlas=nu
   const q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),n);
   const w=7+5*shelf(),m=new T.Matrix4().compose(n.multiplyScalar(140+h-.48),
    q.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),a)),new T.Vector3(w,w*(.82+shelf()*1.08),w));
-  add(rows,'glint',m,new T.Color(i%3?'#ffbea5':'#75d3d6'));
+  if(minerals)add(rows,'glint',m,new T.Color(i%3?'#ffbea5':'#75d3d6'));
  }
  for(let i=-52;i<96;i++){
   const a=i*2.4,r=6+rand()*56;
@@ -844,28 +844,63 @@ export function crystalCoast(terrain,kit,viewer={value:new T.Vector3()},atlas=nu
   const m=new T.Matrix4().compose(n.clone().multiplyScalar(140+h-.08*size),
     new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),n).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),a)),
     new T.Vector3(size,size*(.74+rand()),size));
-  add(rows,i%3?'quartz':'cinder',m,new T.Color(i%4?'#b0e3fc':'#ffbd9b'));
+  if(minerals||!(i%3))add(rows,i%3?'quartz':'cinder',m,new T.Color(i%4?'#b0e3fc':'#ffbd9b'));
  }
  // Flight may unload this body while the shared kit remains in use.
  const banks=batches(terrain,rows,k=>{
-  const template=kit.getObjectByName(k);
+  const template=(k==='cinder'?kit:minerals).getObjectByName(k);
   const material=k==='glint'?distant:template.material.clone();
   if(viewer.walking&&k!=='glint')revealWalker(material,viewer);
   if(k==='cinder')stoneFace(material,atlas);
+  if(k==='quartz'){
+   // Preserve the walker cutaway, then catch a cool glint on cleaved
+   // faces. Depth stays opaque, including on low-power phone GPUs.
+   const before=material.onBeforeCompile;
+   material.customProgramCacheKey=()=>('cleavage-'+Number(!!viewer.walking)+Number(!!atlas));
+   material.onBeforeCompile=function(s,r){
+    before.call(this,s,r);
+    s.vertexShader='varying vec3 ore;varying float umber;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+     ore=position;
+     umber=step(instanceColor.b,instanceColor.r);
+    `);
+    const grit=atlas?'texture2D(stratum,.012+.474*(1.-abs(2.*fract(vec2(ore.x+.64*ore.z,ore.y-.26*ore.z)*1.53)-1.))).g':'.17';
+    if(atlas)s.uniforms.stratum={value:atlas};
+    s.fragmentShader='varying vec3 ore;varying float umber;uniform sampler2D stratum;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+     float mica=${grit};
+     float gem=smoothstep(.046,.29,max(diffuseColor.b,diffuseColor.g));
+     float seam=smoothstep(.023,.16,diffuseColor.r-diffuseColor.g);
+     float rim=1.-abs(dot(normal,normalize(vViewPosition)));
+     float planes=abs(fract(ore.y*9.2-ore.x*6.34+ore.z*1.3+mica*.67)-.5);
+     float trace=1.-smoothstep(.004,.037,planes);
+     vec3 facet=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.15,.58,.73)))*vec3(1.64,.80,.34),umber*gem);
+     vec3 flashed=mix(vec3(.15,.43,.39),vec3(.73,.35,.11),umber);
+     diffuseColor.rgb=facet*(.77+.53*smoothstep(.029,.25,mica));
+     roughnessFactor=mix(.91,.27,gem);
+     totalEmissiveRadiance+=gem*(.49*facet+flashed*(rim*rim+trace*.17))+
+      vec3(.97,.43,.093)*seam*(.16+trace*.32)+vec3(.054,.042,.049)*(1.-gem);
+
+    `);
+   };
+  }
   return {geometry:template.geometry.clone(),material};
  });
  if(viewer.walking){
-  const rock=banks.find(o=>o.name==='Horizon cinder');
-  rock.userData.form='cinder';
-  const fine=rock.geometry;
-  rock.geometry=kit.getObjectByName('cinderSoft').geometry.clone();
-  const matrix=new T.Matrix4(),b=new T.Sphere();
-  if(!rock.geometry.boundingSphere)rock.geometry.computeBoundingSphere();
-  for(let i=0;i<rock.count;i++){
-   rock.getMatrixAt(i,matrix);
-   rock.boundingSphere.union(b.copy(rock.geometry.boundingSphere).applyMatrix4(matrix));
+  // Both batches share an immutable source and own their GPU buffers on
+  // this visit. Never dispose geometry still needed by a later landing.
+  for(const [form,source,key] of [['quartz',minerals,'crystals'],['cinder',kit,'shelves']]){
+   if(!source)continue;
+   const bank=banks.find(o=>o.name==='Horizon '+form);
+   const detail=bank.geometry;
+   bank.userData.form=form;
+   bank.geometry=source.getObjectByName(form+'Soft').geometry.clone();
+   const pose=new T.Matrix4(),bounds=new T.Sphere();
+   bank.geometry.computeBoundingSphere();
+   for(let i=0;i<bank.count;i++){
+    bank.getMatrixAt(i,pose);
+    bank.boundingSphere.union(bounds.copy(bank.geometry.boundingSphere).applyMatrix4(pose));
+   }
+   viewer[key]=rosettes({root:terrain},bank,detail,true);
   }
-  viewer.shelves=rosettes({root:terrain},rock,fine,true);
  }
  return banks;
 }
