@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.93 · Silk in motion** — A new folded silhouette and moving buckles make flight gear easier to recognize. Preview the unfolding motion in your pack.
+
 **1.7.92 · Canvas and cord** — Travel gear has a clearer silhouette and an optional close-up. The pack is easier to inspect on small landscape screens.
 
 **1.7.91 · A face in the wind** — The explorer squints into the wind, catches his breath and looks up as he lifts his pack.

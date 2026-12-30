@@ -9,13 +9,51 @@ function hinges(part){
  const g=part.geometry,p=g.attributes.position;
  const sweep=new Float32Array(p.count*3),nest=new Float32Array(p.count*3);
  const canopy=!part.name.startsWith('trailwing');
+ // The Blender pattern marks the leather returns, belts and brass keepers.
+ // They reel into the two side pockets while the silk fans out.
+ const ties=part.userData.regions?.ties;
+ const ring=part.name.endsWith('-far')?5:7;
+ // Keep the joint thickness from the mesh. The last vertex in each
+ // circular section is the UV seam, so omit it from the centre.
+ let pivotX,pivotY,pivotZ;
  for(let i=0,j=0;i<p.count;i++,j+=3){
   const x=p.getX(i),y=p.getY(i),z=p.getZ(i),side=Math.sign(x);
   const u=Math.abs(x)-.21-.1*y,v=y-.03,w=z+.373+.045*y;
+  // Guide the lower mounting link from the pack socket to the leading cane.
+  // Both LODs start each side with three complete rings on the joint.
+  const link=ties&&i-ties[x<0?0:ties.length/2][0];
+  if(ties&&link<3*ring){
+   if(link%ring===0){
+    pivotX=pivotY=pivotZ=0;
+    for(let k=i;k<i+ring-1;k++){
+     pivotX+=p.getX(k);pivotY+=p.getY(k);pivotZ+=p.getZ(k);
+    }
+    pivotX/=ring-1;pivotY/=ring-1;pivotZ/=ring-1;
+   }
+   const t=Math.floor(link/ring)/2;
+   sweep[j]=side*(.137+.118*t)-pivotX;
+   sweep[j+1]=.143+.072*t-pivotY;
+   sweep[j+2]=-.31-.201*t-pivotZ;
+   nest[j]=side*(.136+.009*t)-pivotX;
+   nest[j+1]=.21+.145*t-pivotY;
+   nest[j+2]=-.33-.16*t-pivotZ;
+   continue;
+  }
+  if(ties?.some(([lo,hi])=>i>=lo&&i<hi)){
+   const upper=y>.25;
+   const socket=side*(upper?.158:.145),level=upper?.238:.135;
+   sweep[j]=socket+.16*(x-side*.226)-x;
+   sweep[j+1]=level+.26*(y-(upper?.39:.138))-y;
+   sweep[j+2]=-.35+.16*(z+.44)-z;
+   nest[j]=socket-x;
+   nest[j+1]=level-y;
+   nest[j+2]=-.35-z;
+   continue;
+  }
   // Fan the free edges, keeping the inner binding on its hinge.
-  const fan=canopy?0:Math.max(0,u-.032)*Math.sin(Math.PI*Math.min(1,Math.max(0,v*2.12)));
-  sweep[j]=side*(.166+.55*v+.81*u+fan*1.05)-x;
-  sweep[j+1]=.139+.8*v-.55*u-.74*fan-y;
+  const fan=canopy?0:Math.max(0,u-.017)*Math.sin(Math.PI*Math.min(1,Math.max(0,v*1.76)));
+  sweep[j]=side*(.166+.55*v+.81*u+fan*1.35)-x;
+  sweep[j+1]=.139+.8*v-.55*u-.87*fan-y;
   sweep[j+2]=-.445-.18*v+.9*w-.4*fan-z;
   nest[j]=side*(.025+.94*v+.23*fan)-x;
   nest[j+1]=(canopy?.51:.362)+.12*v-.3*u-.5*fan-y;

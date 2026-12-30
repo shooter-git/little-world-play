@@ -88,13 +88,15 @@ test('Bound cane stays compact on the same side of both folded gear models',asyn
   // so the brass cap clears the reader's face during the handoff.
   const intact=name==='splinter'?.534:.526;
   let min=Infinity,max=-Infinity,bottom=Infinity,top=-Infinity,cord=0;
-  // The ochre piping now runs down the whole sail, outside the red lashing.
-  // Check both lengths independently, including the coarsest travel mesh.
-  const edges=[[],[]];
+  // Follow the silk from the foot to the crown. The swept red tip sits
+  // below the cane and extends beyond the buckles on both sides.
+  const halves=[0,1].map(()=>({silk:[],tips:[]}));
+  const offered=name==='splinter';
   for(let i=0;i<p.count;i++){
    const x=sign*p.getX(i),r=c.getX(i),g=c.getY(i),b=c.getZ(i);
-   if(Math.abs(x)>(name==='splinter'?.232:.29)&&r>.23&&g>=.077*r&&g<.18*r&&b<.052*r)
-    edges[+(x>0)].push(p.getY(i));
+   const half=halves[+(x>0)],width=Math.abs(x),y=p.getY(i);
+   if(width>.18&&g>2*r&&b>2*r&&g>.045)half.silk.push(y);
+   if(width>(offered?.268:.37)&&y>.37&&y<rim&&r>.23&&g<.15*r&&b<.08*r)half.tips.push(width);
    if(r<=.2||g>=.077*r||b>=.08)continue;
    if(x<0){
     if(p.getY(i)<intact-.04)continue;
@@ -107,10 +109,12 @@ test('Bound cane stays compact on the same side of both folded gear models',asyn
    min=Math.min(x,min);max=Math.max(x,max);
    bottom=Math.min(p.getY(i),bottom);top=Math.max(p.getY(i),top);
   }
-  for(const edge of edges){
-   assert(edge.length>=5);
-   assert(Math.min(...edge)<.18&&Math.max(...edge)>.45);
-   assert(Math.max(...edge)-Math.min(...edge)>.32);
+  for(const {silk,tips} of halves){
+   assert(silk.length>=12&&Math.min(...silk)<.06);
+   assert(Math.max(...silk)-Math.min(...silk)>.36);
+   assert(tips.length>=4);
+   const span=Math.max(...tips);
+   assert(offered?span>.29&&span<.31:span>.43&&span<.45);
   }
   assert(cord>=(name.endsWith('-far')?20:120));
   assert(max-min>.05&&max-min<.073);
