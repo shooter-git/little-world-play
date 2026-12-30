@@ -61,5 +61,6 @@ export const ART_TRANSIT={
  "wick.task": "8804d91e896c24f1",
  "jetty.task": "e34b58c31b04d350",
  "offer.task": "753a4e61aa8476d6",
- "quiver.task": "7db675ebb752132a"
+ "quiver.task": "7db675ebb752132a",
+ "relic.task": "98add0f731081f15"
 };

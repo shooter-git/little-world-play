@@ -89,9 +89,19 @@ function tension(t){
   -.057*Math.sin(u*22)*Math.exp(-u*8)*(1-T.MathUtils.smoothstep(t,.48,.57));
 }
 export async function loadKindling(loader,ground,cover,kit){
- return kindling(await loadSculpture(loader,KINDLING,'kindling.task'),ground,cover,kit);
+ return kindling(await loadSculpture(loader,KINDLING,'kindling.task'),ground,cover,kit,loader);
 }
-export function kindling(model,ground,cover,kit){
+export function kindling(model,ground,cover,kit,loader){
+ let display,pending=false,dead=false,retryAt=0;
+ async function requestCollection(clock){
+  pending=true;
+  try{
+   const {loadCollection}=await import('./camp-collection.mjs');
+   if(dead)return;
+   const result=await loadCollection(loader,ground);
+   if(dead)result.dispose();else display=result;
+  }catch{retryAt=clock+12}finally{pending=false}
+ }
  let player,started,contact=false;
  // Existing and rejoined tents are already standing.
  let first=true;
@@ -237,8 +247,9 @@ export function kindling(model,ground,cover,kit){
   let changed=false;
   for(const [id,c]of camps){
    const n=sim.players[id]?.camp;
-   if(!n||!c.normal.equals(local.fromArray(n))){c.shell.material.dispose();c.contents[0].material.dispose();remove(c.g);camps.delete(id);changed=true}
+   if(!n||!c.normal.equals(local.fromArray(n))){display?.clear(c);c.shell.material.dispose();c.contents[0].material.dispose();remove(c.g);camps.delete(id);changed=true}
   }
+  const echoes=sim.secrets?.echoes,mask=display?.prepare(echoes,clock,quiet,day);
   for(const id in sim.players){
    const p=sim.players[id];if(!p.camp)continue;
    let c=camps.get(id);
@@ -263,6 +274,11 @@ export function kindling(model,ground,cover,kit){
     if(settled)c.pitched=-1;
     open=weights[1]<.32;
    }
+   if(loader&&!display&&!pending&&echoes?.length&&clock>=retryAt&&art.visible&&c.g.visible)requestCollection(clock);
+   if(display){
+    if(shown!==ring.visible)display.clear(c);
+    display.show(c,mask,lift,d,open);
+   }
    const shift=c.contents[3].position;
    c.imprint.value.set(.343+shift.x,.831+shift.z,room===c?1-T.MathUtils.smoothstep(shift.y,0,.2):-1);
    c.blanket.visible=room===c&&!!player;
@@ -275,7 +291,8 @@ export function kindling(model,ground,cover,kit){
   return changed||shown!==ring.visible;
  }
  function dispose(){
-  player?.dispose();art.removeFromParent();remove(ring);for(const c of camps.values()){c.shell.material.dispose();c.contents[0].material.dispose();remove(c.g)}camps.clear();
+  dead=true;player?.dispose();art.removeFromParent();remove(ring);for(const c of camps.values()){display?.clear(c);c.shell.material.dispose();c.contents[0].material.dispose();remove(c.g)}camps.clear();
+  display?.dispose();
   for(const p of model.children)p.geometry.dispose();
   for(const m of mats)m.dispose();
  }
