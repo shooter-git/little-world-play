@@ -6,6 +6,8 @@ import {turns,gateLift} from './ratchet.mjs';
 export function rigWinch({kit,stand,source,single,wheel,gate,weight,paint,batches}){
  const frame=stand.getObjectByName('capstan'),roof=single('cockle',stand);
  const silhouette=single('ebb-distant',stand),teeth=single('ebb-teeth',stand);
+ const rim=single('ebb-wheel',stand),cord=source.getObjectByName('ebb-link');
+ rim.position.copy(wheel.position);
  const spray=new T.InstancedMesh(source.getObjectByName('spindrift').geometry,paint,27);
  spray.name='spindrift';spray.frustumCulled=false;spray.visible=false;
  batches.push(spray);stand.add(spray);
@@ -66,8 +68,11 @@ export function rigWinch({kit,stand,source,single,wheel,gate,weight,paint,batche
    if(held)grip.pose(-phase*2*Math.PI,gateLift(phase),time+=dt,reduced);
   }
   if(near!==lastNear){
-   silhouette.visible=teeth.visible=!near;
-   frame.visible=roof.visible=gate.visible=weight.visible=wheel.visible=chain.visible=near;
+   silhouette.visible=teeth.visible=rim.visible=!near;
+   frame.visible=roof.visible=gate.visible=wheel.visible=near;
+   // Use the same moving weight and link transforms on both sides of
+   // the detail boundary, even when a distant companion works the gate.
+   chain.geometry=near?link.geometry:cord.geometry;
    lastNear=near;
   }
   if(reduced||!near||phase<2)age=1;
@@ -75,7 +80,7 @@ export function rigWinch({kit,stand,source,single,wheel,gate,weight,paint,batche
   splash(dt,reduced,near);
   if(old===phase)return;
   const lift=gateLift(phase);
-  wheel.rotation.z=-phase*2*Math.PI;
+  rim.rotation.z=wheel.rotation.z=-phase*2*Math.PI;
   weight.position.y=1.2*lift;
   teeth.position.y=gate.position.y=1.4*lift;
   count=0;

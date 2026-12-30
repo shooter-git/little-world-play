@@ -134,3 +134,29 @@ test('Hand embroidery keeps its colour over dyed leather in full sun',()=>{
  assert.match(fragment,/#include <color_fragment>[^]*float gilt=glove[^]*vec3 excess=max[^]*#include <opaque_fragment>/);
  m.map.dispose();m.dispose();
 });
+
+import {rigWinch} from '../src/story/chapter-two/coast/ratchet-rig.mjs';
+
+test('Distant and close coastal machinery stay synchronized while moving',async()=>{
+ const source=await load('sickle'),stand=new Group(),batches=[];
+ function single(name){const mesh=source.getObjectByName(name);stand.add(mesh);return mesh}
+ single('capstan');
+ const wheel=single('turnspoke'),gate=single('floodgate'),weight=single('ballast');
+ wheel.position.set(1.09,1.31,.465);
+ const wind=rigWinch({stand,source,single,wheel,gate,weight,paint:gate.material,batches});
+ const find=k=>stand.getObjectByName(k),rim=find('ebb-wheel'),grate=find('ebb-teeth'),chain=find('link');
+ for(let i=0;i<240;i++){
+  const near=i%34<17;
+  wind(i<120,1/60,false,null,near);
+  assert.equal(grate.visible,!near);
+  assert.equal(grate.position.y,gate.position.y);
+  assert.equal(rim.visible,!near);
+  assert.equal(wheel.visible,near);
+  assert.equal(wheel.rotation.z,rim.rotation.z);
+  assert(rim.position.equals(wheel.position));
+  assert(chain.visible&&weight.visible&&chain.count>0);
+  assert.equal(chain.geometry,source.getObjectByName(near?'link':'ebb-link').geometry);
+ }
+ wind.dispose();
+ for(const mesh of batches)mesh.dispose();
+});
