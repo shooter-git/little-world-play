@@ -1,3 +1,4 @@
+import {alpinePart,scree,ledgeView} from './alpenglow.mjs';
 import {createGlassfins} from './glassfin.mjs';
 import {gardenPart,gardenInstance,finishGarden,openFlower,colonyMaterial,fitColonyView} from '../../story/chapter-one/tideglass/reef-garden.mjs';
 import {bindTide,strokePhase,tideDetail} from '../../story/chapter-one/tideglass/pelagic.mjs';
@@ -24,7 +25,7 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
  const matrix=new T.Matrix4(),partMatrix=new T.Matrix4(),turn=new T.Matrix4(),instance=new T.Matrix4();
  const cameraObjects=[];
  const ranges={glassfin:30,lanternfish:34,jelly:37,ray:34,kelp:24,coral:28,anemone:24,
-  rock:48,alpine:35,petrel:55};
+  rock:48,scree:26,alpine:35,petrel:55};
  const lastPosition=new T.Vector3(),sway=new T.Matrix4(),observer=new T.Vector3();
  // Compact the visible instances while leaving their canonical orientation,
  // placement, and camera proxies untouched. Never re-sort a school.
@@ -52,7 +53,7 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
     part.mesh.count=part.bank.count=0;
     for(let i=0;i<b.transforms.length;i++){
      const pose=b.transforms[i],d2=lastPosition.setFromMatrixPosition(pose).distanceToSquared(observer);
-     if(d2<=range*range&&keep(quality,b.key,i,d2))gardenInstance(part,pose,i,quality?d2:0);
+     if(d2<=range*range&&keep(quality,b.key,i,d2))gardenInstance(part,part.stands?.[i]||pose,i,quality?d2:0);
     }
     finishGarden(part);
     continue;
@@ -72,7 +73,7 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
    z.imprint.dispose();z.imprint=null;
    bed.bankContact.value=null;bed.bankWeight.value.set(0,0);
   }
-  z.lastCull=null;z.surfaces?.dispose();z.surfaces=null;for(let i=cameraObjects.length-1;i>=0;i--)if(cameraObjects[i].userData.zone===z.name)cameraObjects.splice(i,1);for(const b of z.batches)for(const part of b.parts){part.mesh.dispose();part.bank?.dispose();}z.group.clear();for(const g of z.geometry)g.dispose();for(const m of z.materials)m.dispose();z.geometry.clear();z.materials.clear();z.batches=[];z.motion=[];z.kelp=null;z.tide=null;z.banks=null;z.asset=null;}
+  z.lastCull=null;z.surfaces?.dispose();z.surfaces=null;for(let i=cameraObjects.length-1;i>=0;i--)if(cameraObjects[i].userData.zone===z.name)cameraObjects.splice(i,1);for(const b of z.batches)for(const part of b.parts){part.mesh.dispose();part.bank?.dispose();}z.group.clear();for(const g of z.geometry)g.dispose();for(const m of z.materials)m.dispose();z.geometry.clear();z.materials.clear();z.batches=[];z.motion=[];z.kelp=null;z.tide=null;z.breeze=z.fell=null;z.banks=null;z.asset=null;}
  function makeBatch(z,key,placements,animate=null){
   const source=z.asset.getObjectByName('living-'+key);if(!source)throw Error('Missing living landscape model '+key);const placement=livingPlacement(source,key);
   // Loose boulders and low alpine patches belong on ledges, not ravine walls.
@@ -82,7 +83,7 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
   source.traverse(o=>{if(!o.isMesh)return;const batch=new T.InstancedMesh(o.geometry,o.material,placements.length);batch.castShadow=false;batch.receiveShadow=true;batch.frustumCulled=!animate;z.group.add(batch);const part={mesh:batch,local:o.matrixWorld.clone(),name:o.name};bindTide(part,o,placements.length,z.geometry);parts.push(part);});
   const transforms=placements.map(p=>p.matrix||ground.matrix(p.normal,p.yaw||0,p.scale||1,placement.bounds,placement.align,.08));
   if(['rock','cavern','shelter','lamp-rest','summit'].includes(key))for(const transform of transforms)for(const part of parts){const proxy=new T.Mesh(part.mesh.geometry,part.mesh.material);proxy.matrixAutoUpdate=false;proxy.matrix.multiplyMatrices(transform,part.local);proxy.updateMatrixWorld(true);proxy.userData.zone=z.name;cameraObjects.push(proxy);}
-  const garden=gardenPart(z,key,placements.length,transforms[0]);
+  const garden=z.name==='high-mountain'?alpinePart(z,key,transforms,ground):gardenPart(z,key,placements.length,transforms[0]);
   if(garden?.bloom){
    // The observation and collision anchors stay untouched. The deep
    // colony grows out of the exterior face in the vault's tangent frame.
@@ -108,7 +109,7 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
   // Decorative solids inherit the precise support transform of the masonry,
   // not its bounding box. No contact, occluder or moving-joint changes.
   const fittingName={shelter:'windbreak',summit:'cairn',cavern:'vaultSides',kelp:garden?null:'ribbons'}[key];
-  const fitting=fittingName&&(key==='cavern'?z.asset:decor)?.getObjectByName(fittingName);
+  const fitting=!garden?.stands&&fittingName&&(key==='cavern'?z.asset:decor)?.getObjectByName(fittingName);
   if(fitting?.isMesh){
    const finish=key==='cavern'?colonyMaterial(z.tide,z.surfaces.textures.get('slate'),observer):fitting.material;
    if(key==='cavern')z.materials.add(finish);
@@ -193,6 +194,7 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
    for(let j=2;j<7;j++){const a=MOUNTAIN_TRAIL[j];for(let i=0;i<6;i++)alpine.push(point(a[0]+4+Math.sin(i*2.4)*2,a[1]+Math.cos(i*2.4)*3,.4+i%3*.14,i));}
    for(let i=0;i<25;i++)alpine.push(point(29+Math.sin(i*2.4)*5,5+Math.cos(i*2.4)*5,.6+i%3*.2,i));
    makeBatch(z,'rock',rocks);await pause();makeBatch(z,'alpine',alpine);for(const key of ['echo','shelter','summit']){const p=LANDSCAPE_SITES.find(p=>p.model===key);makeBatch(z,key,[{normal:p.normal}]);}
+   if(z.asset.getObjectByName('fell-scree'))makeBatch(z,'scree',scree(z.batches,ground));
    makeBatch(z,'petrel',Array.from({length:6},(_,i)=>({normal:LANDSCAPE_SITES.find(p=>p.model==='petrel').normal,index:i})),'petrel');
   }
   await prepare(z.group);
@@ -200,6 +202,7 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
  function update(sim,p,time,mapBlend=0,reduced=false,allowLoad=true,quality=null,lamp=null,day=1){if(!p)return;const pos=observer.fromArray(p.position);
   for(const z of zones){const distance=landscapeLocal(p.normal,z.anchor).distance;if(distance<z.range&&mapBlend<.3&&allowLoad){z.lastNear=time;void load(z);}z.group.visible=!!z.asset&&!z.loading&&distance<z.range+25&&mapBlend<.3;
    if(!z.group.visible){if(z.asset&&!z.loading&&distance>z.range+65&&time-z.lastNear>15)clear(z);continue;}
+   if(z.breeze)z.breeze.value.set(reduced?-1:time,day);
    if(z.tide)z.tide.value.set(reduced?0:time,day);
    if(z.kelp){
     const {surge,company,guests}=z.kelp;
@@ -339,5 +342,5 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
    }
   }
  }
- return {cameraShell,cameraObjects,update,dispose(){disposed=true;for(const z of zones){clear(z);scene.remove(z.group);}cameraShell.traverse(o=>o.geometry?.dispose());shellMaterial.dispose();},review:()=>zones,stats:()=>zones.map(z=>({name:z.name,loaded:!!z.asset,loading:z.loading,error:z.error,visible:z.group.visible,textures:z.surfaces?.textures.size||0,textureFailures:z.surfaces?.failures||[],batches:z.batches.reduce((n,b)=>n+b.parts.length,0),instances:z.batches.reduce((n,b)=>n+b.placements.length,0)}))};
+ return {ascent:ledgeView(LANDSCAPE_SITES.find(p=>p.model==='echo'),ground),cameraShell,cameraObjects,update,dispose(){disposed=true;for(const z of zones){clear(z);scene.remove(z.group);}cameraShell.traverse(o=>o.geometry?.dispose());shellMaterial.dispose();},review:()=>zones,stats:()=>zones.map(z=>({name:z.name,loaded:!!z.asset,loading:z.loading,error:z.error,visible:z.group.visible,textures:z.surfaces?.textures.size||0,textureFailures:z.surfaces?.failures||[],batches:z.batches.reduce((n,b)=>n+b.parts.length,0),instances:z.batches.reduce((n,b)=>n+b.placements.length,0)}))};
 }

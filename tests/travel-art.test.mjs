@@ -372,3 +372,61 @@ test('The field telescope seats three feet while raising its sight, independentl
  }
  console.log({total,slopes,cliffs});assert(total>=132&&cliffs>0&&slopes>=8,total+' / '+slopes);
 });
+import {gunzipSync} from 'node:zlib';
+import {MeshoptDecoder} from '../vendor/meshopt_decoder.mjs';
+import {createLivingScene} from '../src/world/terrain/living-render.mjs';
+import {createWorldData} from '../src/world/world-data.mjs';
+import {LANDSCAPE_SITES} from '../src/world/terrain/living-landscape.mjs';
+import {ALPENGLOW} from '../src/story/chapter-two/heights/alpenglow-art.mjs';
+
+test('High country has matching streamed and raw silhouettes, anchored details and a stable return visit',async()=>{
+ const bytes=gunzipSync(await readFile(new URL('../assets/stream/'+ALPENGLOW+'.task',import.meta.url)));
+ const {scene}=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(Uint8Array.from(bytes).buffer,'');
+ const raw=await load('living-high-mountain-v3');
+ for(const key of ['rock','alpine','echo','summit','shelter','scree']){
+  const name='fell-'+key;
+  const fine=scene.getObjectByName(name).geometry;
+  assert.ok(fine.index.count>scene.getObjectByName(name+'-outer').geometry.index.count);
+  for(const id of [name,name+'-outer']){
+   const expected=raw.getObjectByName(id).geometry;
+   const actual=scene.getObjectByName(id).geometry;
+   assert.equal(actual.index.count,expected.index.count);
+   for(const attribute of ['position','color'])assert.deepEqual(actual.attributes[attribute].array,expected.attributes[attribute].array);
+  }
+ }
+ const g=createTerrainGeometry();g.computeBoundingSphere();
+ const ground=createTerrainContact(g),l=createLivingScene(new Group(),createWorldData(),{loadAsync:async()=>({scene:await load('living-high-mountain-v3')})},ground,new Texture(),async()=>{},{loadAsync:async()=>new Texture()});
+ const n=LANDSCAPE_SITES.find(p=>p.model==='echo').normal;
+ const player={velocity:[0,0,0],normal:n,position:n.map(x=>x*ground.radiusAt(n))};
+ const update=(t,reduced=false,map=0,p=player)=>l.update({players:{p}},p,t,map,reduced,true,'performance');
+ const zone=l.review()[1];
+ let prior;
+ for(const t of [2,40]){
+  update(t);
+  while(zone.loading)await new Promise(r=>setTimeout(r,10));
+  assert.equal(zone.error,null);
+  update(t);
+  const shelf=zone.batches.find(b=>b.key==='echo');
+  assert.ok(l.cameraObjects.length);
+  assert.ok(zone.batches.find(b=>b.key==='scree').placements.length);
+  assert.equal(shelf.garden.mesh.count,1);
+  const origin=new Vector3().setFromMatrixPosition(shelf.garden.stands[0]);
+  assert.ok(Math.abs(origin.length()-ground.radiusAt(n))<.001);
+  if(prior)assert.deepEqual(prior,shelf.garden.stands[0]);
+  prior=shelf.garden.stands[0];
+  const up=new Vector3(...n),forward=new Vector3(1,0,0).cross(up).normalize();
+  const target=origin.addScaledVector(up,-5).addScaledVector(forward,-3),eye=target.clone().addScaledVector(forward,-5);
+  const old=target.clone(),start=eye.clone();
+  l.ascent(target,eye,up,forward,.84,5);
+  l.ascent(target,eye,up,forward.clone().negate(),.26,5);
+  assert.ok(eye.equals(start)&&target.equals(old));
+  l.ascent(target,eye,up,forward,.26,5);
+  assert.ok(eye.clone().sub(start).dot(up)<0&&target.clone().sub(old).dot(up)>0);
+  assert.equal(zone.breeze.value.x,t);
+  update(t+1,true);assert.equal(zone.breeze.value.x,-1);
+  update(t+2,false,1);assert.equal(zone.group.visible,false);
+  update(t+22,true,0,{normal:n.map(x=>-x),position:player.position.map(x=>-x)});
+  assert.equal(zone.asset,null);assert.equal(l.cameraObjects.length,0);
+ }
+ l.dispose();g.dispose();
+});

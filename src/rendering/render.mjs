@@ -899,6 +899,7 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
   if(frameMill(target,wanted,forward,options.follow?null:yaw,pitch,orbitRange,dt,normalView&&onFoot&&local.grounded&&!framingGuide,!initialized))framingGuide=true;
   if(options.fleche&&options.fleche.aisle(target,wanted,normalView&&options.follow&&onFoot&&local.grounded&&!framingGuide,dt))framingGuide=true;
   if(options.barometer&&options.barometer.aisle(target,wanted,normalView&&options.follow&&onFoot&&local.grounded&&!framingGuide,dt))framingGuide=true;
+  if(normalView&&onFoot&&options.follow&&local.grounded&&!framingGuide&&!options.reel)livingScene.ascent(target,wanted,up,forward,pitch,orbitRange);
   if(!work&&!options.map&&!diving&&onFoot)frameDoor(target,wanted);
   // Stop the camera before terrain and actual architectural surfaces along its sightline.
   const moving=local.mode==='run'||local.mode==='glide'||local.mode==='sail',speed=Math.hypot(...local.velocity);

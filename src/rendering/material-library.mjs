@@ -1,3 +1,4 @@
+import {ALPENGLOW} from '../story/chapter-two/heights/alpenglow-art.mjs';
 import {GUST} from '../story/chapter-two/heights/gust-art.mjs';
 import {BELLOWS} from '../story/chapter-three/workshop/bellows-art.mjs';
 import {FIRSTFIRE} from '../story/chapter-three/workshop/firstfire-art.mjs';
@@ -132,6 +133,7 @@ export function artLoader(loader){
    try{
     const base=url.slice(0,url.lastIndexOf('/')+1);
     const file=url.slice(url.lastIndexOf('/')+1);
+    if(file==='living-high-mountain-v3.task')return await loadSculpt(loader,base,ALPENGLOW);
     if(file==='living-deep-reef-v4.task')return await loadSculpt(loader,base,PELAGIC);
     if(file==='bellows.task')return await loadSculpt(loader,base,BELLOWS);
     const vessel=file==='gust.task'?GUST:WAYFARER[file]||TIDEWORKS[file]||RIDGELINE[file]||BELL[file]||COPPERBEND[file]||FIRSTFIRE[file];
