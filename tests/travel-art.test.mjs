@@ -43,8 +43,10 @@ test('Forest and travel models retain their detail budgets in the offline archiv
  const trees=await load('loam'),gear=await load('quiver');
  const tris=(root,name)=>root.getObjectByName(name).geometry.index.count/3;
  assert(tris(trees,'stump')+tris(trees,'splinter')<=8200);
- assert(tris(gear,'trailwing')<=3100);
- assert(tris(gear,'trailwing-far')<=800);
+ for(const name of ['trailwing','canopywing','sunspindle']){
+  assert(tris(gear,name)<=3100);
+  assert(tris(gear,name+'-far')<=800);
+ }
 });
 
 test('The forest keeper keeps her curl silhouette and fitted brows within both model budgets',async()=>{
@@ -90,13 +92,13 @@ test('Bound cane stays compact on the same side of both folded gear models',asyn
   let min=Infinity,max=-Infinity,bottom=Infinity,top=-Infinity,cord=0;
   // The flared red panel reaches higher than the old belted fold.
   // Measure each panel against its own cane, including the short side.
-  const halves=[0,1].map(()=>({silk:[],tips:[]}));
+  const halves=[0,1].map(()=>({silk:[],tips:[],hem:[]}));
   const offered=name==='splinter';
   for(let i=0;i<p.count;i++){
    const x=sign*p.getX(i),r=c.getX(i),g=c.getY(i),b=c.getZ(i);
    const half=halves[+(x>0)],width=Math.abs(x),y=p.getY(i),end=x>0?rim:intact;
    if(width>.18&&g>2*r&&b>2*r&&g>.045)half.silk.push(y);
-   if(width>(offered?.268:.37)&&y>.37&&y<end&&r>.23&&g<.15*r&&b<.08*r)half.tips.push(width);
+   if(width>(offered?.268:.37)&&y>.37&&y<end&&r>.23&&g<.15*r&&b<.08*r){half.tips.push(width);half.hem.push(y);}
    if(r<=.2||g>=.077*r||b>=.08)continue;
    if(x<0){
     if(y<intact-.04)continue;
@@ -111,13 +113,20 @@ test('Bound cane stays compact on the same side of both folded gear models',asyn
   }
   // The pivot is low, the outer tips are symmetric even with a repaired spar.
   assert(Math.abs(Math.max(...halves[0].tips)-Math.max(...halves[1].tips))<.002);
-  for(const [i,{silk,tips}] of halves.entries()){
+  for(const [i,{silk,tips,hem}] of halves.entries()){
    assert(silk.length>=12&&Math.min(...silk)<.06);
    const length=(i?rim:intact)-Math.min(...silk);
-   assert(Math.max(...silk)-Math.min(...silk)>.76*length);
+   // The new red hem covers the upper pleats. Check both the teal field
+   // and the full cloth height, including that hem, against the cane.
+   const distant=name.endsWith('-far');
+   const teal=(Math.max(...silk)-Math.min(...silk))/length;
+   assert(Math.abs(teal-(offered?.717:distant?.669:.745))<.012);
+   assert(Math.max(...hem)-Math.min(...silk)>.84*length);
    assert(tips.length>=4);
    const span=Math.max(...tips);
-   assert(offered?span>.309&&span<.317:span>.456&&span<.465);
+   // Gathered between the hands. The far model samples fewer seam loops.
+   const target=offered?.307:distant?.416:.438;
+   assert(Math.abs(span-target)<.003);
   }
   assert(cord>=(name.endsWith('-far')?20:120));
   assert(max-min>.05&&max-min<.073);
