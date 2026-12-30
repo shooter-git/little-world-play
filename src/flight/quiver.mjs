@@ -52,7 +52,7 @@ function hinges(part){
   sweep[j]=side*(.166+.55*v+.81*u+fan*1.35)-x;
   sweep[j+1]=.139+.8*v-.55*u-.87*fan-y;
   sweep[j+2]=-.445-.18*v+.9*w-.4*fan-z;
-  nest[j]=side*(.025+.94*v+.23*fan)-x;
+  nest[j]=side*((canopy?.025:.085)+.94*v+.23*fan)-x;
   nest[j+1]=(canopy?.51:.362)+.12*v-.3*u-.5*fan-y;
   nest[j+2]=(canopy?-.577:-.462)+.27*w-z;
  }
@@ -107,7 +107,7 @@ export function flightCases(loader){
   }
   const canopy=choice!=='trailwing';
   const open=ease(d,0,.21),seat=ease(d,.21,canopy?.44:.394);
-  const blend=ease(d,.36,.465);
+  const blend=ease(d,canopy?.36:.39,.465);
   holder.visible=true;
   holder.morphTargetInfluences[0]=open*(1-seat);
   holder.morphTargetInfluences[1]=seat;
@@ -118,7 +118,7 @@ export function flightCases(loader){
    holder.position.set(0,blend*.72,blend*-.61);
   }else{
    const lift=ease(d,.4,.465);
-   holder.scale.set(1-.23*seat,1-.999*blend,1-blend);
+   holder.scale.set(1-.13*seat,1-.999*blend,1-blend);
    holder.position.set(0,blend*.351+.125*lift,-.48*blend-.206*lift);
   }
  }

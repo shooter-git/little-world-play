@@ -310,7 +310,7 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
   // Nest the gathered sail against the bedroll while the bar is aft.
   // Clear the hat vertically before the chord opens over the pilot.
   const lift=ease(.34,.68,d);
-  actor.glider.scale.set(Math.max(.028,d*ease(.15,.83,d)),.068+.932*lift,Math.max(.044,d*ease(.54,.94,d)));
+  actor.glider.scale.set(Math.max(.028,d*ease(.15,.71,d)),.068+.932*lift,.044+.076*ease(.22,.43,d)+.88*ease(.54,.99,d));
   actor.glider.position.z=-.30-.17*(1-ease(.72,1,d));
   actor.glider.visible=gear===0&&d>.15;
  }
@@ -474,8 +474,8 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
     ankle=mix(ankle,index===0?-.04:-.49,plant);
     if(index===1){
      const fold=1-ease(.05,.31,clearance);
-     hip-=.17*fold;
-     knee+=1.03*fold;
+     hip-=.10*fold;
+     knee+=1.28*fold;
      ankle-=.61*fold;
     }
     hipSpread*=1-plant;

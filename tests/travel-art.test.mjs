@@ -274,3 +274,27 @@ test('Pegs and hems stay anchored throughout the catch and rebound, including se
  s.players.a.camp=null;draw(2);s.players.a.camp=CLEARING;draw(2.1,true);draw(2.12);
  assert.deepEqual(shells().at(-1).morphTargetInfluences,[0,0]);
 });
+function verifySails(root){
+ for(const far of [false,true]){
+  const suffix=far?'-far':'';
+  const g=root.getObjectByName('Trailwing-sail'+suffix).geometry;
+  const frame=root.getObjectByName('Trailwing-frame'+suffix).geometry;
+  assert((g.index.count+frame.index.count)/3<(far?1400:10500));
+  const p=g.attributes.position,areas=[0,0],tips=[0,0];
+  for(let i=0;i<g.index.count;i+=3){
+   const [a,b,c]=g.index.array.subarray(i,i+3);
+   const side=p.getX(a)>0?1:0;
+   for(const j of [a,b,c]){
+    const distance=p.getX(j)*(side?1:-1);
+    assert(distance>.17,'The fabric crosses the central frame');
+    tips[side]=Math.max(tips[side],distance);
+   }
+   const x=p.getX(a),z=p.getZ(a);
+   areas[side]+=Math.abs((p.getX(b)-x)*(p.getZ(c)-z)-(p.getX(c)-x)*(p.getZ(b)-z))/2;
+  }
+  assert(Math.abs(areas[0]-areas[1])<1e-4);
+  assert(Math.abs(areas[0]-4.45061)<(far?.13:.001));
+  for(const x of tips)assert(Math.abs(x-2.90)<.0001);
+ }
+}
+test('Both sails stay separate at each distance',async()=>verifySails(await load('actor-kit')));
