@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {Group,Texture} from '../vendor/three.module.min.js';
+import {Group,Texture,Vector3,Ray} from '../vendor/three.module.min.js';
 import {GLTFLoader} from '../vendor/GLTFLoader.mjs';
 import {installActorArt} from '../src/characters/actor-art.mjs';
 import {dressCast} from '../src/characters/expedition-cast.mjs';
@@ -45,4 +45,37 @@ test('Forest and travel models retain their detail budgets in the offline archiv
  assert(tris(trees,'stump')+tris(trees,'splinter')<=8200);
  assert(tris(gear,'trailwing')<=3100);
  assert(tris(gear,'trailwing-far')<=800);
+});
+
+test('The forest keeper keeps her curl silhouette and fitted brows within both model budgets',async()=>{
+ const kit=new Group();
+ installActorArt(kit,await load('actor-kit'),new Texture());
+ dressCast(kit,await load('expedition'));
+ const guide=kit.getObjectByName('npc-fernwood');
+ const face=guide.getObjectByName('face-fernwood'),{regions:r}=face.userData;
+ const coils=Object.keys(r).filter(k=>/^knot\d+$/.test(k));
+ assert.equal(coils.length,7);
+ assert(r.knot0>r.coils&&r.knot6<r.gather&&r.gather<r.endCoils);
+ // Measure the crest directly against the curved forehead.
+ const point=i=>new Vector3().fromBufferAttribute(face.geometry.attributes.position,i);
+ const indices=face.geometry.index.array;
+ const skin=[];
+ for(let i=0;i<indices.length;i+=3){
+  const tri=Array.from(indices.subarray(i,i+3));
+  if(tri.every(k=>k<r.endSkin))skin.push(tri.map(point));
+ }
+ for(const s of [-1,1]){
+  const start=r['brow'+s];
+  for(let i=start;i<start+60;i+=5){
+   const ray=new Ray(point(i+2),new Vector3(0,0,-1)),hit=new Vector3();
+   let rise=Infinity;
+   for(const tri of skin)if(ray.intersectTriangle(...tri,false,hit))rise=Math.min(rise,ray.origin.z-hit.z);
+   assert(rise>0&&rise<.006,'brow ridge stays close to forehead '+rise);
+  }
+ }
+ let count=0;
+ const far=guide.getObjectByName('lookout');
+ guide.traverse(o=>{if(o.isMesh&&o!==far)count+=o.geometry.index.count/3});
+ assert(count>0&&count<=21000);
+ assert(far.geometry.index.count/3<=1400);
 });

@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.80 · A familiar face** — The forest keeper has a new sweep of curls and softer expressions. Her eyebrows now sit closer to the skin as she moves.
+
 **1.7.79 · Trail details** — A brighter red cord makes folded flight gear easier to spot. Quilted shoulders move with your stride, and the forest floor has new curls of fern and mossy bark.
 
 **1.7.78 · A closer look** — Compare folded and open flight gear in the backpack. New stitching, glove details and hand poses bring close-up gestures to life.
