@@ -85,6 +85,20 @@ function support(mesh,points,skin,local,lowest,drawn){
  }
  return lowest;
 }
+// Flight cases stream in after the rig is bound. Each stowed model is
+// rigid during a roll. Share its support vertices by geometry so a change
+// of equipment or companion detail cannot leave the previous case behind.
+const foldedPoints=new WeakMap();
+function casePoints(mesh){
+ const g=mesh.geometry;
+ let points=foldedPoints.get(g);
+ if(!points){
+  const p=g.attributes.position;
+  points=!p.isInterleavedBufferAttribute&&!p.normalized&&p.itemSize===3?p.array:prepare(mesh).points;
+  foldedPoints.set(g,points);
+ }
+ return points;
+}
 export function applyExplorerRoll(actor){
  const pivot=actor.rollPivot;if(!pivot)return;
  pivot.rotation.set((actor.rollAngle||0)+(actor.coastPitch||0),actor.rollTwist||0,(actor.rollBank||0)+(actor.coastBank||0));
@@ -108,6 +122,10 @@ export function applyExplorerRoll(actor){
    }
   }
   lowest=support(mesh,points,skin,actor.rollMatrix.multiplyMatrices(actor.rollInverse,mesh.matrixWorld),lowest,drawn);
+ }
+ const kit=actor.flightCase;
+ if(kit?.visible&&!actor.deployment){
+  lowest=support(kit,casePoints(kit),null,actor.rollMatrix.multiplyMatrices(actor.rollInverse,kit.matrixWorld),lowest,coverage(kit.geometry));
  }
  if(Number.isFinite(lowest))actor.bodyOffset=-lowest;
 }

@@ -30,10 +30,10 @@ function hinges(part){
    const t=Math.floor(link/ring)/2;
    sweep[j]=side*(.137+.118*t)-pivotX;
    sweep[j+1]=.143+.072*t-pivotY;
-   sweep[j+2]=-.31-.201*t-pivotZ;
-   nest[j]=side*(.136+.009*t)-pivotX;
-   nest[j+1]=.21+.145*t-pivotY;
-   nest[j+2]=-.33-.16*t-pivotZ;
+   sweep[j+2]=-.31-(canopy?.201:.23)*t-pivotZ;
+   nest[j]=side*(.136+(canopy?-.012:.009)*t)-pivotX;
+   nest[j+1]=.21+(canopy?.315:.145)*t-pivotY;
+   nest[j+2]=-.33-(canopy?.263:.16)*t-pivotZ;
    continue;
   }
   if(ties?.some(([lo,hi])=>i>=lo&&i<hi)){
