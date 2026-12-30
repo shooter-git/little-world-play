@@ -81,6 +81,11 @@ export async function createFlightView(canvas,world,options={}){
   const textures=new T.TextureLoader();
   const jobs=[
    loadSaltwake(new GLTFLoader(),assets),
+   loader.loadAsync('./assets/drogue.task').then(({scene:rig})=>{
+    const cloth=new T.MeshStandardMaterial({vertexColors:true,roughness:.8,side:T.DoubleSide});
+    rig.traverse(o=>{if(o.isMesh){o.material.dispose();o.material=cloth;}});
+    assets.set('drogue',rig);
+   }).catch(error=>console.warn('Recovery sail unavailable',error)),
    // Keep decorative minerals off the initial Aven download. Losing both
    // forms of the art stream must never strand a crew on approach.
    loadSculpture(new GLTFLoader(),FAIRWEEK.geode,'geode.task').then(group=>{
@@ -105,6 +110,47 @@ export async function createFlightView(canvas,world,options={}){
   disposeTree(scene);for(const asset of assets.values())disposeTree(asset);renderer.dispose();throw error;
  }
  const distant=new Map();for(const b of BODIES){const globe=b.id==='aster'?gyre:orbitalAven(b);if(globe===gyre)globe.position.fromArray(b.centre);else scene.add(globe);distant.set(b.id,globe);}
+ const chase=new T.PerspectiveCamera(44,1,.08,12000),stageUp=new T.Vector3(),lateral=new T.Vector3(),look=new T.Vector3();
+ // Restrict the small optical return view to the stage, the home globe and sky.
+ // Reuse the same scene and WebGL context. No post pass or second texture.
+ chase.layers.set(2);
+ for(const node of [sun,ambient,sky.dome,distant.get('little-world')])node.layers.enable(2);
+ let port,rect;
+ const forgetRect=()=>{rect=null};
+ const watch=typeof ResizeObserver==='function'?new ResizeObserver(forgetRect):null;
+ function followStage(local,model){
+  const unit=local.parts[0];
+  if(!unit?.returning||unit.rested||unit.age<=.55||!model)return;
+  const slot=document.getElementById('return-glass');
+  if(!slot?.isConnected||slot.hidden||document.body.matches('.modal,.chat-composing,.map-view'))return;
+  if(port!==slot){watch?.disconnect();watch?.observe(slot);port=slot;rect=null;}
+  if(!rect){rect=slot.getBoundingClientRect();rect.cw=canvas.clientWidth;rect.ch=canvas.clientHeight;}
+  if(rect.width<1||rect.height<1){rect=null;return}
+  if(!model.rig){slot.dataset.missing='';return;}
+  const stage=model.stage,far=model.distant.visible,high=model.cloth.visible;
+  if(!model.optical){stage.traverse(n=>n.layers.enable(2));model.optical=true;}
+  stageUp.fromArray(unit.position).normalize();
+  lateral.set(0,0,1).applyQuaternion(stage.quaternion).projectOnPlane(stageUp).normalize();
+  if(lateral.lengthSq()<.2)lateral.fromArray(surfaceFrame(unit.position).forward);
+  const k=T.MathUtils.smoothstep(unit.fill||0,0,1);
+  look.fromArray(unit.position).addScaledVector(stageUp,-.36+2.6*k);
+  // Keep the true limb of Aven in the bottom third of the glass on descent.
+  const globe=distant.get('little-world'),visible=globe.visible;
+  const pitch=T.MathUtils.clamp(Math.acos(Math.min(1,240/look.length()))-.23,.12,.74);
+  const distance=7.2+6.4*k;
+  chase.position.copy(look).addScaledVector(lateral,Math.cos(pitch)*distance).addScaledVector(stageUp,Math.sin(pitch)*distance);
+  chase.up.copy(stageUp);chase.lookAt(look);
+  globe.visible=true;model.distant.visible=false;model.cloth.visible=true;
+  sky.dome.position.copy(chase.position);
+  const left=rect.left,bottom=rect.ch-rect.bottom,w=rect.width,h=rect.height;
+  renderer.setViewport(left,bottom,w,h);renderer.setScissor(left,bottom,w,h);renderer.setScissorTest(true);
+  renderer.info.autoReset=false;
+  try{renderer.render(scene,chase)}finally{
+   renderer.info.autoReset=true;renderer.setScissorTest(false);
+   renderer.setViewport(0,0,rect.cw,rect.ch);
+   sky.dome.position.copy(camera.position);globe.visible=visible;model.distant.visible=far;model.cloth.visible=high;
+  }
+ }
  const localViewer={value:new T.Vector3(),walking:{value:0}};
  const arm=new T.Vector3(),toHull=new T.Vector3();
  let signal=null,surface=null,sea=null,terrain=null,contact=null,terrainBody=null,avenScene=null,shore=null,receiver=null;const vehicles=new Map(),avatars=new Map(),markers=new Map();let target=new T.Vector3(),lastForward=[0,0,1],lastCourse=[0,0,1],first=true;
@@ -239,7 +285,7 @@ export async function createFlightView(canvas,world,options={}){
    }
    const model=craft(key),same=p.world===local.world;
    model.root.visible=same;
-   if(same)flyVessel(model,p,sim.departure.flags,sim.time,opts.reducedMotion,centre,skyUp);
+   if(same)flyVessel(model,p,sim.departure.flags,sim.time,opts.reducedMotion,centre,skyUp,sim.departure.crew[key]);
    else model.stage.visible=false;
    const actor=avatars.get(key)||(same&&p.mode==='excursion'?explorer(key,key!==id):null);if(!actor)continue;actor.root.visible=same&&p.mode==='excursion';actor.shadow.visible=actor.root.visible;if(actor.root.visible){const ep=environment(p.position),n=V(ep.up),fwd=V(p.heading).projectOnPlane(n).normalize();if(fwd.lengthSq()<.01)fwd.fromArray(surfaceFrame(p.position).forward);const right=new T.Vector3().crossVectors(n,fwd).normalize();actor.root.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(right,n,fwd));actor.root.position.fromArray(p.position).addScaledVector(n,-EXPLORER_CLEARANCE);animateExplorer(actor,sim.time,V(p.velocity).projectOnPlane(n).length(),ep.clearance<=EXPLORER_CLEARANCE+.025&&V(p.velocity).dot(n)<=.2?'walk':'jump',dt,0,1,{ground:contact,lowGravity:ep.body.id==='aster',airDensity:ep.density,jetThrust:p.thrust,verticalVelocity:V(p.velocity).dot(n),clearance:ep.clearance-EXPLORER_CLEARANCE,reducedMotion:opts.reducedMotion,heading:p.heading,normal:ep.up});actor.root.position.addScaledVector(n,actor.bodyOffset||0);placeShadow(actor,ep,contact);actor.shadow.material.opacity=.24*Math.max(0,1-(ep.clearance-EXPLORER_CLEARANCE)/5);if(key!==id){
     updatePartySkin(actor,centre.distanceTo(actor.root.position),quality.profile.id,camera.position.distanceTo(actor.root.position));
@@ -283,10 +329,10 @@ export async function createFlightView(canvas,world,options={}){
     if(y>-.4&&y<9&&toHull.lengthSq()-y*y<2.5**2)v.root.visible=false;
    }
   }
-  camera.up.copy(up);camera.lookAt(target);lastForward=fwd.toArray();if(shore)frameSaltwake(shore,receiver,camera.position);sky.update(camera,e);surface?.update(camera);sea?.update(camera);renderer.render(scene,camera);
+  camera.up.copy(up);camera.lookAt(target);lastForward=fwd.toArray();if(shore)frameSaltwake(shore,receiver,camera.position);sky.update(camera,e);surface?.update(camera);sea?.update(camera);renderer.render(scene,camera);followStage(local,vehicles.get(id));
  }
  const frameCabin=cabinFraming(camera);
- function resize(){const r=canvas.getBoundingClientRect();const ratio=graphicsPixelRatio(quality.profile,devicePixelRatio,r.width,r.height);if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);renderer.setSize(Math.max(1,r.width),Math.max(1,r.height),false);frameCabin.resize(r.width,r.height);camera.aspect=Math.max(1,r.width)/Math.max(1,r.height);camera.updateProjectionMatrix();}
- function dispose(){if(disposed)return;disposed=true;porters.dispose();stopTracking();actorMap?.dispose();sky.dome.material.uniforms.skyMap.value.dispose();avenScene?.dispose();disposeTree(scene);for(const a of assets.values())disposeTree(a);terrainMap.dispose();renderer.dispose();}
+ function resize(){rect=null;const r=canvas.getBoundingClientRect();const ratio=graphicsPixelRatio(quality.profile,devicePixelRatio,r.width,r.height);if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);renderer.setSize(Math.max(1,r.width),Math.max(1,r.height),false);frameCabin.resize(r.width,r.height);camera.aspect=Math.max(1,r.width)/Math.max(1,r.height);camera.updateProjectionMatrix();}
+ function dispose(){if(disposed)return;disposed=true;watch?.disconnect();porters.dispose();stopTracking();actorMap?.dispose();sky.dome.material.uniforms.skyMap.value.dispose();avenScene?.dispose();disposeTree(scene);for(const a of assets.values())disposeTree(a);terrainMap.dispose();renderer.dispose();}
  resize();return {update,resize,dispose,getForward:()=>lastForward,getCameraState:()=>({position:camera.position.toArray(),target:target.toArray(),forward:lastForward}),stats:()=>({memory:{...renderer.info.memory},drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,world:terrainBody,vehicles:vehicles.size,quality:quality.status(),programs:renderer.info.programs.length}),sampleQuality:quality.sample,resetQuality:quality.reset,getQuality:quality.status,setQuality:quality.setMode,getOrbitYaw:()=>0};
 }

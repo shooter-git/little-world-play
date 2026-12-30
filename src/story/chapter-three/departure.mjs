@@ -34,6 +34,19 @@ export function departureLead(sim){const d=sim.departure||newDeparture(),act=dep
 function near(sim,id,site){if(sim.departure?.crew[id]?.active)return false;const p=sim.players[id],q=departureSites(sim.world).find(s=>s.id===site);return p&&q&&length(sub(p.position,q.position))<18;}
 function crew(sim,id){if(!safeId(id))return null;const d=sim.departure;if(!d.crew[id]&&Object.keys(d.crew).length>=4)return null;return d.crew[id]??=( {active:false,viewReady:false,assist:false,flightTest:0,quiet:0,reference:0,changed:0,coastDistance:0,lastPosition:null,peak:0,excursionStart:null,airTest:0,packTest:0,message:''});}
 function result(message,ok=true,cue='departure-fit'){return {ok,kind:'departure',message,changed:ok,cue:ok?cue:null};}
+export const BEARING_HOLD=1.6;
+export function stageReady(c,f,e=environment(f.position)){
+ return f.mode==='flight'&&f.stage==='attached'&&e.body.id==='little-world'&&e.altitude>180&&c.peak>180&&c.coastTime>2&&c.restart===true;
+}
+export function stageStep(c,f,e=environment(f.position)){
+ if(c.flightTest!==6)return '';
+ if(c.bearingTime===BEARING_HOLD)return '';
+ if(e.body.id!=='little-world'||e.altitude<=180||!(c.peak>180))return 'Climb above 180 m over Aven';
+ if(!(c.coastTime>2))return 'Coast for over 2 seconds';
+ if(!c.restart)return 'Tap thrust to restart';
+ if(f.stage==='attached')return 'Pull the red stage handle down';
+ return 'Hold steady · Let the cup settle';
+}
 export function departureAction(sim,id,target){
  const d=sim.departure;if(!d||!sim.observatory?.reported)return result('Finish the Signal Crown investigation before starting this journey.',false);
  if(!sim.players[id])return result('Join the expedition before operating equipment.',false);
@@ -124,11 +137,12 @@ export function departureAction(sim,id,target){
   if(arg==='leave-cabin'&&f.world!=='little-world'&&!has(d,'air-proof'))return result('Prove the breathing mantle before the sealed excursion.',false);
   if(arg==='commission-prototype-equipment')return result('Equipment must pass its own tests.',false);
   if(!['launch','abort','separate','board','leave-cabin','bailout','return-to-berth','jump','fold-pack'].includes(arg))return result('Unknown flight action.',false);
+  if(arg==='separate'&&c.flightTest===6&&!stageReady(c,f))return result(stageStep(c,f)||'The cup has a reading.',false);
   const beforeMode=f.mode,ok=command(d.flight,id,arg);if(ok&&f.mode!=='excursion')clearTrial(c);
   if(ok&&beforeMode!=='landed'&&f.mode==='landed')recordLanding(d,c,f);
   // Recovery can restock the cabin, but only a walk back and a real boarding finish the chapter.
   if(ok&&arg==='board'&&beforeMode==='excursion'&&f.world==='aster'&&d.observations.ridgeLit&&f.records.includes('aster-excursion-returned'))earn(d,'complete');
-  if(ok&&arg==='launch'){c.flightTest=!has(d,'hop')?2:!has(d,'coast')?3:!has(d,'ridge')?4:!has(d,'upper')?5:!has(d,'rehearsal')?6:7;c.lowTrace=false;c.stationRecords=[];c.reference=c.changed=0;delete c.callSeconds;c.restart=false;c.coastTime=0;c.courseTurn=0;c.startHeading=[...f.heading];}
+  if(ok&&arg==='launch'){c.flightTest=!has(d,'hop')?2:!has(d,'coast')?3:!has(d,'ridge')?4:!has(d,'upper')?5:!has(d,'rehearsal')?6:7;c.lowTrace=false;c.stationRecords=[];c.reference=c.changed=0;delete c.callSeconds;delete c.bearingTime;c.peak=0;c.quiet=0;c.restart=false;c.coastTime=0;c.courseTurn=0;c.startHeading=[...f.heading];}
   return result(ok?f.lastMessage:'That action is outside the current safe envelope.',ok,arg==='separate'?'departure-stage':'departure-fit');
  }
  if(action==='bearing'&&arg==='test'&&c.active&&f){const nav=missionNavigation(c,f,environment(f.position));if(!nav)return result('Both views are recorded. Return safely to keep the flight report.',false);if(nav.hold&&!nav.climb)return result(nav.maneuver);
@@ -174,7 +188,7 @@ function recordLanding(d,c,f){
   if(c.flightTest===3&&c.stationRecords?.length===2&&c.lowTrace&&c.courseTurn>.45&&c.coastTime>1&&c.peak>45&&c.coastDistance>80&&has(d,'cooler')&&has(d,'air-bench')){earn(d,'coast');evidence(d,2);}
   if(c.flightTest===4&&c.stationRecords?.length===2&&c.courseTurn>.6&&c.peak>80&&has(d,'guidance')&&has(d,'pack-rig')){earn(d,'ridge');evidence(d,3);}
   if(c.flightTest===5&&c.callSeconds>=CALL_END&&c.peak>120&&has(d,'ridge')&&has(d,'air-proof')&&has(d,'pack-proof')&&c.reference&&c.changed){earn(d,'upper');evidence(d,4);}
-  if(c.flightTest===6&&c.restart&&c.coastTime>2&&c.peak>180&&has(d,'upper')&&f.records.includes('stage-separated'))earn(d,'rehearsal');
+  if(c.flightTest===6&&c.restart&&c.coastTime>2&&c.peak>180&&has(d,'upper')&&c.bearingTime===BEARING_HOLD)earn(d,'rehearsal');
   if(f.world==='aster'&&has(d,'course'))earn(d,'arrival');
 
   c.peak=0;c.coastDistance=0;
@@ -319,7 +333,28 @@ export function departureTick(sim,p,input,dt){
   personalTrial(d,c,f,{velocity:oldVelocity,local:yardLocal(sim,f.position)},brake,dt);
  }else if(wasMode==='excursion')clearTrial(c);
  if(f.records.includes('ground-fire-observed'))earn(d,'ground-fire');
- if(throttle===0&&f.mode==='flight')c.coastTime=(c.coastTime||0)+dt;if(throttle>0&&c.coastTime>1)c.restart=true;if(f.mode==='flight'&&c.startHeading)c.courseTurn=Math.max(c.courseTurn||0,Math.acos(clamp(dot(c.startHeading,f.heading),-1,1)));
+ if(c.flightTest===6&&f.mode==='flight'){
+  const high=e.body.id==='little-world'&&e.altitude>180;
+  const quiet=throttle===0&&!brake;
+  // Older flights allowed a restart after one second and early separation.
+  // Let those pilots finish the coast and take a fresh reading on this trip.
+  if(c.restart&&!(c.coastTime>2))c.restart=false;
+  if(!c.restart){
+   if(high&&quiet)c.coastTime=(c.coastTime||0)+dt;
+   else if(high&&throttle>0&&f.thrust>0&&c.coastTime>2)c.restart=true;
+   else c.coastTime=0;
+  }
+  if(f.stage==='separated'&&c.bearingTime!==BEARING_HOLD){
+   const steady=Math.hypot(input.moveX||0,input.moveY||0)<.12;
+   if(high&&quiet&&steady&&c.restart&&c.coastTime>2){
+    c.bearingTime=Math.min(BEARING_HOLD,(c.bearingTime||0)+dt);
+   }else c.bearingTime=Math.max(0,(c.bearingTime||0)-dt*1.4);
+  }
+ }else{
+  if(throttle===0&&f.mode==='flight')c.coastTime=(c.coastTime||0)+dt;
+  if(throttle>0&&c.coastTime>1)c.restart=true;
+ }
+ if(f.mode==='flight'&&c.startHeading)c.courseTurn=Math.max(c.courseTurn||0,Math.acos(clamp(dot(c.startHeading,f.heading),-1,1)));
  if(f.mode==='flight'&&e.clearance>8&&c.quiet>.2&&e.altitude<110)c.lowTrace=true;
  const station=observeFlightStation(c,f,e);if(station){c.message=station.name+' recorded. '+(c.stationRecords.length===2?'Both views agree. Return safely to keep this comparison.':'Fly to the second view and compare it with this trace.');if(c.flightTest===3)c.lowTrace=true;}
  c.peak=Math.max(c.peak,e.clearance);c.quiet=throttle===0&&!brake?c.quiet+dt:0;
@@ -355,6 +390,7 @@ export function validDeparture(d){try{
  for(const k of ['bail','firstFlash','ridgeLit','seep'])if(k in o&&o[k]!==true)return false;
  if(o.bail&&!has(d,'shore')||o.firstFlash&&!o.bail||o.ridgeLit&&!o.firstFlash)return false;
  if('signalAge' in o&&(!o.firstFlash||o.ridgeLit||!finite(o.signalAge)||o.signalAge<0||o.signalAge>=RIDGE[2]))return false;
+ for(const c of Object.values(d.crew))if('bearingTime' in c&&(!finite(c.bearingTime)||c.bearingTime<0||c.bearingTime>BEARING_HOLD||c.flightTest!==6))return false;
  for(const c of Object.values(d.crew))if('callSeconds' in c&&(!finite(c.callSeconds)||c.callSeconds<0||c.callSeconds>CALL_END||!c.reference||c.flightTest!==5||!!c.changed!==(c.callSeconds===CALL_END)))return false;
  if(d.marker!==null&&(!Array.isArray(d.marker)||d.marker.length!==3||!d.marker.every(finite)))return false;return true;
  }catch{return false;}}

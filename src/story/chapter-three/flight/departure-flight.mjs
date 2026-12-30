@@ -42,6 +42,34 @@ export function excursionStatus(p){
  const e=environment(p.position),distance=p.parkedPosition?length(sub(p.position,p.parkedPosition)):0;
  return {grounded:p.mode==='excursion'&&e.clearance<=EXPLORER_CLEARANCE+.025&&dot(p.velocity,e.up)<=.2,cabinDistance:distance,canBoard:p.mode==='excursion'&&distance<3.5&&length(p.velocity)<4&&environment(p.parkedPosition).body.id===e.body.id};
 }
+// The drive and recovery yoke start on their own rails. Use a spring impulse
+// along the launch axis, then a brief autonomous return burn to drop below
+// escape speed. Passive fabric cannot slow a vehicle outside the atmosphere.
+export function recoverStage(part,dt){
+ if(part.rested)return;
+ const e=environment(part.position),age=part.age=(part.age??0)+dt;
+ let v=add(part.velocity,mul(gravityAt(part.position),dt));
+ const down=-dot(v,e.up);
+ const returning=part.returning&&e.body.id==='little-world';
+ if(returning&&age>.8&&e.altitude>152){
+  const descent=Math.min(110,24+(e.altitude-152)*.5);
+  const correction=sub(mul(e.up,-descent),v);
+  v=add(v,mul(unit(correction),Math.min(length(correction),61*dt)));
+ }
+ // Wind the risers out only after both hull and lines have separated.
+ const open=returning&&age>.9&&down>0&&e.density>.035;
+ part.fill=bound((part.fill??0)+(open?1.25:-2)*dt,0,1);
+ if(part.fill>0){
+  const drag=e.density*part.fill*length(v)*.49;
+  v=mul(v,1/(1+dt*drag));
+ }
+ part.velocity=v;part.position=add(part.position,mul(v,dt));
+ const ground=environment(part.position);
+ if(ground.clearance<1){
+  part.position=add(ground.body.centre,mul(ground.up,ground.body.radius+ground.floor+1));
+  part.velocity=[0,0,0];part.rested=true;part.fill=0;
+ }
+}
 function record(p,id){if(!p.records.includes(id))p.records.push(id);}
 function finishFlight(p,outcome){
   if(p.maxAltitude>5)record(p,'low-hop-observed');
@@ -59,7 +87,10 @@ export function command(session,id,action){
   const env=environment(p.position),speed=length(p.velocity);
   if(action==='launch'&&p.mode==='landed'){p.mode='armed';p.heading=env.up;p.maxAltitude=0;p.trip++;p.stage='attached';p.lastMessage='You have control. Thrust, coast and brake.';return true;}
   if(action==='separate'&&p.mode==='flight'&&p.stage==='attached'){
-    p.stage='separated';p.separations++;p.parts.push({id:p.craftId+'-stage-'+p.trip,position:[...p.position],velocity:[...p.velocity]});record(p,'stage-separated');return true;
+    p.stage='separated';p.separations++;p.parts.push({id:p.craftId+'-stage-'+p.trip,position:[...p.position],
+      velocity:sub(p.velocity,mul(unit(p.heading),6)),axis:unit(p.heading),age:0,fill:0,
+      returning:env.body.id==='little-world'&&env.altitude>45});
+    record(p,'stage-separated');p.lastMessage='Stage clear.';return true;
   }
   if(action==='abort'&&p.mode==='flight'){p.mode='pod';p.lastMessage='Cabin sealed. Recovery descent engaged; stay aboard.';record(p,'abort-requested');return true;}
   if(action==='return-to-berth'&&['armed','flight','pod','excursion'].includes(p.mode)){restoreBerth(p);return true;}
@@ -152,7 +183,7 @@ export function step(session,id,input={},dt=1/60){
       p.position=add(p.position,mul(outward,1.45-distance));p.velocity=sub(p.velocity,mul(outward,Math.min(0,dot(p.velocity,outward))));
     }
   }
-  for(const part of p.parts){part.velocity=add(part.velocity,mul(gravityAt(part.position),dt));part.position=add(part.position,mul(part.velocity,dt));const e=environment(part.position);if(e.clearance<1){part.position=add(e.body.centre,mul(e.up,e.body.radius+e.floor+1));part.velocity=[0,0,0];}}
+  for(const part of p.parts)recoverStage(part,dt);
   if(length(p.position)>10000){restoreBerth(p);p.lastMessage='Beyond the navigable chart. Recovered to your last berth.';}
 }
 export function snapshot(session){return clone(session);}
@@ -163,6 +194,12 @@ export function restore(value){
     if(!vector(p.position)||!vector(p.velocity)||!vector(p.heading)||!p.checkpoint||!vector(p.checkpoint.position)||!BODIES.some(b=>b.id===p.checkpoint.world))throw Error('Invalid flight checkpoint');
     for(const k of ['heat','reserve','air','pack','firingSeconds','maxAltitude','trip','separations'])if(!number(p[k])||p[k]<0)throw Error('Invalid reserve or flight counter');
     if(!Array.isArray(p.parts)||p.parts.length>1||p.parts.some(part=>part.id!==p.craftId+'-stage-'+p.trip||!vector(part.position)||!vector(part.velocity)))throw Error('Invalid stage ownership');
+    for(const part of p.parts){
+      if(part.axis!==undefined&&(!vector(part.axis)||Math.abs(length(part.axis)-1)>.001)||
+         part.age!==undefined&&(!number(part.age)||part.age<0||part.age>1e8)||
+         part.fill!==undefined&&(!number(part.fill)||part.fill<0||part.fill>1)||
+         ['rested','returning'].some(k=>part[k]!==undefined&&typeof part[k]!=='boolean'))throw Error('Invalid recovery rig');
+    }
     if(!Array.isArray(p.records)||p.records.some(x=>typeof x!=='string')||new Set(p.records).size!==p.records.length)throw Error('Invalid flight log');
     if(length(p.heading)<.001||typeof p.qualifiedPack!=='boolean'||typeof p.qualifiedAir!=='boolean'||typeof p.packFolded!=='boolean'||['heat','reserve','air','pack'].some(k=>p[k]>100))throw Error('Invalid equipment state');
     if(p.approach!==undefined&&!['outer','direct'].includes(p.approach))throw Error('Invalid approach');const berth=environment(p.checkpoint.position);if(berth.body.id!==p.checkpoint.world||berth.clearance<1||berth.clearance>3)throw Error('Checkpoint must be on its stated world');

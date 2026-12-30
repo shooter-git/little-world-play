@@ -1,4 +1,4 @@
-import {atHollow,departureSites,inTrial,mantleTrial,BREATH,CALL_IN,HELLO,RIDGE} from '../story/chapter-three/departure.mjs';
+import {stageStep,atHollow,departureSites,inTrial,mantleTrial,BREATH,CALL_IN,HELLO,RIDGE} from '../story/chapter-three/departure.mjs';
 export function shoreAction(d,p){
  const o=d.observations;
  if(!o||!atHollow(p))return null;
@@ -66,12 +66,7 @@ function testStep(c,p,e,nav,test){
    if(!(c.quiet>=1))return 'Coast without braking for a second';
    return 'Press the star to send the harbour reference';
   }
- }else if(test===6){
-  if(peak<=180)return 'Climb above 180 m';
-  if(!(c.coastTime>2))return 'Coast for over 2 seconds';
-  if(!c.restart)return 'Tap thrust to restart';
-  if(!p.records.includes('stage-separated'))return 'Release stage in instruments';
- }
+ }else if(test===6)return stageStep(c,p,e);
  return '';
 }
 function trialBearing(nav,p,world){
@@ -128,6 +123,7 @@ export function pilotGuidance(d,id,world){
    if(nav.scope!=='local')return hold(step);
    return {...nav,maneuver:step};
   }
+  if(test===6)return {...hold(nav.speed>=30?'Brake below 30 m/s before landing':'Land gently or use sealed recovery'),title:'Orbital bearing fixed',target:'Clearance',range:e.clearance};
   return {...courseStatus(p,'little-world'),hold:true,title:'Flight test '+test+' · Trace ready',maneuver:nav.speed>=30?'Brake below 30 m/s before landing':'Land gently or use sealed recovery'};
  }
  if(e.body.id!==(c.destination||'aster')&&e.clearance<e.body.atmosphere+25)return hold('Climb clear of the atmosphere');

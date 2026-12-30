@@ -59,16 +59,23 @@ export function fitVessel(scene,library){
  }
  const drives=parts['wayfarer-drive'],stage=new T.Group(),plumes=new T.Group(),sustain=new T.Group();
  stage.add(drives.clone(true));stage.visible=false;
+ const rig=library.get('drogue')?.clone(true);
+ if(rig){
+  rig.position.y=2.87;rig.visible=false;
+  stage.add(rig);
+ }
  for(const x of [-1.7,1.7,0]){
   const jet=library.get('drive-plume').clone(true);jet.position.set(x,x?.25:.27,0);
   (x?plumes:sustain).add(jet);
  }
  lightDrive(plumes);lightDrive(sustain);
  root.add(plumes,sustain);scene.add(root,stage);
- return {root,parts,drives,stage,plumes,sustain};
+ return {root,parts,drives,stage,plumes,sustain,rig,
+  cloth:rig?.getObjectByName('canopy'),distant:rig?.getObjectByName('canopy-far')};
 }
+const roll=new T.Quaternion(),upright=new T.Quaternion(),axis=new T.Vector3(.24,0,.97).normalize();
 const center=new T.Vector3(),normal=new T.Vector3(),direction=new T.Vector3();
-export function flyVessel(model,p,flags,time,reduced,observer,upAt){
+export function flyVessel(model,p,flags,time,reduced,observer,upAt,crew){
  const {root,drives,parts,stage,plumes,sustain}=model;
  const mount=p.parkedPosition||p.position;
  center.fromArray(mount);normal.fromArray(upAt(mount));
@@ -78,16 +85,37 @@ export function flyVessel(model,p,flags,time,reduced,observer,upAt){
  parts['wayfarer-cooler'].visible=flags.includes('cooler');
  drives.visible=p.stage==='attached';
  burn(plumes,p,time,reduced);
- sustain.visible=!drives.visible&&p.mode==='flight'&&p.thrust>0;
+ const upper=crew?.flightTest===6&&crew.restart;
+ if(upper)plumes.visible=false;
+ sustain.visible=(!drives.visible||upper)&&p.mode==='flight'&&p.thrust>0;
  if(sustain.visible)sustain.children[0].scale.set(1.42,.62+1.34*p.thrust+(reduced?0:.055*Math.cos(time*23)),1.42);
  stage.visible=!drives.visible&&p.parts.length>0;
  if(!stage.visible){model.detached=false;return;}
  const unit=p.parts[0];
  center.fromArray(unit.position);normal.fromArray(upAt(unit.position));
  // The physical part rests one metre above terrain. Its bell ends at .25.
- const resting=unit.velocity&&Math.hypot(...unit.velocity)<.001;
+ const resting=unit.rested||unit.age==null&&unit.velocity&&Math.hypot(...unit.velocity)<.001;
+ const fill=unit.fill||0,age=unit.age||0;
+ if(model.rig){
+  model.rig.visible=fill>0&&!resting;
+  if(model.rig.visible){
+   // The riser beam remains seated on the two orange caps as the skirt rounds out.
+   model.rig.scale.y=.22+.78*fill;
+   model.cloth.visible=observer.distanceToSquared(center)<55*55;
+   model.distant.visible=!model.cloth.visible;
+  }
+ }
  stage.position.copy(center).addScaledVector(normal,resting?-1.25:-2);
  if(!model.detached){stage.quaternion.copy(root.quaternion);model.detached=true;}
+ if(unit.axis&&!resting){
+  const trim=T.MathUtils.smoothstep(age,.5,2.2);
+  const tumble=reduced?0:Math.sin(2.1*age)*.52*(1-trim)+Math.sin(1.8*age)*.09*fill;
+  upright.setFromUnitVectors(up,normal);
+  stage.quaternion.setFromUnitVectors(up,direction.fromArray(unit.axis)).slerp(upright,trim);
+  stage.quaternion.multiply(roll.setFromAxisAngle(axis,tumble));
+  // Turn about the yoke's centre of mass, not the point below its bells.
+  stage.position.addScaledVector(normal,1.6).addScaledVector(direction.copy(up).applyQuaternion(stage.quaternion),-1.6);
+ }
  if(resting)stage.quaternion.setFromUnitVectors(up,normal);
  chooseRig(stage,observer.distanceTo(center));
 }

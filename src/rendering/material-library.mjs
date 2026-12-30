@@ -135,6 +135,7 @@ export function artLoader(loader){
     const file=url.slice(url.lastIndexOf('/')+1);
     if(file==='living-high-mountain-v3.task')return await loadSculpt(loader,base,ALPENGLOW);
     if(file==='living-deep-reef-v4.task')return await loadSculpt(loader,base,PELAGIC);
+    if(file==='drogue.task')return await loadSculpt(loader,base,'fa6f38732393f7de');
     if(file==='trailjet-course.task')return await loadSculpt(loader,base,'c85ae69b154801f4');
     if(file==='bellows.task')return await loadSculpt(loader,base,BELLOWS);
     const vessel=file==='gust.task'?GUST:WAYFARER[file]||TIDEWORKS[file]||RIDGELINE[file]||BELL[file]||COPPERBEND[file]||FIRSTFIRE[file];

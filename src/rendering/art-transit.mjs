@@ -63,5 +63,6 @@ export const ART_TRANSIT={
  "offer.task": "753a4e61aa8476d6",
  "quiver.task": "357e389158afec63",
  "relic.task": "98add0f731081f15",
- "trailjet-course.task": "a3ba43860637e55f"
+ "trailjet-course.task": "a3ba43860637e55f",
+ "drogue.task": "b0c5b272067c3c33"
 };

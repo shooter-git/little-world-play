@@ -169,3 +169,44 @@ html,body{height:var(--view-height);min-height:var(--view-height);padding:0;over
 .receiver-copy .sent{background:#8f4427;top:21%;height:40%}
 .receiver-copy .short{background:#a12e18;top:42%;height:21%}
 .receiver-copy small{color:#cae3e0;line-height:1.5}
+
+/* Captive drive release. Reserve the right shoulder above the four pilot controls. */
+#stage-gate{
+ --travel:0%;position:absolute;right:calc(var(--safe-right) + 15px);top:calc(var(--safe-top) + 24%);
+ width:clamp(78px,12vh,115px);aspect-ratio:1/2;z-index:4;
+ background:#0e393d center/contain no-repeat;border-radius:28%;
+ pointer-events:none;user-select:none;touch-action:none;filter:drop-shadow(0 4px 4px #03162373)
+}
+#stage-gate.brass{background-color:transparent}
+#hud #stage-grip{
+ position:absolute;top:calc(16% + var(--travel));left:50%;transform:translate(-50%,-50%);
+ width:100%;height:32%;min-height:44px;padding:0;pointer-events:auto;touch-action:none;
+ cursor:grab;border:none;background:#bd3a20 no-repeat 50% 39%/100% auto;color:#ffe192;
+ border-radius:10px;transition:top .19s ease-out;box-shadow:none;opacity:1
+}
+#hud #stage-grip.brass{background-color:transparent;color:transparent}
+#hud #stage-gate[data-drag] button{transition:none;cursor:grabbing}
+#hud #stage-grip:disabled{cursor:default;pointer-events:none}
+#hud #stage-grip:focus-visible{outline:3px solid #ffecb1;outline-offset:1px}
+#stage-gate[data-phase=locked] button{filter:saturate(.36) brightness(.8)}
+#stage-gate i{position:absolute;left:27%;width:7%;height:3.5%;transform:translate(-50%,-50%);border-radius:50%}
+#stage-gate i:after{content:"";position:absolute;inset:0;transform:translateX(657.14%);border-radius:50%}
+#stage-gate .lit,#stage-gate .lit:after{background:#fff4bd;box-shadow:0 0 4px 2px #ffa635}
+#stage-gate:is([data-phase=listen],[data-phase=fixed]) .lit,
+#stage-gate:is([data-phase=listen],[data-phase=fixed]) .lit:after{background:#e2fff0;box-shadow:0 0 4px 2px #42ffd9}
+#stage-gate span{position:absolute;left:50%;top:100%;transform:translateX(-50%);white-space:nowrap;
+ padding:4px 8px;color:#ffebbc;background:#071f2cee;border-radius:8px;font-size:12px;font-weight:600}
+@media(pointer:fine){#stage-gate[data-phase=ready] span:after{content:" · R"}}
+@media(max-height:650px){#stage-gate{right:calc(var(--safe-right) + 18px);top:calc(var(--safe-top) + 24%)}}
+@media(orientation:landscape) and (max-height:545px){
+ #stage-gate{right:calc(var(--safe-right) + 128px);top:calc(var(--safe-top) + 8px);width:72px}
+}
+body:is(.modal,.chat-composing,.map-view) #stage-gate{display:none}
+@media(prefers-reduced-motion:reduce){#hud #stage-grip{transition:none}}
+#hud #stage-gate.tracking{background:none!important;filter:none;aspect-ratio:1;width:clamp(92px,min(30vw,16vh),154px)}
+#hud #stage-gate.tracking :is(button,i){display:none}
+#return-glass{position:absolute;inset:0;outline:2px solid #f9cd83;box-shadow:0 0 0 5px #112c32,inset 0 0 12px #031823}
+#return-glass:after{content:"";position:absolute;inset:4px;border:1px solid #ffe5a680}
+#stage-gate.tracking span{top:calc(100% + 6px)}
+#return-glass[data-missing]{display:none}
+#hud #stage-gate.tracking:has([data-missing]) span{top:0}

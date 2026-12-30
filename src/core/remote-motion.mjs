@@ -29,7 +29,7 @@ function path(a,b,t,seconds){
  });
 }
 function snapshot(p){
- return {...p,...(p.sail?{sail:{...p.sail}}:{}),position:p.position.slice(),velocity:p.velocity.slice(),heading:p.heading.slice(),normal:p.normal?.slice()};
+ return {...p,...(p.parts?.length?{parts:p.parts.map(v=>({...v,position:v.position.slice(),velocity:v.velocity.slice()}))}:{}),...(p.sail?{sail:{...p.sail}}:{}),position:p.position.slice(),velocity:p.velocity.slice(),heading:p.heading.slice(),normal:p.normal?.slice()};
 }
 export function createRemoteMotion({flight=false}={}){
  let samples=[],clock=null,epoch='',interval=.2,jitter=0,latency=.3;
@@ -58,6 +58,13 @@ export function createRemoteMotion({flight=false}={}){
     const a=samples[i-1],b=samples[i],t=(clock-a.time)/(b.time-a.time),position=path(a.player,b.player,t,b.time-a.time),normal=unit(position);
     const heading=steer(a.player.heading,b.player.heading,t,flight?null:normal);
     const shown={...a.player,position,normal,heading,velocity:mix(a.player.velocity,b.player.velocity,t)};
+    const x=a.player.parts?.[0],y=b.player.parts?.[0];
+    if(flight&&x&&x.id===y?.id){
+     const segment={...x,position:path(x,y,t,b.time-a.time),velocity:mix(x.velocity,y.velocity,t)};
+     if(x.age!=null&&y.age!=null)segment.age=x.age+t*(y.age-x.age);
+     if(x.fill!=null&&y.fill!=null)segment.fill=x.fill+t*(y.fill-x.fill);
+     shown.parts=[segment];
+    }
     // A hop is shorter than four server packets. Interpolate the rail and
     // body together. Never round a paused snapshot into a second landing.
     if(!flight&&a.player.sail?.active&&b.player.sail?.active){
