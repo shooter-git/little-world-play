@@ -2,10 +2,38 @@ import {Group,Vector3,Matrix4,MeshStandardMaterial,InstancedMesh,DynamicDrawUsag
 import {tangentBasis} from '../../../world/world-data.mjs';
 import {LIMPET} from './limpet-art.mjs';
 import {loadSculpture} from '../../../rendering/packed-sculpture.mjs';
+import {natureUniforms} from '../../../art/natural-art.mjs';
 import {heave} from './limpet-pose.mjs';
 const ease=t=>(t=Math.max(0,Math.min(1,t)),t*t*(3-2*t));
 export async function loadSpring(loader,site,kit){
  return mountSpring(await loadSculpture(loader,LIMPET,'limpet.task'),site,kit);
+}
+// Share the four-quadrant Hearth atlas. Local coordinates follow the timber
+// through release. A single lookup per fragment leaves the water untouched.
+function finishWell(base,atlas,wood){
+ const mat=base.clone();
+ mat.customProgramCacheKey=()=>!atlas?'shore-plain':wood?'shore-cedar':'shore-shell';
+ mat.onBeforeCompile=s=>{
+  s.uniforms.natureDay=natureUniforms.natureDay;
+  s.fragmentShader='uniform float natureDay;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+   outgoingLight+=diffuseColor.rgb*vec3(.12,.18,.29)*(1.-natureDay);
+   #include <opaque_fragment>`);
+  if(!atlas)return;
+  s.uniforms.shoreWash={value:atlas};
+  const uv=wood?'vec2(position.x*.48,position.z*1.62+position.y*1.39)':
+   'vec2(position.x*.68+position.z*.31+position.y*.24,position.z*.69-position.y*.64)';
+  s.vertexShader='varying vec2 vShore;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+   #include <begin_vertex>
+   vShore=${uv};`);
+  // Mirror each tile and inset edges to avoid pulling in the neighbouring material.
+  s.fragmentShader='uniform sampler2D shoreWash; varying vec2 vShore;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+   #include <color_fragment>
+   vec2 page=abs(fract(vShore)*2.-1.);
+   float pigment=texture2D(shoreWash,vec2(${wood?'0.026':'0.526'})+page*.448).r;
+   float brush=clamp((pigment-.56)*${wood?'1.48':'1.66'},-.55,.55);
+   diffuseColor.rgb*=1.+brush*vec3(.82,1.,1.17);`);
+ };
+ return mat;
 }
 export function mountSpring(source,site,kit){
  const root=new Group(),side=tangentBasis(site.normal);
@@ -16,14 +44,23 @@ export function mountSpring(source,site,kit){
  root.matrixWorldNeedsUpdate=true;
  const paint=new MeshStandardMaterial({vertexColors:true,roughness:.81,side:2});
  const copper=paint.clone();copper.roughness=.49;copper.metalness=.16;
+ const wash=kit?.userData?.hearth;
+ const masonry=finishWell(paint,wash,false),cedar=finishWell(paint,wash,true);
+ // Keep foam, inlays and the raised copper readable in moonlight.
+ paint.onBeforeCompile=copper.onBeforeCompile=s=>{
+  s.uniforms.natureDay=natureUniforms.natureDay;
+  s.fragmentShader='uniform float natureDay;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+   outgoingLight+=diffuseColor.rgb*.24*(1.-natureDay);
+   #include <opaque_fragment>`);
+ };
  const meshes=new Set(),old=new Set();
  source.traverse(o=>{if(o.isMesh){old.add(o.material);meshes.add(o.geometry)}});
  for(const a of old)a.dispose();
  function take(id,finish=paint){
   const o=source.getObjectByName(id);o.material=finish;o.receiveShadow=true;root.add(o);return o;
  }
- const stone=take('cistern'),far=take('tideline'),orb=take('orb',copper),low=take('buoy-far',copper);
- const snag=take('snag'),stick=take('stick-far'),flow=take('throat'),wake=take('wake');
+ const stone=take('cistern',masonry),far=take('tideline',masonry),orb=take('orb',copper),low=take('buoy-far',copper);
+ const snag=take('snag',cedar),stick=take('stick-far',cedar),flow=take('throat'),wake=take('wake');
  const spray=new InstancedMesh(source.getObjectByName('bead').geometry,paint,36);
  spray.instanceMatrix.setUsage(DynamicDrawUsage);spray.frustumCulled=false;spray.name='well-spray';
  root.add(spray);
@@ -53,7 +90,7 @@ export function mountSpring(source,site,kit){
   wake.rotation.y-=reduced?0:dt*(.041+rise*1.72);
   orb.position.y=.544+.463*rise+rise*bob+.216*Math.sin(Math.PI*ease((age-.59)/.43));
   orb.rotation.y=.36*rise+bob*rise*2;
-  low.position.copy(orb.position);
+  low.position.copy(orb.position);low.quaternion.copy(orb.quaternion);
   far.visible=low.visible=stick.visible=!near;
   orb.visible=stone.visible=snag.visible=wake.visible=near;
   stone.castShadow=near;
@@ -94,6 +131,7 @@ export function mountSpring(source,site,kit){
  return {root,update,frame,dispose(){
   crew?.dispose();root.removeFromParent();spray.dispose();
   for(const g of meshes)g.dispose();
+  masonry.dispose();cedar.dispose();
   paint.dispose();copper.dispose();
  }};
 }

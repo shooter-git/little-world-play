@@ -160,3 +160,33 @@ test('Distant and close coastal machinery stay synchronized while moving',async(
  wind.dispose();
  for(const mesh of batches)mesh.dispose();
 });
+
+import {mountSpring} from '../src/story/chapter-two/coast/limpet.mjs';
+
+test('Coastal art keeps its placement and rotation at both detail levels',async()=>{
+ const atlas=new Texture();
+ let disposed=false;
+ atlas.addEventListener('dispose',()=>{disposed=true});
+ const rig=mountSpring(await load('limpet'),{normal:[0,1,0],position:[0,240,0]},{userData:{hearth:atlas}});
+ const get=id=>rig.root.getObjectByName(id);
+ for(const id of ['cistern','tideline','snag','stick-far']){
+  const shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <color_fragment>'};
+  get(id).material.onBeforeCompile(shader);
+  assert.equal(shader.uniforms.shoreWash.value,atlas);
+ }
+ rig.update(8**2,false,.05,false,0);
+ for(let i=0;i<100;i++){
+  const near=(i%20)<10;
+  rig.update((near?18:28)**2,true,1/60,false,0);
+  for(const [a,b] of [['orb','buoy-far'],['snag','stick-far']]){
+   assert.equal(get(a).visible,near);
+   assert.equal(get(b).visible,!near);
+   assert(get(a).position.equals(get(b).position));
+   assert(get(a).quaternion.equals(get(b).quaternion));
+  }
+ }
+ assert(get('orb').rotation.y>.25);
+ rig.dispose();
+ assert.equal(disposed,false);
+ atlas.dispose();
+});
