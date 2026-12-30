@@ -1,5 +1,5 @@
 // Jun in Clover Fields. The keeper's root and the gameplay canopy stay untouched.
-import {Vector3,Quaternion,Matrix4} from '../../../../vendor/three.module.min.js';
+import {Vector3,Quaternion,Matrix4,Mesh,BufferGeometry,Float32BufferAttribute,MeshBasicMaterial} from '../../../../vendor/three.module.min.js';
 import {loadSculpture} from '../../../rendering/packed-sculpture.mjs';
 import {BODIES} from '../../chapter-three/flight/departure-flight.mjs';
 import {firstLift} from '../../chapter-three/workshop/first-lift.mjs';
@@ -65,6 +65,39 @@ function floor(m,ground,x,z){
  const radius=ground.radiusAt(world.toArray(normal));
  return world.multiplyScalar(radius).applyMatrix4(inv).y;
 }
+// The orchard runs without shadow maps on phones. One feathered footprint
+// follows the actual ground triangles beneath the roll and Jun's boots.
+function contact(pivot,ground){
+ const positions=[],colors=[],indices=[],m=pivot.matrixWorld;
+ inv.copy(m).invert();
+ function oval(x,z,width,depth,yaw,opacity){
+  const c=Math.cos(yaw),s=Math.sin(yaw),segments=16;
+  for(const [r,weight] of [[0,1],[.47,.84],[.69,.49],[.86,.17],[1,0]]){
+   for(let i=0;i<segments;i++){
+    const t=i*2*Math.PI/segments,dx=width*r*Math.cos(t),dz=depth*r*Math.sin(t);
+    const u=x+c*dx+s*dz,v=z-s*dx+c*dz;
+    const a=positions.length/3,b=i===segments-1?a+1-segments:a+1;
+    positions.push(u,floor(m,ground,u,v)+.003,v);
+    colors.push(.058,.018,.033,weight*opacity);
+    if(r){
+     indices.push(a-segments,b,a);
+     if(r>.47)indices.push(a-segments,b-segments,b);
+    }
+   }
+  }
+ }
+ oval(-.52,.46,.459,.208,.51,.76);
+ oval(-.17,.085,.162,.252,.32,.58);
+ oval(.16,.003,.156,.24,-.31,.58);
+ const geometry=new BufferGeometry().setIndex(indices);
+ geometry.setAttribute('position',new Float32BufferAttribute(positions,3));
+ geometry.setAttribute('color',new Float32BufferAttribute(colors,4));
+ const shade=new Mesh(geometry,new MeshBasicMaterial({transparent:true,vertexColors:true,depthWrite:false}));
+ shade.name='orchard-contact';
+ shade.renderOrder=-1;
+ pivot.add(shade);
+ return shade;
+}
 function spread(m,ground,cloth,roll){
  inv.copy(m).invert();
  const p=cloth.geometry.attributes.position,original=cloth.userData.flat;
@@ -88,7 +121,7 @@ function spread(m,ground,cloth,roll){
  p.needsUpdate=true;delta.needsUpdate=true;
  cloth.geometry.computeVertexNormals();
  cloth.geometry.computeBoundingSphere();
- roll.position.set(-.52,floor(m,ground,-.52,.46)-.003,.46);
+ roll.position.set(-.52,floor(m,ground,-.52,.46)-.004,.46);
  roll.rotation.set(0,.51,0);
 }
 function lens(w,camera,m){
@@ -200,7 +233,7 @@ export async function outfit({loader,root,kit,ground,material}){
   ear.visible=true;
  }
 
- let lift;
+ let lift,shade,facing;
  let insert,loading=false,dead=false;
  function draw(w,camera,reduced,dt,quest,time,knock,player,gate,day){
   const presenting=gate&&w?.margin&&w.mode==='talk';
@@ -215,6 +248,7 @@ export async function outfit({loader,root,kit,ground,material}){
   if(lift&&!catchWing)lift.holder.visible=false;
   const g=root.userData.guideRig;
   ear.visible=roll.visible=cloth.visible=false;
+  if(shade)shade.visible=false;
   if(!g)return;
   g.left[hold]=g.right[hold]=0;
   if(presenting&&insert){
@@ -280,8 +314,19 @@ export async function outfit({loader,root,kit,ground,material}){
    pan=-.59*ridge+.29*worry+(j===7?.83:0);nod=(j===7?.41-.63*ease(t/.8):0)-.16*ridge-.13*laugh+.17*worry+(j===1||j===2?.32:0);
    tilt=.1*worry-.12*laugh;smile=.29+.66*laugh-.95*worry-.34*ridge;squint=.32*ridge+.38*laugh;
    if(j>=1){
-    if(!laid){spread(pivot.matrixWorld,ground,cloth,roll);laid=true}
-    cloth.visible=roll.visible=true;
+    if(!laid||facing!==pivot.rotation.y){
+     pivot.updateWorldMatrix(true,false);
+     spread(pivot.matrixWorld,ground,cloth,roll);
+     if(!shade)shade=contact(pivot,ground);
+     else if(facing!==pivot.rotation.y){
+      const p=shade.geometry.attributes.position;
+      inv.copy(pivot.matrixWorld).invert();
+      for(let i=0;i<p.count;i++)p.setY(i,floor(pivot.matrixWorld,ground,p.getX(i),p.getZ(i))+.003);
+      p.needsUpdate=true;shade.geometry.computeBoundingSphere();
+     }
+     facing=pivot.rotation.y;laid=true;
+    }
+    shade.visible=cloth.visible=roll.visible=true;
     cloth.morphTargetInfluences[0]=j===7?(reduced?.86:ease((t-.055)/.79)*(1-.14*ease((t-1.04)/.6))):0;
    }
   }
@@ -298,6 +343,7 @@ export async function outfit({loader,root,kit,ground,material}){
  }
  return {draw,ear,roll,cloth,get lift(){return lift},dispose(){
   dead=true;insert?.dispose();lift?.dispose();
+  if(shade){shade.removeFromParent();shade.geometry.dispose();shade.material.dispose()}
   release();unfit();cloth.removeFromParent();roll.removeFromParent();
   roll.geometry.dispose();ear.geometry.dispose();cloth.geometry.dispose();tint.dispose();
  }};

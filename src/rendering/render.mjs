@@ -646,7 +646,7 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
  const nori=staticObjects.find(i=>i.poi?.id==='shell-npc');
  const beaconSite=havens.find(item=>item.poi.region==='tideglass');
  const lighthouse=havens.find(item=>item.poi.region==='shell'),watchBuoy=floating.find(i=>i.poi.id==='tideglass-coast-watch');
- let kindling,loadingKindling=false,retryKindling=0;
+ let kindling,loadingKindling=false,retryKindling=0,campOwner,packed=false,unfold;
  async function streamKindling(){
   loadingKindling=true;
   let stage;
@@ -1007,6 +1007,12 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
   }
   options.salt=salt??(Number.isFinite(saltWait)&&saltWait>visualTime?false:null);
   options.letters=letters;options.kindling=kindling;
+  if(!kindling&&localId!=='preview'){
+   // The first pitch away from the meadow can start the stream itself.
+   if(!local.camp||campOwner!==localId)unfold=undefined;
+   else if(packed)unfold=localId;
+   campOwner=localId;packed=!local.camp;
+  }
   if(!kindling&&!loadingKindling&&localId!=='preview'&&mapBlend<.1&&visualTime>=retryKindling&&
      ((sim.quests.clover===4&&pos.distanceToSquared(meadowCamp)<125**2)||Object.values(players).some(p=>p.camp)))void streamKindling();
   options.terraces=fields??(retryFields>visualTime?false:null);
@@ -1237,7 +1243,7 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
    moonFill.intensity+=.62*night;
   }
   fields?.orchard?.draw(options.reel,camera,options.reducedMotion,dt,sim.quests.clover,visualTime,options.knock,actors.get(localId),fields.gate,localDay);
-  if(kindling?.set(sim,pos,camera,visualTime,options.reducedMotion,mapBlend,localDay,options.reel?.tent,options.knock,actors.get(localId)?.coat?.material))fitStone();
+  if(kindling?.set(sim,pos,camera,visualTime,options.reducedMotion,mapBlend,localDay,options.reel?.tent,options.knock,actors.get(localId)?.coat?.material,unfold))fitStone();
   if(letters){
    cliff.obj.visible=false;
    letters.set(sim,pos,camera.position,visualTime,options.reducedMotion,quality.profile.id,mapBlend,options.reel,options.knock);

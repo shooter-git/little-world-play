@@ -205,3 +205,45 @@ test('Travel illustrations resolve locally and the motion sheet fits all sixteen
  assert.deepEqual([film.readUIntLE(24,3)+1,film.readUIntLE(27,3)+1],[4*384,4*216]);
  assert.ok(film.length<160000);
 });
+
+test('Pegs and hems stay anchored throughout the catch and rebound, including separate visitors',async t=>{
+ const T=await import('../vendor/three.module.min.js');
+ const {createTerrainGeometry}=await import('../src/world/terrain/terrain-geometry.mjs');
+ const {createTerrainContact}=await import('../src/world/terrain/terrain-contact.mjs');
+ const {CLEARING,kindling}=await import('../src/backpack/kindling.mjs');
+ const {positionAt,offsetNormal}=await import('../src/world/world-data.mjs');
+ const vertex=(m,i)=>m.getVertexPosition(i,new Vector3()).applyMatrix4(m.matrixWorld);
+ const terrain=createTerrainGeometry();terrain.computeBoundingSphere();
+ const ground=createTerrainContact(terrain),model=await load('kindling');
+ const rest=model.getObjectByName('kindling-shell').geometry.attributes.position;
+ const s={players:{a:{},b:{},c:{camp:offsetNormal(CLEARING,-6,0)},d:{camp:offsetNormal(CLEARING,0,6)}},quests:{clover:4}};
+ const stage=kindling(model,ground);
+ t.after(()=>{stage.dispose();terrain.dispose()});
+ const pos=new T.Vector3().fromArray(positionAt(CLEARING,1)),cam=new T.PerspectiveCamera();
+ cam.position.copy(pos);
+ const draw=(now,quiet=false)=>{stage.set(s,pos,cam,now,quiet,0,.82,null,null,null,'d');stage.art.updateMatrixWorld(true)};
+ const shells=()=>stage.art.getObjectsByProperty('name','kindling-shell');
+ draw(0);assert(!shells()[0].morphTargetInfluences);
+ assert.deepEqual(shells()[1].morphTargetInfluences,[1,1]); // initiated while loading
+ s.players.a.camp=CLEARING;draw(.1);
+ assert(shells()[1].morphTargetInfluences[0]<1&&shells()[1].morphTargetInfluences[1]===1);
+ const shell=shells()[2],pegs=[],hem=[],pt=new T.Vector3();
+ for(let i=0;i<rest.count;i++){
+  if(Math.abs(rest.getX(i))>1.755)pegs.push(i);
+  else if(rest.getY(i)<=.085)hem.push(i);
+ }
+ assert(pegs.length>60&&hem.length>60);
+ const anchors=[...pegs,...hem].map(i=>[i,vertex(shell,i)]);
+ for(let frame=0;frame<=60;frame++){
+  if(frame===10)s.players.b.camp=offsetNormal(CLEARING,6,0);
+  draw(.1+frame/60);
+  if(frame===11)assert(shells()[3].morphTargetInfluences[0]>shell.morphTargetInfluences[0]);
+  for(const [i,base]of anchors){
+   shell.getVertexPosition(i,pt).applyMatrix4(shell.matrixWorld);
+   assert(pt.distanceTo(base)<1e-7);
+  }
+ }
+ for(const m of shells().slice(1))assert.deepEqual(m.morphTargetInfluences,[0,0]);
+ s.players.a.camp=null;draw(2);s.players.a.camp=CLEARING;draw(2.1,true);draw(2.12);
+ assert.deepEqual(shells().at(-1).morphTargetInfluences,[0,0]);
+});

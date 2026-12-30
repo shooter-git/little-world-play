@@ -20,13 +20,13 @@ function quickAction(item){
  return `<button class="inventory-quick" data-tool="${item.id}" data-pack-quick data-quick-item="${item.id}" ${toggle?`aria-pressed="${item.active}"`:''} aria-label="${verb} ${esc(item.name)}"><span>${item.id==='lantern'&&item.active?'Put out':(item.id==='camp'||item.id==='sailboard')&&item.active?'Pack':item.id==='journal'?'Read':verb}</span>${toggle?'<span class="quick-switch" aria-hidden="true"></span>':'<span aria-hidden="true">↗</span>'}</button>`;
 }
 function tile(item){return `<article class="inventory-cell"><button class="inventory-slot ${item.active?'is-active':''}" data-pack-item="${item.id}" aria-label="Examine ${esc(item.name)} · ${status(item)}">${picture(item)}${item.quantity?`<span class="inventory-badge">×${item.quantity}</span>`:item.active?'<span class="inventory-badge">✓</span>':''}<span class="inventory-name">${esc(item.name)}</span></button>${quickAction(item)}</article>`;}
-
 const foldedArt={
  trailwing:'./assets/items/trailwing-folded.webp',
  canopywing:'./assets/items/canopywing-folded.webp',
  sunspindle:'./assets/items/sunspindle-folded.webp'
 };
 function equipmentPortrait(item){
+ if(item.id==='camp')return `<div class="inventory-portrait flight-study"><figure><img src="./assets/items/camp-folded.webp" width="416" height="416" alt="Jun’s rolled shelter" draggable="false"><figcaption>Rolled up</figcaption></figure><figure>${picture(item)}<figcaption>At camp</figcaption></figure></div>`;
  const folded=foldedArt[item.id];
  if(!folded)return picture(item,true);
  const replay=item.id==='trailwing'?'<button type="button" data-unfold>▶ Watch it open</button>':'';

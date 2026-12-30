@@ -60,6 +60,34 @@ export function conform(group,ground,extent){
  };
  fit.height=height;return fit;
 }
+// The rear hoop springs first. Both ends pull on one continuous panel,
+// so the binding, stitched details and guy lines follow the same motion.
+function foldCanvas(shell,rest,fit){
+ const g=shell.geometry,p=g.attributes.position;
+ const rear=new Float32Array(p.count*3),front=new Float32Array(p.count*3);
+ for(let i=0;i<p.count;i++){
+  const x=rest.getX(i),y=rest.getY(i),z=rest.getZ(i);
+  if(Math.abs(x)>1.755||y<=.085)continue; // pegs, tie-offs and sewn hem
+  const end=T.MathUtils.smoothstep(z,-1.2,1.2);
+  const h=T.MathUtils.smoothstep(y,.085,1.98);
+  const belly=Math.sin(Math.PI*h);
+  const pleat=Math.sin(14*x+1.3*z)*.038*belly;
+  const slack=fit.height(x,z)+.069+.127*y+pleat-p.getY(i);
+  const flare=.103*belly*Math.tanh(6*x);
+  rear[3*i]=flare*(1-end);front[3*i]=flare*end;
+  rear[3*i+1]=slack*(1-end);front[3*i+1]=slack*end;
+ }
+ g.morphTargetsRelative=true;
+ g.morphAttributes.position=[new T.BufferAttribute(rear,3),new T.BufferAttribute(front,3)];
+ shell.updateMorphTargets();
+ g.computeBoundingSphere();g.computeBoundingBox();
+}
+function tension(t){
+ // Catch, flex past vertical and follow through with a single small rebound.
+ const u=Math.max(0,t-.315);
+ return 1-T.MathUtils.smoothstep(t,0,.353)
+  -.057*Math.sin(u*22)*Math.exp(-u*8)*(1-T.MathUtils.smoothstep(t,.48,.57));
+}
 export async function loadKindling(loader,ground,cover,kit){
  return kindling(await loadSculpture(loader,KINDLING,'kindling.task'),ground,cover,kit);
 }
@@ -107,6 +135,7 @@ export function kindling(model,ground,cover,kit){
  function pitch(normal,clock){
   const g=mount(normal,ground),fit=conform(g,ground,2.2);
   const shell=make(g,fit,'shell',lit),far=make(g,fit,'shell-hill',plain);
+  if(clock>=0)foldCanvas(shell,model.getObjectByName('kindling-shell').geometry.attributes.position,fit);
   const contents=['rug','brass','light','cone'].map(k=>make(g,fit,k,k==='light'?glass:lit));
   // Folded on the runner while visiting camp. Keep it out of the boot
   // solver and outside the existing draw list for normal traversal.
@@ -139,7 +168,10 @@ export function kindling(model,ground,cover,kit){
     diffuseColor.rgb*=1.-.58*max(max(spot,lamp),rest);
    `);
   };
-  canvas.onBeforeCompile=s=>{lit.onBeforeCompile(s);Object.assign(s.uniforms,uniforms)};
+  canvas.onBeforeCompile=s=>{
+   lit.onBeforeCompile(s);Object.assign(s.uniforms,uniforms);
+   s.vertexShader=s.vertexShader.replace('#include <morphtarget_vertex>','#include <morphtarget_vertex>\n panel=transformed;');
+  };
   shell.material=canvas;
   // Both knees and boot toes follow the plane of the runner.
   const dx=(fit.height(.46,.23)-fit.height(.134,.23))/.326;
@@ -175,7 +207,7 @@ export function kindling(model,ground,cover,kit){
   return h;
  }
  function remove(g){if(player?.actor.root.parent===g)player.rest();art.remove(g);for(const o of g.children)o.geometry.dispose()}
- function set(sim,pos,camera,clock,quiet,mapBlend,day,tent,knock,coat){
+ function set(sim,pos,camera,clock,quiet,mapBlend,day,tent,knock,coat,unfold){
   current=sim;
   const room=camps.get(tent);
   if(!room||started===undefined)contact=false;
@@ -210,7 +242,7 @@ export function kindling(model,ground,cover,kit){
   for(const id in sim.players){
    const p=sim.players[id];if(!p.camp)continue;
    let c=camps.get(id);
-   if(!c){c=pitch(p.camp,first?-1:clock);camps.set(id,c);changed=true}
+   if(!c){c=pitch(p.camp,first&&unfold!==id?-1:clock);camps.set(id,c);changed=true}
    const d=c.at.distanceToSquared(camera.position);
    c.g.visible=c.at.distanceToSquared(pos)<100**2;
    local.copy(pos).applyMatrix4(c.inverse);
@@ -221,21 +253,22 @@ export function kindling(model,ground,cover,kit){
    u.focus.value.copy(local);u.focus.value.y=.94;
    u.cut.value=room?0:(1-T.MathUtils.smoothstep(Math.max(Math.abs(local.x),Math.abs(local.z)),1.7,2.55))*(1-T.MathUtils.smoothstep(local.y,2,3));
 
-   // Keep pegs fixed at the ground while the pole rises, flexes and settles.
-   const elapsed=clock-c.pitched;
-   if(quiet||room||mapBlend>.1||d>19**2)c.pitched=-1;
-   let scale=1;
-   if(c.pitched>=0&&elapsed<.66){
-    scale=.16+.84*T.MathUtils.smoothstep(elapsed,0,.35)
-     +(elapsed>.27?.069*Math.sin((elapsed-.27)*23)*Math.exp(-(elapsed-.27)*9):0);
+   let open=true;
+   if(c.pitched>=0){
+    const elapsed=clock-c.pitched;
+    const settled=quiet||room||mapBlend>.1||d>=19**2||elapsed>=.69;
+    const weights=c.shell.morphTargetInfluences;
+    weights[0]=settled?0:tension(elapsed);
+    weights[1]=settled?0:tension(elapsed-.12);
+    if(settled)c.pitched=-1;
+    open=weights[1]<.32;
    }
    const shift=c.contents[3].position;
    c.imprint.value.set(.343+shift.x,.831+shift.z,room===c?1-T.MathUtils.smoothstep(shift.y,0,.2):-1);
    c.blanket.visible=room===c&&!!player;
-   c.shell.scale.y=scale;
    c.shell.visible=d<19**2;
    c.far.visible=d>=19**2;
-   for(const o of c.contents)o.visible=d<19**2&&(o===c.contents[0]||scale>.74);
+   for(const o of c.contents)o.visible=d<19**2&&(o===c.contents[0]||open);
   }
   first=false;
   if(changed)cover?.setPads(Array.from(camps.values(),c=>c.at));

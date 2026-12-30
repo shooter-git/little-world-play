@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.88 · Under canvas** — See how a rolled shelter opens into a campsite. Sewn edges, leather straps and brass fittings carry through from the trail to your pack.
+
 **1.7.87 · Unfolding** — Embroidered travel gear opens in the wind. Replay the motion in your pack, with a still view for reduced motion.
 
 **1.7.86 · Salt and cedar** — New sculpted details and hand-painted finishes stay consistent as you explore the coast.
