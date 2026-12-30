@@ -60,6 +60,8 @@ export function gather(actor,shelf,clock,reduced){
   target.add(tip.set(0,.046,0).applyQuaternion(palm));
   const approach=1-ease(t/.61);
   target.x+=s*.102*approach;target.y+=.442*approach;target.z-=.062*approach;
+  // Arc the right glove around the bound spar, then close onto the handle.
+  if(s>0)target.x+=.061*ease(t/.23)*ease((.56-t)/.26);
   reach(shoulder,target,pole.set((.52+1.25*read)*s,-.79-1.34*read,-.63+.12*read),l.arm,l.elbow,.32,.32);
   q.copy(l.arm.quaternion);l.arm.quaternion.premultiply(inv.copy(chest.quaternion).invert());
   l.hand.quaternion.copy(q).multiply(l.elbow.quaternion).invert().multiply(palm);

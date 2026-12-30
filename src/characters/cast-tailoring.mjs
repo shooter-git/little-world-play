@@ -69,6 +69,11 @@ export function stitch(root,parts,name,material=studio,skin=false,coat=null){
   // including UV seam duplicates, so a deep knee bend cannot open a gap.
   const seam=skin&&part.seam&&part.userData.regions?.join!==undefined?part.userData:null;
   const mate=seam?(joints.includes(part.seam)?joints.indexOf(part.seam):joints.push(part.seam)-1):0;
+  // Keep the welt with the upper arm. Ease just the inner crown
+  // towards the collar, using the existing chest joint on both rigs.
+  const shoulder=skin&&(part.name==='party-shoulder'||part.name.startsWith('mantle-'));
+  const chest=shoulder?part.parent.parent:null;
+  const collar=shoulder?(joints.includes(chest)?joints.indexOf(chest):joints.push(chest)-1):0;
   const fingers=skin&&part.userData.regions?.knuckle!==undefined&&part.name.startsWith('glove-');
   // Bone zero of a fold is its parent, the rest follow in order.
   // The outsole and heel turn as one. The leather above the instep
@@ -155,7 +160,13 @@ export function stitch(root,parts,name,material=studio,skin=false,coat=null){
    if(skin){
     const pattern=links||seam;
     const j=pattern?(i<pattern.splitStart?i:pattern.parents[i-pattern.splitStart]):-1;
-    if(shaft){
+    if(shoulder){
+     const inside=Math.abs(part.parent.position.x)-Math.abs(p.x);
+     const t=Math.max(0,Math.min(1,(inside+.034)/.123));
+     const drop=Math.max(0,Math.min(1,(attr.position.getY(i)+.08)/.14));
+     const w=.082*t*t*(3-2*t)*drop*drop;
+     ids.push(bone,collar,0,0);weights.push(1-w,w,0,0);
+    }else if(shaft){
      const u=Math.max(0,Math.min(1,(attr.position.getY(i)+.012)/.105)),w=u*u*(3-2*u);
      ids.push(bone,calf,0,0);weights.push(1-w,w,0,0);
     }else if(part.weave){

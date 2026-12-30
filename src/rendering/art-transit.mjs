@@ -7,7 +7,7 @@ export const ART_TRANSIT={
  "chapter-one-kit.task": "ba607e54b6f47900",
  "coast-reef-v1.task": "bcc45a87bd61be04",
  "crowns.task": "cd088c05aa8ee68b",
- "expedition.task": "127f94462c3af6a4",
+ "expedition.task": "6893cf1093e0e880",
  "forming-jig.task": "b2100ff1065a3da9",
  "heights-mountain-v1.task": "5c1f789018d5eda1",
  "horizons.task": "f0e2f66fa54939da",
@@ -46,7 +46,7 @@ export const ART_TRANSIT={
  "bellows.task": "a260823537c06529",
  "gust.task": "d9198eca56081f44",
  "cradle.task": "0d1a4bafd134f82b",
- "loam.task": "c7828302ea9b4f5d",
+ "loam.task": "d0dee713d9b6ce40",
  "sprig.task": "be72960a39eab7a4",
  "sap.task": "2d2742d78ee1f2ac",
  "ink.task": "d00136b5710eceb0",
@@ -61,5 +61,5 @@ export const ART_TRANSIT={
  "wick.task": "8804d91e896c24f1",
  "jetty.task": "e34b58c31b04d350",
  "offer.task": "753a4e61aa8476d6",
- "quiver.task": "674f5b7a8bcafe89"
+ "quiver.task": "fe2ac38302f73462"
 };
