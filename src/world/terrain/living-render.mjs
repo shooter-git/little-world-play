@@ -69,6 +69,10 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
   }
  }
  function clear(z){
+  if(z.schist&&bed.schist){
+   bed.schist.value=null;bed.glen.value=null;bed.fellWeight.value=0;
+   z.schist=null;z.trail?.dispose();z.trail=null;
+  }
   if(z.imprint){
    z.imprint.dispose();z.imprint=null;
    bed.bankContact.value=null;bed.bankWeight.value.set(0,0);
@@ -108,7 +112,7 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
   }
   // Decorative solids inherit the precise support transform of the masonry,
   // not its bounding box. No contact, occluder or moving-joint changes.
-  const fittingName={shelter:'windbreak',summit:'cairn',cavern:'vaultSides',kelp:garden?null:'ribbons'}[key];
+  const fittingName={cavern:'vaultSides',kelp:garden?null:'ribbons'}[key];
   const fitting=!garden?.stands&&fittingName&&(key==='cavern'?z.asset:decor)?.getObjectByName(fittingName);
   if(fitting?.isMesh){
    const finish=key==='cavern'?colonyMaterial(z.tide,z.surfaces.textures.get('slate'),observer):fitting.material;
@@ -195,12 +199,30 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
    for(let i=0;i<25;i++)alpine.push(point(29+Math.sin(i*2.4)*5,5+Math.cos(i*2.4)*5,.6+i%3*.2,i));
    makeBatch(z,'rock',rocks);await pause();makeBatch(z,'alpine',alpine);for(const key of ['echo','shelter','summit']){const p=LANDSCAPE_SITES.find(p=>p.model===key);makeBatch(z,key,[{normal:p.normal}]);}
    if(z.asset.getObjectByName('fell-scree'))makeBatch(z,'scree',scree(z.batches,ground));
+   if(bed&&z.surfaces.textures.has('schist')){
+    const stone=z.schist=z.surfaces.textures.get('schist');
+    (bed.schist??={value:null}).value=stone;
+    (bed.glen??={value:null}).value=null;
+    bed.fellWeight??={value:0};
+    // Stream the print independently. A slow or interrupted fetch must
+    // never stall the geometry or attach to a later visit.
+    void (async()=>{try{
+     const [{GLEN},{unpackPigment}]=await Promise.all([import('./glen-art.mjs'),import('../../characters/atelier-cloth.mjs')]);
+     const r=await fetch('./assets/stream/'+GLEN+'.task');
+     if(!r.ok||!r.body)throw Error('Missing trail print');
+     const bytes=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+     if(disposed||z.schist!==stone)return;
+     z.trail=unpackPigment(bytes,1024);z.trail.name='Ember Heights trail';
+     bed.glen.value=z.trail;
+    }catch{ /* Bare slate remains usable without the contact print. */ }})();
+   }
    makeBatch(z,'petrel',Array.from({length:6},(_,i)=>({normal:LANDSCAPE_SITES.find(p=>p.model==='petrel').normal,index:i})),'petrel');
   }
   await prepare(z.group);
  }catch(e){z.error=e.message;clear(z);console.error('Living landscape artwork',e);}finally{z.loading=false;}}
  function update(sim,p,time,mapBlend=0,reduced=false,allowLoad=true,quality=null,lamp=null,day=1){if(!p)return;const pos=observer.fromArray(p.position);
   for(const z of zones){const distance=landscapeLocal(p.normal,z.anchor).distance;if(distance<z.range&&mapBlend<.3&&allowLoad){z.lastNear=time;void load(z);}z.group.visible=!!z.asset&&!z.loading&&distance<z.range+25&&mapBlend<.3;
+   if(z.schist&&bed.fellWeight)bed.fellWeight.value=z.group.visible?(z.trail?1:-1):0;
    if(!z.group.visible){if(z.asset&&!z.loading&&distance>z.range+65&&time-z.lastNear>15)clear(z);continue;}
    if(z.breeze)z.breeze.value.set(reduced?-1:time,day);
    if(z.tide)z.tide.value.set(reduced?0:time,day);

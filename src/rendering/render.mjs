@@ -172,6 +172,12 @@ export function makeTerrain(texture,trailMask=null,brush=null,watch=null,saddle=
   shelf.makeBasis(V(right),V(saddle.normal),V(forward).negate()).setPosition(V(saddle.position)).invert();
  }
  material.onBeforeCompile=shader=>{
+  const summit=new THREE.Vector3(...HIGH_MOUNTAIN);
+  const east=new THREE.Vector3(0,0,-1).cross(summit).normalize();
+  shader.uniforms.fellFrame={value:new THREE.Matrix3().set(east.x,east.y,east.z,summit.x,summit.y,summit.z,...summit.clone().cross(east).toArray())};
+  shader.uniforms.schist=material.userData.schist??={value:null};
+  shader.uniforms.glen=material.userData.glen??={value:null};
+  shader.uniforms.fellWeight=material.userData.fellWeight??={value:0};
   shader.uniforms.turf=soil.map;shader.uniforms.turfWeight=soil.weight;
   shader.uniforms.shelf={value:shelf};
   shader.uniforms.bankContact=material.userData.bankContact??={value:null};
@@ -183,7 +189,7 @@ export function makeTerrain(texture,trailMask=null,brush=null,watch=null,saddle=
   shader.uniforms.tidalTime={value:0};shader.uniforms.tidalLight={value:0};const route=material.userData.route||trailMask;shader.uniforms.trailMask={value:route};shader.uniforms.hasTrails={value:route?1:0};shader.uniforms.hazeColor=material.userData.haze??={value:new THREE.Color('#c2dfe1')};material.userData.shader=shader;
   shader.vertexShader='varying vec2 vTrailUV; attribute vec4 substrate; varying vec4 vSubstrate; varying vec3 vGroundPosition; varying vec3 vGroundNormal;\n'+shader.vertexShader;
   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvTrailUV=uv;vSubstrate=substrate;vGroundPosition=position;vGroundNormal=normal;');
-  shader.fragmentShader=poolLight+'uniform mat4 grotto,shelf;uniform sampler2D turf;uniform float turfWeight;uniform float grottoTime;uniform sampler2D bankGrain,bankContact;uniform vec2 bankWeight;uniform float tidalTime,tidalLight;uniform sampler2D trailMask;uniform float hasTrails;varying vec2 vTrailUV;uniform vec3 hazeColor; varying vec4 vSubstrate; varying vec3 vGroundPosition; varying vec3 vGroundNormal;\n'+shader.fragmentShader;
+  shader.fragmentShader=poolLight+'uniform mat3 fellFrame;uniform sampler2D schist,glen;uniform float fellWeight;uniform mat4 grotto,shelf;uniform sampler2D turf;uniform float turfWeight;uniform float grottoTime;uniform sampler2D bankGrain,bankContact;uniform vec2 bankWeight;uniform float tidalTime,tidalLight;uniform sampler2D trailMask;uniform float hasTrails;varying vec2 vTrailUV;uniform vec3 hazeColor; varying vec4 vSubstrate; varying vec3 vGroundPosition; varying vec3 vGroundNormal;\n'+shader.fragmentShader;
   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
    vec3 gN=pow(abs(normalize(vGroundNormal)),vec3(5.0));gN/=max(dot(gN,vec3(1.0)),0.001);
    vec3 terrainTex=vec3(0.0);
@@ -274,6 +280,47 @@ export function makeTerrain(texture,trailMask=null,brush=null,watch=null,saddle=
    diffuseColor.rgb*=mix(vec3(.77,.86,.91),vec3(1.21,1.12,.98),smoothstep(-.9,.9,fleck));
   `);
   paintPath(shader,brush);
+  shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
+   #include <color_fragment>
+   float hollow=0.;
+   if(fellWeight!=0.&&altitude>7.&&length(vViewPosition)<80.){
+    vec3 q=fellFrame*vGroundPosition;
+    if(q.y>232.){
+     vec2 loc=q.xz*(240./q.y);
+     float w=(1.-smoothstep(78.,110.,length(loc)))*smoothstep(7.,18.,altitude)*(1.-smoothstep(52.,80.,length(vViewPosition)));
+     if(w>.001){
+      vec3 px=fellFrame*dx/.05025,py=fellFrame*dy/.05025;
+      vec2 uv=(loc+vec2(64.,96.))/128.;
+      float mask=0.;
+      if(fellWeight>0.&&max(abs(uv.x-.5),abs(uv.y-.5))<.5){
+       vec2 gx=(px.xz-q.xz*(px.y/q.y))*(1.875/q.y);
+       vec2 gy=(py.xz-q.xz*(py.y/q.y))*(1.875/q.y);
+       mask=textureGrad(glen,uv,gx,gy).r*2.-1.004;
+      }
+      hollow=w*clamp(-mask*1.65,0.,1.);
+      // Project along the dominant rock face to preserve detail on cliffs.
+      vec3 face=abs(fellFrame*normalize(vGroundNormal));
+      vec3 weight=pow(face,vec3(6.));
+      weight/=max(dot(weight,vec3(1.)),.001);
+      vec3 slab=vec3(0.);
+      vec3 ridge=q*.173+sin(q.zxy*.43)*.071;
+      if(weight.y>.005)slab+=weight.y*textureGrad(schist,ridge.xz,px.xz*.173,py.xz*.173).rgb;
+      if(weight.x>.005)slab+=weight.x*textureGrad(schist,ridge.yz,px.yz*.173,py.yz*.173).rgb;
+      if(weight.z>.005)slab+=weight.z*textureGrad(schist,ridge.xy,px.xy*.173,py.xy*.173).rgb;
+      float sunSide=clamp(.54+.29*broken+.24*strata,0.,1.);
+      float lane=smoothstep(.06,.84,mask+.11*wear);
+      vec3 ledge=slab*mix(vec3(.74,.8,.95),vec3(1.6,1.28,1.15),sunSide);
+      ledge=mix(ledge,slab*vec3(2.32,1.64,1.09)+vec3(.06,.025,.01),lane*.87);
+      float frost=snow*smoothstep(.12,.35,slab.g+broken*.064)*(1.-lane);
+      ledge=mix(ledge,vec3(.42,.52,.65)+slab*.7,frost*.87);
+      diffuseColor.rgb=mix(diffuseColor.rgb,ledge,w*.9);
+     }
+    }
+   }
+  `).replace('#include <opaque_fragment>',`
+   outgoingLight*=mix(vec3(1.),vec3(.19,.24,.34),hollow);
+   #include <opaque_fragment>`);
+
   if(saddle)shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
    // Evaluate only on this shelf. dx and dy come from the continuous
    // world position, taken before any per-pixel material branches.

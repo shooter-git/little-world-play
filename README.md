@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.112 · Mountain light** — Weathered slate and layered stonework give the mountains more depth.
+
 **1.7.111 · Cut stone** — New mineral formations catch the light at different angles. More scenery loads only when needed.
 
 **1.7.110 · Winter light** — Snow now curls over sculpted blue ice. Nearby outcrops keep their detail on smaller screens.
