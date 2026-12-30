@@ -1,3 +1,4 @@
+import {porthole} from './porthole.mjs';
 import {chartBench} from './chartbench.mjs';
 import {rush} from '../story/chapter-two/coast/tide-rush.mjs';
 import {turns,latchAt,windBy,chainGroan} from '../story/chapter-two/coast/ratchet.mjs';
@@ -13,7 +14,7 @@ import {step,millLayout,grasp,crank,loadedAngle,millCurrent} from '../story/chap
 // buttons remain the network capability list, never a second copy of puzzle state.
 import * as T from '../../vendor/three.module.min.js';
 import {tangentBasis} from '../world/world-data.mjs';
-import {departureSites} from '../story/chapter-three/departure.mjs';
+import {cabinItems,departureSites} from '../story/chapter-three/departure.mjs';
 import {liftFeedback} from '../story/chapter-three/workshop/departure-lift-feedback.mjs';
 import {prepareGust,gustView,moveGust,gustAction} from '../story/chapter-two/heights/gust.mjs';
 import {haulReading} from '../story/chapter-three/workshop/haul-feedback.mjs';
@@ -81,7 +82,8 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   releaseAt=performance.now();dirty=true;cue('departure-fit');
  }
  let pulled=0,freed=false;
- let bench;
+ let bench,ledge,passed='';
+ function beyond(){passed=state.phase;dirty=true;commandIndex=0}
  let wind=0,auto=false,requested=0,lastPaint=0,raf,dirty=true,next=0,state,gesture,mode='',listKey='',commandIndex=0,flash=0,optical=false,notice='',until=0,prev='',activeDial=0,art={},width=0,height=0;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const millAxis=new T.Vector3(),lens=new T.PerspectiveCamera(43,1,.05,1300),v=new T.Vector3(),normal=new T.Vector3(),x=new T.Vector3(),z=new T.Vector3(),anchor=new T.Vector3();
@@ -101,12 +103,12 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   if(k.startsWith('set:')&&b.getAttribute('aria-pressed')==='true')return;
   if(glass&&k.startsWith('obsPlate:'))cue('observatory-fit');
   if(state?.gust||state?.pump)cue(k.startsWith('work:')?'departure-rig':state?.pump&&k==='set:seal=2'?'tighten':k==='fit-cooler'?'departure-fit':'heights-mechanism');
-  else if(!watch&&!sight&&!glass&&!crown&&!reef&&kind!=='investigation'&&!k.startsWith('coastListen'))cue('reef-vane');
+  else if(mode!=='ledge'&&!watch&&!sight&&!glass&&!crown&&!reef&&kind!=='investigation'&&!k.startsWith('coastListen'))cue('reef-vane');
   flash=performance.now();
   b.click();dirty=true;
  }
  function guideOpen(open){
-  bench?.cancel();gesture=null;guide.hidden=!open;if(open){
+  ledge?.cancel();bench?.cancel();gesture=null;guide.hidden=!open;if(open){
    silence();
    if(mode==='survey')refreshSurvey?.();
    if(crown?.voice){crown.voice.stop();crown.voice=null}
@@ -119,6 +121,11 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    const help=document.createElement('p');
    help.textContent=state.hint+' Drag the part into place, or select it and then its destination. Arrow keys move focus. Enter selects. On the fork, left and right turn the arm.';
    guide.append(help);back.focus({preventScroll:true});guide.scrollTop=0;return;
+  }
+  if(mode==='ledge'){
+   const p=document.createElement('p');
+   p.textContent='Drag a loose object into place or tap it and then the gold ring. Use the arrow keys to choose and Enter to fit. Touch an object on the ledge to inspect it.';
+   guide.append(p);
   }
   if(mode==='course'){
    const p=document.createElement('p');
@@ -330,12 +337,31 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
     m.status=m.mode==='sluice'?(pick?'Release to seat the latch.':'Keep pulling against the rust.'):(pick===m.position?'Keep turning to the next mark.':'Release for '+m.dials[0].names[pick].toLowerCase()+'.');
    }
   }
+  if(kind==='departure'){
+   const f=d.flight.players[id];
+   const build=has('work:load')&&has('set:brace=2')&&!d.crew[id]?.working;
+   const sailing=d.crew[id]?.active&&f?.mode==='landed'&&f.world==='little-world'&&has('flight:launch')&&d.flags.includes('course');
+   const phase=build?'build':sailing?'farewell':'';
+   if(passed!==phase)passed='';
+   if(phase){
+    m.phase=phase;m.items=cabinItems(d,id);m.course=d.course;
+    const full=build?m.items.fitted===31:m.items.kept===3;
+    m.actions=m.actions.filter(k=>!k.startsWith('seat:'));
+    if(!passed){
+     m.mode='ledge';m.dials=[];m.tabs=[];m.actions=['beyond'];
+     m.title=build?'Fit the cabin':'Before we go';m.region='Wayfarer';
+     m.continueLabel=build?(full?'To the hoist':'Hoist controls'):'Flight controls';
+    }else m.actions.push('sill');
+   }
+  }
   if(!m.hint)m.hint=msg;
   if(optical&&m.mode!=='chart')optical=false;
   return m;
  }
 
  function act(k){
+  if(k==='beyond')return beyond();
+  if(k==='sill'){passed='';dirty=true;return}
   if(watch&&watchAction(k,watch,fire)){dirty=true;return}
   if(mode==='spring'&&k==='free'){
    if(requested||!read().coastal.winch||read().coastal.float||!by(k)||by(k).disabled)return;
@@ -368,6 +394,8 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   fire(k);
  }
  function title(k){
+  if(k==='beyond')return state.continueLabel;
+  if(k==='sill')return 'Cabin ledge';
   if(watch){
    if(k==='lowerGlass')return 'Lower glass';
    if(k==='raiseGlass')return 'Raise glass';
@@ -469,12 +497,17 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    if(gesture&&!millCurrent(mode,gesture,read().investigation))gesture=null;
    const fresh=describe();
    if(mode!==fresh.mode){until=0;activeDial=commandIndex=0;art={};gesture=null;mode=fresh.mode;root.dataset.scene=mode;root.toggleAttribute('data-pump',!!fresh.pump||!!fresh.gust);root.toggleAttribute('data-night',mode==='scope');}
+   if(ledge&&(mode!=='ledge'||state?.phase!==fresh.phase)){ledge.dispose();ledge=null;keys.hidden=canvas.hidden=false}
    if(mode==='course'){
     if(!bench){
      keys.replaceChildren();keys.hidden=canvas.hidden=true;
      bench=chartBench(root,{cue,scratch,commit:k=>fire('course:'+k)});
     }
    }else if(bench){bench.dispose();bench=null;keys.hidden=canvas.hidden=false}
+   if(mode==='ledge'&&!ledge){
+    keys.replaceChildren();keys.hidden=canvas.hidden=true;
+    ledge=porthole(root,fresh.phase,k=>fire('seat:'+k),reduced,k=>k==='note'?scratch?.(.55):cue(k==='cedar'?'heights-mechanism':'tighten'));
+   }
    if(fresh.gust){
     const a=fresh.gust;
     if(a.key!==state?.gust?.key){gesture=null;art.started=t}
@@ -514,7 +547,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
     if(fresh.watch?.ink&&fresh.watch.ink!==state?.watch?.ink)scratch?.(.68);
    }
    state=fresh;dirty=false;next=t+150;
-   if(bench){
+   if(bench||ledge){
     set(el('.name'),state.title);set(el('.region'),state.region);
    }else{
     canvas.hidden=mode==='spring'&&(state.locked||state.done);
@@ -527,6 +560,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    }
    controls(state);
   }
+  if(ledge){ledge.update(state);raf=requestAnimationFrame(frame);return}
   if(bench){
    bench.update(state.course,t<until&&notice.startsWith('Move beside')?notice:'');
    raf=requestAnimationFrame(frame);return;
@@ -828,6 +862,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   if(e.key==='Escape'&&!guide.hidden){e.preventDefault();e.stopPropagation();guideOpen(false);return}
   if(!guide.hidden)return;
   if(e.key==='?'||e.key==='h')guideOpen(true);
+  else if(ledge)return ledge.key(e);
   else if(bench)return bench.key(e);
   else if(state.watch&&e.key==='e'&&!e.repeat){
    const w=state.watch,k='star:'+w.c.id+':'+w.step;
@@ -1083,6 +1118,6 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    if(lens.aspect!==camera.aspect||!lens.view||lens.view.offsetX!==(landscape?177:0))
     lens.setViewOffset(1000*camera.aspect,1000,landscape?177:0,0,1000*camera.aspect,1000);return lens;
   },
-  dispose(){bench?.dispose();crown?.voice?.stop();silence();if(curtain)curtain.value=Number(read()?.investigation?.opened??true);abort.abort();observer.disconnect();cancelAnimationFrame(raf);root.remove();canvas.width=canvas.height=1}
+  dispose(){ledge?.dispose();bench?.dispose();crown?.voice?.stop();silence();if(curtain)curtain.value=Number(read()?.investigation?.opened??true);abort.abort();observer.disconnect();cancelAnimationFrame(raf);root.remove();canvas.width=canvas.height=1}
  };
 }

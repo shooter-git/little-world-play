@@ -47,12 +47,38 @@ export function stageStep(c,f,e=environment(f.position)){
  if(f.stage==='attached')return 'Pull the red stage handle down';
  return 'Hold steady · Let the cup settle';
 }
+// The first fittings belong to the shared frame. Letters travel with each
+// pilot. Old ships that have left the hoist already carry their instruments.
+const fittings=['cell','cup','atlas','chart','cone'],letters=['cedar','note'];
+export function cabinItems(d,id){
+ const built=d.workshop.hoisted||d.flags.includes('frame');
+ const launched=d.flight.players[id]?.records?.includes('aster-excursion-returned');
+ const fitted=built?31:d.observations.rack||0;
+ const kept=launched?3:d.crew[id]?.keepsakes||0;
+ return {fitted,kept};
+}
 export function departureAction(sim,id,target){
  const d=sim.departure;if(!d||!sim.observatory?.reported)return result('Finish the Signal Crown investigation before starting this journey.',false);
  if(!sim.players[id])return result('Join the expedition before operating equipment.',false);
  const c=crew(sim,id);if(!c)return result('Explorer identity is unavailable.',false);
  const [prefix,action,arg]=String(target).split(':');if(prefix!=='departure')return null;
  const f=departureCraft(sim,id),atYard=near(sim,id,'departure-yard'),atTide=near(sim,id,'departure-tidal'),atRidge=near(sim,id,'departure-ridge');
+ if(action==='seat'){
+  const box=d.observations;
+  const fit=fittings.indexOf(arg),token=letters.indexOf(arg);
+  if(fit>=0&&atYard&&has(d,'yard')&&box.drawing&&d.workshop.formed&&!d.workshop.hoisted&&!has(d,'frame')&&
+     !Object.values(d.crew).some(p=>p.working==='load')){
+   if((box.rack||0)&(1<<fit))return result('Already seated.',false);
+   box.rack=(box.rack||0)|(1<<fit);
+   return result('Seated on the dash.',true,null);
+  }
+  if(token>=0&&has(d,'course')&&c.active&&f?.mode==='landed'&&f.world==='little-world'){
+   if((c.keepsakes||0)&(1<<token))return result('Already tucked away.',false);
+   c.keepsakes=(c.keepsakes||0)|(1<<token);
+   return result(token?'The card is secure.':'The sprig rests beside the pinecone.',true,null);
+  }
+  return result('Return to the cabin when it’s safe.',false);
+ }
  if(action==='view'&&['ready','hold'].includes(arg)){c.viewReady=arg==='ready';return {...result(c.viewReady?'Controls ready.':'Holding safely while the view loads.',true,null),silent:true};}
  if(action==='begin'){d.begun=true;return {...result('The old service yard below Ember Heights is a place to begin.'),milestone:'rowans-trail'};}
  if(action==='assist'){c.assist=!c.assist;return result(c.assist?'Flight stabilisation enabled. You still choose thrust, direction and when to land.':'Direct flight controls enabled.');}
@@ -396,12 +422,14 @@ export function validDeparture(d){try{
  if(Object.keys(base.machine).some(k=>!finite(d.machine[k])||d.machine[k]<(k.startsWith('cargo')?-20:0)||d.machine[k]>1e5))return false;
  restore(d.flight);if(Object.keys(d.flight.legacy||{}).length||Object.keys(d.flight.players).length>4)return false;if(!d.crew||Object.keys(d.crew).length>4||Object.entries(d.crew).some(([id,c])=>!safeId(id)||typeof c.active!=='boolean'||typeof c.assist!=='boolean'||c.active&&!d.flight.players[id]||['quiet','reference','changed','coastDistance','peak','airTest','packTest'].some(k=>!finite(c[k])||c[k]<0||c[k]>1e8)))return false;
  for(const [id,c]of Object.entries(d.crew)){if(c.tap!==undefined&&(!Number.isInteger(c.tap)||c.tap<0||c.tap>255)||c.againstWood!==undefined&&typeof c.againstWood!=='boolean')return false;
+  if('keepsakes' in c&&(!has(d,'course')||!Number.isInteger(c.keepsakes)||c.keepsakes<1||c.keepsakes>3))return false;
   if(c.sealed!==undefined&&typeof c.sealed!=='boolean'||c.sealed&&(!c.active||c.airTest>2*BREATH||d.flight.players[id]?.mode!=='excursion'||d.flight.players[id]?.world!=='little-world')||c.gateSide!==undefined&&![0,-1,1].includes(c.gateSide))return false;
   if(c.viewReady!==undefined&&typeof c.viewReady!=='boolean'||c.working!=null&&!['lift','form','roll','load','float','cool','air','steer','pack'].includes(c.working)||c.destination!==undefined&&!['aster','little-world'].includes(c.destination)||c.lastPosition!==null&&(!Array.isArray(c.lastPosition)||c.lastPosition.length!==3||!c.lastPosition.every(finite)))return false;}
  for(const c of Object.values(d.crew))if(c.stationRecords!==undefined&&(!Array.isArray(c.stationRecords)||new Set(c.stationRecords).size!==c.stationRecords.length||c.stationRecords.some(id=>!flightStations(c.flightTest).some(q=>q.id===id))))return false;
  if(Object.keys(d.flight.players).some(id=>!d.crew[id])||Object.keys(d.flight.players).length&&!has(d,'frame'))return false;
  if(!d.observations||typeof d.observations!=='object'||Array.isArray(d.observations))return false;if(d.observations.asterField!==undefined&&(!Array.isArray(d.observations.asterField)||new Set(d.observations.asterField).size!==d.observations.asterField.length||d.observations.asterField.some(id=>!ASTER_FIELDWORK.some(q=>q.id===id))))return false;
  const o=d.observations;
+ if('rack' in o&&(!has(d,'yard')||!d.workshop.formed||!Number.isInteger(o.rack)||o.rack<1||o.rack>31))return false;
  if('seep' in o&&!has(d,'cooler'))return false;
  for(const k of ['bail','firstFlash','ridgeLit','seep'])if(k in o&&o[k]!==true)return false;
  if(o.bail&&!has(d,'shore')||o.firstFlash&&!o.bail||o.ridgeLit&&!o.firstFlash)return false;

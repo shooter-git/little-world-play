@@ -116,12 +116,23 @@ function panelIdentity(title,kind){
  }
 }
 let field,fieldKey='';
+let windowShot;
 function leaveField(){
+ if(windowShot){windowShot.removeLight?.();windowShot=null}
  if(camera.cradle){camera.cradle.closed=true;camera.cradle.shot?.dispose();camera.cradle=null;delete $('panel').dataset.cinema;}
  fieldKey='';field?.dispose();field=null;camera.field=null;
  delete $('panel').dataset.field;
 }
 function prepareField(kind){
+ if(kind==='story'&&exchange?.title==='Aboard Wayfarer'&&sim.departure?.observations.ridgeLit){
+  if(windowShot===exchange)return;
+  leaveField();
+  const x=windowShot=exchange;
+  import('../instruments/porthole.mjs').then(m=>{
+   if(windowShot===x&&exchange===x&&x.epoch===sim.epoch)m.lastLight($('panel'),x,sim.departure.course);
+  }).catch(()=>{if(windowShot===x)leaveField()});
+  return;
+ }
  if(kind==='story'&&exchange?.lines===FAREWELL){
   if(camera.cradle===exchange)return;
   leaveField();

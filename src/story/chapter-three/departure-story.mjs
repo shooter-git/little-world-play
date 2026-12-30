@@ -109,7 +109,7 @@ export const DEPARTURE_STORY=[
     },
     "dialogue": {
       "speaker": "Explorer’s journal",
-      "text": "It wasn’t a machine. Someone inland just answered Mira’s lantern. We’re expected up on the ridge."
+      "text": "It wasn’t a machine. Someone inland just answered Mira’s lantern—and they’re waiting for us to come up the ridge."
     }
   }
 ];

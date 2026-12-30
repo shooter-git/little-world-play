@@ -935,3 +935,33 @@ dialog.explorer-dialog.compact header img{height:42px;width:42px}
  display:block;margin-bottom:6px;font:600 .74rem/1.35 system-ui;
  letter-spacing:.09em;text-transform:uppercase;color:#e5c68d
 }
+
+/* Wayfarer at rest. The chapter handoff retains its original controls. */
+body #panel[data-cinema=home][open]{
+ position:fixed!important;inset:0!important;width:100%!important;height:var(--view-height,100dvh)!important;
+ max-height:none!important;max-width:none!important;border:0!important;border-radius:0!important;margin:0!important;
+ background:#071320!important;transform:none!important;padding:0!important;animation:none!important
+}
+#panel[data-cinema=home] .last-light{width:min(100%,105dvh);height:auto;position:absolute;left:50%;top:0;translate:-50% 0;pointer-events:none}
+#panel[data-cinema=home] .glass-view{width:100%;display:block;height:auto}
+#panel[data-cinema=home] .panel-shell{
+ position:relative;background:linear-gradient(#011425a1,transparent 20%,transparent 63%,#071320 82%);
+ display:flex!important;height:100%;flex-direction:column;justify-content:space-between;padding-top:var(--safe-top)
+}
+#panel[data-cinema=home] #panel-kicker,#panel[data-cinema=home]::before,#panel[data-cinema=home]::after{display:none}
+body #panel[data-cinema=home][data-panel=story] .panel-shell>header{display:flex;align-items:center;justify-content:space-between;width:100%;background:none;box-shadow:none;border:0;padding:6px calc(12px + var(--safe-right)) 6px calc(18px + var(--safe-left))}
+#panel[data-cinema=home] #panel-title{font:650 12px system-ui;letter-spacing:.13em;text-transform:uppercase;color:#fff0be;text-shadow:0 2px 4px #001}
+body #panel[data-cinema=home][data-panel=story] #panel-content{display:grid;grid-template-columns:1fr;gap:10px;width:min(100%,730px);align-self:center;overflow:auto;max-height:43%;padding:14px 18px calc(18px + var(--safe-bottom));background:linear-gradient(transparent,#071320 18%)}
+body #panel[data-cinema=home][data-panel=story] #panel-content :is(.eyebrow,.resident-speech,.resident-speech p){margin:0;background:none;padding:0;border:0}
+body #panel[data-cinema=home][data-panel=story] #panel-content .resident-speech p{color:#fff5df;font:clamp(17px,2.5vh,23px)/1.32 Georgia,serif}
+body #panel[data-cinema=home][data-panel=story] #panel-content button.primary{margin:0;grid-row:auto;grid-column:1;justify-self:end;min-height:44px}
+#panel[data-cinema=home] #panel-close{position:static;width:44px;height:44px}
+@media (orientation:portrait){
+ #panel[data-cinema=home] .last-light{top:calc(var(--safe-top) + max(60px, 31dvh - 32vw));width:min(129vw,100dvh)}
+ #panel[data-cinema=home] .panel-shell{background:none}
+}
+@media (orientation:landscape) and (max-height:610px){
+ #panel[data-cinema=home] .panel-shell{background:none}
+ #panel[data-cinema=home] .last-light{left:0;translate:none;width:min(60%,124dvh)}
+ body #panel[data-cinema=home][data-panel=story] #panel-content{width:43%;align-self:flex-end;max-height:82%;background:#071320;gap:5px;padding:0 calc(12px + var(--safe-right)) calc(10px + var(--safe-bottom)) 10px}
+}

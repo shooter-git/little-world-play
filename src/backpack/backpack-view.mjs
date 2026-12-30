@@ -42,7 +42,7 @@ function detail(item,sim,id,back){
  if(item.id==='journal')description='Rowan drew a cedar sprig on the first page. I’ll keep my trail notes and discoveries here.';
  if(item.id==='pinecone'&&sim.quests?.fernwood){
   const d=sim.departure;
-  description='I found this dry pinecone in the corner pocket of Rowan’s pack.'+(d?.flags?.includes('course')?(d.flags.includes('complete')&&d.observations?.ridgeLit?' I rested Mira’s cedar sprig in the crease of my journal.':' Mira’s fresh cedar sprig is tucked beside it.'):'');
+  description='I found this dry pinecone in the corner pocket of Rowan’s pack.'+(d?.flags?.includes('course')?(d.flags.includes('complete')&&d.observations?.ridgeLit?' Beside it on Wayfarer’s dash are Mira’s cedar sprig and the brass handle from her lamp.':d.crew?.[id]?.keepsakes&1?' Mira’s fresh cedar sprig rests beside it on the dash.':' I’m carrying Mira’s fresh cedar sprig, too.'):'');
  }
  if(item.category==='transport'&&item.active){
   const folded=['The teal silk is the folded wing. Red twine holds the cracked left spar together.',
@@ -141,7 +141,7 @@ function firstSlot(item){
 }
 
 // Only visible inventory state: no position, clock or animation churn.
-export function backpackStateKey(sim,id){return JSON.stringify([sim.quests?.fernwood,sim.departure?.flags?.length,inventoryItems(sim,id).map(i=>[i.id,i.active,i.parked,i.quantity])]);}
+export function backpackStateKey(sim,id){return JSON.stringify([sim.quests?.fernwood,sim.departure?.flags?.length,sim.departure?.crew?.[id]?.keepsakes,sim.departure?.observations?.ridgeLit,inventoryItems(sim,id).map(i=>[i.id,i.active,i.parked,i.quantity])]);}
 
 // Replay a short rig study only on request. No changes to the equipped wing.
 export async function unfold(button,label=button){

@@ -198,3 +198,34 @@ body #panel[data-field]>.panel-shell,body #panel[data-field]::before,body #panel
  #instrument[data-scene=course] .help{right:calc(12px + var(--safe-right))}
  #instrument[data-scene=course] .name{margin:6px 30px 10px}
 }
+
+/* The wooden sill in the assembly shed and at the berth. */
+#instrument[data-scene=ledge]{
+ background:radial-gradient(ellipse at 50% 40%,#78421b,#201316 54%,#071320 80%);gap:5px
+}
+#instrument[data-scene=ledge] .glass{container-type:size;display:grid;place-items:center;min-width:0}
+#instrument .dash-ledge{
+ width:min(100cqw,116cqh,1150px);aspect-ratio:1000/860;position:relative;
+ background:#09172a;border-radius:40% 40% 5% 5%/18% 18% 5% 5%;box-shadow:0 10px 35px #08091096,inset 0 0 0 2px #9b6b3c;overflow:hidden
+}
+#panel #instrument .dash-ledge button{
+ position:absolute;translate:-50% -50%;border:0;box-shadow:none;background:none;
+ border-radius:50%;padding:0;cursor:pointer;min-height:44px;min-width:44px
+}
+#panel #instrument .dash-ledge button[data-slot=to]{z-index:1}
+#panel #instrument .dash-ledge button:focus-visible{outline:3px solid #fffcc0;outline-offset:-2px}
+#instrument[data-scene=ledge] .read{color:#ffe7a6;min-height:2.8em;align-content:center}
+#instrument[data-scene=ledge] .hint{min-height:2.7em}
+@media (orientation:portrait){
+ #instrument[data-scene=ledge]{grid-template-rows:auto minmax(0,min(87vw,980px)) auto auto;align-content:center;gap:clamp(6px,1.7vh,22px)}
+ #instrument[data-scene=ledge] .head{position:static;padding-inline:0}
+ #instrument[data-scene=ledge] .name{margin:6px 0 10px}
+ #instrument[data-scene=ledge] .hint{margin:0;padding:0}
+ #instrument[data-scene=ledge] .back,#instrument[data-scene=ledge] .help{top:calc(var(--safe-top) + 10px)}
+ #instrument[data-scene=ledge] .back{left:calc(var(--safe-left) + 12px)}
+ #instrument[data-scene=ledge] .help{right:calc(var(--safe-right) + 12px)}
+}
+@media (orientation:landscape) and (max-height:545px){
+ #instrument[data-scene=ledge]{padding-left:calc(var(--safe-left) + 48px)}
+}
+#panel #instrument .dash-ledge button.lower{inset:0;width:100%;height:100%;translate:none;cursor:zoom-out;border-radius:0}

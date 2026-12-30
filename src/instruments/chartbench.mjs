@@ -160,12 +160,12 @@ export function chartBench(root,{cue,scratch,commit}){
    animation.f=Math.min(1,(performance.now()-animation.at)/420);
    if(animation.f>=1)animation=null;
   }
-  paint(ctx,images,choice,saved,tip);
+  paintChart(ctx,images,choice,saved,tip);
  }
  return {update,key,cancel,dispose(){cancel();stop.abort();page.remove();c.width=c.height=1}};
 }
 
-function paint(g,images,choice,saved,tip){
+export function paintChart(g,images,choice,saved,tip){
  const sienna='#7a451d',ink='#163947',gold='#bc8c4a',silk='#fff3cb';
  function pen(points,color,width=2,dash=[]){
   g.strokeStyle=color;g.lineWidth=width;g.setLineDash(dash);g.beginPath();

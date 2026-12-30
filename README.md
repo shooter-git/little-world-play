@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.122 · A window seat** — New cabin artwork, hands-on details and better continuity for personal items.
+
 **1.7.121 · On the drawing board** — Hand-painted details, new touch and keyboard gestures, and clearer travel feedback.
 
 **1.7.120 · Clear skies** — Smoother flight interactions, clearer guidance and new recovery animations.

@@ -6,7 +6,7 @@ import {ASTER_FIELDWORK,asterFieldTarget} from './aster/departure-fieldwork.mjs'
 import {paintDepartureChart} from './flight/departure-chart.mjs';
 import {departureObjective,flightTestStatus} from './departure-objectives.mjs';
 import {pilotGuidance as departureHud,shoreAction,shutterLabel,shoreStep} from '../../flight/flight-dial.mjs';
-import {CALL_OUT,CALL_IN,HELLO,CALL_END,starboard,departureLead,departureCraft,departureCrew,departureAct} from './departure.mjs';
+import {cabinItems,CALL_OUT,CALL_IN,HELLO,CALL_END,starboard,departureLead,departureCraft,departureCrew,departureAct} from './departure.mjs';
 import {DEPARTURE_STORY,DAWNWELL,FAREWELL} from './departure-story.mjs';
 import {environment,length,excursionStatus} from './flight/departure-flight.mjs';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -86,6 +86,10 @@ function departureContent(sim,id,site,message){
   ${group(button('leave','Step onto Aven'))}`;
  }
  if(c?.active&&f){
+  if(has('course')&&f.mode==='landed'&&f.world==='little-world'){
+   const {kept}=cabinItems(d,id);
+   content+=group(...(kept&1?[]:[button('seat:cedar','Tuck the cedar beside the pinecone')]),...(kept&2?[]:[button('seat:note','Clip the note to the chart')]));
+  }
   const shutter=shoreAction(d,f),next=f.mode==='excursion'&&f.world==='aster'?shoreStep(d,f):'';
   if(shutter)content+=button(shutter,shutterLabel(shutter));
   if(next&&!shutter&&!(message||objective.text).includes(next))content+=`<p>${esc(next)}</p>`;
@@ -101,7 +105,10 @@ function departureContent(sim,id,site,message){
    if(crew)return '<p class="instrument-feedback">A crewmate has the controls. Take over only when they are ready.</p>'+button('work:'+(w.hoisted?'roll':w.formed?'load':'form'),'Take the controls')+leave;
    if(!w.formed)return `<div class="bell-drawing"><img src="./assets/wayfarer-cabin-record.webp" alt="A small cabin with a round window and two boosters"><p>A window facing the open sky. No name, no destination. Only the curve of a cabin to follow.</p></div><h3>Form the cabin ribs</h3><p>Pull the lever down or hold Space until the copper meets the stop. Seat each bend with Seat or E. Pull back to ease it out.</p>${group(button('work:form','Operate the forming lever'),w.bends[w.jaw]>0?button('rib','Seat this bend'):'',button('assist',c?.assist?'Handling assistance on':'Enable handling assistance',c?.assist))}${message?content:''}${leave}`;
    if(w.hoisted)return `<img class="cart-plate" src="./assets/yard-stock.webp" alt="Wayfarer’s ribs strapped to the cradle"><h3>Bring her to the rails</h3><p>Push forward to roll. Steer sideways to turn in place. Line the wheels up with the brass tracks. Pull back to reverse.</p>${button('work:roll','Guide the loaded cradle')}${leave}`;
-   return frameDesk(d,id,button)+leave;
+   const {fitted}=cabinItems(d,id);
+   const parts=['cell','cup','atlas','chart','cone'],names=['Resonance Cell','Listening Cup','Star Atlas','Parallax Chart','Rowan’s pinecone'];
+   const items=parts.flatMap((k,i)=>fitted&(1<<i)?[]:[button('seat:'+k,'Place '+names[i])]);
+   return frameDesk(d,id,button)+(items.length&&!c?.working?group(...items):'')+leave;
   }
   if(has('condenser')&&!has('cooler'))content+=button('fit-cooler','Fit the recovered condenser');
   if(has('cooler')&&!has('air-bench'))content+=`<h3>Trace the circulation</h3><p>Watch the blue sight glass and follow the water back to the drive.</p>${setting(d,'intake','Cooling intake')}${setting(d,'return','Return line')}${setting(d,'bypass','Bypass',['Open','Closed'])}${d.bench.seal>=2?'<p>Lower union seated.</p>':button('set:seal=2','Lower union · Turn Rook’s wrench clockwise')}${button('work:cool','Run the cooling load')}`;
