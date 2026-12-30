@@ -84,14 +84,24 @@ test('Bound cane stays compact on the same side of both folded gear models',asyn
  const [hand,worn]=await Promise.all([load('loam'),load('quiver')]);
  for(const [scene,name,sign,rim] of [[hand,'splinter',-1,.533],[worn,'trailwing',1,.496],[worn,'trailwing-far',1,.496]]){
   const {position:p,color:c}=scene.getObjectByName(name).geometry.attributes;
-  let min=Infinity,max=-Infinity,bottom=Infinity,top=-Infinity;
+  // The new scarlet cloth has a few red vertices above the opposite
+  // rim. Only the binding climbs the cane in several complete coils.
+  let min=Infinity,max=-Infinity,bottom=Infinity,top=-Infinity,cord=0,hem=0;
   for(let i=0;i<p.count;i++){
    if(p.getY(i)<rim+.001||c.getX(i)<=.2||c.getY(i)>=.077*c.getX(i)||c.getZ(i)>=.08)continue;
    const x=sign*p.getX(i);
+   if(x<0){
+    assert(p.getY(i)<rim+.026);
+    hem++;
+    continue;
+   }
    assert(x>.21&&x<.32);
+   cord++;
    min=Math.min(x,min);max=Math.max(x,max);
    bottom=Math.min(p.getY(i),bottom);top=Math.max(p.getY(i),top);
   }
+  assert(hem>0&&hem<8);
+  assert(cord>=(name.endsWith('-far')?20:120));
   assert(max-min>.05&&max-min<.073);
   assert(top-bottom>.041&&top-bottom<.057);
  }
