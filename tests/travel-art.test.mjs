@@ -190,3 +190,18 @@ test('Coastal art keeps its placement and rotation at both detail levels',async(
  assert.equal(disposed,false);
  atlas.dispose();
 });
+
+test('Travel illustrations resolve locally and the motion sheet fits all sixteen frames',async()=>{
+ const {ITEM_ART}=await import('../src/art/item-art.mjs');
+ assert.equal(Object.keys(ITEM_ART).length,30);
+ for(const [key,html] of Object.entries(ITEM_ART)){
+  const path='assets/items/'+key+'.png';
+  assert.ok(html.includes('src="./'+path+'"'));
+  const icon=await readFile(new URL('../'+path,import.meta.url));
+  assert.equal(icon.toString('ascii',1,4),'PNG');
+ }
+ const film=await readFile(new URL('../assets/items/unfold.webp',import.meta.url));
+ assert.equal(film.toString('ascii',8,16),'WEBPVP8X');
+ assert.deepEqual([film.readUIntLE(24,3)+1,film.readUIntLE(27,3)+1],[4*384,4*216]);
+ assert.ok(film.length<160000);
+});

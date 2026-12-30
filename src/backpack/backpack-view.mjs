@@ -29,9 +29,10 @@ const foldedArt={
 function equipmentPortrait(item){
  const folded=foldedArt[item.id];
  if(!folded)return picture(item,true);
+ const replay=item.id==='trailwing'?'<button type="button" data-unfold>▶ Watch it open</button>':'';
  return `<div class="inventory-portrait flight-study">
   <figure><img src="${folded}" width="416" height="416" alt="${esc(item.name)} strapped to the pack" draggable="false"><figcaption>${item.active?'On your pack':'Folded'}</figcaption></figure>
-  <figure>${picture(item)}<figcaption>In flight</figcaption></figure>
+  <figure>${picture(item)}<figcaption>In flight</figcaption></figure>${replay}
  </div>`;
 }
 function detail(item,sim,id,back){
@@ -42,13 +43,13 @@ function detail(item,sim,id,back){
   description='I found this dry pinecone in the corner pocket of Rowan’s pack.'+(d?.flags?.includes('course')?(d.flags.includes('complete')&&d.observations?.ridgeLit?' I rested Mira’s cedar sprig in the crease of my journal.':' Mira’s fresh cedar sprig is tucked beside it.'):'');
  }
  if(item.category==='transport'&&item.active){
-  const folded=['The teal silk is the folded wing. Red twine binds the cracked left spar.',
+  const folded=['The teal silk is the folded wing. Red twine braces the split left spar.',
    'The gold folds are the tips of the canopy.',
    'The blue housings hold the folded blades.'][item.tier];
   description=folded+' The blue roll on top is Rowan’s camp blanket.'+
    (item.id==='trailwing'&&!sim.wingTier?'':' '+description);
  }
- if(item.id==='trailwing'&&sim.quests?.fernwood&&!sim.wingTier)description+=(item.active?'':' The left spar is damaged.')+' Let Jun check the stitching before a high drop.';
+ if(item.id==='trailwing'&&sim.quests?.fernwood&&!sim.wingTier)description+=(item.active?'':' The left spar is damaged.')+' Ask Jun before a high drop.';
  if(item.category==='keepsake')description='A keepsake from Rowan’s hidden trail. Pitch your foldaway campsite to display it.';
  if(item.category==='transport')action=`<button data-equip="${item.active?'none':item.id}" aria-pressed="${item.active}">${item.active?'Stow wing':'Equip wing'}</button>`;
  else if(item.owned&&item.category==='tool')action=`<button data-tool="${item.id}" ${['lantern','charm','camp','sailboard'].includes(item.id)?`aria-pressed="${item.active}"`:''}>${item.id==='sailboard'?(item.active?'Pack away':'Launch board'):item.id==='lantern'?(item.active?'Extinguish':'Light lantern'):item.id==='camp'?(item.active?'Pack camp':'Pitch camp'):item.id==='charm'?(item.active?'Rise to surface':p.surfacing?'Resume diving':'Dive'):item.verb}</button>${item.id==='camp'&&p.camp?'<button data-rest="night">Wait for night · shared world</button><button data-rest="morning">Wait for morning · shared world</button>':''}`;
@@ -93,3 +94,29 @@ export function backpackMarkup(sim,id,owner=false,selectedId=null,feedback='',po
 
 // Only visible inventory state: no position, clock or animation churn.
 export function backpackStateKey(sim,id){return JSON.stringify([sim.quests?.fernwood,sim.departure?.flags?.length,inventoryItems(sim,id).map(i=>[i.id,i.active,i.parked,i.quantity])]);}
+
+// Replay a short rig study only on request. No changes to the equipped wing.
+export async function unfold(button){
+ const box=button.parentElement,prior=box.querySelector('.wing-film');
+ function reset(){button.textContent='▶ Watch it open'}
+ if(prior){prior.remove();reset();return}
+ const art=new Image(),strip=document.createElement('span'),film=document.createElement('span');
+ strip.className='wing-film';
+ strip.append(film);box.append(strip);
+ button.textContent='Close preview';
+ art.src='./assets/items/unfold.webp';
+ try{await art.decode()}catch{
+  if(strip.isConnected){strip.remove();button.textContent='Retry preview'}
+  return;
+ }
+ if(!strip.isConnected)return;
+ film.style.backgroundImage='url('+art.src+')';
+ const frames=Array.from({length:16},(_,i)=>({backgroundPosition:`${i%4*100/3}% ${(i>>2)*100/3}%`,easing:'steps(1,end)'}));
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches||!film.animate){
+  film.style.backgroundPosition=frames[4].backgroundPosition;
+  return;
+ }
+ const a=film.animate(frames,{duration:1800,delay:200,endDelay:700,fill:'both'});
+ try{await a.finished}catch{}
+ if(strip.isConnected){strip.remove();reset()}
+}

@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.87 · Unfolding** — Embroidered travel gear opens in the wind. Replay the motion in your pack, with a still view for reduced motion.
+
 **1.7.86 · Salt and cedar** — New sculpted details and hand-painted finishes stay consistent as you explore the coast.
 
 **1.7.85 · Sea breeze** — More consistent silhouettes and finer detail for distant scenery and foliage.

@@ -16,6 +16,8 @@ export function createDiscoveryTracker(){
   if(reset){previous=next;return {reset:true,notices:[]};}
   const notices=[];
   for(const [id,quantity]of next.items){const item=itemById.get(id),gain=quantity-(previous.items.get(id)||0);if(gain<=0)continue;
+   // The handoff shows the folded wing and pocket keepsake together.
+   if(!previous.quests.fernwood&&next.quests.fernwood&&(id==='trailwing'||id==='pinecone'))continue;
    notices.push({key:`item:${id}`,kind:'item',itemId:id,title:item.name,quantity:item.category==='supply'?gain:0,label:id==='sailboard'&&next.chapter.sailStage===2?'Borrowed for Nori’s errand':item.category==='supply'?'Supplies gathered':item.category==='transport'?'Flight gear crafted':item.category==='keepsake'?'Keepsake found':'New in your backpack',detail:item.category==='supply'?'Added to expedition supplies.':'Ready in your backpack.'});
   }
   if(next.observatory.compared.length>previous.observatory.compared.length)notices.push({key:'sky-comparison',kind:'discovery',itemId:'atlas',label:'Sky comparison recorded',title:'A moving mark',detail:'Kept with your sky records in the field journal.'});

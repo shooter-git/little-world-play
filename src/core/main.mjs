@@ -52,7 +52,7 @@ import {ownsTool,STORY} from '../story/secrets.mjs';
 import {CONSTELLATIONS,skyAvailable} from '../story/chapter-one/astronomy.mjs';
 let telescopeMarkup,starAtlasMarkup;
 import {hasPack,equippedTransport,loadoutPreference,rememberLoadout} from '../backpack/backpack.mjs';
-import {backpackMarkup,inventoryItems,backpackStateKey} from '../backpack/backpack-view.mjs';
+import {backpackMarkup,inventoryItems,backpackStateKey,unfold} from '../backpack/backpack-view.mjs';
 
 import {adjustCamera,inputAvailability,fitMapDistance} from '../controls/camera-controls.mjs';
 import {sampleEnvironment} from '../world/environment.mjs';
@@ -457,6 +457,7 @@ $('panel-content').addEventListener('click',async e=>{
    }
    if(button.dataset.departure==='journal'){showDeparture('journal','');return;}network.action('interact','departure:'+button.dataset.departure);return;}
  if(panelMode==='backpack'&&packFlow.busy)return;
+ if(button.hasAttribute('data-unfold'))return unfold(button);
  if(button.dataset.packPocket){
   packPocket=button.dataset.packPocket;packGridScroll=0;packFeedback='';
   refreshBackpack();$('panel-content').scrollTop=0;return;
