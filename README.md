@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.130 · Hanging gardens** — Flowering ivy and ferns spill over new folds of weathered stone. The woodland banks keep their shape from farther away and load with less data.
+
 **1.7.129 · Stone and snow** — Ice-worn ridges, broken basalt, mossy slabs and rounded coastal stones give each landscape its own silhouette. Regional models and workshop controls load as you approach.
 
 **1.7.128 · A breeze along the coast** — Coastal palms have new arched fronds, fluted trunks and ripe fruit. Snowy boughs now taper towards their tips.
