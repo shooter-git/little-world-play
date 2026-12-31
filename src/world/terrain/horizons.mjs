@@ -67,8 +67,8 @@ function cards(rect,angles,ratio=1){
  g.computeVertexNormals();return g;
 }
 const shapes={
- oak:[.011,.611,.484,.99],maple:[.524,.59,.987,.99],
- spruce:[.018,.016,.467,.588],
+ oak:[420/768,764/768,764/768,410/768],maple:[4/768,402/768,656/768,4/768],
+ spruce:[4/768,764/768,404/768,410/768],
  // Emergency cutouts use the same top-left image origin as the sculpt UVs.
  flowers:[.52,.439,.969,.008],lupine:[.072,.998,.426,.444],
  poppy:[.022,.442,.48,.003],bracken:[.508,.998,.982,.442]
@@ -224,7 +224,8 @@ function rosettes(zone,mesh,geometry,herb=false,hollow=false){
  const last=new T.Vector3(0,0,0),close=new Uint8Array(mesh.count);
  const tint=new T.Color(),pose=new T.Matrix4();
  const ice=mesh.userData.form==='ice',quartz=mesh.userData.form==='quartz';
- const nearest=herb&&!ice&&!quartz?null:new Float64Array(16);
+ const sapling=mesh.userData.form==='maple'||mesh.userData.form==='spruce';
+ const nearest=herb&&!ice&&!quartz&&!sapling?null:new Float64Array(16);
  let mode,crowded;
  zone.root.add(near);
  return {near,select(position,tier,partySize=1){
@@ -239,7 +240,7 @@ function rosettes(zone,mesh,geometry,herb=false,hollow=false){
   // same split and hysteresis as the other two meadow species.
   let a=0,b=0;
   const cap=low?4:med?9:16;
-  const outer=nearest&&!ice&&!quartz?(flowerReach(tier)+1)**2:Infinity;
+  const outer=nearest&&!ice&&!quartz&&!sapling?(flowerReach(tier)+1)**2:Infinity;
   if(nearest){
    nearest.fill(Infinity);
    for(let i=0;i<count;i++){
@@ -423,18 +424,24 @@ export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,
  const drift=airAndWater(scene,clock,hero,day);
  const reach={value:0};
  honeybell(kit.getObjectByName('agave').material,clock,day,contacts,sight,hero,reach);
- const canopyMat=atlasMaterial(canopy,clock,day,contacts,false,sight);
+ canopy.flipY=false;
+ const canopyMat=atlasMaterial(canopy,clock,day,contacts,false,sight,true);
  flowers.flipY=false;
  const sculpted=meadow?.kit.getObjectByName('hollow-flowers');
  const floraMat=atlasMaterial(flowers,clock,day,contacts,false,sight,true);
+ const hollow=new Map();
+ for(const name of ['maple','spruce']){
+  const fine=meadow?.kit.getObjectByName('sapling-'+name);
+  const bank=meadow?.kit.getObjectByName('sapling-'+name+'-bank');
+  if(fine&&bank)hollow.set(name,{material:canopyMat,geometry:bank.geometry,fine:fine.geometry});
+ }
  const lookup=new Map();
  for(const [key,rect] of Object.entries(shapes)){
   const tree=['oak','maple','spruce'].includes(key);
-  if(sculpted&&!tree)continue;
+  if(hollow.has(key)||sculpted&&!tree)continue;
   const g=cards(rect,tree?[0,1.05,2.1]:[0,1.57],tree?key==='spruce'?.84:1.29:1);
   lookup.set(key,{geometry:g,material:tree?canopyMat:floraMat});
  }
- const hollow=new Map();
  if(sculpted){
   for(const name of ['flowers','poppy','lupine','bracken']){
    const plant='hollow-'+name;
@@ -743,7 +750,7 @@ export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,
     const low=quality==='performance',medium=quality==='balanced';
     if(mesh.userData.select){mesh.userData.select(position,quality,partySize);continue;}
     if(mesh.userData.gate){selectGate(mesh,position,quality);continue;}
-    if((form==='bracken'||form==='lupine'||form==='oak'||form==='poppy'||form==='flowers')&&z[form]){z[form].select(position,quality,partySize);continue;}
+    if((form==='maple'||form==='spruce'||form==='bracken'||form==='lupine'||form==='oak'||form==='poppy'||form==='flowers')&&z[form]){z[form].select(position,quality,partySize);continue;}
     if(form==='ice'){z.ice.select(position,quality);continue;}
     if(form==='cinder'){z.cinder.select(position,quality);continue;}
     if(form==='agave'){z.aloe.select(position,quality);continue;}
