@@ -5,7 +5,7 @@ import {turns,latchAt,windBy,chainGroan} from '../story/chapter-two/coast/ratche
 import {watchState,prepareWatch,watchAction} from './nightwatch.mjs';
 import {benchState,pumpAction,pumpPull,pumpView,samePumpControl} from '../story/chapter-three/workshop/bellows.mjs';
 import {terrace,prepareSight,sightCamera,pan,slide,geometry,pinTurn} from '../story/chapter-two/heights/swallow.mjs';
-import {glassState,prepareGlass,linkGlass,indexRim,pressGlass,moveRim} from '../story/chapter-one/starglass.mjs';
+import {fittingScale,fittingMotion,fitStep,glassState,prepareGlass,linkGlass,indexRim,pressGlass,moveRim} from '../story/chapter-one/starglass.mjs';
 import {chimeMode,prepareChime,moveChime,setChime} from '../story/chapter-two/heights/chime.mjs';
 import {prepareReef,beatAt,pull,isReef,pose,frameRig} from '../story/chapter-one/tideglass/nacre.mjs';
 import {sheet,paper,stroke,charcoalStatus} from '../story/chapter-two/charcoal.mjs';
@@ -109,7 +109,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   b.click();dirty=true;
  }
  function guideOpen(open){
-  ledge?.cancel();bench?.cancel();gesture=null;guide.hidden=!open;if(open){
+  ledge?.cancel();bench?.cancel();cancel();guide.hidden=!open;if(open){
    silence();
    if(mode==='survey')refreshSurvey?.();
    if(crown?.voice){crown.voice.stop();crown.voice=null}
@@ -145,6 +145,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    seen.add(label);
    if(n.matches('button')){
     const k=keyOf(n),btn=document.createElement('button');
+    if(mode==='chart'&&k==='mount'&&!n.disabled)label=glass.fitting.seated?'Lock sight':'Seat sight';
     if(page&&k==='record'){
      label='Assisted rubbing · copy the whole sheet';
      btn.disabled=!state.lit;
@@ -156,7 +157,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
      label='Lower union · Check under pressure first';btn.disabled=true;
     }
     btn.textContent=(n.getAttribute('aria-pressed')==='true'?'✓ ':'')+label;btn.disabled=btn.disabled||n.disabled;
-    btn.onclick=()=>{guideOpen(false);if(mode==='winch'||mode==='spring'||mode==='release'||mode==='collar')act(k);else fire(k)};
+    btn.onclick=()=>{guideOpen(false);if(mode==='chart'&&k==='mount')act(glass.fitting.seated?'mount':'seat');else if(mode==='winch'||mode==='spring'||mode==='release'||mode==='collar')act(k);else fire(k)};
     guide.append(btn);
    }else{const p=document.createElement('p');p.textContent=label;guide.append(p)}
   }
@@ -374,6 +375,13 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   return clamp((gesture.y-gesture.sy)*(state.up?-1:1)/36,0,1);
  }
  function act(k){
+  if(mode==='chart'&&(k==='mount'||k==='seat')){
+   const fit=glass.fitting;
+   if(read().observatory.mount||state.view!=='mount'||fit.motion||fit.pending||!by('mount')||fit.seated!==(k==='mount'))return;
+   const key=fit.seated?'turn':'seat';
+   fit.motion={key,from:fit[key],start:performance.now()};
+   gesture=null;dirty=true;return;
+  }
   if(mode==='collar'&&k==='detach'){
    if(requested||state.done||!by(k))return;
    requested=performance.now();gesture=null;
@@ -418,6 +426,8 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   fire(k);
  }
  function title(k){
+  if(k==='seat')return 'Seat sight';
+  if(k==='mount'&&glass)return 'Lock sight';
   if(k==='detach')return 'Turn the collar';
   if(k==='beyond')return state.continueLabel;
   if(k==='sill')return 'Cabin ledge';
@@ -505,6 +515,15 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
  function frame(t){
   if(!root.isConnected||!panel.open)return;
   if(!guide.hidden||!dirty&&t-lastPaint<31){raf=requestAnimationFrame(frame);return}
+  if(mode==='chart'&&state?.view==='mount'){
+   const fit=glass.fitting;
+   const change=read().observatory.mount?null:fitStep(fit,t,reduced.matches);
+   if(change){
+    dirty=true;
+    if(change==='mount')fire('mount');else cue('tighten');
+   }
+   if(fit.pending&&t-fit.pending>3000){fit.pending=0;fit.turn=0;dirty=true}
+  }
   if((mode==='release'||mode==='collar')&&requested&&(t-requested>2500||state?.done)){
    requested=0;dirty=true;
   }
@@ -568,6 +587,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    }
    if(gesture&&sight&&gesture.epoch!==fresh.epoch)gesture=null;
    if(gesture&&mode==='crown'&&gesture.stage!==fresh.stage)gesture=null;
+   if(glass&&fresh.view!=='mount'){glass.fitting.motion=null;glass.fitting.pending=0}
    if(gesture&&glass&&(gesture.epoch!==glass.key||fresh.complete!==state?.complete||fresh.required!==state?.required||fresh.plate!==state?.plate))gesture=null;
    if(fresh.chime&&gesture&&(fresh.busy||fresh.dials[0]&&gesture.origin!==fresh.dials[0].value))gesture=null;
    if(mode==='chart'&&fresh.optical&&gesture)gesture=null;
@@ -627,7 +647,9 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    }
    if(mode==='winch'||mode==='spring'||mode==='release')state.mount=mount;
    if(chime)state.mount=mount;
-   if(mode==='chart')state.mount=mount||{x:w/2,y:h/2-.083*Math.min(w/2.16,h/2.36,375),fallback:true};
+   if(mode==='chart'){
+    state.mount=mount||(state.view==='mount'?{x:w/2,y:h/2-.105*fittingScale(w,h),ppm:fittingScale(w,h),fallback:true}:{x:w/2,y:h/2-.083*Math.min(w/2.16,h/2.36,375),fallback:true});
+   }
    if(reef){state.mount=mount;state.track=track;state.listen=beatAt(voice?.elapsed()??t-started)}
    const targets=drawField(canvas.getContext('2d'),state,w,h,reduced.matches?0:t,art,gesture,reduced.matches?2:(t-flash)/600);
    // Native focusable controls share the exact same hit zones as the art.
@@ -691,6 +713,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   if(mode==='level'&&k==='spindle'){change(1,(state.h.housing+1)%3);return}
   if(mode==='crown'){strikeCrown(state,k,fire,cue,performance.now());dirty=true;return}
   if(mode==='chart'){
+   if(k==='mount'||k==='seat'){act(k);return}
    if(k==='rim'||k==='reverse'||k==='trail'||state.seen&&k===glass.moving)cue('observatory-fit');
    pressGlass(state,k,fire,performance.now());dirty=true;return;
   }
@@ -722,6 +745,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
  listen(keys,'pointerdown',e=>{
   if(!e.isPrimary||e.button!==0||gesture)return;
   const k=(e.target.closest('button')?.dataset.play||'pan').replace(/Grip$/,'');
+  if(mode==='chart'&&state.view==='mount'&&(glass.fitting.motion||glass.fitting.pending||k!==(glass.fitting.seated?'mount':'seat')))return;
   if(mode==='collar'&&(requested||state.done||k!=='detach'))return;
   if(mode==='release'&&(k!==state.actions[0]||state.done||requested))return;
   if(mode==='spring'&&(k!=='free'||state.done||state.locked||requested))return;
@@ -786,6 +810,9 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    return;
   }
   if(mode==='crown'){crownMotion(state,g,p);return}
+  if(mode==='chart'&&state.view==='mount'){
+   glass.fitting[g.k==='seat'?'seat':'turn']=fittingMotion(g,p,state.mount);return;
+  }
   if(mode==='chart'&&state.required){moveRim(g,p,state);return}
   if(chime){moveChime(gesture,p,state);return}
   if(reef){if(g.k!=='replay'&&g.k!=='harbour')pull(g,p,state);return}
@@ -825,6 +852,17 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   const g=gesture;if(!g||g.id!==e.pointerId)return;
   gesture=null;
   const p=point(e),dx=p.x-g.sx,dy=p.y-g.sy;
+  if(mode==='chart'&&state.view==='mount'){
+   if(g.epoch!==glass.key)return;
+   const key=g.k==='seat'?'seat':'turn';
+   if(!g.moved&&Math.hypot(dx,dy)<7){act(g.k);return}
+   const t=fittingMotion(g,p,state.mount);
+   // Accept a thumb release inside the mouth of the cup.
+   const caught=t>=(key==='seat' ? .8 : .88);
+   glass.fitting[key]=caught?t:0;
+   if(caught)act(g.k);
+   return;
+  }
   if(mode==='collar'){
    if(g.k!=='detach'||g.epoch!==state.epoch)return;
    if((!g.moved&&Math.hypot(dx,dy)<7)||pinTurn(g,p,width,height)>=.88)act('detach');
@@ -917,7 +955,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    change(index,g.origin+Math.sign(movement)*Math.max(1,Math.round(Math.abs(movement)/(n===5?23:55))));
   }else if(op!=='pan'&&Math.hypot(dx,dy)<85)trigger(g.k);
  });
- function cancel(ev){if(ev?.pointerId!=null&&gesture&&ev.pointerId!==gesture.id)return;if(glass&&gesture?.epoch===glass.key&&gesture.start!==undefined)glass.angle=gesture.start;gesture=null}
+ function cancel(ev){if(ev?.pointerId!=null&&gesture&&ev.pointerId!==gesture.id)return;if(glass&&gesture&&state?.view==='mount')glass.fitting[gesture.k==='seat'?'seat':'turn']=0;if(glass&&gesture?.epoch===glass.key&&gesture.start!==undefined)glass.angle=gesture.start;gesture=null}
  for(const ev of ['lostpointercapture','pointercancel'])listen(keys,ev,cancel);
  listen(window,'blur',()=>{cancel();silence()});
  listen(window,'resize',cancel);
@@ -936,6 +974,9 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   else if((state.pump||state.gust||mode==='crown'&&state.stage!=='point')&&e.key.startsWith('Arrow')){
    const parts=Array.from(keys.children),n=parts.indexOf(document.activeElement);
    parts[n<0?0:(n+parts.length+(['ArrowLeft','ArrowUp'].includes(e.key)?-1:1))%parts.length]?.focus();
+  }
+  else if(mode==='chart'&&state.view==='mount'&&['ArrowUp','w','ArrowRight','d'].includes(e.key)){
+   if(!e.repeat)act(['ArrowUp','w'].includes(e.key)?'seat':'mount');
   }
   else if(mode==='collar'&&['ArrowLeft','a'].includes(e.key)){
    if(!e.repeat&&!state.done)act('detach');
@@ -982,6 +1023,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   get atMill(){return kind==='investigation'},
   get atReef(){return reef&&site},
   get atChime(){return chime&&site},
+  get fitting(){return mode==='chart'?glass.fitting:null},
   get atGlass(){return (mode==='chart'||mode==='crown')&&site},
   get collarTurn(){return mode==='collar'?(requested?1:gesture?.turn||0):0},
   get atSurvey(){return mode==='collar'||mode==='level'||mode==='survey'||site==='ridge-nest'},
@@ -1080,13 +1122,14 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
     const {root:table,wheel,first,second}=comparator;
     table.updateWorldMatrix(true,false);
     const box=keys.getBoundingClientRect();
-    const ppm=Math.min(width/2.16,height/2.36,375);
+    const fitting=state.view==='mount';
+    const ppm=fitting?fittingScale(width,height):Math.min(width/2.16,height/2.36,375);
     const range=2.86;
     mount??={};
-    mount.x=width*.5;mount.y=height*.5-.083*ppm;mount.ppm=ppm;
+    mount.x=width*.5;mount.y=height*.5-(fitting ? .105 : .083)*ppm;mount.ppm=ppm;mount.cradle=!!comparator.cradle;
     wheel.rotation.z=-glass.angle*Math.PI/180;
     first.position.z=state.plate===0?.095:.13;second.position.z=state.plate===1?.095:.13;
-    anchor.set(0,2.246,.111).applyMatrix4(table.matrixWorld);
+    anchor.set(0,2.246,fitting ? .659 : .111).applyMatrix4(table.matrixWorld);
     lens.up.setFromMatrixColumn(table.matrixWorld,1);
     lens.position.copy(anchor).addScaledVector(z.setFromMatrixColumn(table.matrixWorld,2),range);
     lens.lookAt(anchor);

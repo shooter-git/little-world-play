@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.140 · Under the stars** — A handcrafted observatory bench, new brass fittings and more responsive instrument controls.
+
 **1.7.139 · A closer look** — New brass detailing, direct touch controls and a matching pack illustration for a field instrument.
 
 **1.7.138 · In the wind** — Wind and timber respond to your touch. Footing is steadier on a high crossing.

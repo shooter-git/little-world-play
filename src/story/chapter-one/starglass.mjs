@@ -16,7 +16,7 @@ export function skyLayout(raw,frame,wide){
  return {stars:raw.stars.map(map),paths:raw.marks.map(pair=>pair.map(map))};
 }
 export function glassState(){
- return {angle:0,seen:{},key:'',miss:-1,until:0,press:0,optic:null};
+ return {fitting:{seat:0,turn:0,seated:false,pending:0},angle:0,seen:{},key:'',miss:-1,until:0,press:0,optic:null};
 }
 export function prepareGlass(m,o,local,screen,now){
  const keys=[...m.sources.keys()],selected=k=>m.sources.get(k)?.getAttribute('aria-pressed')==='true';
@@ -47,7 +47,11 @@ export function prepareGlass(m,o,local,screen,now){
   region:'Starglass Terrace',title:!o.reference?'The mountain sight':names[active],
   high:chart?.contrast,wing,focus,required:focus||charting||view==='ridge'});
  if(view==='mount'){
-  m.hint='Press the eyepiece into the brass cradle.';m.status='Safa’s plates · 18 and 19 Rainmoot';
+  const fit=local.fitting;
+  m.title='The brass cradle';
+  m.hint=fit.pending?'Locking the sight…':fit.seated?'Turn the red pin to the right.':'Slide your sight up into the cradle.';
+  m.status=fit.pending?'':fit.seated?'A quarter turn, clockwise.':'Match the two red marks.';
+  m.actions=fit.pending?[]:[fit.seated?'mount':'seat'];
  }else if(view==='ridge'){
   m.hint='Turn the rim to point the needle at the summit.';
   m.status='Drag the rim or tap either side to turn.';
@@ -78,6 +82,77 @@ export function prepareGlass(m,o,local,screen,now){
   m.hint=m.screen?.nextElementSibling?.textContent?.replace(' · Ocean world within view.', ' — an ocean world.')||'Optical view';m.status=next?'Safa’s telescope':'Take the three observations to Eira at Northlight.';
  }
 }
+// Project from the front face of the sleeve, in the same local metres
+// used by the field camera. The loose sight is nearer the viewer.
+export function fittingScale(w,h){return Math.min(w/1.06,h/1.39,670)}
+export function travel(ppm,seat){
+ const left=1-seat;
+ return ppm*.451*left*2.86/(2.86-.175*left);
+}
+export function fittingMotion(g,p,target){
+ const {x,y,ppm}=target;
+ if(g.k==='seat'){
+  const d=travel(ppm,0);
+  if(Math.abs(p.x-g.sx)>.55*d)return 0;
+  const offset=Math.max(0,Math.min(d,d+p.y-g.sy));
+  return 1-offset*2.86/(ppm*.451*2.86+offset*.175);
+ }
+ if(Math.hypot(p.x-x,p.y-y)<.077*ppm)g.rejected=true;
+ if(g.rejected)return 0;
+ const swept=Math.atan2(p.y-y,p.x-x)-Math.atan2(g.sy-y,g.sx-x);
+ return Math.max(0,Math.min(1,Math.atan2(Math.sin(swept),Math.cos(swept))*2/Math.PI));
+}
+export function fitStep(fit,now,quiet){
+ if(!fit.motion)return;
+ const {key,from,start}=fit.motion;
+ const a=quiet?1:Math.min(1,Math.max(0,(now-start)/(key==='seat'?280:320)));
+ fit[key]=from+(1-from)*a*a*(3-2*a);
+ if(a<1)return;
+ fit.motion=null;
+ if(key==='seat'){fit.seated=true;return 'seat'}
+ fit.pending=now;
+ return 'mount';
+}
+function drawFitting(m,w,h,t,g,{hit,circ,line}){
+ const fit=m.glass.fitting,u=fittingScale(w,h),x=w*.5,y=h*.5-.105*u;
+ const z=y+travel(u,fit.seat),a=fit.turn*Math.PI/2,R=.189*u;
+ const px=x+R*Math.sin(a),py=z-R*Math.cos(a);
+ // While streaming (or in a WebGL recovery) the same two targets work.
+ if(!m.mount?.cradle){
+  circ(x,y,.249*u,'#081630','#eca954',5);
+  for(let i=0;i<3;i++){
+   const b=i*2*Math.PI/3;
+   circ(x+R*Math.sin(b),y-R*Math.cos(b),.033*u,i?'#132540':'#ed5a44','#fdd786',2);
+  }
+  circ(x,z,.176*u,'#133845','#ffce76',6);
+  circ(x,z,.112*u,'#286675','#fee8af',2);
+  for(const v of [-1,1])line([[x+v*.095*u,z],[x,z],[x,z+v*.095*u]],'#ffe2ad',1.6);
+  circ(px,py,.031*u,'#ef4526','#ffdf9d',2);
+ }
+ if(fit.pending||fit.motion)return;
+ const tint='#ffeab7',ink='#061a2b';
+ if(!fit.seated){
+  if(!g)for(const [c,n] of [[ink,6],[tint,2]]){
+   const Y=y+.07*u+Math.sin(t*.005)*3;
+   line([[x,Y+24],[x,Y]],c,n);
+   line([[x-8,Y+9],[x,Y],[x+8,Y+9]],c,n);
+  }
+  hit('seat',x,z,Math.max(54,.49*u),Math.max(54,.49*u),'Slide the survey sight up to the red notch');
+ }else{
+  if(!g){
+   const path=[];
+   for(let i=0;i<=22;i++){
+    const b=.23+.05*i;
+    path.push([x+.31*u*Math.sin(b),y-.31*u*Math.cos(b)]);
+   }
+   const [X,Y]=path.at(-1);
+   for(const [c,n] of [[ink,6],[tint,2.5]]){
+    line(path,c,n);line([[X-10,Y-5],[X,Y],[X+5,Y-10]],c,n);
+   }
+  }
+  hit('mount',px,py,Math.max(54,.21*u),Math.max(54,.21*u),'Twist the red pin clockwise to lock the sight');
+ }
+}
 export function moveRim(g,p,m){
  const {x,y}=m.mount;
  const bearing=Math.atan2(p.y-y,p.x-x)/rad;
@@ -94,7 +169,7 @@ export function indexRim(m,angle,fire,now){
 }
 export function pressGlass(m,k,fire,now){
  const l=m.glass;
- if(k==='mount'||k==='obsLens:archive'){fire(k);return}
+ if(k==='obsLens:archive'){fire(k);return}
  if(m.required&&(k==='rim'||k==='reverse')){
   const step=k==='reverse'?-1:1;
   indexRim(m,Math.round(l.angle/30)*30+30*step,fire,now);return;
@@ -133,6 +208,7 @@ export function linkGlass(g,p,m,fire){
 export function paintGlass(c,m,w,h,t,g,{hit,fade,circ,line,type,sparkle,image,lens}){
  const l=m.glass,hardware=m.mount?.fallback?null:m.mount,ppm=hardware?.ppm||Math.min(w/2.16,h/2.36,375);
  const x=w*.5,y=h*.5-.083*ppm,r=.848*ppm;
+ if(m.view==='mount'){drawFitting(m,w,h,t,g,{hit,circ,line});return}
  if(!hardware){
   const art=image('sounding/swifts');
   circ(x,y,r+4,'#08122c','#b97d43',5);
@@ -148,11 +224,6 @@ export function paintGlass(c,m,w,h,t,g,{hit,fade,circ,line,type,sparkle,image,le
  }
  c.restore();
  const a=l.angle*rad;
- if(m.view==='mount'){
-  for(let i=0;i<5;i++)circ(x,y,r*(.18+.085*i),i===4?null:'#04142d',i%2?gold:'#f7c57877',i===2?4:1);
-  fade(x,y,r*.36,'#4ee6ff92');sparkle(x,y,r*.111,ivory);
-  hit('mount',x,y,r,r,'Seat the survey eyepiece');return;
- }
  if(m.required){
   const turning=tilt(0,-.994*r,a),X=x+turning[0],Y=y+turning[1];
   fade(X,Y,24,'#ffb54991');circ(X,Y,6,gold,'#682311',2);
