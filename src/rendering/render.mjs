@@ -596,6 +596,8 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
  const pasture=V(BIOMES.find(b=>b.id==='clover').normal);
  const desertSky=V(BIOMES.find(b=>b.id==='sunstone').normal);
  let retrySunshade=0;
+ const coveSky=V(BIOMES.find(b=>b.id==='shell').normal);
+ let retryStrandbell=0;
  const fernwoodSky=V(BIOMES[0].normal);
  function place(kind,p,scale=1){const obj=isDewBed(p)?plantBed(nursery,p,wardrobe.scene.userData.tailor):p.kind==='observation'&&!p.waterFeature?createObservationPost(kit):makeModel(kit,p.kind==='npc'?'npc-'+p.region:kind);obj.matrix.copy(matrixAt(p.normal,p.position,p.yaw||0,isDewBed(p)?1:(p.scale||1)*scale));obj.matrixAutoUpdate=false;scene.add(obj);if(p.kind==='npc')obj.updateMatrixWorld(true);return obj;}
  for(const poi of world.pois){if(poi.kind==='departure'||poi.kind==='landscape'||poi.kind==='heights'||poi.kind==='coastal'||poi.kind==='investigation'||poi.id==='fernwood-secret')continue;const kind=resolveModel(poi);
@@ -1051,6 +1053,10 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
   if(visualTime>=retrySunshade&&localId!=='preview'&&mapBlend<.1&&up.dot(desertSky)>.77){
    retrySunshade=Infinity;
    import('../story/chapter-one/sunstone/sunshade.mjs').then(m=>disposed?null:m.fitSunstone(loader,staticObjects,()=>disposed)).catch(()=>{retrySunshade=visualTime+20;});
+  }
+  if(visualTime>=retryStrandbell&&localId!=='preview'&&mapBlend<.1&&up.dot(coveSky)>.77){
+   retryStrandbell=Infinity;
+   import('../world/settlements/strandbell.mjs').then(m=>disposed?null:m.fitShellCove(loader,staticObjects,()=>disposed)).catch(()=>{retryStrandbell=visualTime+20;});
   }
   if(localId!=='preview'&&mapBlend<.1&&up.dot(pasture)>.804){
    if(visualTime>=retryLoft){
