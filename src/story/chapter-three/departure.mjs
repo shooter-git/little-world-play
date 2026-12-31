@@ -63,6 +63,14 @@ export function departureAction(sim,id,target){
  const c=crew(sim,id);if(!c)return result('Explorer identity is unavailable.',false);
  const [prefix,action,arg]=String(target).split(':');if(prefix!=='departure')return null;
  const f=departureCraft(sim,id),atYard=near(sim,id,'departure-yard'),atTide=near(sim,id,'departure-tidal'),atRidge=near(sim,id,'departure-ridge');
+ if(action==='fit-drive'){
+  if(c.active||!atRidge||!has(d,'guidance')||has(d,'pack-rig')||d.observations.drive!=='loose')return result('The harness is not waiting for a drive.',false);
+  if(Object.values(d.crew).some(q=>q.working))return result('Wait for the stand to stop.',false);
+  // Wing upgrades belong to the expedition. Never consume a travel unlock.
+  d.observations.drive=sim.wingTier>=2?'sunspindle':'spare';
+  d.machine.proof=0;
+  return result('The crystal clicks into the harness.');
+ }
  if(action==='seat'){
   const box=d.observations;
   const fit=fittings.indexOf(arg),token=letters.indexOf(arg);
@@ -100,7 +108,7 @@ export function departureAction(sim,id,target){
    d.machine.coolant=0;
   }
   if(key==='jet'||key==='otherJet'||key==='latch'){
-   if(!has(d,'guidance')||has(d,'pack-rig'))return result('The harness is not on the stand.',false);
+   if(!has(d,'guidance')||has(d,'pack-rig')||d.observations.drive==='loose')return result('The harness is not on the stand.',false);
    if(Object.keys(d.crew).some(k=>k!==id&&d.crew[k].working))return result('A companion is operating the stand.',false);
    if(key!=='latch'&&value>2)return result('That stop is beyond the end of the slide.',false);
    if(key==='latch'&&value>=3&&!aligned(d.bench))return result('The catch springs back. Both slides must meet the brass stops.',false);
@@ -114,9 +122,10 @@ export function departureAction(sim,id,target){
  }
  if(action==='recorder'&&atYard&&has(d,'yard')){if(arg==='crown'){d.observations.crownMounted=true;return result('The Crown record is seated beside the worn trial strip. Tilt the drafting lamp to compare their marks.');}if(arg==='lamp'&&d.observations.crownMounted){d.observations.drawing=true;evidence(d,0);return result('20 Rainmoot. The last stroke matches the Crown. Someone ran this hoist after Rowan vanished. A Builder hull plan lies under the flap.');}}
  if(action==='work'){
+  if(arg==='steer'&&has(d,'guidance'))return result('Both winds are recorded.',false);
   if(arg==='air'&&(!atYard||!has(d,'air-bench')))return result('Test the cooling loop first.',false);
   if(arg==='cool'&&(!atYard||!has(d,'cooler')||has(d,'air-bench')||Object.keys(d.crew).some(k=>k!==id&&d.crew[k].working==='cool')))return result('The pump is unavailable.',false);
-  if(arg==='pack'&&(!(atYard||atRidge)||!has(d,'guidance')||has(d,'pack-rig')||Object.keys(d.crew).some(k=>k!==id&&d.crew[k].working)))return result('The harness is unavailable.',false);
+  if(arg==='pack'&&(d.observations.drive==='loose'||!(atYard||atRidge)||!has(d,'guidance')||has(d,'pack-rig')||Object.keys(d.crew).some(k=>k!==id&&d.crew[k].working)))return result('The harness is unavailable.',false);
   if(c.active||!(atYard||atTide||atRidge))return result('Stand beside the equipment to operate it.',false);
   if(!['lift','form','roll','load','float','cool','air','steer','pack'].includes(arg))return result('Choose a test.',false);
   if(c.working!==arg&&(arg==='cool'||Object.values(d.crew).some(person=>person.working==='cool')))d.machine.coolant=0;
@@ -327,9 +336,12 @@ export function departureTick(sim,p,input,dt){
   if(operation==='steer'&&atRidge&&has(d,'coast')){
    const site=departureSites(sim.world)[2],x=dot(sub(p.position,site.position),tangentBasis(site.normal).right),exposure=x<-6?'lee':x>6?'windward':null,target=exposure==='lee'?1:exposure==='windward'?3:2,balance=Math.abs(b.collector-2)+Math.abs(b.yaw-target);
    m.sway+=(balance*.4-m.sway)*dt*(.5+b.damping*.25);pass=balance===0&&b.reserve>=2&&b.damping>=2&&m.sway<.1;
-   if(pass&&m.proof>3){earn(d,'power');if(exposure){d.observations.ridgeExposures??=[];if(!d.observations.ridgeExposures.includes(exposure))d.observations.ridgeExposures.push(exposure);}if(d.observations.ridgeExposures?.length===2)earn(d,'guidance');}
+   if(pass&&m.proof>3){earn(d,'power');if(exposure){d.observations.ridgeExposures??=[];if(!d.observations.ridgeExposures.includes(exposure))d.observations.ridgeExposures.push(exposure);}if(d.observations.ridgeExposures?.length===2&&!has(d,'guidance')){
+     // Older saves past this point already have a working harness.
+     earn(d,'guidance');d.observations.drive='loose';c.working=null;pass=false;
+    }}
   }
-  if(operation==='pack'&&(atYard||atRidge)&&has(d,'guidance')){pass=aligned(b)&&b.latch>=3;if(pass&&m.proof>3){earn(d,'pack-rig');c.working=null;}}
+  if(operation==='pack'&&(atYard||atRidge)&&has(d,'guidance')&&d.observations.drive!=='loose'){pass=aligned(b)&&b.latch>=3;if(pass&&m.proof>3){earn(d,'pack-rig');c.working=null;}}
   m.proof=pass?m.proof+dt:0;
  }
  if(!c.active)return false;if(!c.viewReady)return true;const f=d.flight.players[p.id];if(!f){c.active=false;return false;}
@@ -429,6 +441,8 @@ export function validDeparture(d){try{
  if(Object.keys(d.flight.players).some(id=>!d.crew[id])||Object.keys(d.flight.players).length&&!has(d,'frame'))return false;
  if(!d.observations||typeof d.observations!=='object'||Array.isArray(d.observations))return false;if(d.observations.asterField!==undefined&&(!Array.isArray(d.observations.asterField)||new Set(d.observations.asterField).size!==d.observations.asterField.length||d.observations.asterField.some(id=>!ASTER_FIELDWORK.some(q=>q.id===id))))return false;
  const o=d.observations;
+ if('drive' in o&&(!has(d,'guidance')||!['loose','sunspindle','spare'].includes(o.drive)||
+    o.drive==='loose'&&(has(d,'pack-rig')||Object.values(d.crew).some(c=>c.working==='pack'))))return false;
  if('rack' in o&&(!has(d,'yard')||!d.workshop.formed||!Number.isInteger(o.rack)||o.rack<1||o.rack>31))return false;
  if('seep' in o&&!has(d,'cooler'))return false;
  for(const k of ['bail','firstFlash','ridgeLit','seep'])if(k in o&&o[k]!==true)return false;

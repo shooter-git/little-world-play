@@ -7,7 +7,7 @@ export function mountGust(root){
  for(const mesh of [...root.children]){
   const name=mesh.name;
   r[name]=mesh;
-  (['saddle','release','bolt','portSlide','starboardSlide','indicator','portTrim','starboardTrim'].includes(name)?pack:nose).add(mesh);
+  (['sunKey','donor','spares','saddle','release','bolt','portSlide','starboardSlide','indicator','portTrim','starboardTrim'].includes(name)?pack:nose).add(mesh);
   mesh.material.side=DoubleSide;
   mesh.material.metalness=.16;
   mesh.receiveShadow=false;
@@ -15,6 +15,10 @@ export function mountGust(root){
  root.add(nose,pack);
  pack.matrixAutoUpdate=nose.matrixAutoUpdate=false;
  r.windmill.position.set(0,.38,.654);
+ for(const source of [r.donor,r.spares]){
+  source.position.set(0,-.51,.216);source.visible=false;
+ }
+ r.sunKey.visible=false;
  r.release.position.set(0,.377,.198);
  r.indicator.position.set(0,.61,.159);
  r.grips=[r.portSlide,r.starboardSlide];
@@ -26,7 +30,7 @@ export function mountGust(root){
  root.gust=r;
  return r;
 }
-export function fitGust(r,nose,jet,b,near,t,reduced=false,g=null){
+export function fitGust(r,nose,jet,b,near,t,reduced=false,g=null,drive=null,wingTier=0){
  if(!r)return;
  r.root.visible=near;
  if(!near){
@@ -56,6 +60,16 @@ export function fitGust(r,nose,jet,b,near,t,reduced=false,g=null){
  r.windmill.rotation.z=r.powered?-spin:0;
  r.release.rotation.z=r.loaded&&!r.proved?spin:0;
  if(!jet)return;
+ // Restore the shared bench pose before applying local hand movements.
+ // Hide the tray on pickup, including for companions watching from the trail.
+ const loose=drive==='loose';
+ r.donor.visible=loose&&wingTier>=2;
+ r.spares.visible=loose&&!r.donor.visible;
+ r.sunKey.visible=!!drive;r.release.visible=!drive;
+ r.sunKey.position.set(0,loose?-.51:.377,loose?.245:.207);
+ r.sunKey.rotation.z=loose?0:r.release.rotation.z;
+ r.sunKey.scale.setScalar(1);
+ r.reduced=reduced;
  if(r.cached!==jet){
   r.cached=jet;r.frame=jet.getObjectByName('trailjet');
   r.arms=['left','right'].map(s=>jet.getObjectByName(s+'-hinge'));

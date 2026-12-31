@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.125 · A closer fit** — New handcrafted parts respond to touch and keyboard controls. Earlier choices now change what appears on the workbench.
+
 **1.7.124 · Passing showers** — Rain splashes on the trail, seeds turn in the breeze and snow drifts across the hills. Each region has its own weather in motion.
 
 **1.7.123 · From hand to hand** — More expressive gestures, consistent artwork and easier touch controls on small screens.

@@ -145,10 +145,11 @@ function departureContent(sim,id,site,message){
    content=`<section class="instrument-feedback ridge-gauge">
     <strong data-ridge-title>${esc(r.label)}</strong><div class="ridge-strip" aria-hidden="true"><i style="width:${r.progress}%"></i></div>
     <p role="status" data-ridge-hint>${esc(r.hint)}</p></section>`;
-   if(r.pack)content+='<h3>A smaller pair of wings</h3><p>Both wind tests held. Now load the Trailjet harness. Slide each nozzle towards the body. The needle shows the pull. Lock the catch under power.</p>';
+   if(r.source&&!r.busy)content+=button('fit-drive',r.source==='spare'?'Fit Rook’s spare drive':'Move the Sunspindle drive to the harness');
+   else if(r.pack)content+='<h3>A smaller pair of wings</h3><p>Both wind tests held. Now load the Trailjet harness. Slide each nozzle towards the body. The needle shows the pull. Lock the catch under power.</p>';
    else content+=`<p class="ridge-pair">${got.includes('lee')?'✓':'○'} Lee &nbsp; · &nbsp; ${got.includes('windward')?'✓':'○'} Windward</p>`;
    if(r.next&&!r.busy)content+='<p>Only the outer ends count. Your settings travel with you.</p><button class="primary" data-do="resume">Walk to the next mark</button>';
-   else if(!r.busy){
+   else if(!r.busy&&!r.source){
     content+=r.running?'<p>Test running. Adjust the controls as the load settles.</p>':button('work:'+r.job,r.pack?'Load the harness':'Test the moving load');
     content+=r.pack?setting(d,'jet','Left slide',['Outer','Middle','Inner'])+setting(d,'otherJet','Right slide',['Outer','Middle','Inner'])+setting(d,'latch','Folded latch',['Open','Resting','Engaged','Locked','Secured']):
      setting(d,'collector','Collector balance',['Far left','Left','Balanced','Right','Far right'])+

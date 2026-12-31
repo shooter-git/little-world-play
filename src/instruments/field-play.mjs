@@ -102,7 +102,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   if(k.startsWith('obsFrame')||k.startsWith('obsPlate')||k.startsWith('register=')||k.startsWith('compare='))optical=false;
   if(k.startsWith('set:')&&b.getAttribute('aria-pressed')==='true')return;
   if(glass&&k.startsWith('obsPlate:'))cue('observatory-fit');
-  if(state?.gust||state?.pump)cue(k.startsWith('work:')?'departure-rig':state?.pump&&k==='set:seal=2'?'tighten':k==='fit-cooler'?'departure-fit':'heights-mechanism');
+  if(state?.gust||state?.pump)cue(k==='fit-drive'?'departure-fit':k.startsWith('work:')?'departure-rig':state?.pump&&k==='set:seal=2'?'tighten':k==='fit-cooler'?'departure-fit':'heights-mechanism');
   else if(mode!=='ledge'&&!watch&&!sight&&!glass&&!crown&&!reef&&kind!=='investigation'&&!k.startsWith('coastListen'))cue('reef-vane');
   flash=performance.now();
   b.click();dirty=true;
@@ -117,6 +117,11 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   if(!open){el('.help').focus({preventScroll:true});return}
   const back=document.createElement('button');back.textContent='← Return to the instrument';back.onclick=()=>guideOpen(false);
   guide.replaceChildren(back);
+  if(state.gust?.source&&!state.gust.walk){
+   const help=document.createElement('p');
+   help.textContent=state.hint+' Drag the crystal to the brass socket above the catch, or select the crystal and then the socket. Use the arrows and Enter, or press E to lift and E again to fit.';
+   guide.append(help);back.focus({preventScroll:true});guide.scrollTop=0;return;
+  }
   if(mode==='crown'&&state.stage!=='saved'){
    const help=document.createElement('p');
    help.textContent=state.hint+' Drag the part into place, or select it and then its destination. Arrow keys move focus. Enter selects. On the fork, left and right turn the arm.';
@@ -510,7 +515,14 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    }
    if(fresh.gust){
     const a=fresh.gust;
-    if(a.key!==state?.gust?.key){gesture=null;art.started=t}
+    if(a.key!==state?.gust?.key){gesture=null;art.started=t;art.lifted=false}
+    root.toggleAttribute('data-drive',!!a.source);
+    if(a.source&&!a.walk){
+     a.lifted=!!art.lifted;
+     if(a.lifted)fresh.status='Set it in the socket above the catch';
+     else if(art.missed>t)fresh.status='Aim for the brass ring above the red catch';
+     else if(t-art.started>3900)fresh.status='Select the crystal, then the round socket';
+    }
     if(a.job===state?.gust?.job){
      a.points=state.gust.points;a.scale=state.gust.scale;a.lean=state.gust.lean;
     }
@@ -622,6 +634,15 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   if(state.gust){
    const current=describe();
    if(state.gust.key!==current.gust?.key)return;
+   if(current.gust.source){
+    current.gust.lifted=art.lifted;
+    if(k==='crystal'&&!g?.moved){
+     art.lifted=!art.lifted;art.missed=0;dirty=true;cue('heights-mechanism');return;
+    }
+    if((k==='crystal'&&!g?.seated)||(k==='socket'&&!art.lifted)){
+     art.lifted=false;art.missed=performance.now()+1800;dirty=true;return;
+    }
+   }
    const action=gustAction(current.gust,k.replace(/Grip$/,''),g);
    if(action)fire(action);
    else if(k==='latch'&&current.gust.pack&&current.gust.fault&&current.gust.fault!=='latch'){
@@ -722,7 +743,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   const dx=p.x-g.sx,dy=p.y-g.sy;
   if(Math.hypot(dx,dy)<7&&!g.moved)return;
   g.moved=true;
-  if(state.gust){moveGust(state.gust,g);return}
+  if(state.gust){if(g.k==='crystal')art.missed=0;moveGust(state.gust,g);return}
   if(state.pump){pumpPull(g,state,width,height);return}
   if(mode==='level'){
    const {x,y,ppm}=geometry(width,height);
@@ -869,7 +890,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    act(w.ready&&!w.wide&&!w.done&&!w.slip&&keys.querySelector('[data-play="'+k+'"]')?k:state.actions[0]);
   }
   else if(state.pump&&e.key==='e'&&!e.repeat)trigger(keys.contains(document.activeElement)?document.activeElement.dataset.play:state.pump.fit?'fit-cooler':'turbine');
-  else if(state.gust&&e.key==='e'&&!e.repeat&&!state.gust.walk)trigger(keys.contains(document.activeElement)?document.activeElement.dataset.play:'rotor');
+  else if(state.gust&&e.key==='e'&&!e.repeat&&!state.gust.walk)trigger(state.gust.source?(art.lifted?'socket':'crystal'):keys.contains(document.activeElement)?document.activeElement.dataset.play:'rotor');
   else if((state.pump||state.gust||mode==='crown'&&state.stage!=='point')&&e.key.startsWith('Arrow')){
    const parts=Array.from(keys.children),n=parts.indexOf(document.activeElement);
    parts[n<0?0:(n+parts.length+(['ArrowLeft','ArrowUp'].includes(e.key)?-1:1))%parts.length]?.focus();

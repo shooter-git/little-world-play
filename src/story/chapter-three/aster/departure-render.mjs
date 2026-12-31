@@ -165,7 +165,7 @@ export function createDepartureScene(scene,world,loader,prepare=async()=>{},deco
     if(work==='steer')rig.powered=true;
     if(work==='pack')rig.loaded=true;
    }
-   fitGust(rig,nose,d.flags.includes('guidance')?models.get('trailjet'):null,d.bench,fitted,time,reduced,gesture);
+   fitGust(rig,nose,d.flags.includes('guidance')?models.get('trailjet'):null,d.bench,fitted,time,reduced,gesture,d.observations.drive,sim.wingTier);
   }
  }else if(near.id==='departure-tidal'){
   if(base)chooseRig(base,Math.sqrt(distance));

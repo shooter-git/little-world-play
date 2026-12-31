@@ -104,10 +104,12 @@ body #panel[data-field]>.panel-shell,body #panel[data-field]::before,body #panel
 }
 
 #instrument[data-pump]{background:linear-gradient(#101522fa,#201625b5 18%,transparent 33%,transparent 66%,#1d1024be 82%,#0d1021),radial-gradient(ellipse,#00152100 29%,#160e2c96)}
+/* Keep the crystal and its tray out of the dark text scrim. */
+#instrument[data-drive]{background:linear-gradient(#101522fa,#20162580 13%,transparent 27% 83%,#100f20f5 91%,#0d1021),radial-gradient(ellipse,transparent 40%,#160e2c96)}
 #instrument[data-pump] .read{min-height:3em;align-content:center;color:#ffe2aa}
 #instrument[data-pump] .hint{min-height:4.1em}
 @media(orientation:landscape) and (max-height:545px){
- #instrument[data-pump]{background:linear-gradient(90deg,transparent 42%,#160f2388 58%,#0e101fee 70%)}
+ #instrument[data-pump],#instrument[data-drive]{background:linear-gradient(90deg,transparent 42%,#160f2388 58%,#0e101fee 70%)}
 }
 
 /* Safa's glass. Leave the centre of the canvas clear for the open sky. */

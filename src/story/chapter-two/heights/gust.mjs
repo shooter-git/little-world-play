@@ -16,7 +16,7 @@ export function prepareGust(m,sim,id,released=false){
  const complete=d.flags.includes('pack-rig');
  const controls=r.pack?['jet','otherJet','latch']:['collector','reserve','yaw','damping'];
  const a=m.gust={...r,b,complete,controls,released};
- a.key=[r.job,r.side,r.busy,r.running,r.next,complete,released,...controls.map(k=>b[k])].join('/');
+ a.key=[r.drive,r.source,r.job,r.side,r.busy,r.running,r.next,complete,released,...controls.map(k=>b[k])].join('/');
  m.dials=[];m.actions=[];
  const across=r.next||r.busy||complete;
  a.walk=across;
@@ -33,6 +33,12 @@ export function prepareGust(m,sim,id,released=false){
   m.status=complete?'Arms open   ·   Both winds recorded':r.busy?'Waiting for the test stand':r.done?'Settings saved on the rig':'The middle has no clear wind.';
   m.exitName=complete?'Back to the trail':r.busy?'Step away':'Walk to the mark';
   return;
+ }
+ if(r.source){
+  m.title='A heart for the Trailjet';
+  m.hint=r.source==='sunspindle'?'Lift the crystal from your Sunspindle.':'Rook left a spare crystal in the case.';
+  m.status='Drag the crystal to the empty socket';
+  a.focus='crystal';return;
  }
  const fault=a.fault=controls.find(k=>!good(a,k));
  const up=b.yaw<a.target;
@@ -54,7 +60,7 @@ export function prepareGust(m,sim,id,released=false){
   otherJet:'The right slide is wide. Watch its trail.',
   latch:'The needle holds steady. Pull the red catch down.'
  };
- a.direct=!r.running?'Spin the gold fan to test the '+(r.pack?'harness.':'suspended nose.'):guide[fault]||r.hint;
+ a.direct=!r.running?(r.pack&&a.drive?'Spin the crystal to test the harness.':'Spin the gold fan to test the '+(r.pack?'harness.':'suspended nose.')):guide[fault]||r.hint;
  m.hint=!r.running?a.direct:clues[fault]||r.hint;
  if(r.running&&r.pack&&fault==='jet'&&b.jet>b.otherJet)m.hint='The right slide sits farther out. Bring both in.';
  a.focus=!r.running?'rotor':fault;
@@ -66,6 +72,13 @@ export function prepareGust(m,sim,id,released=false){
 }
 export function moveGust(a,g){
  const key=g.k;
+ if(a.source){
+  if(key==='crystal'&&a.points){
+   const q=a.points.rotor;
+   g.seated=Math.hypot(g.x-q.x,g.y-q.y)<Math.max(31,a.scale*.151);
+  }
+  return;
+ }
  if(key==='rotor'||key==='pan')return;
  const dx=g.x-g.sx,dy=g.y-g.sy;
  if(key==='jet'||key==='otherJet'){
@@ -78,6 +91,10 @@ export function moveGust(a,g){
 }
 export function gustAction(a,key,g){
  if(a.walk||key==='pan')return;
+ if(a.source){
+  if((key==='crystal'&&g?.moved&&g.seated)||(key==='socket'&&a.lifted&&!g?.moved))return 'fit-drive';
+  return;
+ }
  if(key==='rotor')return a.running?'stop':'work:'+a.job;
  const k=key;
  if(!a.controls.includes(k))return;
@@ -105,8 +122,8 @@ export function gustView(r,lens,m,g,box,W,H){
  // fitGust restores the world view on the next frame outside the close-up.
  if(pack){r.nose.visible=false;r.airframe.visible=false}
  const deck=pack?r.pack:r.nose,eye=pack?2.46:4.75;
- const scale=a.scale=Math.min(box.width/(pack?1.63:2.77),box.height/(pack?1.63:3.42),pack?510:254);
- const mid=pack?.15:.445;
+ const scale=a.scale=Math.min(box.width/(pack?1.63:2.77),box.height/(a.source?1.91:pack?1.63:3.42),pack?510:254);
+ const mid=a.source?.035:pack?.15:.445;
  // Frame the fixed suspension point instead of tracking each swing with the eye.
  r.root.updateWorldMatrix(true,true);
  if(pack)r.harness.updateWorldMatrix(true,true);
@@ -130,7 +147,7 @@ export function gustView(r,lens,m,g,box,W,H){
  const point=(obj,x=0,y=0,z=0)=>project(obj,x,y,z,lens,box,W,H);
  a.lean=r.angles;
  a.points=pack?{
-  rotor:point(r.release),latch:point(r.bolt),
+  rotor:point(r.release),latch:point(r.bolt),crystal:point(r.sunKey),
   portSlide:point(r.portSlide,0,0,.18),starboardSlide:point(r.starboardSlide,0,0,.18),
   jet:point(r.pods[0],-.227,-.416,-.067),otherJet:point(r.pods[1],.227,-.416,-.067),
   left:point(r.pods[0],-.227,-.81,-.067),right:point(r.pods[1],.227,-.81,-.067),
@@ -142,6 +159,19 @@ export function gustView(r,lens,m,g,box,W,H){
   track:point(deck,0,.916,.48),low:point(deck,-.81,.04,.391),high:point(deck,-.81,.38,.391),red:point(deck,-.81,-.13+a.target*.17,.391),
   green:point(deck,.81,.04,.391),base:point(deck,0,-.687,.28)
  };
+ if(a.source&&!a.walk){
+  const key=r.sunKey,drag=g?.k==='crystal'&&g.moved;
+  if(drag||a.lifted){
+   // Project onto a plane clear of the latch. The rig is still at rest.
+   const depth=.391,ratio=(eye-depth)/eye;
+   key.position.z=depth;
+   if(drag){
+    key.position.x=(g.x-box.width/2)*ratio/scale;
+    key.position.y=mid-(g.y-box.height/2)*ratio/scale;
+   }else key.position.y+=.073;
+   if(!r.reduced)key.scale.setScalar(1.12);
+  }
+ }
  return lens;
 }
 export function paintGust(c,m,w,h,t,g,{hit,circ,line,type,fade}){
@@ -154,6 +184,19 @@ export function paintGust(c,m,w,h,t,g,{hit,circ,line,type,fade}){
    c.beginPath();c.arc(x,y,r,i*1.571-.44,i*1.571+.44);
    c.strokeStyle=ink;c.lineWidth=4;c.stroke();c.strokeStyle=col;c.lineWidth=2;c.stroke();
   }
+ }
+ if(a.source&&!a.walk){
+  const q=p.crystal,d=p.rotor,drag=g?.k==='crystal'&&g.moved;
+  const size=Math.max(50,s*.24),raised=drag||a.lifted;
+  ring(d.x,d.y,size*.53,drag&&g.seated?foam:raised?sun:'#ffeccb');
+  if(!raised)ring(q.x,q.y,size*.55*pulse,foam);
+  if(a.assist&&!drag)for(let j=1;j<6;j++){
+   const v=(j+(t%900)/900)/7;
+   circ(q.x,q.y+(d.y-q.y)*v,2.8,foam,ink,1);
+  }
+  hit('crystal',q.x,q.y,size,size,a.lifted?'Return the crystal':a.source==='spare'?'Lift Rook’s spare crystal':'Lift the Sunspindle crystal');
+  hit('socket',d.x,d.y,size,size,'Set the crystal in the harness');
+  return;
  }
  // Watch ribbons bend with the actual setting, even before committing a drag.
  if(a.pack){
@@ -232,7 +275,7 @@ export function paintGust(c,m,w,h,t,g,{hit,circ,line,type,fade}){
   const side=key==='jet'?-1:1;
   // Reserve a clear centre column even while the tanks are folded.
   const x=nozzle?side*Math.max(side*q.x,side*p.rotor.x+d+1,side*p.latch.x+d+1):q.x;
-  hit(key,x,y,key==='reserve'?d*1.38:d,nozzle?Math.max(d,s*.66):d,part==='rotor'?(a.running?'Pause':'Spin')+' the fan':names[part]+(nozzle?' · '+['outer','middle','inner'][a.b[key]]:''));
+  hit(key,x,y,key==='reserve'?d*1.38:d,nozzle?Math.max(d,s*.66):d,part==='rotor'?(a.running?'Pause':'Spin')+(a.pack&&a.drive?' the crystal':' the fan'):names[part]+(nozzle?' · '+['outer','middle','inner'][a.b[key]]:''));
   if(nozzle){
    // Keep the two slide targets clear of the spinning fan on narrow phones.
    const head=key==='jet'?p.portSlide:p.starboardSlide;

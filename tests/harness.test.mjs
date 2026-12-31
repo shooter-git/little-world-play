@@ -48,6 +48,8 @@ for(const reverse of [false,true])test('Both ends under load, '+(reverse?'windwa
  use('yaw');tick(720);
  assert(d.flags.includes('guidance'));
  assert.equal(model(sim).mode,'pack');
+ assert.equal(model(sim).gust.source,'spare');
+ act('fit-drive');
  use('rotor');use('jet');use('jet');tick(300);
  assert.equal(d.bench.otherJet,1);use('otherJet');
  assert(!d.flags.includes('pack-rig'));
@@ -81,13 +83,14 @@ test('The folded nozzles stay vertical, touch targets stay separate and the gimb
  const raw=await parse(await bytes('gust.task'));
  const kit=await parse(gunzipSync(stream));
  let triangles=0;
- assert.equal(raw.children.length,14);
+ assert.equal(raw.children.length,17);
  for(const mesh of raw.children){
   const geom=kit.getObjectByName(mesh.name).geometry;
   assert.deepEqual(geom.attributes.position.array,mesh.geometry.attributes.position.array);
   assert.equal(geom.index.count,mesh.geometry.index.count);triangles+=geom.index.count/3;
  }
- assert.equal(triangles,7920);
+ assert.equal(triangles,11822);
+ for(const name of ['sunKey','donor','spares'])assert(kit.getObjectByName(name));
  const rig=mountGust(kit),jet=await parse(await bytes('trailjet.task')),nose=new T.Group();
  const {sim,d,p}=setup();coast(d);p.position=place(-7,1);
  const worldFrame=new T.Matrix4().makeRotationFromEuler(new T.Euler(.221,-.397,1.363)).setPosition(117,54,-412);
@@ -151,4 +154,47 @@ test('Opening either side releases the catch and clears the previous run',()=>{
   act('set:latch=3');tick(120);assert(!d.flags.includes('pack-rig'));
   tick(80);assert(d.flags.includes('pack-rig'));rejected('set:'+side+'=0');
  }
+});
+for(const wingTier of [0,1,2])test('A loose drive must be brought to the harness, wing tier '+wingTier,()=>{
+ const {sim,d,p,act,tick}=setup();coast(d);sim.wingTier=wingTier;
+ Object.assign(d.workshop,{bends:[35,70,35],jaw:2,formed:true,hoisted:true,rolled:true});
+ p.position=place(-7,1);d.flags.push('power','guidance');
+ d.observations.drive='loose';
+ const deny=k=>assert.equal(departureAction(sim,p.id,'departure:'+k).ok,false,k);
+ for(const k of ['work:pack','set:jet=2','set:latch=3','work:steer'])deny(k);
+ assert(validDeparture(JSON.parse(JSON.stringify(d))));
+ const a=model(sim).gust;
+ const source=wingTier===2?'sunspindle':'spare';
+ assert.equal(a.source,source);
+ a.points={rotor:{x:140,y:120}};a.scale=184;
+ assert.equal(gustAction(a,'rotor'),undefined);
+ assert.equal(gustAction(a,'socket'),undefined);
+ const drag={k:'crystal',x:72,y:116,moved:true};
+ moveGust(a,drag);assert(!gustAction(a,'crystal',drag));
+ drag.x=138;moveGust(a,drag);
+ assert.equal(gustAction(a,'crystal',drag),'fit-drive');
+ assert.equal(d.observations.drive,'loose');
+ p.position=place(24,0);deny('fit-drive');p.position=place(-7,1);
+ d.crew.friend={working:'lift'};deny('fit-drive');delete d.crew.friend;
+ act('fit-drive');deny('fit-drive');
+ assert.equal(d.observations.drive,source);assert.equal(sim.wingTier,wingTier);
+ const previous=JSON.parse(JSON.stringify(d));
+ assert(validDeparture(previous));
+ const invalid=structuredClone(previous);invalid.observations.drive='unknown';
+ assert(!validDeparture(invalid));
+ invalid.observations.drive='loose';invalid.flags.push('pack-rig');assert(!validDeparture(invalid));
+ sim.wingTier=2;
+ assert.equal(model(sim).gust.drive,source);
+ assert.equal(model(sim).gust.source,null);
+ assert.equal(gustAction(model(sim).gust,'rotor'),'work:pack');
+ act('work:pack');tick(5);
+ assert(!d.flags.includes('pack-rig'));assert.equal(previous.observations.drive,source);
+});
+test('Older installed harnesses stay usable. Invalid loose drives cannot be loaded as completed ones.',()=>{
+ const d=newDeparture();
+ d.observations.drive='loose';assert(!validDeparture(d));delete d.observations.drive;
+ assert(validDeparture(d));
+ const {sim,d:old,p,act}=setup();coast(old);p.position=place(7,1);old.flags.push('power','guidance');
+ assert(!model(sim).gust.source);act('work:pack');
+ assert.equal(old.crew.review.working,'pack');
 });
