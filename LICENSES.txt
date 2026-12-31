@@ -76,3 +76,5 @@ Details in motion. Original Blender models, synthesized sound effects, foliage a
 A closer look. Original Blender models, a synthesized sound effect and illustrations created with OpenAI image generation are covered by the MIT license.
 
 Travel kit update: original Blender geometry and hand-painted details for the pack, gloves and hands. Equipment portraits rendered from the game models. MIT.
+
+Fernwood canopy and bird calls use new edits of TinyWorlds’ CC0 Forest Ambience credited above. Rain on leaves and cricket pulses use original procedural effects.

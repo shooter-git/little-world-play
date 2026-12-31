@@ -1,5 +1,5 @@
 import {motorState} from '../flight/flight.mjs';
-import {WORK_RECIPES} from '../world/world-data.mjs';
+import {WORK_RECIPES,WORLD_RADIUS,WATER_LEVEL} from '../world/world-data.mjs';
 import {DEEP_REEF,HIGH_MOUNTAIN,landscapeLocal} from '../world/terrain/living-landscape.mjs';
 import {whisperLocal} from '../story/chapter-two/investigation.mjs';
 import {chatChimeSamples} from './chat-audio.mjs';
@@ -35,14 +35,24 @@ export function plantingCue(receipt){
  const index=WORK_RECIPES.fernwood.messages.findIndex(m=>receipt.message?.startsWith(m));
  return plantingSounds[index];
 }
+const forestCalls=['call-fernwood','fern-answer','fern-whistle'];
+for(const id of ['fern-rain','fern-night',...forestCalls.slice(1)])FILES[id]='./audio/'+id+'.mp3';
 for(const id of plantingSounds)FILES[id]='./audio/'+id+'.mp3';
 Object.assign(FILES,WATER_FILES);for(const id of ['board-loop','board-launch','board-marker','whisper-paddle','whisper-open','coast-mechanism','coast-record','reef-vane','harbour-pulse','reef-response','reef-pulse-wide','reef-pulse-close','reef-chamber'])FILES[id]=`./audio/${id}.mp3`;
 for(let i=1;i<=3;i++)FILES[`landing-roll-${i}`]=`./audio/landing-roll-${i}.mp3`;
 for(const id of ['secrets-theme','grotto-water','underwater-bed','cliff-wind','lantern','star','star-miss','constellation','echo','camp','dive'])FILES[id]=`./audio/${id}.mp3`;
 for(const region of Object.keys(CLIMATES))for(const kind of ['habitat','call','step'])FILES[`${kind}-${region}`]=`./audio/${kind}-${region}.mp3`;
 export function movementCue(previous,current,speed,time,lastStep,jumped=false){if(jumped)return current==='sail'?'board-launch':'jump';if(speed>1&&time-lastStep>(current==='run'?.36:.57)&&!['jump','glide','sail'].includes(current))return ['swim','dive'].includes(current)?'swim':'step';return null;}
-export function soundscapeFor(region,time,normal){
- const id=CLIMATES[region]?region:'fernwood',weather=sampleEnvironment(id,time,normal);
+export function soundscapeFor(region,time,normal,local){
+ const id=CLIMATES[region]?region:'fernwood',weather=local??sampleEnvironment(id,time,normal);
+ if(id==='fernwood'){
+  const rain=Math.max(0,(weather.intensity-.035)/.965);
+  const sun=weather.daylight;
+  return {habitat:'habitat-fernwood',footstep:'step-fernwood',call:forestCalls[0],
+   bedGain:.52+.12*sun,windGain:.055*weather.wind,
+   callGain:weather.night?0:(.23+.1*(1-sun))*(1-.86*rain),
+   callInterval:12+rain*6,rainGain:.52*rain,nightGain:.45*(1-sun)*(1-.87*rain)};
+ }
  return {habitat:`habitat-${id}`,footstep:`step-${id}`,call:`call-${id}`,bedGain:.52+(weather.night?-.08:.04),windGain:weather.wind*(id==='northlight'?.22:.10),callGain:weather.night&&['fernwood','clover'].includes(id)?0:.25,callInterval:13+Object.keys(CLIMATES).indexOf(id)*1.7};
 }
 export function expansionMix(sim,player){const distance=id=>{const p=sim?.world.pois.find(p=>p.id===id);return p&&player?Math.hypot(...p.position.map((v,i)=>v-player.position[i])):Infinity;};const local=player?.normal&&sim?.world?whisperLocal(sim.world,player.normal):null;const channel=distance('salt-channel');return {tidalGallery:channel<4.75&&player?.mode==='dive',deepReef:!!player?.normal&&player.mode==='dive'&&landscapeLocal(player.normal,DEEP_REEF).distance<60,highCountry:!!player?.normal&&landscapeLocal(player.normal,HIGH_MOUNTAIN).distance<105&&Math.hypot(...player.position)>275,mountain:distance('mountain-phase')<17,ridgeSheltered:distance('ridge-survey')<15,reefChamber:distance('reef-well')<28&&player?.mode==='dive',shelteredCoast:channel<28,grottoSheltered:!!local?.near&&Math.abs(local.x)<9&&local.z< -7&&local.z> -21,underwater:player?.mode==='dive',grotto:distance('fernwood-secret')<38,cliff:distance('clover-secret')<50,secrets:!!sim?.completed||(sim?.secrets?.echoes.length||0)>0};}
@@ -104,6 +114,42 @@ export function createAudio(){
  let lastWood=0,lastTapAt=-1;
  let lastRub=-Infinity,rubIndex=0;
  let afloat=false,lastBoardTime=-1;
+ let phrase=0,reply=false,calling=null;
+ // Never replay a downloaded bird call after the listener has left its habitat.
+ // Warm only the next phrase. The audio clock still drives every gain ramp.
+ function wildlife(region,time,mix,audible){
+  const changed=region!==lastRegion||time<nextCall-40;
+  const quiet=!audible||!mix.callGain;
+  if(changed||quiet){
+   if(calling){
+    calling.gain.gain.setTargetAtTime(0,ctx.currentTime,.09);
+    calling=null;
+   }
+   lastRegion=region;
+   nextCall=time+(quiet?3:4);
+   reply=false;
+   return;
+  }
+  if(time<nextCall-2)return;
+  const forest=region==='fernwood';
+  const id=forest?forestCalls[reply?1:phrase%2?2:0]:mix.call;
+  if(!buffers[id]){
+   if(!pending.has(id)){
+    if((retry.get(id)||0)>Date.now()){nextCall=time+mix.callInterval;reply=false;}
+    else void ensureHeights(id);
+   }
+   return;
+  }
+  if(time<nextCall)return;
+  const pan=forest?(phrase%2?.46:-.53)*(reply?-1:1):.62*Math.cos(time*.87);
+  calling=play(id,'ambience',mix.callGain*(reply?.64:1),false,.975+.045*Math.sin(time),pan);
+  if(calling&&forest&&!reply&&phrase%3!==2){
+   reply=true;nextCall=time+2.6+.4*Math.sin(phrase);
+  }else{
+   reply=false;
+   nextCall=time+mix.callInterval+(forest?3.8*Math.sin(++phrase*2.4):0);
+  }
+ }
  function tune(id,rate){
   const v=loops.get(id);
   if(!v||Math.abs((v.rate??1)-rate)<.018)return;
@@ -156,6 +202,7 @@ export function createAudio(){
   if(!loop)activeVoices++;
   function release(){
    if(!loop)activeVoices--;
+   if(calling===obj)calling=null;
    source.disconnect();gain.disconnect();stereo?.disconnect();
    const i=sources.indexOf(obj);if(i>=0)sources.splice(i,1);
   }
@@ -275,12 +322,13 @@ export function createAudio(){
   if(!buffers[id])return;
   const effort=Math.min(1,speed/8);
   play(id,'effects',(wet?.14:.17)+effort*.12,false,.91+.13*effort+.05*Math.sin(++stride*2.32),side?.09:-.09);
- },update(player,region,time,sim,tracked=false,atTent=false){
-  if(!ctx)return;if(player?.mode==='dive'&&mode!=='dive')for(const voice of sources)if(voice.id.startsWith('swim-stroke-')||voice.id==='water-entry')voice.gain.gain.setTargetAtTime(0,ctx.currentTime,.06);
+ },update(player,region,time,sim,tracked=false,atTent=false,weather){
+  if(!ctx||disposed)return;if(player?.mode==='dive'&&mode!=='dive')for(const voice of sources)if(voice.id.startsWith('swim-stroke-')||voice.id==='water-entry')voice.gain.gain.setTargetAtTime(0,ctx.currentTime,.06);
   // Weather and large area transitions change much slower than foot contacts.
-  if(!previousMix||lastRegion!==region||mode!==player?.mode||time<lastMix||time-lastMix>.14){
+  if(!previousMix||lastRegion!==region||mode!==player?.mode||time<lastMix||time-lastMix>.14||weather&&previousMix.night!==weather.night){
    lastMix=time;
-   previousMix={mix:soundscapeFor(region,time,player?.normal),extra:expansionMix(sim,player)};
+   previousMix={mix:soundscapeFor(region,time,player?.normal,weather),extra:expansionMix(sim,player),night:weather?.night,
+    aboveCanopy:!!player?.position&&Math.hypot(...player.position)>=WORLD_RADIUS+WATER_LEVEL+88};
   }
   const {mix,extra}=previousMix;
   const soft=extra.underwater?.25:.65;
@@ -296,7 +344,14 @@ export function createAudio(){
   if(extra.grotto&&!extra.underwater)bed('grotto-water',extra.grottoSheltered?.28:.75);
   if(extra.cliff&&!extra.underwater)bed('cliff-wind',extra.ridgeSheltered?.18:.6);
   if(atTent&&!extra.underwater)bed('surf',.28,1.4);
-  if(!extra.underwater)bed(mix.habitat,mix.bedGain*(extra.shelteredCoast?.35:1));
+  const forest=region==='fernwood',high=forest&&previousMix.aboveCanopy;
+  const woods=forest&&!extra.underwater&&!high;
+  if(woods&&levels.ambience>0&&!muted){
+   const shelter=extra.grottoSheltered||atTent;
+   bed(mix.habitat,mix.bedGain*(shelter?.42:1));
+   bed('fern-night',mix.nightGain*(shelter?.2:1));
+   bed('fern-rain',mix.rainGain*(shelter?.22:1),.34);
+  }else if(!forest&&!extra.underwater)bed(mix.habitat,mix.bedGain*(extra.shelteredCoast?.35:1));
   if(player?.mode==='sail'){
    const s=player.sail,drive=Math.min(1,(s?.speed||0)/15),bank=s?.bank||0,air=s?.hop>.08;
    bed('board-loop',air?0:drive*(.54+.54*Math.abs(bank)),air?.015:.08);
@@ -327,8 +382,7 @@ export function createAudio(){
   bed('wind',extra.underwater?0:mix.windGain+(flying?.04+.36*rush*rush:0),flying?.17:soft);
   tune('wind',flying?.72+.68*rush:1);
   fadeUnused(soft);
-  if(region!==lastRegion||time<nextCall-40){nextCall=time+4;lastRegion=region;}
-  if(time>=nextCall){if(mix.callGain&&!extra.underwater)play(mix.call,'ambience',mix.callGain,false,.975+.045*Math.sin(time),.62*Math.cos(time*.87));nextCall=time+mix.callInterval;}
+  wildlife(region,time,mix,!extra.underwater&&!high&&!extra.grottoSheltered&&!muted&&levels.ambience>0);
   if(!player)return;const speed=Math.hypot(...player.velocity),cue=movementCue(mode,player.mode,speed,time,lastStep,(player.jumpAt||0)>lastJumpAt&&time-player.jumpAt<.3);lastJumpAt=player.jumpAt||0;
   const water=swimmingSounds(waterState,player,time,tracked);for(const event of water)play(event.id,'effects',event.volume,false,event.rate);
   if(cue&&cue!=='swim'&&!(cue==='step'&&(tracked||ctx.currentTime<rollUntil))&&!(cue==='jump'&&['swim','dive'].includes(mode))){play(cue==='step'?mix.footstep:cue,'effects',cue==='step'?.32:.45,false,cue==='step'?1+.042*Math.sin(++stride*2.32):1,cue==='step'?(stride%2?.095:-.095):0);lastStep=time;}mode=player.mode;
