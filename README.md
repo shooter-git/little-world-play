@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.135 · In the meadow** — Pink clover bends under your boots. Painted earth and folded leaves soften the edges of the mill road.
+
 **1.7.134 · A painted globe** — The world map has richer terrain, clearer labels and smoother controls.
 
 **1.7.133 · Among the branches** — Young maples and snow-dusted spruces have layered branches and painted leaf clusters, with a smaller download.

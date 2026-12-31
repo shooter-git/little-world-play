@@ -262,7 +262,7 @@ export function createGroundCover(scene,world,foliageAtlas=null,ground=null,flow
   if(!ready)return;samples=ready;rebuild(position);
  }
  const bank=new THREE.Matrix4(),tint=new THREE.Color();
- let pads=[];
+ let pads=[],clover=false;
  function setPads(next){
   pads=next;
   if(anchor)rebuild(uniforms.coverViewer.value);
@@ -289,13 +289,16 @@ export function createGroundCover(scene,world,foliageAtlas=null,ground=null,flow
     if(sample.variation<.116)beds.add('daisy',sample);
     continue;
    }
-   if(verge&&verge.count<72&&sample.distance<19&&sample.variation<.21&&['fernwood','clover','tideglass'].includes(sample.region)){
+   const meadow=clover&&sample.region==='clover';
+   if(!meadow&&verge&&verge.count<72&&sample.distance<19&&sample.variation<.21&&['fernwood','clover','tideglass'].includes(sample.region)){
     verge.setMatrixAt(verge.count++,matrix);triangles+=verge.geometry.index.count/3;
    }
    if(harvest&&!mesh){
     const form=sample.type==='grass'?'pasture':sample.type==='reeds'&&sample.region==='shell'?'dune':sample.type;
     sample.matrix=matrix;
     beds.add(form,sample);
+    // Reuse established anchors, density, clearance and animal contact.
+    if(meadow&&(sample.variation<.21||sample.type==='grass'&&sample.variation>.5))beds.add('trefoil',{matrix,cell:sample.cell});
     continue;
    }
    if(banks[sample.type]){
@@ -345,7 +348,12 @@ export function createGroundCover(scene,world,foliageAtlas=null,ground=null,flow
  }
  function prepare(position){uniforms.coverHero.value.copy(position);uniforms.coverViewer.value.copy(position);anchor=position.clone();pending=null;samples=coverSamples(world,position.clone().normalize().toArray(),place,!!beds);rebuild();}
  function setDensity(value){const next=Number.isFinite(value)?Math.max(.2,Math.min(1,value)):1;if(next===density)return;density=next;rebuild(uniforms.coverViewer.value);}
- return {group,update,prepare,setPads,setDensity,setBlooms,meshes,stats(){
+ function plantClover(art){
+  if(!beds||!harvest||clover)return;
+  beds.plantClover(art);clover=true;
+  if(anchor)rebuild(uniforms.coverViewer.value);
+ }
+ return {group,update,prepare,setPads,setDensity,setBlooms,meshes,plantClover,stats(){
   const herbs=beds?.stats(),all={...counts,...herbs?.counts};
   return {instances:Object.values(all).reduce((a,b)=>a+b,0),density,triangles:triangles+(herbs?.triangles||0),counts:all,
    drawCalls:(herbs?.calls||0)+(verge?.count?1:0)+[...meshes.values()].filter(m=>m.count>0).length};

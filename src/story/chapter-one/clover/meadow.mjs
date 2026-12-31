@@ -173,9 +173,9 @@ export const brushContact=`
   return delta;
  }
 `;
-function foliage(sheet,clock,shore=false){
+function foliage(sheet,clock,shore=false,short=false){
  const m=new T.MeshStandardMaterial({name:'Painted understorey',map:sheet,side:T.DoubleSide,alphaTest:.45,roughness:1,vertexColors:true});
- m.customProgramCacheKey=()=>shore?'haytide-3':'meadow-11';
+ m.customProgramCacheKey=()=>short?'trefoil-1':shore?'haytide-3':'meadow-11';
  m.onBeforeCompile=s=>{
   Object.assign(s.uniforms,clock);
   s.vertexShader=brushContact+'uniform float coverTime,coverWind;uniform vec3 coverHero;\n'+s.vertexShader.replace('#include <begin_vertex>',`
@@ -189,7 +189,9 @@ function foliage(sheet,clock,shore=false){
    transformed.xz+=position.xz*(habit.y-.3)*.33*smoothstep(-.05,.29,position.y);
    // Base the pressure on the actual tuft. The player's foot touches a single
    // clump before it reaches the neighbouring one in a wide patch.
-   vec3 delta=nearestBoot(pivot+dx*transformed.x+dz*transformed.z);
+   ${short?`bool bloom=uv.x>.5||position.y>.356&&length(position.xz-vec2(.039,.089))<.071;
+   vec2 centre=bloom?vec2(.039,.089):transformed.xz;`:'vec2 centre=transformed.xz;'}
+   vec3 delta=nearestBoot(pivot+dx*centre.x+dz*centre.y);
    float radius=length(delta);
    // Project the passing gust onto the local tangent plane, undoing
    // random plant yaw. The flutter still follows the individual blade.
@@ -198,18 +200,23 @@ function foliage(sheet,clock,shore=false){
    float gust=dot(pivot,breeze)-coverTime*2.;
    float wind=sin(gust)*.64+sin(2.8*position.x+1.9*position.z+coverTime*2.45+pivot.x*1.4)*.36;
    // Curl the individual spikes. Leave the buried fan and loose blades anchored.
-   float flex=smoothstep(.02,.71,position.y);
+   float flex=smoothstep(.02,${short?'.49':'.71'},position.y);
+   ${short?`// All facets of the bloom and its peduncle travel together.
+   if(bloom){
+    flex=.84;
+    wind=sin(gust)*.64+sin(coverTime*2.45+pivot.x*1.4)*.36;
+   }`:''}
    transformed.xz+=position.xz*flex*.135*wind;
    float press=1.-smoothstep(${shore?'.12,.96':'.22,1.035'},radius);
-   transformed.xz+=flex*(wind*coverWind*drift*.24+press*.39*vec2(dot(delta,dx),dot(delta,dz))/max(dot(dx,dx),.01));
+   transformed.xz+=flex*${short?'.52':'1.'}*(wind*coverWind*drift*.24+press*.39*vec2(dot(delta,dx),dot(delta,dz))/max(dot(dx,dx),.01));
    transformed.y*=1.-${shore?'.62':'.68'}*press*press*smoothstep(.0,.2,position.y);
    // Leave roots underground as the view passes through tall seed heads.
-   ${shore?`if(position.y>0.)transformed.y*=mix(.19,1.,smoothstep(.6,1.86,length(cameraPosition-pivot)));`:''}
+   ${shore&&!short?`if(position.y>0.)transformed.y*=mix(.19,1.,smoothstep(.6,1.86,length(cameraPosition-pivot)));`:''}
    // A wide, flattened fan can cross the lens sideways even when the
    // root is a metre away. Fold the whole crown in from its anchor.
    vec3 toEye=cameraPosition-pivot;
    float radius2=max(1.,dot(dx,dx));
-   float room=smoothstep(.37,2.08,dot(toEye,toEye)/radius2);
+   float room=smoothstep(${short?'.04,.24':'.37,2.08'},dot(toEye,toEye)/radius2);
    // Preserve the rise of each blade while narrowing the fan. Flattening
    // only the vertical axis turns the outer edge into a horizontal line.
    transformed*=mix(.10,1.,room);
@@ -236,7 +243,8 @@ function foliage(sheet,clock,shore=false){
     transformed.y*=1.-.88*bow;
     transformed.xz*=1.-.44*bow;
    }
-   transformed*=1.-smoothstep(27.,35.,length(pivot-coverHero));
+   transformed*=1.-smoothstep(${short?'16.,21.':'27.,35.'},length(pivot-coverHero));
+   ${short?`if(uv.x>.5&&habit.y>.73)vColor.rgb*=vec3(.99,1.75,1.23);`:''}
    float warmth=.5+.5*sin(pivot.x*.54+pivot.y*.73+sin(pivot.z+1.4*pivot.x));
    vColor.rgb*=mix(${shore?'vec3(.44,.72,.76),vec3(1.04,1.15,.95)':'vec3(.46,.71,.85),vec3(1.14,1.18,.91)'},warmth);
   `);
@@ -308,13 +316,14 @@ export function meadowBeds(parent,art,clock,limit,harvest=null){
   if(!force&&density===lastDensity&&last.distanceToSquared(player)<4)return;
   last.copy(player);lastDensity=density;
   const radius=density<.5?10:density<1?15:19;
-  for(const {near,far,all} of pool.values()){
+  for(const [type,{near,far,all}] of pool){
+   const clover=type==='trefoil';
    near.count=far.count=0;
    for(const row of all){
     const d2=pos.setFromMatrixPosition(row.matrix).distanceToSquared(player);
-    if(d2>39*39)continue;
-    const retained=row.fine||(force&&fine.has(row.cell));
-    row.fine=d2<(radius+(retained?3:0))**2;
+    if(d2>39*39||clover&&d2>24*24)continue;
+    const retained=row.fine||(force&&fine.has(clover?~row.cell:row.cell));
+    row.fine=d2<((clover?radius*.63:radius)+(retained?3:0))**2;
     const m=row.fine?near:far;
     m.setMatrixAt(m.count++,row.matrix);
    }
@@ -329,10 +338,20 @@ export function meadowBeds(parent,art,clock,limit,harvest=null){
  }
  return {sort,clear(){
    fine.clear();
-   for(const b of pool.values()){
-    for(const row of b.all)if(row.fine)fine.add(row.cell);
+   for(const [type,b] of pool){
+    for(const row of b.all)if(row.fine)fine.add(type==='trefoil'?~row.cell:row.cell);
     b.all.length=0;
    }
+  },
+  plantClover({sheet,kit}){
+   const material=foliage(sheet,clock,true,true);
+   const stem=suffix=>{
+    const m=new T.InstancedMesh(kit.getObjectByName('trefoil'+suffix).geometry,material,limit);
+    m.name='Meadow trefoil'+suffix;m.receiveShadow=true;m.visible=m.frustumCulled=false;
+    m.count=0;m.instanceMatrix.setUsage(T.DynamicDrawUsage);parent.add(m);
+    return m;
+   };
+   pool.set('trefoil',{near:stem(''),far:stem('-bank'),all:[]});
   },
   add(type,row){pool.get(type).all.push(row);},
   stats(){
