@@ -18,6 +18,7 @@ import {followTips,forgetTips} from '../story/chapter-three/flight/slipstream.mj
 import {motorState} from '../flight/flight.mjs';
 import {wingCameraOffset} from '../flight/flight-motion.mjs';
 import {loadLoom} from '../world/settlements/fairweek.mjs';
+import {fitOrchard,mountOrchard,loadOrchard} from '../story/chapter-one/clover/loft.mjs';
 import {paintClover} from '../story/chapter-one/clover/lea.mjs';
 import {loadMeadow,paintPath,meadowContacts} from '../story/chapter-one/clover/meadow.mjs';
 import {finishGarden,gardenDistance} from '../story/chapter-one/fernwood/heartwood.mjs';
@@ -515,6 +516,9 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
  const renderer=createGraphicsRenderer(canvas);renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.25));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;
  let graphicsFailure=null;const onContextLost=event=>{event.preventDefault();graphicsFailure=new Error('The graphics connection was interrupted. Please reload the expedition.');};canvas.addEventListener('webglcontextlost',onContextLost);renderer.debug.onShaderError=()=>{graphicsFailure=new Error('A world material could not load on this device. Please retry the expedition.');};
  const worldLabels=createWorldLabels(canvas,{onActivate:onTravel,onPlayer:onPlayerWaypoint}),label=(text,sub)=>worldLabels.add(makeLabel(text,sub));const scene=new THREE.Scene();const stopTransformTracking=skipHiddenSceneTransforms(scene);scene.background=new THREE.Color('#182f4c');const camera=new THREE.PerspectiveCamera(55,1,.15,10000);
+ // A returning player can spawn in front of either cottage. Start the
+ // small silhouette kit alongside the common art so the first view is stable.
+ const roofKit=loadOrchard(new GLTFLoader()).catch(()=>null);
  const loader=artLoader(new GLTFLoader()),departureWearables=createDepartureWearables(loader);const [gltf,atlas,moonMap,secretsKit,secretsAtlas,naturalKit,foliageAtlas,structureAtlas,cast,actorAtlas,coverAtlas,chapterKit,dressing,canopy,wildflowers,cumulus,wardrobe,crowns,treasures,meadow,loom,optics,nursery,heavens]=await loadArtwork([loader.loadAsync('./assets/landmarks.task'),new THREE.TextureLoader().loadAsync('./assets/natural-terrain.webp'),new THREE.TextureLoader().loadAsync('./assets/moon-albedo.webp'),loader.loadAsync('./assets/secrets-kit.task'),new THREE.TextureLoader().loadAsync('./assets/secrets-atlas.webp'),loader.loadAsync('./assets/natural-kit.task'),new THREE.TextureLoader().loadAsync('./assets/natural-foliage.webp'),new THREE.TextureLoader().loadAsync('./assets/natural-architecture.webp'),loader.loadAsync('./assets/actor-kit.task'),new THREE.TextureLoader().loadAsync('./assets/actor-materials.webp'),new THREE.TextureLoader().loadAsync('./assets/haytide.webp').catch(()=>null),loader.loadAsync('./assets/chapter-one-kit.task'),
   loader.loadAsync('./assets/horizons.task'),
   ...['canopy','wildflowers','cumulus'].map(name=>new THREE.TextureLoader().loadAsync('./assets/'+name+'.webp')),
@@ -620,6 +624,9 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
  let inCourt=false;
  const addSightTarget=o=>{if(o.userData.noSight||o.name.startsWith('cuprum-'))return;if(inCourt&&(o.name==='dawnwell-court'||o.name==='dawnwell-sight'))return;if(o.isMesh&&o.layers.mask!==0&&(!o.name.startsWith('hearth-')||o.name==='hearth-shell')&&o.name!=='dawnwell-far'&&o.name!=='dawnwell-sight-far'&&o.name!=='solstice-far'&&o.name!=='solstice-planets-far'&&o.name!=='meridian-far'&&o.name!=='equatorial-far'&&o.name!=='heartwood-far'&&!o.name.startsWith('heartwood-sprout'))sightTargets.push(o);};
  const transportForward=V(tangentBasis(V(world.spawn).normalize().toArray()).forward),previousUp=V(world.spawn).normalize(),previousPlayerPosition=V(world.spawn),travelStep=new THREE.Vector3(),lastGroundForward=transportForward.clone(),cameraTarget=V(world.spawn),cameraPosition=V(world.spawn),raycaster=new THREE.Raycaster();let initialized=false,coverPrepared=false,disposed=false,visualTime=0,lodTimer=1,lastRoute='',mapBlend=0,lastSnapshot=null,lastLocalId=null;
+ const roofs=await roofKit;
+ let retryLoft=roofs?Infinity:0;
+ if(roofs)mountOrchard(roofs,staticObjects,()=>disposed);
  const inscriptions=staticObjects.filter(q=>q.poi?.kind==='secret'&&q.obj.parent===scene);
  const studies=staticObjects.filter(entry=>entry.poi?.kind==='specimen');
  let mist,requestingMist=false,nextStudy=0;
@@ -1039,6 +1046,10 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
   // expedition frame, even in daylight, so sunset needs no new request.
   if(localId!=='preview')sky.prepareNight(loadRiver);if(!coverPrepared){groundCover.prepare(pos);coverPrepared=true;}
   if(localId!=='preview'&&mapBlend<.1&&up.dot(pasture)>.804){
+   if(visualTime>=retryLoft){
+    retryLoft=Infinity;
+    fitOrchard(loader,staticObjects,()=>disposed).catch(()=>{retryLoft=visualTime+30});
+   }
    if(!lea&&!loadingLea&&visualTime>=retryLea)void streamLea();
    const fade=terrain.material.userData.pastureFade;
    if(lea&&fade&&fade.value<1)fade.value=Math.min(1,fade.value+dt*1.8);
