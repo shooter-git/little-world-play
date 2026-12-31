@@ -58,8 +58,31 @@ export function createTerrainContact(geometry,grid=geometry.parameters){
   }
   return result;
  }
+ // Keep the visible deck separate from the ravine mesh. The server still
+ // decides if someone is walking across it or standing underneath.
+ let crossing;
+ function setCrossing(site){
+  if(crossing?.site===site)return;
+  if(!site){crossing=null;return}
+  const {right,forward}=tangentBasis(site.normal);
+  crossing={site,right,forward,plane:Math.hypot(...site.position)+.12};
+ }
+ function deck(n,feet){
+  const {site,right,forward,plane}=crossing;
+  const facing=n[0]*site.normal[0]+n[1]*site.normal[1]+n[2]*site.normal[2];
+  if(facing<.9994)return 0;
+  const radius=plane/facing;
+  if(feet<radius-.46)return 0;
+  const x=radius*(n[0]*right[0]+n[1]*right[1]+n[2]*right[2]);
+  const z=-radius*(n[0]*forward[0]+n[1]*forward[1]+n[2]*forward[2]);
+  return Math.abs(x)<1.36&&z>=-2.91&&z<=6.94?radius:0;
+ }
  // Match standing feet to the displayed triangles without changing movement or saves.
  function characterRadius(normal,physicsNormal,physicsRadius){
+  if(crossing){
+   const radius=deck(normal,physicsRadius-1);
+   if(radius)return radius+1;
+  }
   const feet=physicsRadius-WORLD_RADIUS-1,base=sampleSurface(physicsNormal);
   const cap=stoneFloor(normal,feet,.65);
   if(cap>base&&Math.abs(cap-feet)<.65)return WORLD_RADIUS+cap+1;
@@ -68,6 +91,10 @@ export function createTerrainContact(geometry,grid=geometry.parameters){
  }
  const contact={};
  function footing(normal,radius){
+  if(crossing){
+   const h=deck(normal,radius);
+   if(h)return {position:normal.map(v=>v*h),normal:crossing.site.normal};
+  }
   const hit=sample(normal);
   const surface=bedrock(normal,radius-WORLD_RADIUS,contact,.42,0,true);
   const r=surface.floor+WORLD_RADIUS;
@@ -79,7 +106,7 @@ export function createTerrainContact(geometry,grid=geometry.parameters){
  }
  // Borrow the rendered triangle for local overlays. Scratch vectors expire on return.
  function visitFace(normal,visit){sample(normal,true,visit);}
- return {sample,footing,visitFace,radiusAt:normal=>sample(normal,true),matrix,characterRadius,stats:()=>({queries,misses})};
+ return {sample,footing,setCrossing,visitFace,radiusAt:normal=>sample(normal,true),matrix,characterRadius,stats:()=>({queries,misses})};
 }
 
 // The head and boot rigs operate in world space. The surface mesh and its

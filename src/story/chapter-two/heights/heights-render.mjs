@@ -4,6 +4,7 @@ import * as THREE from '../../../../vendor/three.module.min.js';
 import {tangentBasis,offsetNormal,positionAt} from '../../../world/world-data.mjs';
 const V=a=>new THREE.Vector3().fromArray(a),wait=()=>new Promise(r=>setTimeout(r,0));
 export function createHeightsScene(scene,world,loader,atlas,prepare=async()=>{},soil=null){
+ let rigging,rigRequest;
  const chimes=new Map();let survey,hollow,approach,bank,verge;let enamel,cedar,rim,oak;
  const group=new THREE.Group();scene.add(group);group.visible=false;const sites=world.pois.filter(p=>p.kind==='heights'),models=[],geometries=new Set(),materials=new Set();let asset=null,loading=false,disposed=false,error=null,lastNear=0,maxTaskMs=0,prepareMs=0;
  const frame=p=>{const b=tangentBasis(p.normal);return new THREE.Matrix4().makeBasis(V(b.right),V(p.normal),V(b.forward).negate()).setPosition(V(p.position));};
@@ -11,6 +12,7 @@ export function createHeightsScene(scene,world,loader,atlas,prepare=async()=>{},
  for(const [x,z,w,d,y,h]of [[-7,10,2.8,24,3.5,7],[7,10,2.8,24,3.5,7],[0,11,13,22,6.1,1.8]]){const g=new THREE.BoxGeometry(w,h,d);g.translate(x,y,z);shellGeometries.push(g);cameraShell.add(new THREE.Mesh(g,shellMaterial));}
  function free(){
   if(soil&&bank){soil.map.value=null;soil.weight.value=0}
+  rigging?.dispose();rigging=rigRequest=null;
   bank?.dispose();bank=verge=null;hollow?.dispose();hollow=approach=null;survey=null;oak?.map?.dispose();oak?.dispose();oak=null;rim?.map?.dispose();rim?.dispose();rim=null;chimes.clear();enamel?.map?.dispose();enamel?.dispose();enamel=null;cedar?.map?.dispose();cedar?.dispose();cedar=null;group.clear();models.length=0;for(const g of geometries)g.dispose();for(const m of materials)m.dispose();geometries.clear();materials.clear();asset=null;}
  async function load(){if(loading||asset||error||disposed)return;loading=true;try{const gltf=await loader.loadAsync('./assets/heights-mountain-v1.task');gltf.scene.traverse(o=>{if(o.isMesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m);o.castShadow=false;o.receiveShadow=true;}});if(disposed){free();return;}
  for(const m of materials)if(m.name==='heights-stone'){m.onBeforeCompile=sh=>{sh.uniforms.heightsAtlas={value:atlas};sh.vertexShader='varying vec3 heightsP;\n'+sh.vertexShader;sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nheightsP=position;');sh.fragmentShader='uniform sampler2D heightsAtlas;varying vec3 heightsP;\n'+sh.fragmentShader;sh.fragmentShader=sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nvec3 grain=texture2D(heightsAtlas,vec2(0.,.5)+(.02+fract(heightsP.xz*.22+heightsP.y*.12)*.96)*.5).rgb;diffuseColor.rgb=mix(diffuseColor.rgb,grain,.45);');};m.customProgramCacheKey=()=> 'heights-stone-v1';}
@@ -51,8 +53,25 @@ export function createHeightsScene(scene,world,loader,atlas,prepare=async()=>{},
  if(chimeMode(poi.id))chimes.set(poi.id,mountChime(model,poi.id,enamel,cedar));models.push({poi,model,parts,position:V(poi.position)});const ms=performance.now()-start;prepareMs+=ms;maxTaskMs=Math.max(maxTaskMs,ms);await wait();if(disposed){free();return;}}
  await prepare(group);if(disposed){free();return;}asset=gltf.scene;
  }catch(e){error=e.message;console.error('Heights artwork could not load',e);}finally{loading=false;}}
- function update(sim,p,time,mapBlend=0,reduced=false,allowLoad=true,operating=null){if(soil)soil.weight.value=0;if(!p)return;const pos=V(p.position),distance=Math.min(...sites.map(q=>V(q.position).distanceTo(pos)));if(allowLoad&&distance<65&&mapBlend<.3){lastNear=time;void load();}group.visible=!!asset&&distance<105&&mapBlend<.3;if(!group.visible){if(asset&&distance>145&&time-lastNear>12)free();return;}const h=sim.heights||{};
- for(const {poi,model,parts,position}of models){model.visible=position.distanceTo(pos)<65;if(parts['ridge-crest'])parts['ridge-crest'].visible=model.visible;if(!model.visible)continue;const shift=(n,v,axis='y')=>{const o=parts[n];if(o)o.position[axis]=o.userData.rest[axis]+v;},turn=(n,v,axis='z')=>{const o=parts[n];if(o)o.rotation[axis]=o.userData.rotation[axis]+v;};
+ function update(sim,p,time,mapBlend=0,reduced=false,allowLoad=true,operating=null,field=null){if(soil)soil.weight.value=0;if(!p)return;const pos=V(p.position),distance=Math.min(...sites.map(q=>V(q.position).distanceTo(pos)));if(allowLoad&&distance<65&&mapBlend<.3){lastNear=time;void load();}group.visible=!!asset&&distance<105&&mapBlend<.3;if(!group.visible){if(asset&&distance>145&&time-lastNear>12)free();return;}const h=sim.heights||{};
+ if(!rigRequest&&allowLoad&&typeof window!=='undefined'&&models.some(m=>m.poi.model==='screen'&&m.position.distanceToSquared(pos)<80**2)){
+  const request=rigRequest=import('./luff.mjs').then(m=>{
+   if(rigRequest===request)return m.loadRigging(loader,oak,prepare);
+  });
+  request.then(kit=>{
+   if(rigRequest!==request){kit?.dispose();return}
+   rigging=kit;
+   for(const {poi,model} of models){
+    const gear=kit.sets[poi.model];
+    if(!gear)continue;
+    model.getObjectByName('heights-'+poi.model).visible=false;
+    model.add(gear.root);
+   }
+  }).catch(e=>console.warn('Using the ridge fallback',e));
+ }
+ for(const {poi,model,parts,position}of models){
+  if(rigging?.sets[poi.model])rigging.update(poi.model,position.distanceToSquared(pos),time,reduced,!!h[poi.model],field);
+  model.visible=position.distanceTo(pos)<65;if(parts['ridge-crest'])parts['ridge-crest'].visible=model.visible;if(!model.visible)continue;const shift=(n,v,axis='y')=>{const o=parts[n];if(o)o.position[axis]=o.userData.rest[axis]+v;},turn=(n,v,axis='z')=>{const o=parts[n];if(o)o.rotation[axis]=o.userData.rotation[axis]+v;};
  if(poi.model==='nest'){
   const range=position.distanceToSquared(pos);
   if(!approach&&allowLoad&&range<32*32){
@@ -107,5 +126,5 @@ export function createHeightsScene(scene,world,loader,atlas,prepare=async()=>{},
  }
  }
  }
- return {group,get survey(){return survey},chimes,cameraShell,update,dispose(){disposed=true;free();for(const g of shellGeometries)g.dispose();shellMaterial.dispose();scene.remove(group);},stats:()=>({loaded:!!asset,loading,error,resources:geometries.size+materials.size,visibleProps:models.filter(m=>m.model.visible).length,prepareMs,maxTaskMs})};
+ return {group,get rigging(){return rigging},get survey(){return survey},chimes,cameraShell,update,dispose(){disposed=true;free();for(const g of shellGeometries)g.dispose();shellMaterial.dispose();scene.remove(group);},stats:()=>({loaded:!!asset,loading,error,resources:geometries.size+materials.size,visibleProps:models.filter(m=>m.model.visible).length,prepareMs,maxTaskMs})};
 }

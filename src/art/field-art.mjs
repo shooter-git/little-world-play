@@ -186,8 +186,24 @@ export function drawField(c,m,W,H,t,a,g,since){
   hit('free',x,y,2*r,2*r,'Lift the red bindings');
   return targets;
  }
- if(mode==='release'||mode==='rig'&&m.stage<2){
-  const up=mode==='rig'?m.stage===0:m.up;
+ if(mode==='release'){
+  // The rope and handle are world geometry. The only overlay is a
+  // direction cue. Preserve native focus, keyboard and tap assistance.
+  if(!m.mount||m.done)return targets;
+  const {x,y,scale}=m.mount,dir=m.up?-1:1;
+  const d=Math.min(h*.28,Math.max(54,scale*(m.up?.52:.38)));
+  if(!g){
+   const tip=y+dir*d;
+   for(const [color,weight] of [[ink,8],[cream,3.5]]){
+    line([[x,y+dir*(d-24)],[x,tip]],color,weight);
+    line([[x-9,tip-dir*9],[x,tip],[x+9,tip-dir*9]],color,weight);
+   }
+  }
+  hit(m.actions[0],x,y,Math.max(76,scale*.48),Math.max(58,scale*.23),m.up?'Lift the rope':'Pull down the handle');
+  return targets;
+ }
+ if(mode==='rig'&&m.stage<2){
+  const up=m.stage===0;
   const dy=g?clamp((g.y-g.sy)*(up?-1:1),0,105):0;
   const travel=Math.min(105,h*.27),sign=up?-1:1;
   const y=cy+sign*((m.done?1:dy/105)-.5)*travel;

@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.138 · In the wind** — Wind and timber respond to your touch. Footing is steadier on a high crossing.
+
 **1.7.137 · From the trail** — New rooflines and window shades distinguish the orchard buildings.
 
 **1.7.136 · A lighter download** — The offline game now takes up less space.

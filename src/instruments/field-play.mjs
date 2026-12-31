@@ -102,7 +102,8 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   if(k.startsWith('obsFrame')||k.startsWith('obsPlate')||k.startsWith('register=')||k.startsWith('compare='))optical=false;
   if(k.startsWith('set:')&&b.getAttribute('aria-pressed')==='true')return;
   if(glass&&k.startsWith('obsPlate:'))cue('observatory-fit');
-  if(state?.gust||state?.pump)cue(k==='fit-drive'?'departure-fit':k.startsWith('work:')?'departure-rig':state?.pump&&k==='set:seal=2'?'tighten':k==='fit-cooler'?'departure-fit':'heights-mechanism');
+  if(mode==='release')cue('heights-mechanism');
+  else if(state?.gust||state?.pump)cue(k==='fit-drive'?'departure-fit':k.startsWith('work:')?'departure-rig':state?.pump&&k==='set:seal=2'?'tighten':k==='fit-cooler'?'departure-fit':'heights-mechanism');
   else if(mode!=='ledge'&&!watch&&!sight&&!glass&&!crown&&!reef&&kind!=='investigation'&&!k.startsWith('coastListen'))cue('reef-vane');
   flash=performance.now();
   b.click();dirty=true;
@@ -155,7 +156,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
      label='Lower union · Check under pressure first';btn.disabled=true;
     }
     btn.textContent=(n.getAttribute('aria-pressed')==='true'?'✓ ':'')+label;btn.disabled=btn.disabled||n.disabled;
-    btn.onclick=()=>{guideOpen(false);if(mode==='winch'||mode==='spring')act(k);else fire(k)};
+    btn.onclick=()=>{guideOpen(false);if(mode==='winch'||mode==='spring'||mode==='release')act(k);else fire(k)};
     guide.append(btn);
    }else{const p=document.createElement('p');p.textContent=label;guide.append(p)}
   }
@@ -321,7 +322,9 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    if(['ridge-bridge','ridge-screen'].includes(site)){
     m.mode='release';m.up=site==='ridge-screen';
     m.done=m.up?h.screen:h.bridge;
-    if(!m.done)m.status=m.up?'Lift the catch ↑':'Pull the latch ↓';
+    m.hint=m.done?(m.up?'The canvas is clear.':'The far end is seated.'):(m.up?'Lift the red loop over the iron cleat.':'Draw the red handle down its brass guides.');
+    if(m.done)m.actions=['exit'];
+    else m.status=requested?'Releasing…':releasePull()>=1?'Let go':m.up?'Slide up or tap the loop':'Slide down or tap the handle';
    }
    if(site==='ridge-nest'||site==='reef-ravine-observation')m.mode='watch';
    if(take(k=>k.startsWith('reference=')).length){
@@ -364,7 +367,16 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   return m;
  }
 
+ function releasePull(){
+  if(!gesture||mode!=='release'||!state)return 0;
+  return clamp((gesture.y-gesture.sy)*(state.up?-1:1)/36,0,1);
+ }
  function act(k){
+  if(mode==='release'&&k!=='exit'){
+   if(requested||state.done||!by(k)||by(k).disabled)return;
+   requested=performance.now();gesture=null;
+   fire(k);return;
+  }
   if(k==='beyond')return beyond();
   if(k==='sill'){passed='';dirty=true;return}
   if(watch&&watchAction(k,watch,fire)){dirty=true;return}
@@ -428,7 +440,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   track.append(l,current,r);return track;
  }
  function controls(m){
-  const key=m.mode+'|'+Number(!!m.matched)+'|'+[...m.tabs,...m.actions].map(k=>k+title(k)+by(k)?.getAttribute('aria-pressed')+by(k)?.disabled).join('|')+'|'+commandIndex;
+  const key=m.mode+'|'+Number(m.mode==='release'&&!!mount)+'|'+Number(!!m.matched)+'|'+[...m.tabs,...m.actions].map(k=>k+title(k)+by(k)?.getAttribute('aria-pressed')+by(k)?.disabled).join('|')+'|'+commandIndex;
   if(key===listKey)return;
   const focused=commands.contains(document.activeElement)?document.activeElement.dataset.play:null;
   listKey=key;commands.replaceChildren();
@@ -441,6 +453,10 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    commands.append(row);
   }else if(m.tabs.length)commands.append(wheel(m.tabs,true));
   const a=m.actions;
+  if(m.mode==='release'&&mount&&!m.done){
+   if(focused)keys.firstElementChild?.focus({preventScroll:true});
+   return;
+  }
   if(a.length>2){
    if(commandIndex>=a.length)commandIndex=0;
    commands.append(wheel(a,false));
@@ -481,6 +497,9 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
  function frame(t){
   if(!root.isConnected||!panel.open)return;
   if(!guide.hidden||!dirty&&t-lastPaint<31){raf=requestAnimationFrame(frame);return}
+  if(mode==='release'&&requested&&(t-requested>2500||state?.done)){
+   requested=0;dirty=true;
+  }
   if(mode==='spring'){
    const clear=read().coastal.float;
    if(clear&&!freed&&state&&!state.done)cue('tide-rush',rush);
@@ -558,13 +577,14 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
     root.toggleAttribute('data-dawn',!!fresh.watch&&!fresh.watch.night);
     if(fresh.watch?.ink&&fresh.watch.ink!==state?.watch?.ink)scratch?.(.68);
    }
+   if(mode==='release'&&fresh.done)gesture=null;
    state=fresh;dirty=false;next=t+150;
    if(bench||ledge){
     set(el('.name'),state.title);set(el('.region'),state.region);
    }else{
-    canvas.hidden=mode==='spring'&&(state.locked||state.done);
+    canvas.hidden=mode==='spring'&&(state.locked||state.done)||mode==='release'&&state.done;
     set(el('.name'),state.title);set(el('.region'),state.region);set(el('.hint'),state.hint);
-    const alert=!(mode==='spring'&&state.done)&&!(mode==='winch'&&state.raised)&&(!state.pump&&!state.gust||notice.startsWith('Move beside'))&&(!chime||/^(Move beside|Show Rook|Show Jun|Share the reef)/.test(notice))&&(!reef||/^(Move beside|Pause beside|Silt visibility|Normal silt|Dive beside|Share the coastal)/.test(notice))&&until>t&&notice&&(!state.dials.length||['level','phase','switch','tension','vane','water','gallery','intake'].includes(mode))&&!['paper','water','sluice','rubbing'].includes(mode)&&(!sight||/^(Keep turning|Move beside|Free the)/.test(notice))&&
+    const alert=!(mode==='release'&&state.done)&&!(mode==='spring'&&state.done)&&!(mode==='winch'&&state.raised)&&(!state.pump&&!state.gust||notice.startsWith('Move beside'))&&(!chime||/^(Move beside|Show Rook|Show Jun|Share the reef)/.test(notice))&&(!reef||/^(Move beside|Pause beside|Silt visibility|Normal silt|Dive beside|Share the coastal)/.test(notice))&&until>t&&notice&&(!state.dials.length||['level','phase','switch','tension','vane','water','gallery','intake'].includes(mode))&&!['paper','water','sluice','rubbing'].includes(mode)&&(!sight||/^(Keep turning|Move beside|Free the)/.test(notice))&&
      (mode!=='chart'||notice.startsWith('Move beside'))&&
      (mode!=='crown'||notice.startsWith('Move beside'))&&
      (!['flight','dock'].includes(mode)||notice.length<125);
@@ -595,7 +615,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
     state.hardware=!!mount;
     displayCrown(state,w,h,gesture,t,reduced.matches,cue);
    }
-   if(mode==='winch'||mode==='spring')state.mount=mount;
+   if(mode==='winch'||mode==='spring'||mode==='release')state.mount=mount;
    if(chime)state.mount=mount;
    if(mode==='chart')state.mount=mount||{x:w/2,y:h/2-.083*Math.min(w/2.16,h/2.36,375),fallback:true};
    if(reef){state.mount=mount;state.track=track;state.listen=beatAt(voice?.elapsed()??t-started)}
@@ -619,7 +639,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
     const layout=`left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
     if(b.layout!==layout){b.style.cssText=layout;b.layout=layout}
    }
-   const refocus=(mode==='crown'||state.pump)&&keys.contains(document.activeElement)&&!wanted.has(document.activeElement.dataset.play);
+   const refocus=(mode==='release'||mode==='crown'||state.pump)&&keys.contains(document.activeElement)&&!wanted.has(document.activeElement.dataset.play);
    for(const b of [...keys.children])if(!wanted.has(b.dataset.play))b.remove();
    if(refocus)(keys.firstElementChild||el('.help')).focus({preventScroll:true});
   }
@@ -692,6 +712,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
  listen(keys,'pointerdown',e=>{
   if(!e.isPrimary||e.button!==0||gesture)return;
   const k=(e.target.closest('button')?.dataset.play||'pan').replace(/Grip$/,'');
+  if(mode==='release'&&(k!==state.actions[0]||state.done||requested))return;
   if(mode==='spring'&&(k!=='free'||state.done||state.locked||requested))return;
   if(mode==='winch'&&(k!=='raise'||state.raised||auto||requested))return;
   const [,i]=k.split('/'),p=point(e);
@@ -852,7 +873,10 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    else if(n)act('return');
    return;
   }
-  if(mode==='release'&&g.moved){if((state.up?-dy:dy)>35)act(state.actions[0]);return}
+  if(mode==='release'){
+   if(!state.done&&g.k===state.actions[0]&&((!g.moved&&Math.hypot(dx,dy)<7)||(state.up?-dy:dy)>=36))act(g.k);
+   return;
+  }
   if(mode==='rig'&&g.moved){if((state.stage?dy:-dy)>45)act(state.actions[0]);return}
   if(!g.moved){trigger(g.k);return}
   if(mode==='survey'||mode==='scope')return;
@@ -900,7 +924,9 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    turn(['ArrowLeft','a'].includes(e.key)?-1:1);
   }else if(['ArrowUp','ArrowDown'].includes(e.key)){
    const dir=e.key==='ArrowUp'?-1:1;
-   if(mode==='windlass')turn(-dir);
+   if(mode==='release'){
+    if(!state.done&&!e.repeat&&state.up===(dir<0))act(state.actions[0]);
+   }else if(mode==='windlass')turn(-dir);
    else if(mode==='intake'||mode==='gallery')change(0,Number((mode==='intake')===(dir<0)));
    else if(state.dials.length){activeDial=(activeDial+dir+state.dials.length)%state.dials.length;keys.querySelector('[data-play="dial/'+activeDial+'"]')?.focus()}
    else if(mode==='scope')fire('skyPan:'+(dir<0?'up':'down'));
@@ -927,7 +953,9 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   if(kind==='departure')anchor.addScaledVector(normal,-.165);
  }
  return {
-  get atGate(){return mode==='winch'||mode==='spring'},
+  get atGate(){return mode==='winch'||mode==='spring'||mode==='release'&&!!mount},
+  get releaseSite(){return mode==='release'?site:null},
+  get releasePull(){return requested?1:releasePull()},
   get springPull(){return mode==='spring'?pulled:undefined},
   get gateTurn(){return mode==='winch'?wind:undefined},
   get atMill(){return kind==='investigation'},
@@ -939,7 +967,14 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   get atGust(){return !!state?.gust},
   get gustGesture(){return state?.gust&&(releaseAt!==null?openedJet:gesture||(art.recoil?art:null))},
   get wearingJet(){return !!state?.gust&&fitted()},
-  view(camera,mill,stations,chimes,comparator,receiver,stand,pump,gust,actor,beach,spring){
+  view(camera,mill,stations,chimes,comparator,receiver,stand,pump,gust,actor,beach,spring,rigging){
+   if(mode==='release'&&width&&height){
+    const shown=!!mount;
+    mount=rigging?.frame(site.slice(6),lens,keys.getBoundingClientRect(),innerWidth,innerHeight);
+    if(shown!==!!mount)dirty=true;
+    if(mount)return lens;
+    return;
+   }
    if(mode==='spring'&&spring&&width&&height){
     mount=spring.frame(lens,keys.getBoundingClientRect(),innerWidth,innerHeight);
     if(mount)return lens;
