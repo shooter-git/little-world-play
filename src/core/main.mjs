@@ -842,6 +842,31 @@ function flightScenes(flags,restoring=false){
  heardTape=upper;
  saidFarewell=course;
 }
+let glass,loadingGlass=0,glassRetry=0;
+function pilotWindow(craft){
+ const c=sim.departure.crew[network.id];
+ if(c?.flightTest!==4||!c.active||craft.world!=='little-world'||c.stationRecords?.length===2)return;
+ if(!glass&&performance.now()>loadingGlass){
+  loadingGlass=Infinity;
+  let timeout;
+  const ready=import('../story/chapter-three/flight/limb.mjs').then(async m=>({open:m.openOptics,images:await m.prepareWindow()}));
+  const limit=new Promise((_,reject)=>{timeout=setTimeout(reject,15000);});
+  Promise.race([ready,limit]).then(result=>{glass=result;}).catch(()=>{
+   loadingGlass=performance.now()+8000;
+  }).finally(()=>clearTimeout(timeout));
+ }
+ if(!c.windowStep||camera.reel||camera.map||network.stale||$('panel').open||$('confirm-dialog').open||document.hidden)return;
+ const id=network.id,trip=craft.trip;
+ const send=(step,value)=>network.action('interact','departure:optics:'+trip+','+step+','+value);
+ if(!glass){
+  if(Number.isFinite(loadingGlass)&&performance.now()>glassRetry){glassRetry=performance.now()+2000;send(c.windowStep,'back');toast('The telescope could not load. Brake and coast to retry.');}
+  return;
+ }
+ camera.reel=glass.open({epoch:sim.epoch,images:glass.images,send,cue:k=>sound.cue(k),
+  read:()=>network.id===id&&sim.departure.flight.players[id]?.trip===trip&&sim.departure.crew[id]?.windowStep,
+  leave(){camera.reel=null;updateBlock();$('world').focus({preventScroll:true});}});
+ updateBlock();
+}
 function updateHud(){
  flightScenes(sim.departure.flags);
  if(network?.role==='owner'&&!network.serverManaged)checkShore();
@@ -870,6 +895,7 @@ function updateHud(){
  }
  updateDesktopControls($('desktop-controls'),p,{craft,collar,hasWing:packed,charm:ownsTool(sim,'charm'),wingActive:$('glide-touch').getAttribute('aria-pressed')==='true'});
  if(craft){
+  pilotWindow(craft);
   sound.departure(sim,network.id);soundSignal(sim.departure,network.id);
   const nav=pilotGuidance(sim.departure,network.id,sim.world),place=flightLocation(craft);
   if($('context').hidden)$('context').hidden=false;
@@ -951,7 +977,7 @@ function frame(now){if(ended)return;const diagnosticStart=diagnostics.active?per
   camera.reel.tick(dt,sim.workProgress[id]?.phase,valid);
  }
  let paintDt;
- if(renderer&&launched&&!document.hidden&&(paintDt=worldStep(dt))&&!(now<dissolveUntil&&panelMode==='milestone'&&$('panel').open)&&!(field&&panelMode==='telescope'&&$('panel').open)){camera.performanceCapture=diagnostics.active?diagnostics:null;const localId=network?.id||'preview';camera.identities=network?.social.identities()||[];renderer.update(sim,localId,paintDt,camera);}if(diagnostics.active)diagnostics.frame(rawDt*1000,performance.now()-diagnosticStart,launched&&!document.hidden&&!$('panel').open&&!$('confirm-dialog').open&&!chat?.composing&&!camera.map&&!network?.stale);raf=requestAnimationFrame(frame);
+ if(renderer&&launched&&!document.hidden&&!camera.reel?.optics&&(paintDt=worldStep(dt))&&!(now<dissolveUntil&&panelMode==='milestone'&&$('panel').open)&&!(field&&panelMode==='telescope'&&$('panel').open)){camera.performanceCapture=diagnostics.active?diagnostics:null;const localId=network?.id||'preview';camera.identities=network?.social.identities()||[];renderer.update(sim,localId,paintDt,camera);}if(diagnostics.active)diagnostics.frame(rawDt*1000,performance.now()-diagnosticStart,launched&&!document.hidden&&!$('panel').open&&!$('confirm-dialog').open&&!chat?.composing&&!camera.map&&!network?.stale);raf=requestAnimationFrame(frame);
 }catch(error){void saveState().catch(()=>{});launched=false;sceneReady=false;camera.reel?.close();input.setBlocked(true);sound.duck(true);$('hud').hidden=true;$('launch').hidden=false;$('play').disabled=$('silent-play').disabled=true;$('boot-status').textContent='The graphics session was interrupted. Reload to recover your expedition.';$('retry').hidden=false;diagnostics.event('render-error');diagnostics.stop();console.error('Living Wilds rendering interrupted',error);}
 }
 input=createInput({target:window,canvas:$('world'),joystick:$('joystick'),jumpButton:$('jump-touch'),actionButton:$('action-touch'),glideButton:$('glide-touch'),runButton:$('run-touch'),cameraButton:$('camera-lock'),onCameraToggle:toggleFollowCamera,onGlideChange(ready){if(departureActive(sim,network?.id)){if(ready){

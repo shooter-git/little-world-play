@@ -24,6 +24,14 @@ try{
  execFileSync('git',['checkout','--quiet','--detach',sha],{cwd,env});
  const check=(...args)=>run(args,{cwd,env});
  check('tools/build.mjs');
+ // Parse the actual entry point and all lazy modules without executing browser code.
+ check('--no-warnings','--experimental-vm-modules','--input-type=module','-e',`
+  import {readFileSync,readdirSync} from 'node:fs';
+  import {SourceTextModule} from 'node:vm';
+  for(const path of readdirSync('dist',{recursive:true})){
+   if(path.endsWith('.mjs'))new SourceTextModule(readFileSync('dist/'+path,'utf8'),{identifier:path});
+  }
+ `);
  const tests=readdirSync(join(cwd,'tests')).filter(name=>name.endsWith('.test.mjs')).sort();
  if(!tests.length)throw Error('No release checks found');
  check('--test','--test-reporter=./tools/public-report.mjs',...tests.map(file=>'tests/'+file));

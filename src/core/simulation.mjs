@@ -66,7 +66,7 @@ function tick(sim,dt,localOnly=null) {
  for(const p of Object.values(sim.players)){
   if(localOnly&&p.id!==localOnly)continue;
   let input=sim._inputs.get(p.id);if(!input||sim.time-input.at>.6)input={moveX:0,moveY:0,forward:p.heading,glide:p.flight?.phase==='glide'||p.flight?.phase==='launch',jump:false,sprint:false,vertical:0}; // A missing packet releases steering, not the deployed wing.
-  if(departureTick(sim,p,input,dt))continue;
+  if(departureTick(sim,p,input,dt,localOnly!==null))continue;
   if(sailStep(sim,p,input,dt,collision)){for(const poi of sim.world.pois)if(!sim.discovered.includes(poi.id)&&length(sub(p.position,poi.position))<24)sim.discovered.push(poi.id);continue;}
   // A frame can contain several fixed steps. While the last deployed
   // packet is still in force after contact, its axes are bank and pitch.

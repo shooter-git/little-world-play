@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.142 · Through the glass** — Handcrafted cockpit instruments, new sky paintings and touch controls for a closer look in flight.
+
 **1.7.141 · Sunlit brass** — Finer architectural details and cleaner close views along a familiar path.
 
 **1.7.140 · Under the stars** — A handcrafted observatory bench, new brass fittings and more responsive instrument controls.

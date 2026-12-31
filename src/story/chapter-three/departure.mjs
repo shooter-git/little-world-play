@@ -57,12 +57,44 @@ export function cabinItems(d,id){
  const kept=launched?3:d.crew[id]?.keepsakes||0;
  return {fitted,kept};
 }
+// A sighting holds only this pilot's vehicle. No timed choices in the eyepiece.
+const passes=[['mount','turn','scope','lee'],['shade','shore','scale','read']];
+function validWindow(d,c,f){
+ if(!c.active||c.flightTest!==4||f?.mode!=='flight'||f.world!=='little-world'||!has(d,'guidance')||!has(d,'pack-rig'))return false;
+ const records=c.stationRecords??[],pass=passes[records.length];
+ if(!pass?.includes(c.windowStep)||(records.length&&records[0]!=='lee-view')||c.windowAway)return false;
+ const q=flightStations(4)[records.length],e=environment(f.position);
+ return e.clearance>=q.height-18&&e.clearance<=140&&length(sub(e.up,q.normal))*WORLD_RADIUS<=24&&length(f.velocity)<=32;
+}
+function optics(d,c,f,arg){
+ const [trip,step,...args]=String(arg).split(',');
+ const reject=()=>({...result('Check the sight and try again.',false,null),silent:true});
+ if(!validWindow(d,c,f)||trip!==String(f.trip)||step!==c.windowStep)return reject();
+ if(args.length===1&&args[0]==='back'){
+  delete c.windowStep;c.windowAway=true;c.quiet=0;
+  c.message='Brake briefly, then coast to look again.';
+ }else{
+  if(args.length!==(step==='shore'?2:1)||args.some(v=>!/^\d{1,3}(?:\.\d{1,2})?$/.test(v)))return reject();
+  const [x,y]=args.map(Number);
+  const good=step==='turn'?x>=82&&x<=98:step==='shore'?Math.hypot(x-31,y-54)<=12:
+   step==='scale'?Math.abs(x-100)<=4:step==='read'||step==='lee'?x===1:x>=95&&x<=100;
+  if(!good)return reject();
+  const n=c.stationRecords?.length??0,pass=passes[n],next=pass[pass.indexOf(step)+1];
+  if(next)c.windowStep=next;
+  else{
+   (c.stationRecords??=[]).push(flightStations(4)[n].id);delete c.windowStep;c.quiet=0;
+   c.message=n?'Both views recorded. Bring Wayfarer home.':'Glare across the water. Compare the windward view.';
+  }
+ }
+ return {...result(c.message,true,null),silent:true};
+}
 export function departureAction(sim,id,target){
  const d=sim.departure;if(!d||!sim.observatory?.reported)return result('Finish the Signal Crown investigation before starting this journey.',false);
  if(!sim.players[id])return result('Join the expedition before operating equipment.',false);
  const c=crew(sim,id);if(!c)return result('Explorer identity is unavailable.',false);
  const [prefix,action,arg]=String(target).split(':');if(prefix!=='departure')return null;
  const f=departureCraft(sim,id),atYard=near(sim,id,'departure-yard'),atTide=near(sim,id,'departure-tidal'),atRidge=near(sim,id,'departure-ridge');
+ if(action==='optics')return optics(d,c,f,arg);
  if(action==='fit-drive'){
   if(c.active||!atRidge||!has(d,'guidance')||has(d,'pack-rig')||d.observations.drive!=='loose')return result('The harness is not waiting for a drive.',false);
   if(Object.values(d.crew).some(q=>q.working))return result('Wait for the stand to stop.',false);
@@ -173,7 +205,8 @@ export function departureAction(sim,id,target){
   if(arg==='commission-prototype-equipment')return result('Equipment must pass its own tests.',false);
   if(!['launch','abort','separate','board','leave-cabin','bailout','return-to-berth','jump','fold-pack'].includes(arg))return result('Unknown flight action.',false);
   if(arg==='separate'&&c.flightTest===6&&!stageReady(c,f))return result(stageStep(c,f)||'The cup has a reading.',false);
-  const beforeMode=f.mode,ok=command(d.flight,id,arg);if(ok&&f.mode!=='excursion')clearTrial(c);
+  const beforeMode=f.mode,ok=command(d.flight,id,arg);if(ok&&f.mode!=='flight'){delete c.windowStep;delete c.windowAway;}
+  if(ok&&f.mode!=='excursion')clearTrial(c);
   if(ok&&beforeMode!=='landed'&&f.mode==='landed')recordLanding(d,c,f);
   // Recovery can restock the cabin, but only a walk back and a real boarding finish the chapter.
   if(ok&&arg==='board'&&beforeMode==='excursion'&&f.world==='aster'&&d.observations.ridgeLit&&f.records.includes('aster-excursion-returned'))earn(d,'complete');
@@ -307,7 +340,7 @@ function personalTrial(d,c,f,old,brake,dt){
   f.records.push('personal-trial');earn(d,'pack-proof');c.message=WRIST_TEST;clearTrial(c);
  }else c.gateSide=side;
 }
-export function departureTick(sim,p,input,dt){
+export function departureTick(sim,p,input,dt,predicting=false){
  const d=sim.departure,c=d?.crew[p.id];if(!c)return false;
  if(c.working){
   const b=d.bench,m=d.machine,operation=c.working,atYard=near(sim,p.id,'departure-yard'),atTide=near(sim,p.id,'departure-tidal'),atRidge=near(sim,p.id,'departure-ridge');
@@ -344,7 +377,7 @@ export function departureTick(sim,p,input,dt){
   if(operation==='pack'&&(atYard||atRidge)&&has(d,'guidance')&&d.observations.drive!=='loose'){pass=aligned(b)&&b.latch>=3;if(pass&&m.proof>3){earn(d,'pack-rig');c.working=null;}}
   m.proof=pass?m.proof+dt:0;
  }
- if(!c.active)return false;if(!c.viewReady)return true;const f=d.flight.players[p.id];if(!f){c.active=false;return false;}
+ if(!c.active)return false;if(!c.viewReady||c.windowStep)return true;const f=d.flight.players[p.id];if(!f){c.active=false;return false;}
  if(f.mode==='flight')tickCall(c,dt);
  const e=environment(f.position),forward=normalize(input.forward||f.heading),basis=tangentBasis(e.up,Math.abs(dot(e.up,forward))<.95?forward:tangentBasis(e.up).forward);
  const assistBrake=c.assist&&inTrial(d,f)&&!f.packFolded&&c.packTest>=.08&&(input.vertical||0)<=0;
@@ -410,10 +443,13 @@ export function departureTick(sim,p,input,dt){
  }
  if(f.mode==='flight'&&c.startHeading)c.courseTurn=Math.max(c.courseTurn||0,Math.acos(clamp(dot(c.startHeading,f.heading),-1,1)));
  if(f.mode==='flight'&&e.clearance>8&&c.quiet>.2&&e.altitude<110)c.lowTrace=true;
- const station=observeFlightStation(c,f,e);if(station){c.message=station.name+' recorded. '+(c.stationRecords.length===2?'Both views agree. Return safely to keep this comparison.':'Fly to the second view and compare it with this trace.');if(c.flightTest===3)c.lowTrace=true;}
+ if(throttle||brake)delete c.windowAway;
+ // A predicting client must wait for the host before blocking pilot input.
+ const station=c.flightTest===4?null:observeFlightStation(c,f,e);if(station){c.message=station.name+' recorded. '+(c.stationRecords.length===2?'Both views agree. Return safely to keep this comparison.':'Fly to the second view and compare it with this trace.');if(c.flightTest===3)c.lowTrace=true;}
  c.peak=Math.max(c.peak,e.clearance);c.quiet=throttle===0&&!brake?c.quiet+dt:0;
  if(c.lastPosition&&f.mode==='flight')c.coastDistance+=length(sub(f.position,c.lastPosition));c.lastPosition=[...f.position];
  if(!has(d,'course')&&f.mode==='flight'&&((!has(d,'air-bench')&&e.clearance>55)||(!has(d,'guidance')&&e.clearance>95)||(!has(d,'air-proof')&&e.clearance>140))){command(d.flight,p.id,'abort');c.message='This configuration has reached its tested envelope. The sealed cabin is recovering; all observations are kept.';}
+ if(!predicting&&c.flightTest===4&&has(d,'guidance')&&has(d,'pack-rig')&&f.mode==='flight'&&!c.windowAway)observeFlightStation(c,f,environment(f.position));
  if(wasMode!=='landed'&&f.mode==='landed')recordLanding(d,c,f);
  return true;
 }
@@ -434,6 +470,7 @@ export function validDeparture(d){try{
  if(Object.keys(base.machine).some(k=>!finite(d.machine[k])||d.machine[k]<(k.startsWith('cargo')?-20:0)||d.machine[k]>1e5))return false;
  restore(d.flight);if(Object.keys(d.flight.legacy||{}).length||Object.keys(d.flight.players).length>4)return false;if(!d.crew||Object.keys(d.crew).length>4||Object.entries(d.crew).some(([id,c])=>!safeId(id)||typeof c.active!=='boolean'||typeof c.assist!=='boolean'||c.active&&!d.flight.players[id]||['quiet','reference','changed','coastDistance','peak','airTest','packTest'].some(k=>!finite(c[k])||c[k]<0||c[k]>1e8)))return false;
  for(const [id,c]of Object.entries(d.crew)){if(c.tap!==undefined&&(!Number.isInteger(c.tap)||c.tap<0||c.tap>255)||c.againstWood!==undefined&&typeof c.againstWood!=='boolean')return false;
+  if('windowStep' in c&&!validWindow(d,c,d.flight.players[id])||'windowAway' in c&&typeof c.windowAway!=='boolean')return false;
   if('keepsakes' in c&&(!has(d,'course')||!Number.isInteger(c.keepsakes)||c.keepsakes<1||c.keepsakes>3))return false;
   if(c.sealed!==undefined&&typeof c.sealed!=='boolean'||c.sealed&&(!c.active||c.airTest>2*BREATH||d.flight.players[id]?.mode!=='excursion'||d.flight.players[id]?.world!=='little-world')||c.gateSide!==undefined&&![0,-1,1].includes(c.gateSide))return false;
   if(c.viewReady!==undefined&&typeof c.viewReady!=='boolean'||c.working!=null&&!['lift','form','roll','load','float','cool','air','steer','pack'].includes(c.working)||c.destination!==undefined&&!['aster','little-world'].includes(c.destination)||c.lastPosition!==null&&(!Array.isArray(c.lastPosition)||c.lastPosition.length!==3||!c.lastPosition.every(finite)))return false;}

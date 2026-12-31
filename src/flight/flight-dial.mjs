@@ -47,6 +47,7 @@ function testStep(c,p,e,nav,test){
    if(gap>24)return nav.target+' · Aim for '+q.height+' m clearance';
    if(e.clearance<q.height-18)return 'Climb to '+(q.height-18)+' m clearance';
    if(nav.speed>32)return 'Brake to 32 m/s or less';
+   if(test===4)return c.windowAway?'Brake, then coast to look again':'Coast without braking to sight Aster';
    return 'Coast without braking to record';
   }
   if(peak<=heights[test])return 'Climb above '+heights[test]+' m';

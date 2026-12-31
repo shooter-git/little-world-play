@@ -11,6 +11,10 @@ export function flightStationPosition(q){return positionAt(q.normal,q.height);}
 export function observeFlightStation(c,ship,e){
  const next=nextFlightStation(c);if(!next||ship.mode!=='flight'||ship.world!=='little-world'||c.quiet<.65||e.clearance<next.height-18||Math.hypot(...ship.velocity)>32)return null;
  if(distance(e.up,next.normal)*WORLD_RADIUS>24)return null;
+ if(c.flightTest===4){
+  if(!c.windowAway&&!c.windowStep&&e.clearance<=140)c.windowStep=next.id==='lee-view'?'mount':'shade';
+  return null;
+ }
  c.stationRecords??=[];c.stationRecords.push(next.id);return next;
 }
 // The direct distance measures range. For steering, follow the surface
@@ -24,6 +28,7 @@ export function missionNavigation(c,ship,e){
  const direction=hold?e.up:normalize(add(along,scale(e.up,Math.max(0,q.height-e.clearance)/gap)));
  const climb=hold&&e.clearance<q.height-18;
  const maneuver=!hold?`${q.name} · ${Math.round(range)} m. Follow the dial and leave room to brake.`:
-  climb?`Climb to ${q.height-18} m clearance.`:'Slow to 32 m/s or less, then release thrust and brakes to record.';
+  climb?`Climb to ${q.height-18} m clearance.`:c.flightTest!==4?'Slow to 32 m/s or less, then release thrust and brakes to record.':
+  c.windowAway?'Brake briefly, then coast to look again.':'Below 32 m/s, release thrust and brakes to use the sight.';
  return {target:q.name,destination,range,direction,hold,climb,maneuver};
 }
