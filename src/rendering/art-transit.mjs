@@ -13,7 +13,7 @@ export const ART_TRANSIT={
  "horizons.task": "e624ea2f3c249246",
  "journey-instruments.task": "e68e26c558efd61c",
  "journey-yard.task": "e5138cfe31177387",
- "landmarks.task": "485fdd11ddc6caeb",
+ "landmarks.task": "d23cdc45c3cbbed0",
  "living-deep-reef-v1.task": "ef8d8adef0aaaf29",
  "living-deep-reef-v2.task": "c5a8957ed32a9ade",
  "living-deep-reef-v3.task": "0ab63f7d64402730",
