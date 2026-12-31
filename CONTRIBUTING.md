@@ -20,6 +20,8 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 The build verifies the checked-in catalog and release stamp. Use `node tools/build.mjs --stamp` to refresh both after changing a playable file. Serve [the game](http://localhost:8000/) from `dist/`. Keep the output disposable. Edit the source files instead.
 
+The sourceArt list in `tools/build.mjs` keeps eight painting masters and the old model fixture out of Pages and offline installs. Keep those originals in Git. If a scene needs one at runtime, remove it from the list and update the delivery test. Keep cover.png as the launch fallback.
+
 Use normal relative paths in static imports, lazy imports and `new URL(..., import.meta.url)`. Use literal paths. Give each source module and stylesheet a unique filename. The build resolves those imports to the established public URLs, so existing browser caches and deep links keep working. Keep document-relative asset paths and CSS URLs relative to the deployed site root. Files listed in the offline catalog must work below a project subpath.
 
 Check cold start and a returning save, touch and keyboard controls, and the changed scene. For character changes review the dressed figure in motion from the front, back, both sides and above. Check fingers against props, heel and toe contact, clothing and gaze. Repeat on a small phone layout. Test the installed game offline in a separate browser profile.

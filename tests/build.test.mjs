@@ -38,3 +38,18 @@ test('Only game files, offline shell and licenses are published', () => {
     assert(catalog.paths.includes(file));
   }
 });
+
+test('Painting sources and test fixtures stay editable without filling the offline cache', () => {
+  const files = layout();
+  for (const name of ['actor-materials', 'ground-botanicals', 'moon-albedo', 'natural-architecture',
+    'natural-foliage', 'natural-terrain', 'secrets-atlas', 'terrain-atlas', 'world-kit']) {
+    const path = 'assets/' + name + (name === 'world-kit' ? '.task' : '.png');
+    assert(readFileSync(path).length > 0);
+    assert(!files.has(path));
+  }
+  for (const name of ['cover.png', 'actor-materials.webp', 'ground-botanicals-v2.webp',
+    'moon-albedo.webp', 'natural-architecture.webp', 'natural-foliage.webp',
+    'natural-terrain.webp', 'secrets-atlas.webp', 'landmarks.task', 'items/trace-original.png']) {
+    assert(files.has('assets/' + name));
+  }
+});

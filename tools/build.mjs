@@ -16,6 +16,16 @@ const staticTypes = {
   src: /\.(?:mjs|css)$/
 };
 
+// Keep the lossless painting sources and legacy modelling fixture in Git.
+// An explicit list keeps item icons, launch fallbacks and new art deployable.
+const sourceArt = new Set([
+  'assets/actor-materials.png', 'assets/ground-botanicals.png',
+  'assets/moon-albedo.png', 'assets/natural-architecture.png',
+  'assets/natural-foliage.png', 'assets/natural-terrain.png',
+  'assets/secrets-atlas.png', 'assets/terrain-atlas.png',
+  'assets/world-kit.task'
+]);
+
 export function layout() {
   const paths = new Map();
   const names = new Map();
@@ -32,6 +42,7 @@ export function layout() {
       if (!entry.isFile() || !filter.test(entry.name)) continue;
       const source = posix.join(entry.parentPath.slice(root.length).replaceAll('\\','/'), entry.name);
       if (source.split('/').some(part => part.startsWith('.') || !/^[\w.-]+$/.test(part))) continue;
+      if (sourceArt.has(source)) continue;
       add(source, dir === 'src' ? entry.name : source);
     }
   }
