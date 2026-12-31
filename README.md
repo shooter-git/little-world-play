@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.134 · A painted globe** — The world map has richer terrain, clearer labels and smoother controls.
+
 **1.7.133 · Among the branches** — Young maples and snow-dusted spruces have layered branches and painted leaf clusters, with a smaller download.
 
 **1.7.132 · A closer horizon** — Distant cliffs and snowcaps hold their shape as you approach. Touch down on a ridge or explore the coast from the water.

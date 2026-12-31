@@ -965,3 +965,56 @@ body #panel[data-cinema=home][data-panel=story] #panel-content button.primary{ma
  #panel[data-cinema=home] .last-light{left:0;translate:none;width:min(60%,124dvh)}
  body #panel[data-cinema=home][data-panel=story] #panel-content{width:43%;align-self:flex-end;max-height:82%;background:#071320;gap:5px;padding:0 calc(12px + var(--safe-right)) calc(10px + var(--safe-bottom)) 10px}
 }
+
+/* The travel globe keeps its own label layer below the live HUD. */
+body.reading-aven .world-label-layer,body:not(.map-view) .aven-chart,body.modal .aven-chart,
+body.reading-aven #hud .topbar .identity,body.reading-aven #hud .map-caption{display:none}
+.aven-chart{position:fixed;inset:0;z-index:3;pointer-events:none;overflow:hidden;color:#fff0c1;font-family:Georgia,serif}
+.aven-chart .atlas-head{position:absolute;left:max(20px,env(safe-area-inset-left));top:max(18px,env(safe-area-inset-top));display:grid;line-height:1;text-shadow:0 2px 6px #00191b}
+.atlas-head small{font:700 10px/1.6 system-ui;letter-spacing:.26em;color:#e8be73}
+.atlas-head strong{font:normal 40px/1.04 Georgia,serif;letter-spacing:-.04em}
+.atlas-anchor,.atlas-arm,.atlas-anchor>[data-pin]{position:absolute;top:0;left:0}
+.atlas-arm{background:#fddc95;height:1px;transform-origin:left;box-shadow:0 1px 1px #061523}
+.atlas-arm:before{content:'';position:absolute;left:-4px;top:-4px;width:7px;height:7px;border:1px solid #1e312d;border-radius:50%;background:#ffdd83;box-shadow:0 0 0 2px #ffecb27a}
+.aven-chart button{pointer-events:auto;touch-action:manipulation}
+.aven-chart button:disabled{opacity:1;pointer-events:none}
+.aven-chart .atlas-region{width:max-content;min-height:50px;display:flex;align-items:center;gap:5px;padding:2px 12px 2px 3px;white-space:nowrap;color:#fff4ce;background:linear-gradient(125deg,#234640f7,#071d29f7);border:1px solid #d1b475;border-radius:28px 9px 9px 28px;box-shadow:0 3px 9px #02152669,inset 0 0 0 2px #0b2229;font:normal 17px/1.13 Georgia,serif;text-align:left}
+.atlas-region img{width:44px;height:44px;object-fit:contain}
+.atlas-region strong,.atlas-region small{display:block}
+.atlas-region strong{font-weight:400}
+.atlas-region small{font:600 11px/1.4 system-ui;color:#ffda86}
+.atlas-region:disabled small{color:#c6ddd3;font-weight:400}
+.aven-chart .atlas-player,.aven-chart .atlas-destination{display:grid;place-items:center;box-shadow:0 2px 9px #09223380;background:#092735;color:var(--pin-ink,#ffe5a3);border:2px solid;border-radius:50%;width:32px;height:32px;font:700 17px/1 system-ui;padding:0}
+.aven-chart button.atlas-player{width:44px;height:44px}
+.aven-chart .atlas-destination{width:14px;height:14px;background:#ffae35;border-color:#fff5bd;box-shadow:0 0 0 2px #542f1c,0 0 10px #ffcc5399}
+.atlas-guide{position:absolute;display:flex;align-items:center;gap:10px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 30px);min-height:44px;padding:0 0 0 15px;border-radius:26px;border:1px solid #d4bb7870;background:#081e2af0;font:600 14px/1.3 system-ui}
+.atlas-guide span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.atlas-guide span:before{content:'◆';color:#ffb54f;margin-right:7px}
+.aven-chart .atlas-locate{min-height:44px;padding:0 16px;border-radius:25px;font:700 14px system-ui;color:#ffd584;border:0;background:#244047}
+body.reading-aven #hud .map-tools{padding:6px;gap:0;border-radius:34px;background:linear-gradient(#244047,#081e2a);border-color:#ac985d}
+body.reading-aven #hud .map-buttons button{border-radius:24px}
+body.reading-aven #hud .map-buttons{gap:7px}
+body.reading-aven .aven-chart button:enabled:is(:hover,:focus-visible){outline:2px solid #ffdd85;outline-offset:2px}
+@media(min-width:750px) and (min-height:540px){
+ body.reading-aven #hud .map-buttons :is(#map-regions,#map-return){width:auto;padding:0 16px;gap:7px;display:flex;align-items:center;font-size:14px}
+ body.reading-aven #hud :is(#map-regions,#map-return) .button-label{display:inline}
+}
+@media(max-width:660px),(max-height:530px){
+ .aven-chart .atlas-head{left:max(14px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top))}
+ .atlas-head strong{font-size:30px}
+ .atlas-head small{font-size:9px}
+ .aven-chart .atlas-region{padding:2px 8px 2px 3px;font-size:15px;gap:2px;min-height:44px}
+ .atlas-region img{width:34px;height:34px}
+ .atlas-region small{font-size:10px}
+}
+@media(max-height:530px) and (min-width:590px){
+ body.reading-aven #hud .map-tools{left:auto;right:max(10px,env(safe-area-inset-right));transform:none}
+ .aven-chart .atlas-guide{left:max(10px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom))!important;transform:none;max-width:calc(100vw - 346px)}
+}
+body.reading-aven #hud .topbar{justify-content:flex-end}
+.aven-chart .atlas-trace{position:absolute;inset:0;overflow:hidden}
+.atlas-trace i{position:absolute;left:-2px;top:-2px;height:4px;width:4px;border-radius:50%;background:#ffde83;box-shadow:0 0 0 1px #422910aa}
+.aven-chart .atlas-head em{font:500 12px/1.5 system-ui;color:#d6e7de;margin-top:4px}
+@media(max-height:530px){.aven-chart .atlas-head em{display:none}}
+/* A message from the walk can still be fading as the atlas opens. */
+body.reading-aven #hud .toast{opacity:0;pointer-events:none}
