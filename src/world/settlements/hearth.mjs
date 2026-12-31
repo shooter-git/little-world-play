@@ -21,7 +21,7 @@ export function furnishCottage(obj,poi,atlas,print,crests){
  const cell=Math.max(0,doors.indexOf(poi.region));
  const bloom=new Color(flowers[cell]);
  const shutter=new Color(tiles[poi.region]||tiles.fernwood);
- finish.customProgramCacheKey=()=>'hearth-5-'+Boolean(print)+'-'+Boolean(crests);
+ finish.customProgramCacheKey=()=>'hearth-6-'+Boolean(print)+'-'+Boolean(crests);
  finish.onBeforeCompile=s=>{
   if(crests){
    s.uniforms.medallion={value:crests};
@@ -65,6 +65,14 @@ export function furnishCottage(obj,poi,atlas,print,crests){
     #ifdef USE_COLOR
      if(vColor.g>vColor.r && vColor.g>vColor.b)vColor.rgb=mix(vColor.rgb,vec3(.35,.46,.27),dry*.7);
     #endif
+   }
+   // Hanging drops on the two Tideglass awnings. UV.y measures the
+   // distance below the fixed bead. Reduced motion sets the breeze to zero.
+   if(paneIndex==4. && abs(uv.x-.982)<.00002 && uv.y>.609){
+    float arm=max(0.,uv.y-.61);
+    float swing=.235*min(natureWind,1.)*sin(natureTime*2.26+position.x*2.1);
+    transformed.x+=arm*sin(swing);
+    transformed.y+=arm*(1.-cos(swing));
    }
    if(uv.x>.985 && abs(uv.y-.3)<.001 && position.y>5.9){
     float angle=.37+sin(natureTime*.83)*min(.89,natureWind);
