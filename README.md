@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.132 · A closer horizon** — Distant cliffs and snowcaps hold their shape as you approach. Touch down on a ridge or explore the coast from the water.
+
 **1.7.131 · Woodland sounds** — Birdsong drifts across the woods in stereo. Soft rain and evening crickets add variety to the forest ambience.
 
 **1.7.130 · Hanging gardens** — Flowering ivy and ferns spill over new folds of weathered stone. The woodland banks keep their shape from farther away and load with less data.

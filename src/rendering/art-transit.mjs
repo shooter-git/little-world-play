@@ -10,7 +10,7 @@ export const ART_TRANSIT={
  "expedition.task": "5d1ce199ebc4611f",
  "forming-jig.task": "b2100ff1065a3da9",
  "heights-mountain-v1.task": "5c1f789018d5eda1",
- "horizons.task": "855130112c73c494",
+ "horizons.task": "e624ea2f3c249246",
  "journey-instruments.task": "e68e26c558efd61c",
  "journey-yard.task": "e5138cfe31177387",
  "landmarks.task": "485fdd11ddc6caeb",

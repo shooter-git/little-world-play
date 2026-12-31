@@ -1,3 +1,4 @@
+import {rockBlocks,stoneWall} from '../world/terrain/bedrock.mjs';
 import {WORLD_RADIUS,sampleSurface,normalize,add,sub,scale,dot,cross,tangentBasis,offsetNormal,positionAt,FLIGHT_CLIFF,length} from '../world/world-data.mjs';
 import {COAST} from '../world/coast-data.mjs';
 import {newChapterOne} from '../story/chapter-one/chapter-one.mjs';
@@ -18,9 +19,9 @@ export function boardAction(sim,p){
  p.sail??=newSail();if(p.sail.active){dismountBoard(p);return {ok:true,changed:true,kind:'tool',entityId:'sailboard',message:'Swimming beside your board. Use the board again to climb back on.'};}
  if(p.mode==='glide'||length(p.position)>WORLD_RADIUS+4||p.diving)return {ok:false,message:'Come to the surface near the shore before launching your sailboard.'};
  let n=null,heading=p.heading;
- if(p.sail.parked&&near(p.position,scale(p.sail.parked,WORLD_RADIUS+1),8)){n=p.sail.parked;heading=parkedBoardHeading(p.sail);}
- else if(sampleSurface(p.normal)<-1.2)n=p.normal;
- else for(let radius=2;radius<=6&&!n;radius+=2)for(let i=0;i<12;i++){const candidate=offsetNormal(p.normal,Math.cos(i*Math.PI/6)*radius,Math.sin(i*Math.PI/6)*radius);if(sampleSurface(candidate)<-1.5){n=candidate;break;}}
+ if(p.sail.parked&&!rockBlocks(p.sail.parked,0,4)&&near(p.position,scale(p.sail.parked,WORLD_RADIUS+1),8)){n=p.sail.parked;heading=parkedBoardHeading(p.sail);}
+ else if(sampleSurface(p.normal)<-1.2&&!rockBlocks(p.normal,0,4))n=p.normal;
+ else for(let radius=2;radius<=6&&!n;radius+=2)for(let i=0;i<12;i++){const candidate=offsetNormal(p.normal,Math.cos(i*Math.PI/6)*radius,Math.sin(i*Math.PI/6)*radius);if(sampleSurface(candidate)<-1.5&&!rockBlocks(candidate,0,4)){n=candidate;break;}}
  if(!n)return {ok:false,message:'Walk to the water’s edge or swim out a little, then launch or recall the board.'};
  p.sail={...newSail(),active:true};p.normal=[...n];p.position=scale(n,WORLD_RADIUS+1.12);p.heading=tangentBasis(n,heading).forward;p.velocity=[0,0,0];p.diving=false;p.surfacing=false;p.grounded=false;p.mode='sail';p.flight.phase='idle';p.flight.reason='water';sim._inputs.delete(p.id);
  return {ok:true,changed:true,kind:'tool',entityId:'sailboard',cue:'board-launch',message:'Left and right carve a turn. Forward builds speed; back slows down. Jump for a little wave hop.'};
@@ -41,7 +42,7 @@ export function sailStep(sim,p,input,dt,collision){
  if(input.jumpPending){if(s.hop===0&&s.speed>3){s.lift=4.4;p.jumpAt=sim.time;}input.jumpPending=false;}
  if(s.lift||s.hop){s.lift-=14*dt;s.hop=Math.max(0,s.hop+s.lift*dt);if(!s.hop)s.lift=0;}
  let next=normalize(add(scale(n,WORLD_RADIUS),scale(heading,s.speed*dt)));
- if(sampleSurface(next)>-1||collision(sim,n,next,.2+s.hop)!==next){next=n;s.speed=Math.max(0,s.speed-12*dt);}
+ if(sampleSurface(next)>-1||stoneWall(n,next,.1+s.hop,1,4,.02)||collision(sim,n,next,.2+s.hop)!==next){next=n;s.speed=Math.max(0,s.speed-12*dt);}
  p.normal=next;p.heading=tangentBasis(next,heading).forward;p.position=scale(next,WORLD_RADIUS+1.12+s.hop);p.velocity=add(scale(p.heading,s.speed),scale(next,s.lift));p.grounded=false;p.mode='sail';p.diving=false;p.scoping=false;p.flight.phase='idle';
  return true;
 }

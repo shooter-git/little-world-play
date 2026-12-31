@@ -1,3 +1,5 @@
+import {recoverBerths} from '../story/chapter-three/flight/departure-flight.mjs';
+import {bedrock,rockBlocks,stoneFloor,stoneWall} from '../world/terrain/bedrock.mjs';
 import {tickRidge,newDeparture,validDeparture,departureAction,departureTick,departureActive,departureCollision,departureNpc} from '../story/chapter-three/departure.mjs';
 import {cavernRoof,cavernBlocked,livingLift} from '../world/terrain/living-landscape.mjs';
 import {samplePreDepartureSurface,samplePreLandscapeSurface} from '../world/world-data.mjs';
@@ -37,6 +39,7 @@ export function setInput(sim,id,input,seq) {
 // Same chord metric as length(sub(a,b)), without allocating a vector per obstacle.
 const chordDistance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
 function collision(sim,oldNormal,nextNormal,height,clearance=.48,scenery=sim.world.scenery||[],ignoreAnimal=null) {
+ if(ignoreAnimal&&stoneWall(oldNormal,nextNormal,height,clearance,1,.15))return oldNormal;
  if(departureCollision(sim,oldNormal,nextNormal,height,clearance)===oldNormal)return oldNormal;
  for(const q of observatorySites(sim.world)){if(height>length(q.position)-WORLD_RADIUS+2.6)continue;const basis=tangentBasis(q.normal),blocked=n=>{const d=scale(sub(n,q.normal),WORLD_RADIUS),x=dot(d,basis.right),z=dot(d,basis.forward);return q.id==='sunstone-secret'?Math.abs(x)<1.5+clearance&&Math.abs(z)<.75+clearance:Math.hypot(x,z)<.55+clearance||Math.abs(x)<1.3+clearance&&Math.abs(z+1)<.45+clearance;};if(blocked(nextNormal)&&!blocked(oldNormal))return oldNormal;}
  if(heightsCollision(sim,oldNormal,nextNormal,height)===oldNormal)return oldNormal;
@@ -57,6 +60,7 @@ function collision(sim,oldNormal,nextNormal,height,clearance=.48,scenery=sim.wor
  }return nextNormal;
 }
 
+const ledge={};
 function tick(sim,dt,localOnly=null) {
  sim.time+=dt;tickRidge(sim.departure,dt);if(localOnly===null)heightsTick(sim);const wildlifeTick=Math.floor((sim.time+1e-7)*10);if(wildlifeTick>sim._wildlifeTick){stepWildlife(sim,.1,(...args)=>collision(sim,...args));sim._wildlifeTick=wildlifeTick;}
  for(const p of Object.values(sim.players)){
@@ -74,11 +78,11 @@ function tick(sim,dt,localOnly=null) {
   const up=normalize(p.position);const basis=tangentBasis(up,Math.abs(dot(up,input.forward))>.95?p.heading:input.forward);const inputLength=Math.hypot(input.moveX,input.moveY);const factor=inputLength>1?1/inputLength:1;
   let desiredDirection=add(scale(basis.right,input.moveX*factor),scale(basis.forward,input.moveY*factor));
   let radialVelocity=dot(p.velocity,up);let tangentVelocity=sub(p.velocity,scale(up,radialVelocity));
-  const altitude=length(p.position)-WORLD_RADIUS-PLAYER_HEIGHT,surface=sampleSurface(up);const underwater=surface<WATER_LEVEL-1.2&&altitude<=WATER_LEVEL+.15;
+  const altitude=length(p.position)-WORLD_RADIUS-PLAYER_HEIGHT,surface=sampleSurface(up),support=Math.max(surface,stoneFloor(up,altitude));const underwater=support<WATER_LEVEL-1.2&&altitude<=WATER_LEVEL+.15;
   const flight=prepareFlight(p,input,up,desiredDirection,underwater,dt,()=>{
    if(sim.world.structures.some(s=>length(sub(up,s.normal))*WORLD_RADIUS<8))return false;
    let old=up;const heading=length(desiredDirection)>.08?normalize(desiredDirection):tangentBasis(up,p.heading).forward;
-   for(let d=1;d<=7;d++){const next=normalize(add(scale(up,WORLD_RADIUS),scale(heading,d))),ground=sampleSurface(next);if(ground<-.1||Math.abs(ground-altitude)>d*.5+.3||collision(sim,old,next,ground)!==next)return false;old=next;}return true;
+   for(let d=1;d<=7;d++){const next=normalize(add(scale(up,WORLD_RADIUS),scale(heading,d))),ground=Math.max(sampleSurface(next),stoneFloor(next,altitude,d*.5+.3));if(rockBlocks(next,ground)||ground<-.1||Math.abs(ground-altitude)>d*.5+.3||collision(sim,old,next,ground)!==next)return false;old=next;}return true;
   },equippedTransport(sim,p.id).tier);
   desiredDirection=flight.direction;const gliding=flight.gliding&&!underwater;
   const wing=WINGS[p.flight.gear||0];const speed=underwater?(input.sprint?SWIM_SPRINT_SPEED:SWIM_SPEED):gliding?Math.min(25,wing.cruise+sim.gliderLevel*.5):flight.active?FLIGHT.runSpeed:input.sprint?9:5;
@@ -89,21 +93,27 @@ function tick(sim,dt,localOnly=null) {
    if(p.flight.gear===1&&input.vertical>0)p.flight.braking=true;
    else if(p.flight.braking)delete p.flight.braking;
    const response=advanceFlight({gear:motorState(p.flight)==='on'?2:Math.min(p.flight.gear||0,1),speed:length(tangentVelocity),vertical:radialVelocity,altitude,normal:up,time:sim.time,pitch:input.moveY,bank:input.moveX,
-    brake:p.flight.braking,clearance:altitude-Math.max(WATER_LEVEL,surface),energy:p.flight.energy,level:sim.gliderLevel},dt);
+    brake:p.flight.braking,clearance:altitude-Math.max(WATER_LEVEL,support),energy:p.flight.energy,level:sim.gliderLevel},dt);
    tangentVelocity=scale(desiredDirection,response.speed);radialVelocity=response.vertical;p.flight.energy=response.energy;
   }else radialVelocity-=surfaceGravity('little-world')*dt;
   const current=coastalCurrent(sim,p);
   let normal=normalize(add(p.position,scale(current?add(tangentVelocity,current):tangentVelocity,dt)));
-  const rise=sampleSurface(normal)-altitude,stepDistance=length(sub(normal,up))*WORLD_RADIUS;if(!underwater&&rise>.45+stepDistance*.9)normal=up;normal=collision(sim,up,normal,altitude);if(cavernBlocked(normal,altitude)&&!cavernBlocked(up,altitude))normal=up;if(normal===up){tangentVelocity=[0,0,0];if(flight.active)endFlight(p,'clearance');}
-  const diving=p.diving&&ownsTool(sim,'charm')&&sampleSurface(normal)<-1.2;
+  const rise=sampleSurface(normal)-altitude,stepDistance=length(sub(normal,up))*WORLD_RADIUS;if(!underwater&&rise>.45+stepDistance*.9)normal=up;if(normal!==up&&stoneWall(up,normal,altitude,.38,1.88,underwater?.08:p.grounded?.38:.08))normal=up;
+  normal=collision(sim,up,normal,altitude);if(cavernBlocked(normal,altitude)&&!cavernBlocked(up,altitude))normal=up;if(normal===up){tangentVelocity=[0,0,0];if(flight.active)endFlight(p,'clearance');}
+  const rock=bedrock(normal,altitude,ledge,underwater?.08:p.grounded?.38:.08);
+  const groundHeight=Math.max(sampleSurface(normal),rock.floor);
+  const diving=p.diving&&ownsTool(sim,'charm')&&groundHeight<-1.2;
   if(diving){if((input.vertical||0)<0)p.surfacing=false;const vertical=p.surfacing?1:input.vertical||0;radialVelocity=vertical*3.2+livingLift(normal,altitude);if(altitude>-.9&&vertical<=0)radialVelocity=-2;}
-  let floor=diving?sampleSurface(normal):Math.max(sampleSurface(normal),WATER_LEVEL-0.12);let nextAltitude=altitude+radialVelocity*dt;const bridgeFloor=heightsFloor(sim,normal);if(bridgeFloor!==null&&altitude>=bridgeFloor-.5)floor=Math.max(floor,bridgeFloor);
+  let floor=diving?groundHeight:Math.max(groundHeight,WATER_LEVEL-0.12);let nextAltitude=altitude+radialVelocity*dt;const bridgeFloor=heightsFloor(sim,normal);if(bridgeFloor!==null&&altitude>=bridgeFloor-.5)floor=Math.max(floor,bridgeFloor);
   if(diving&&nextAltitude>=-.12&&(p.surfacing||(input.vertical||0)>0)){p.diving=false;nextAltitude=-.12;radialVelocity=0;}else if(diving)nextAltitude=Math.min(-.12,nextAltitude);else p.diving=false;if(!p.diving)p.surfacing=false;
   if(p.flight?.phase==='glide'&&!p.grounded&&dot(up,FLIGHT_CLIFF)>Math.cos(45/WORLD_RADIUS))p.flightVisits=1;
+  if(radialVelocity>0&&nextAltitude>rock.ceiling-1.88&&altitude<=rock.ceiling-1.88+.0001){
+   nextAltitude=rock.ceiling-1.88;radialVelocity=0;
+  }
   const roof=whisperRoof(sim.world,normal)||mountainRoof(sim.world,normal)||cavernRoof(normal);if(roof){if(altitude>=roof.top-.1)floor=Math.max(floor,roof.top);if(radialVelocity>0&&altitude<=roof.bottom-2+.0001&&nextAltitude>roof.bottom-2){nextAltitude=roof.bottom-2;radialVelocity=0;}}
   const cave=sim.world.structures.find(s=>{if(s.kind!=='grotto')return false;const delta=scale(sub(normal,s.normal),WORLD_RADIUS),basis=tangentBasis(s.normal);return Math.abs(dot(delta,basis.right))<(s.height<6?2.1:3.5)&&Math.abs(dot(delta,basis.forward))<(s.height<6?1.1:1.9);});if(cave&&altitude>=sampleSurface(cave.normal)+cave.height*1.125-.1)floor=Math.max(floor,sampleSurface(cave.normal)+cave.height*1.125);if(cave&&radialVelocity>0&&altitude<=sampleSurface(cave.normal)+cave.height*.75-2+.0001&&nextAltitude>sampleSurface(cave.normal)+cave.height*.75-2){nextAltitude=sampleSurface(cave.normal)+cave.height*.75-2;radialVelocity=0;}
   if(wasGrounded&&!jumped&&radialVelocity<=0&&floor-nextAltitude>-.45)nextAltitude=floor;
-  if(nextAltitude<=floor){if(p.flight?.phase==='glide'||p.flight?.phase==='launch')endFlight(p,'landed');nextAltitude=floor;radialVelocity=0;p.grounded=sampleSurface(normal)>=WATER_LEVEL-1.2;}else p.grounded=false;
+  if(nextAltitude<=floor){if(p.flight?.phase==='glide'||p.flight?.phase==='launch')endFlight(p,'landed');nextAltitude=floor;radialVelocity=0;p.grounded=groundHeight>=WATER_LEVEL-1.2;}else p.grounded=false;
   p.normal=normal;p.position=scale(normal,WORLD_RADIUS+PLAYER_HEIGHT+nextAltitude);
   // Parallel transport the tangent velocity to the new surface plane.
   tangentVelocity=sub(tangentVelocity,scale(normal,dot(tangentVelocity,normal)));p.velocity=add(tangentVelocity,scale(normal,radialVelocity));
@@ -112,7 +122,7 @@ function tick(sim,dt,localOnly=null) {
   const detachedFall=!p.grounded&&!underwater&&p.flight?.phase==='idle'&&p.flight?.reason==='cancelled';
   const facingDirection=detachedFall||length(desiredDirection)<=.03?p.heading:desiredDirection;
   p.heading=tangentBasis(normal,facingDirection).forward;
-  p.mode=sampleSurface(normal)<WATER_LEVEL-1.2&&nextAltitude<=.15?(p.diving?'dive':'swim'):p.grounded?(p.flight?.phase==='runup'||input.sprint?'run':'walk'):p.flight?.phase==='glide'?'glide':'jump';
+  p.mode=groundHeight<WATER_LEVEL-1.2&&nextAltitude<=.15?(p.diving?'dive':'swim'):p.grounded?(p.flight?.phase==='runup'||input.sprint?'run':'walk'):p.flight?.phase==='glide'?'glide':'jump';
   if(localOnly===null)flightLesson(sim,p);
   if(p.flight?.reason==='cancelled'&&(p.grounded||p.mode==='swim'||p.mode==='dive'))p.flight.reason='landed';
   for(const poi of sim.world.pois)if(!sim.discovered.includes(poi.id)&&length(sub(p.position,poi.position))<24)sim.discovered.push(poi.id);
@@ -190,10 +200,11 @@ export function validateSnapshot(s,world) {try{
  if((s.inventory['Trail provisions']||0)!==s.collected.filter(id=>id.endsWith('-cache')).length)return false;
  return s.completed===(s.chapterOne?chapterOneComplete(s):s.restored.length===7)&&s.gliderLevel===s.restored.length+1;
  }catch{return false;}}
-export function applySnapshot(sim,snapshot) {if(!validateSnapshot(snapshot,sim.world))return false;const s=clone(snapshot);for(const k of ['epoch','time','players','quests','inventory','workProgress','restored','unlocked','discovered','collected','observed','completed','gliderLevel'])sim[k]=s[k];sim.departure=s.departure||newDeparture();sim.observatory=s.observatory||newObservatory();sim.heights=s.heights||newHeights();sim.coastal=s.coastal||newCoastalInvestigation();sim.investigation=migrateInvestigation(s);sim.chapterOne=s.chapterOne||newChapterOne();sim.completed=chapterOneComplete(sim);sim.campRest=s.campRest||null;sim.secrets=s.secrets||newSecrets();sim.wingTier=s.wingTier||0;sim.wildlife=s.wildlife||createWildlife(sim.world,s.time);if(s.secrets===undefined){for(const a of sim.world.animals)sim.wildlife[a.id].position=wildlifePosition(sim.wildlife[a.id].normal,a.kind);for(const p of Object.values(sim.players)){const floor=sampleSurface(p.normal);if(floor>sampleBaseSurface(p.normal)&&length(p.position)<WORLD_RADIUS+floor+PLAYER_HEIGHT)p.position=scale(p.normal,WORLD_RADIUS+floor+PLAYER_HEIGHT);}}if(s.chapterOne===undefined){for(const a of sim.world.animals){const w=sim.wildlife[a.id];w.position=wildlifePosition(w.normal,a.kind);}for(const p of Object.values(sim.players))restoreCoastalExplorer(p);}// Earlier builds equipped new arrivals with the starter wing. Keep the
+export function applySnapshot(sim,snapshot) {if(!validateSnapshot(snapshot,sim.world))return false;const s=clone(snapshot);for(const k of ['epoch','time','players','quests','inventory','workProgress','restored','unlocked','discovered','collected','observed','completed','gliderLevel'])sim[k]=s[k];sim.departure=s.departure||newDeparture();recoverBerths(sim.departure.flight);sim.observatory=s.observatory||newObservatory();sim.heights=s.heights||newHeights();sim.coastal=s.coastal||newCoastalInvestigation();sim.investigation=migrateInvestigation(s);sim.chapterOne=s.chapterOne||newChapterOne();sim.completed=chapterOneComplete(sim);sim.campRest=s.campRest||null;sim.secrets=s.secrets||newSecrets();sim.wingTier=s.wingTier||0;sim.wildlife=s.wildlife||createWildlife(sim.world,s.time);if(s.secrets===undefined){for(const a of sim.world.animals)sim.wildlife[a.id].position=wildlifePosition(sim.wildlife[a.id].normal,a.kind);for(const p of Object.values(sim.players)){const floor=sampleSurface(p.normal);if(floor>sampleBaseSurface(p.normal)&&length(p.position)<WORLD_RADIUS+floor+PLAYER_HEIGHT)p.position=scale(p.normal,WORLD_RADIUS+floor+PLAYER_HEIGHT);}}if(s.chapterOne===undefined){for(const a of sim.world.animals){const w=sim.wildlife[a.id];w.position=wildlifePosition(w.normal,a.kind);}for(const p of Object.values(sim.players))restoreCoastalExplorer(p);}// Earlier builds equipped new arrivals with the starter wing. Keep the
  // position, but end any unearned flight and discard that default loadout.
  for(const p of Object.values(sim.players)){
   p.sail??=newSail();
+  restoreBedrock(p);
   if(!hasPack(sim)){
    p.equippedTransport='none';
    if(p.mode==='glide')p.mode=p.grounded?'walk':'jump';
@@ -209,4 +220,18 @@ export function sampleAnimals(sim){return sim.wildlife;}
 export function equipTransport(sim,id,itemId,actionId){const invalid=checkAction(sim,id,actionId);if(invalid)return {...invalid,kind:'equip'};if(!ownsTransport(sim,itemId))return {ok:false,kind:'equip',message:'Earn this flight design from its keeper first.'};const p=sim.players[id];if(!p.grounded||p.flight?.phase!=='idle'&&p.flight?.phase!==undefined)return {ok:false,kind:'equip',message:'Land before changing your flight gear.'};const item=TRANSPORTS.find(x=>x.id===itemId),changed=p.equippedTransport!==itemId;p.equippedTransport=itemId;return {ok:true,changed,kind:'equip',entityId:itemId,message:itemId==='none'?'Flight gear stowed in your backpack.':`${item.name} equipped. Use the wing button to take off.`};}
 
 // On loading an earlier coast, retain location and progress but lift any buried explorer.
-export function restoreCoastalExplorer(p){const floor=Math.max(p.diving?sampleSurface(p.normal):WATER_LEVEL-.12,sampleSurface(p.normal));if(length(p.position)<WORLD_RADIUS+floor+PLAYER_HEIGHT){p.position=scale(p.normal,WORLD_RADIUS+floor+PLAYER_HEIGHT);p.velocity=[0,0,0];}if(p.camp&&sampleSurface(p.camp)<.1)p.camp=null;p.sail??=newSail();return p;}
+function restoreBedrock(p){
+ const feet=length(p.position)-WORLD_RADIUS-PLAYER_HEIGHT;
+ if(p.camp&&rockBlocks(p.camp,sampleSurface(p.camp),3))p.camp=null;
+ if(p.sail?.parked&&rockBlocks(p.sail.parked,0,4))p.sail.parked=p.sail.parkedHeading=null;
+ // Resolve old expeditions once. A clear arch, a valid ledge, or a pilot
+ // passing over a summit must retain their original height and heading.
+ if(!rockBlocks(p.normal,feet,p.sail?.active?4:1.88,.015))return;
+ const top=Math.max(sampleSurface(p.normal),stoneFloor(p.normal));
+ p.position=scale(p.normal,WORLD_RADIUS+PLAYER_HEIGHT+Math.max(top,-.12));
+ p.velocity=[0,0,0];p.grounded=top>=-1.2;
+ p.mode=p.grounded?'walk':'swim';p.diving=p.surfacing=false;
+ if(p.sail?.active)p.sail=newSail();
+ if(p.flight?.phase&&p.flight.phase!=='idle')endFlight(p,'landed');
+}
+export function restoreCoastalExplorer(p){restoreBedrock(p);const floor=Math.max(p.diving?sampleSurface(p.normal):WATER_LEVEL-.12,sampleSurface(p.normal));if(length(p.position)<WORLD_RADIUS+floor+PLAYER_HEIGHT){p.position=scale(p.normal,WORLD_RADIUS+floor+PLAYER_HEIGHT);p.velocity=[0,0,0];}if(p.camp&&sampleSurface(p.camp)<.1)p.camp=null;p.sail??=newSail();return p;}

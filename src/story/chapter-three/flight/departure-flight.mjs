@@ -1,3 +1,4 @@
+import {bedrock,stoneFloor,stoneWall,rockBlocks} from '../../../world/terrain/bedrock.mjs';
 import {shoreBlocked,shoreCraftBlocked} from './departure-obstacles.mjs';
 // Chapter Three flight dynamics. All mutation stays in the supplied expedition state.
 import {departureGround,departureTerrain} from '../aster/departure-ground.mjs';
@@ -17,7 +18,8 @@ const clone=v=>structuredClone(v);
 const validId=id=>typeof id==='string'&&!['__proto__','constructor','prototype'].includes(id)&&/^[a-zA-Z0-9_-]{1,80}$/.test(id);
 export function environment(position){
   const body=BODIES.reduce((a,b)=>length(sub(position,a.centre))-a.radius<length(sub(position,b.centre))-b.radius?a:b);
-  const radial=sub(position,body.centre), altitude=length(radial)-body.radius,up=unit(radial),floor=departureGround(body.id,up);
+  const radial=sub(position,body.centre), altitude=length(radial)-body.radius,up=unit(radial),base=departureGround(body.id,up);
+  const floor=body.id==='little-world'?Math.max(base,stoneFloor(up,altitude,.04)):base;
   return {body,up,altitude,floor,clearance:altitude-floor,world:altitude<=body.atmosphere?body.id:'space',density:body.density*bound(1-altitude/body.atmosphere,0,1)};
 }
 export function gravityAt(position){
@@ -94,9 +96,22 @@ export function command(session,id,action){
   }
   if(action==='abort'&&p.mode==='flight'){p.mode='pod';p.lastMessage='Cabin sealed. Recovery descent engaged; stay aboard.';record(p,'abort-requested');return true;}
   if(action==='return-to-berth'&&['armed','flight','pod','excursion'].includes(p.mode)){restoreBerth(p);return true;}
-  if(action==='leave-cabin'&&p.mode==='landed'&&departureTerrain(env.body.id,env.up)>0&&(env.body.breathable||p.qualifiedAir)){
-    p.parkedPosition=[...p.position];let exit=unit(add(env.up,mul(surfaceFrame(p.position).right,5/env.body.radius)));if(departureTerrain(env.body.id,exit)<=0)return false;
-    p.position=add(env.body.centre,mul(exit,env.body.radius+departureGround(env.body.id,exit)+EXPLORER_CLEARANCE));p.velocity=[0,0,0];p.heading=surfaceFrame(p.position).forward;p.mode='excursion';
+  if(action==='leave-cabin'&&p.mode==='landed'&&env.floor>0&&(env.body.breathable||p.qualifiedAir)){
+    const {right,forward}=surfaceFrame(p.position);
+    let landing=null;
+    for(let i=0;i<12&&!landing;i++){
+      const a=i*Math.PI/6,n=unit(add(env.up,mul(add(mul(right,Math.cos(a)),mul(forward,Math.sin(a))),5/env.body.radius)));
+      let height=departureTerrain(env.body.id,n);
+      if(env.body.id==='little-world'){
+        const rock=bedrock(n,env.floor,{},.7);
+        height=Math.max(height,rock.floor);
+        if(rock.blocked||height<env.floor-1.5||stoneWall(env.up,n,env.floor))continue;
+      }
+      if(height>0)landing=add(env.body.centre,mul(n,env.body.radius+height+EXPLORER_CLEARANCE));
+      if(env.body.id==='aster')break;
+    }
+    if(!landing)return false;
+    p.parkedPosition=[...p.position];p.position=landing;p.velocity=[0,0,0];p.heading=surfaceFrame(p.position).forward;p.mode='excursion';
     p.lastMessage='Outside the cabin. Walk and jump with local gravity; air and pack power are separate. Return beside the cabin to board.';return true;
   }
   if(action==='board'&&excursionStatus(p).canBoard){if(env.body.id==='aster'&&['aster-walk-tested','aster-jump-tested','aster-personal-thrust-tested','aster-brake-tested','aster-marker-placed'].every(id=>p.records.includes(id)))record(p,'aster-excursion-returned');p.position=[...p.parkedPosition];delete p.parkedPosition;finishFlight(p,'landed');return true;}
@@ -164,6 +179,27 @@ export function step(session,id,input={},dt=1/60){
     }
   }
   const oldPosition=[...p.position];p.velocity=add(p.velocity,mul(acceleration,dt));p.position=add(p.position,mul(p.velocity,dt));
+  // Sweep the approach in short steps, including the underside of a span.
+  // A descending craft crosses its support plane before it can enter the mesh.
+  if(env.body.id==='little-world'&&env.altitude<80){
+    const outside=p.mode==='excursion',base=outside?EXPLORER_CLEARANCE:2,height=outside?1.9:5;
+    let up=env.up,feet=env.altitude-base;
+    const delta=sub(p.position,oldPosition),steps=bound(Math.ceil(length(delta)/.45),1,96);
+    for(let i=1;i<=steps;i++){
+      const point=add(oldPosition,mul(delta,i/steps)),axis=unit(point),y=length(point)-240-base;
+      if(stoneWall(up,axis,feet,outside?.38:1.6,height,.35)){
+        p.position=mul(up,240+feet+base);p.velocity=mul(up,dot(p.velocity,up));break;
+      }
+      const rock=bedrock(axis,feet,{},.35,height);
+      if(y<rock.floor){
+        p.position=mul(axis,240+base+rock.floor-.00001);break;
+      }
+      if(y+height>rock.ceiling&&y>feet){
+        p.position=mul(up,240+feet+base);p.velocity=tangent(p.velocity,up);break;
+      }
+      up=axis;feet=y;
+    }
+  }
   if(p.mode==='excursion'&&env.body.id==='aster'&&shoreBlocked(p.position)&&!shoreBlocked(oldPosition)){p.position=oldPosition;p.velocity=[0,0,0];}
   if(['flight','pod'].includes(p.mode)&&env.body.id==='aster'&&shoreCraftBlocked(oldPosition,p.position)){p.position=oldPosition;p.velocity=[0,0,0];p.lastMessage='Stone ahead. The proximity stop caught the hull; lift clear or approach the open shore.';}
   let next=environment(p.position);p.world=next.world;p.maxAltitude=Math.max(p.maxAltitude,next.altitude);
@@ -171,7 +207,7 @@ export function step(session,id,input={},dt=1/60){
   // Observable quiet sample is tied to position and drive state, not an NPC flag.
   if(p.mode==='flight'&&next.altitude>70&&throttle===0&&!braking){record(p,'quiet-return-recorded');p.lastMessage='With the drive quiet, the pulse remains. A distant source is still a possibility, not a conclusion.';}
   const clearance=p.mode==='excursion'?EXPLORER_CLEARANCE:2;
-  if(p.mode==='excursion'&&next.clearance<EXPLORER_CLEARANCE&&departureTerrain(next.body.id,next.up)<-.25){restoreBerth(p);p.lastMessage='The shore gave way to water. Your sealed recovery tether brought you back to the cabin.';return;}
+  if(p.mode==='excursion'&&next.clearance<EXPLORER_CLEARANCE&&next.floor<0&&departureTerrain(next.body.id,next.up)<-.25){restoreBerth(p);p.lastMessage='The shore gave way to water. Your sealed recovery tether brought you back to the cabin.';return;}
   if(next.clearance<clearance){
     p.position=add(next.body.centre,mul(next.up,next.body.radius+next.floor+clearance));
     if(p.mode==='excursion')p.velocity=sub(p.velocity,mul(next.up,Math.min(0,dot(p.velocity,next.up))));
@@ -192,6 +228,27 @@ export function step(session,id,input={},dt=1/60){
   if(length(p.position)>10000){restoreBerth(p);p.lastMessage='Beyond the navigable chart. Recovered to your last berth.';}
 }
 export function snapshot(session){return clone(session);}
+// Upgrade legacy berths only when their original position intersects rock.
+// Never hoist a valid swimmer or a cabin with enough headroom under a vault.
+export function recoverBerths(session){
+  for(const p of Object.values(session.players)){
+    for(const position of [p.checkpoint.position,p.parkedPosition,p.position]){
+      if(!position)continue;
+      const e=environment(position),outside=position===p.position&&p.mode==='excursion';
+      const base=outside?EXPLORER_CLEARANCE:2;
+      if(e.body.id!=='little-world'||e.altitude>80)continue;
+      const feet=e.altitude-base,top=stoneFloor(e.up);
+      if(top>feet+.0001&&(rockBlocks(e.up,feet,outside?1.9:5,0)||e.floor>feet+.0001)){
+        for(let j=0;j<3;j++)position[j]=e.up[j]*(240+top+base);
+      }
+    }
+  }
+  return session;
+}
+function validBerth(e){
+ const clearance=e.altitude-departureGround(e.body.id,e.up);
+ return e.clearance>=1&&e.clearance<=3||e.body.id==='little-world'&&clearance>=1&&clearance<=3;
+}
 export function restore(value){
   if(!value||value.schema!==1||!number(value.time)||value.time<0||!value.players||typeof value.players!=='object'||Array.isArray(value.players))throw Error('Invalid flight save');
   for(const [id,p]of Object.entries(value.players)){
@@ -207,12 +264,12 @@ export function restore(value){
     }
     if(!Array.isArray(p.records)||p.records.some(x=>typeof x!=='string')||new Set(p.records).size!==p.records.length)throw Error('Invalid flight log');
     if(length(p.heading)<.001||typeof p.qualifiedPack!=='boolean'||typeof p.qualifiedAir!=='boolean'||typeof p.packFolded!=='boolean'||['heat','reserve','air','pack'].some(k=>p[k]>100))throw Error('Invalid equipment state');
-    if(p.approach!==undefined&&!['outer','direct'].includes(p.approach))throw Error('Invalid approach');const berth=environment(p.checkpoint.position);if(berth.body.id!==p.checkpoint.world||berth.clearance<1||berth.clearance>3)throw Error('Checkpoint must be on its stated world');
+    if(p.approach!==undefined&&!['outer','direct'].includes(p.approach))throw Error('Invalid approach');const berth=environment(p.checkpoint.position);if(berth.body.id!==p.checkpoint.world||!validBerth(berth))throw Error('Checkpoint must be on its stated world');
     if(p.mode==='excursion'){
       if(!vector(p.parkedPosition))throw Error('Missing return cabin');
-      const cabin=environment(p.parkedPosition);if(cabin.body.id!==p.checkpoint.world||cabin.clearance<1||cabin.clearance>3||length(sub(p.parkedPosition,p.checkpoint.position))>.01)throw Error('Invalid return cabin');
+      const cabin=environment(p.parkedPosition);if(cabin.body.id!==p.checkpoint.world||!validBerth(cabin)||length(sub(p.parkedPosition,p.checkpoint.position))>.01)throw Error('Invalid return cabin');
     }
     if(environment(p.position).world!==p.world)throw Error('World/position mismatch');
   }
-  return clone(value);
+  return recoverBerths(clone(value));
 }

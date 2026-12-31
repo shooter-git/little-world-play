@@ -1,3 +1,4 @@
+import {bedrock,stoneFloor} from './bedrock.mjs';
 import * as T from '../../../vendor/three.module.min.js';
 import {WORLD_RADIUS,sampleSurface,positionAt,tangentBasis} from '../world-data.mjs';
 // Query only the triangles around a direction in the rendered sphere grid.
@@ -58,10 +59,27 @@ export function createTerrainContact(geometry,grid=geometry.parameters){
   return result;
  }
  // Match standing feet to the displayed triangles without changing movement or saves.
- function characterRadius(normal,physicsNormal,physicsRadius){return physicsRadius+sample(normal,true)-WORLD_RADIUS-sampleSurface(physicsNormal);}
+ function characterRadius(normal,physicsNormal,physicsRadius){
+  const feet=physicsRadius-WORLD_RADIUS-1,base=sampleSurface(physicsNormal);
+  const cap=stoneFloor(normal,feet,.65);
+  if(cap>base&&Math.abs(cap-feet)<.65)return WORLD_RADIUS+cap+1;
+  if(feet>base+.35&&stoneFloor(physicsNormal,feet)>base)return physicsRadius;
+  return physicsRadius+sample(normal,true)-WORLD_RADIUS-base;
+ }
+ const contact={};
+ function footing(normal,radius){
+  const hit=sample(normal);
+  const surface=bedrock(normal,radius-WORLD_RADIUS,contact,.42,0,true);
+  const r=surface.floor+WORLD_RADIUS;
+  if(r>Math.hypot(...hit.position)){
+   hit.position=normal.map(x=>x*r);
+   hit.normal=surface.normal;
+  }
+  return hit;
+ }
  // Borrow the rendered triangle for local overlays. Scratch vectors expire on return.
  function visitFace(normal,visit){sample(normal,true,visit);}
- return {sample,visitFace,radiusAt:normal=>sample(normal,true),matrix,characterRadius,stats:()=>({queries,misses})};
+ return {sample,footing,visitFace,radiusAt:normal=>sample(normal,true),matrix,characterRadius,stats:()=>({queries,misses})};
 }
 
 // The head and boot rigs operate in world space. The surface mesh and its
@@ -72,8 +90,8 @@ export function excursionGround(geometry,body){
  }):createTerrainContact(geometry);
  const centre=new T.Vector3().fromArray(body.centre),point=new T.Vector3();
  const sea=body.radius-.2;
- return {centre,stats:local.stats,sample(axis){
-  const hit=local.sample(axis);
+ return {centre,stats:local.stats,sample(axis,radius=Infinity){
+  const hit=body.id==='aster'?local.sample(axis):local.footing(axis,radius);
   point.fromArray(hit.position);
   if(point.lengthSq()<sea*sea){
    point.fromArray(axis).multiplyScalar(sea);

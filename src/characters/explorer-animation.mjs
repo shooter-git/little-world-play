@@ -83,7 +83,8 @@ function adaptBoot(foot,limb,actor,ground,amount){
   probe.z=z;probe.ground=ground;probe.position.copy(root.position);probe.rotation.copy(root.quaternion);
   const point=probe.point.set(limb.leg.position.x,0,z).applyQuaternion(root.quaternion).add(root.position);
   if(ground.centre)point.sub(ground.centre);
-  const hit=ground.sample(point.normalize().toArray(probe.input));
+  point.normalize().toArray(probe.input);
+  const hit=ground.footing?ground.footing(probe.input,root.position.length()):ground.sample(probe.input);
   const inv=probe.inverse.copy(root.quaternion).invert();
   const normal=probe.normal.fromArray(hit.normal).applyQuaternion(inv).normalize();
   const delta=point.fromArray(hit.position).sub(root.position).applyQuaternion(inv).y;

@@ -1,3 +1,5 @@
+import {installBedrock} from './bedrock.mjs';
+import {placements} from './bedrock-data.mjs';
 import {underDeck} from '../../story/chapter-one/shell/pier-layout.mjs';
 import {bedBatch,waterColumn} from '../../story/chapter-one/tideglass/vault-garden.mjs';
 import {orchardVerge,meadowContacts,brushContact} from '../../story/chapter-one/clover/meadow.mjs';
@@ -289,13 +291,6 @@ function layer(scene,label,anchor,radius){
  const root=new T.Group();root.name=label;root.visible=false;scene.add(root);
  return {anchor:vec(anchor).multiplyScalar(WORLD_RADIUS),radius,root};
 }
-// Deep landscape layer. Each island uses a single solid painted kit. Its
-// surfaces resolve into the nearby collision-backed scenery at walking range,
-// with a continuous transition and no transparent sorting or depth pass.
-const backgroundKits={
- sunstone:['mesa',19,1.24],
- shell:['chalk',15,1.31],tideglass:['chalk',13,.92],ember:['caldera',22,.93],northlight:['rime',23,1.02]
-};
 function distantPaint(eye,atlas=null,aven=false){
  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:1});
  m.onBeforeCompile=s=>{
@@ -305,14 +300,14 @@ function distantPaint(eye,atlas=null,aven=false){
    vec3 anchor=instanceMatrix[3].xyz;
    vec3 towards=vistaEye-anchor;
    float separation=length(towards);
-   float radius=length(instanceMatrix[0].xyz);
+   vRidge=position+anchor*.013;
+   ${aven?'':`float radius=length(instanceMatrix[0].xyz);
    float planar=length(cross(towards,normalize(anchor)));
    float nearFactor=smoothstep(8.+radius*.98,39.+radius*.84,planar);
-   vRidge=position+anchor*.013;
    float farFactor=1.-smoothstep(89.,125.,separation);
    float weight=nearFactor*farFactor;
    transformed*=vec3(.13+.87*weight,weight,.13+.87*weight);
-   transformed.y-=(1.-weight)*.135;
+   transformed.y-=(1.-weight)*.135;`}
    vistaDepth=smoothstep(26.,115.,separation);
   `);
   if(atlas)s.fragmentShader='uniform sampler2D weatherStone;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
@@ -337,41 +332,32 @@ function distantPaint(eye,atlas=null,aven=false){
  m.customProgramCacheKey=()=> (aven?'aven-':'')+(atlas?'haven-strata':'aster-strata');
  return m;
 }
-function vistaRows(kit,paint,scene,ground,region,seed){
- const [name,height,aspect]=backgroundKits[region.id],n=region.normal;
- const zone=layer(scene,region.id+' skyline',n,212),rows=new Map(),rng=sequence(seed+region.id.charCodeAt(2)*613);
- // Hand-placed shoulders from the main approach, offset so the opposing
- // shore remains open to navigation, distance reading and sky observations.
- const plan={
-  sunstone:[[-32,61,1.06],[-43,62,.67],[32,71,.86],[52,-13,.71],[63,-28,1.1],[-64,-25,.91]],
-  shell:[[37,61,1.47],[45,58,.73],[22,69,.83],[-63,-12,.86],[-66,-28,.69]],
-  tideglass:[[-32,57,1.08],[-48,66,.86],[-25,66,.77],[66,-27,.64]],
-  ember:[[-44,63,.68],[33,67,1.32],[48,57,.86],[58,55,1.01],[-68,-24,.74],[14,-76,.89]],
-  northlight:[[-27,67,1.16],[-49,65,.89],[-63,53,.61],[46,61,.82],[-53,-28,.8],[52,-45,.62]]
- }[region.id];
- for(const [x,z,scale]of plan){
-  const point=offsetNormal(n,x,z);
-  const h=height*scale,width=h/aspect;
+// The same baked frames drive the server, boot contacts and both flight views.
+// Instance centres remain in world space at every range, including underwater.
+export function avenRanges(scene,kit,hero,atlas){
+ installBedrock(kit);
+ const paint=distantPaint(hero,atlas,true);
+ return BIOMES.filter(b=>placements[b.id]).map(b=>vistaRows(kit,paint,scene,b));
+}
+function vistaRows(kit,paint,scene,region){
+ const plan=placements[region.id],name=plan[0][0];
+ const zone=layer(scene,region.id+' skyline',region.normal,335),rows=new Map();
+ for(const [key,pose,value]of plan){
   const tint=region.id==='tideglass'?'#a8ece4':region.id==='northlight'?'#c2e6ff':'#fffce2';
-  const m=ground.matrix(point,rng()*tau,width,null,false,.084);
-  m.scale(new T.Vector3(1,aspect*(.86+rng()*.25),.65+rng()*.33));
-  add(rows,name,m,new T.Color(tint).multiplyScalar(.73+rng()*.51));
+  add(rows,key,new T.Matrix4().fromArray(pose),new T.Color(tint).multiplyScalar(value));
  }
  zone.meshes=batches(zone.root,rows,k=>({geometry:kit.getObjectByName(k).geometry,material:paint}));
- // A skyline has at most six formations. Submit only those with height
- // in the shader. Retain a metre of overlap at both ends of the fade.
+ // Cull beyond the curved horizon, never on approach. At altitude the
+ // visible horizon grows, so keep the coastline on screen during a climb.
  const bank=zone.meshes[0],forms=rows.get(name);
- const origin=new T.Vector3(),delta=new T.Vector3(),axis=new T.Vector3();
+ const origin=new T.Vector3();
  let previous=-1;
- zone.selectVista=eye=>{
+ zone.selectVista=(eye,under=false)=>{
   let mask=0;
+  const reach=under?110:Math.min(460,165+Math.sqrt(Math.max(0,eye.lengthSq()-WORLD_RADIUS*WORLD_RADIUS)));
   for(let i=0;i<forms.length;i++){
-   const matrix=forms[i].matrix;
-   origin.setFromMatrixPosition(matrix);
-   delta.subVectors(eye,origin);
-   if(delta.lengthSq()>126*126)continue;
-   const cutoff=7+.98*axis.setFromMatrixColumn(matrix,0).length();
-   if(delta.cross(origin.normalize()).lengthSq()>cutoff*cutoff)mask|=1<<i;
+   origin.setFromMatrixPosition(forms[i].matrix);
+   if(eye.distanceToSquared(origin)<=reach*reach)mask|=1<<i;
   }
   if(mask===previous)return;
   previous=mask;
@@ -667,8 +653,8 @@ export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,
    }
   });
  }
- const vista=distantPaint(hero,atlas,true);
- for(const biome of BIOMES)if(backgroundKits[biome.id])zones.push(vistaRows(kit,vista,scene,ground,biome,world.seed));
+ const ranges=avenRanges(scene,kit,hero,atlas);
+ zones.push(...ranges);
  for(const site of DEPARTURE_SITES){
   build('Windbreak '+site.id,site.normal,93,plant=>{
    for(let i=0;i<52;i++){
@@ -737,16 +723,21 @@ export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,
    }
   }
  });
- return {zones,roots,blooms,update(position,time,light,map,under,reduced,quality,partySize=1){
+ return {zones,roots,blooms,ranges,update(position,time,light,map,under,reduced,quality,partySize=1){
   reach.value=flowerReach(quality);
   hero.value.copy(position);day.value=light;clock.value=reduced?0:time;
   drift(under,!reduced&&map<.1&&quality!=='performance'&&position.length()<310);
   for(const z of zones){
    const distance=z.anchor.distanceTo(position);
+   if(z.vista){
+    z.root.visible=map<.3;
+    if(z.root.visible)z.selectVista(position,under);
+    continue;
+   }
    z.root.visible=map<.3&&distance<z.radius&&(z.underwater?under:!under);
    if(z.underwater)column(position,time,z.root.visible&&!reduced,quality);
    if(!z.root.visible)continue;
-   if(z.vista){z.selectVista(position);continue;}
+
    for(const mesh of z.meshes){
     const n=mesh.instanceMatrix.count,{form,coarse,fine}=mesh.userData;
     const low=quality==='performance',medium=quality==='balanced';
