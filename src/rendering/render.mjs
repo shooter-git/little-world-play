@@ -594,6 +594,8 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
  const coastalScene=createCoastalScene(scene,world,loader,secretsAtlas,group=>renderer.compileAsync(group,camera,scene),ground);const whisperScene=createWhisperfallScene(scene,world,loader,secretsAtlas,kit,group=>renderer.compileAsync(group,camera,scene),fitStone);const chapterVisual=createChapterVisual(scene,kit,world,glow);const secretsScene=createSecretsScene(scene,kit,world,secretsAtlas,glow,wardrobe.scene.userData.tailor,orbits.aster,ground);const architecture=[...secretsScene.architecture,chapterVisual.arch,whisperScene.cameraShell,heightsScene.cameraShell,livingScene.cameraShell],staticObjects=[],workbenches=[],markers=[],reactive=[],actors=new Map(),displayedPlayers=new Map(),wildlife=new Map();
  const vBench=new THREE.Vector3();
  const pasture=V(BIOMES.find(b=>b.id==='clover').normal);
+ const desertSky=V(BIOMES.find(b=>b.id==='sunstone').normal);
+ let retrySunshade=0;
  const fernwoodSky=V(BIOMES[0].normal);
  function place(kind,p,scale=1){const obj=isDewBed(p)?plantBed(nursery,p,wardrobe.scene.userData.tailor):p.kind==='observation'&&!p.waterFeature?createObservationPost(kit):makeModel(kit,p.kind==='npc'?'npc-'+p.region:kind);obj.matrix.copy(matrixAt(p.normal,p.position,p.yaw||0,isDewBed(p)?1:(p.scale||1)*scale));obj.matrixAutoUpdate=false;scene.add(obj);if(p.kind==='npc')obj.updateMatrixWorld(true);return obj;}
  for(const poi of world.pois){if(poi.kind==='departure'||poi.kind==='landscape'||poi.kind==='heights'||poi.kind==='coastal'||poi.kind==='investigation'||poi.id==='fernwood-secret')continue;const kind=resolveModel(poi);
@@ -1046,6 +1048,10 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
   // The daytime title scene needs no stars. Fetch on the first real
   // expedition frame, even in daylight, so sunset needs no new request.
   if(localId!=='preview')sky.prepareNight(loadRiver);if(!coverPrepared){groundCover.prepare(pos);coverPrepared=true;}
+  if(visualTime>=retrySunshade&&localId!=='preview'&&mapBlend<.1&&up.dot(desertSky)>.77){
+   retrySunshade=Infinity;
+   import('../story/chapter-one/sunstone/sunshade.mjs').then(m=>disposed?null:m.fitSunstone(loader,staticObjects,()=>disposed)).catch(()=>{retrySunshade=visualTime+20;});
+  }
   if(localId!=='preview'&&mapBlend<.1&&up.dot(pasture)>.804){
    if(visualTime>=retryLoft){
     retryLoft=Infinity;

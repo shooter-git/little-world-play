@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.143 · Painted eaves** — New rooflines, glazed ceramics, carved screens and a woven canopy.
+
 **1.7.142 · Through the glass** — Handcrafted cockpit instruments, new sky paintings and touch controls for a closer look in flight.
 
 **1.7.141 · Sunlit brass** — Finer architectural details and cleaner close views along a familiar path.

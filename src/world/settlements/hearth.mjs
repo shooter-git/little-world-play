@@ -21,7 +21,7 @@ export function furnishCottage(obj,poi,atlas,print,crests){
  const cell=Math.max(0,doors.indexOf(poi.region));
  const bloom=new Color(flowers[cell]);
  const shutter=new Color(tiles[poi.region]||tiles.fernwood);
- finish.customProgramCacheKey=()=>'hearth-4-'+Boolean(print)+'-'+Boolean(crests);
+ finish.customProgramCacheKey=()=>'hearth-5-'+Boolean(print)+'-'+Boolean(crests);
  finish.onBeforeCompile=s=>{
   if(crests){
    s.uniforms.medallion={value:crests};
@@ -58,7 +58,7 @@ export function furnishCottage(obj,poi,atlas,print,crests){
    #endif
    // Stonecrop rosettes in the dry valleys, shorter foliage above
    // the snow line. The bearing points stay inside the window boxes.
-   if(position.z>3.355 && abs(position.x)>1.56 && position.y<1.965 && position.y>.52){
+   if(position.z>3.355 && abs(position.x)>1.56 && !(uv.x>.985 && abs(uv.y-.07)<.001) && position.y<1.965 && position.y>.52){
     float dry=(paneIndex==2.||paneIndex==5.) ? 1. : (paneIndex==6. ? .73 : 0.);
     if(position.z>3.536 || position.y>1.27 || position.y<.99)
      transformed.y=mix(position.y,1.27+(position.y-1.27)*.57,dry);
@@ -70,7 +70,7 @@ export function furnishCottage(obj,poi,atlas,print,crests){
     float angle=.37+sin(natureTime*.83)*min(.89,natureWind);
     transformed.xz=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*position.xz;
    }`);
-  s.fragmentShader='varying vec2 vWash;uniform vec3 roofDye; uniform float natureDay;\n'+s.fragmentShader
+  s.fragmentShader='uniform float paneIndex; varying vec2 vWash;uniform vec3 roofDye; uniform float natureDay;\n'+s.fragmentShader
    .replace('#include <map_fragment>',`
     bool paper=vColor.r<.01 && vColor.g>.99 && vColor.b>.99;
     bool painted=vColor.r>.99 && vColor.g<.01 && vColor.b>.99;
@@ -100,6 +100,14 @@ export function furnishCottage(obj,poi,atlas,print,crests){
     }else if(painted){
      #ifdef HEARTH_PRINT
       vec3 ink=texture2D(hearthPrint,vWash*vec2(1.,2./3.)).rgb;
+      if(pane&&paneIndex==2.){
+       // The same inset UV rectangle on both arches, mirrored east to west.
+       vec2 glass=(vWash-vec2(.25,0.))*vec2(8.,4.);
+       float band=smoothstep(.45,.5,glass.y+.15*glass.x-.035*sin(glass.x*9.));
+       float gleam=1.-smoothstep(.013,.035,abs(glass.x+.41*glass.y-.63));
+       vec3 light=mix(vec3(.023,.107,.21),vec3(.105,.39,.56),glass.y)+vec3(.35,.115,.027)*band;
+       ink=light*(.81+.43*ink.g)+gleam*vec3(.099,.144,.158);
+      }
       diffuseColor.rgb=pane?mix(vec3(.92,.42,.08),ink,natureDay*.96):ink*1.35;
      #else
       diffuseColor.rgb=pane?vec3(.72,.34,.04):vec3(.76,.51,.25);
