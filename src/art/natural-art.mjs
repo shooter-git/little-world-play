@@ -222,12 +222,23 @@ function windward(shader){
  shader.vertexShader='uniform float natureTime,natureWind;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
   #include <begin_vertex>
   #ifdef USE_INSTANCING
+   // Blender stores length from stalk to tip. The flipped foliage sheet
+   // places both cut stems at the bottom of their respective half.
+   #ifdef USE_MAP
+    vMapUv.y=floor(uv.y*2.)+.5-uv.y;
+   #endif
    vec3 base=instanceMatrix[3].xyz;
    float phase=dot(base,vec3(.11,.17,.08));
    float stem=clamp((.484-mod(uv.y,.5))/.468,0.,1.);
    float wave=sin(phase+1.5*natureTime+position.y*.41);
    float flick=sin(phase*2.91+2.64*natureTime+position.x-position.z);
    float bend=stem*stem*natureWind;
+   if(uv.y>.5){
+    // Vary the curl with the original planting, keeping the attachment fixed.
+    float gust=sin(phase*4.73);
+    transformed.y+=stem*stem*(.38*gust+.12*wave*natureWind);
+    transformed.z+=stem*(.36*gust+.07*flick*natureWind);
+   }
    transformed.xz+=bend*wave*vec2(.18,.06);
    transformed.y+=bend*(.11*flick+.08*wave);
    #ifdef USE_COLOR

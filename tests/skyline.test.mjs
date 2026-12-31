@@ -128,3 +128,37 @@ test('Desert outcrops keep their collider and meet the terrain at both detail le
   }
  }
 });
+
+test('Coastal and winter foliage keep their painted stalks, shadow masks and planting depth',async()=>{
+ const world=createWorldData(),ground=createTerrainContact(makeTerrain(new T.Texture()).geometry);
+ const kit=await read('world-kit'),nature=await read('natural-kit'),atlas=new T.Texture();
+ installNaturalArt(kit,nature,atlas,new T.Texture());
+ const groups=createScatter(new T.Scene(),kit,world,ground).chunks;
+ assert.equal(atlas.flipY,true);
+ const counts={palm:0,pine:0};
+ for(const g of groups.filter(c=>Object.hasOwn(counts,c.kind))){
+  counts[g.kind]+=g.matrices.length;
+  if(g.kind==='palm')assert(g.cost<=1032&&g.lowCost<=300);
+  for(const parts of [g.objects,g.lowObjects]){
+   const leaves=parts.find(part=>part.material.map===atlas);
+   const shader={...T.ShaderLib.standard,uniforms:{}};
+   leaves.material.onBeforeCompile(shader);
+   assert(shader.vertexShader.includes('vMapUv.y=floor(uv.y*2.)+.5-uv.y;'));
+   if(parts===g.objects){
+    const depth={...T.ShaderLib.depth,uniforms:{}};
+    leaves.customDepthMaterial.onBeforeCompile(depth);
+    const flex=s=>s.vertexShader.split('vec3 base=instanceMatrix')[1].split('#ifdef USE_COLOR')[0];
+    assert.equal(flex(shader),flex(depth));
+   }
+   const {uv}=leaves.geometry.attributes;
+   const mapY=i=>Math.floor(uv.getY(i)*2)+.5-uv.getY(i);
+   assert(mapY(uv.count-1)-mapY(0)>.46);
+   const p=parts.find(o=>o!==leaves).geometry.attributes.position;
+   for(const m of g.matrices)for(let i=0;i<p.count;i++)if(p.getY(i)<-1){
+    const q=new T.Vector3().fromBufferAttribute(p,i).applyMatrix4(m);
+    assert(q.length()<ground.radiusAt(q.normalize().toArray())-.02);
+   }
+  }
+ }
+ assert.deepEqual(counts,{palm:94,pine:160});
+});
