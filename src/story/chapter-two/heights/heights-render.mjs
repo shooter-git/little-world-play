@@ -4,7 +4,7 @@ import * as THREE from '../../../../vendor/three.module.min.js';
 import {tangentBasis,offsetNormal,positionAt} from '../../../world/world-data.mjs';
 const V=a=>new THREE.Vector3().fromArray(a),wait=()=>new Promise(r=>setTimeout(r,0));
 export function createHeightsScene(scene,world,loader,atlas,prepare=async()=>{},soil=null){
- let rigging,rigRequest;
+ let rigging,rigRequest,socketRequest;
  const chimes=new Map();let survey,hollow,approach,bank,verge;let enamel,cedar,rim,oak;
  const group=new THREE.Group();scene.add(group);group.visible=false;const sites=world.pois.filter(p=>p.kind==='heights'),models=[],geometries=new Set(),materials=new Set();let asset=null,loading=false,disposed=false,error=null,lastNear=0,maxTaskMs=0,prepareMs=0;
  const frame=p=>{const b=tangentBasis(p.normal);return new THREE.Matrix4().makeBasis(V(b.right),V(p.normal),V(b.forward).negate()).setPosition(V(p.position));};
@@ -12,6 +12,7 @@ export function createHeightsScene(scene,world,loader,atlas,prepare=async()=>{},
  for(const [x,z,w,d,y,h]of [[-7,10,2.8,24,3.5,7],[7,10,2.8,24,3.5,7],[0,11,13,22,6.1,1.8]]){const g=new THREE.BoxGeometry(w,h,d);g.translate(x,y,z);shellGeometries.push(g);cameraShell.add(new THREE.Mesh(g,shellMaterial));}
  function free(){
   if(soil&&bank){soil.map.value=null;soil.weight.value=0}
+  socketRequest=null;survey?.eyepiece?.dispose();
   rigging?.dispose();rigging=rigRequest=null;
   bank?.dispose();bank=verge=null;hollow?.dispose();hollow=approach=null;survey=null;oak?.map?.dispose();oak?.dispose();oak=null;rim?.map?.dispose();rim?.dispose();rim=null;chimes.clear();enamel?.map?.dispose();enamel?.dispose();enamel=null;cedar?.map?.dispose();cedar?.dispose();cedar=null;group.clear();models.length=0;for(const g of geometries)g.dispose();for(const m of materials)m.dispose();geometries.clear();materials.clear();asset=null;}
  async function load(){if(loading||asset||error||disposed)return;loading=true;try{const gltf=await loader.loadAsync('./assets/heights-mountain-v1.task');gltf.scene.traverse(o=>{if(o.isMesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m);o.castShadow=false;o.receiveShadow=true;}});if(disposed){free();return;}
@@ -91,6 +92,17 @@ export function createHeightsScene(scene,world,loader,atlas,prepare=async()=>{},
  }
  if(poi.model==='screen'){turn('screen',h.screen?1.35:0,'y');if(parts['jammed-brace'])parts['jammed-brace'].visible=!h.screen;}
  if(poi.model==='survey'){
+  if(!socketRequest&&allowLoad&&typeof window!=='undefined'&&position.distanceToSquared(pos)<32**2){
+   const request=socketRequest=import('./collar.mjs').then(m=>{
+    if(socketRequest===request)return m.loadEyepiece(loader,prepare);
+   });
+   request.then(kit=>{
+    if(!kit)return;
+    if(socketRequest!==request){kit.dispose();return}
+    model.add(kit.root);model.eyepiece=kit;
+   }).catch(e=>console.warn('Using the survey dial fallback',e));
+  }
+  model.eyepiece?.update(h,field,reduced,position.distanceToSquared(pos));
   const now=performance.now(),smooth=reduced||!parts.last?1:1-Math.exp((parts.last-now)*.021);
   parts.last=now;
   const pin=parts['transit-lock'],bubble=parts['level-bubble'],pointer=parts.housing;

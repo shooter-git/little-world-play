@@ -18,6 +18,10 @@ export const HEIGHTS_SITES=[
 ];
 export function ridgeCoordinates(n){const f=norm(add([0,0,-1],mul(RIDGE_ANCHOR,RIDGE_ANCHOR[2]))),r=norm(cross(f,RIDGE_ANCHOR)),d=mul(add(n,mul(RIDGE_ANCHOR,-1)),240);return {x:dot(d,r),z:dot(d,f),distance:Math.hypot(...d)};}
 export function heightsSurface(n,base,mountainHeight=10){const md=mul(add(n,mul(MOUNTAIN_ANCHOR,-1)),240);if(Math.hypot(...md)<43){const f=norm(add([0,0,-1],mul(MOUNTAIN_ANCHOR,MOUNTAIN_ANCHOR[2]))),r=norm(cross(f,MOUNTAIN_ANCHOR)),x=dot(md,r),z=dot(md,f),edge=Math.max(Math.abs(x)-9,Math.abs(z+1)-14),a=Math.max(0,Math.min(1,1-edge/12)),blend=a*a*(3-2*a);base=base*(1-blend)+((240+mountainHeight)/dot(n,MOUNTAIN_ANCHOR)-240)*blend;}const {x,z,distance}=ridgeCoordinates(n);if(distance>=44)return base;const edge=Math.max(0,Math.min(1,(44-distance)/23)),smooth=edge*edge*(3-2*edge);const cut=Math.max(0,Math.min(1,(1.8-Math.abs(x-10))*3))*Math.max(0,Math.min(1,(2-Math.abs(z+2))*2));return base+27*smooth-3*cut;}
-export const SURVEY_SIGHT={id:'survey-sight',category:'attachment',name:'Survey sight',description:'Clips to your telescope at the high survey terrace. Compare the ridge and coastal notch, then keep their bearings in your journal.'};
+export const SURVEY_SIGHT={id:'survey-sight',category:'attachment',name:'Survey sight',description:'Calibrated at Copperwind. The red pin on its brass collar fits a matching notch on a three-lug mount.'};
 export const LOCAL_SAMPLE=[0,2,5,8],CHALLENGE_SAMPLE=[0,3,5,8];
 export const RETURN_SAMPLES=[[0,2,5,8],[0,3,5,9]];
+
+// Version 1 awarded the portable head when looking through the glass.
+// Existing expeditions keep that award, even with just one recorded view.
+export const carriesSight=h=>!!h?.sight&&(h.version===1||h.detached===true);

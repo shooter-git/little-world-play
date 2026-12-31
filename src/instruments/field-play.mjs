@@ -4,7 +4,7 @@ import {rush} from '../story/chapter-two/coast/tide-rush.mjs';
 import {turns,latchAt,windBy,chainGroan} from '../story/chapter-two/coast/ratchet.mjs';
 import {watchState,prepareWatch,watchAction} from './nightwatch.mjs';
 import {benchState,pumpAction,pumpPull,pumpView,samePumpControl} from '../story/chapter-three/workshop/bellows.mjs';
-import {terrace,prepareSight,sightCamera,pan,slide,geometry} from '../story/chapter-two/heights/swallow.mjs';
+import {terrace,prepareSight,sightCamera,pan,slide,geometry,pinTurn} from '../story/chapter-two/heights/swallow.mjs';
 import {glassState,prepareGlass,linkGlass,indexRim,pressGlass,moveRim} from '../story/chapter-one/starglass.mjs';
 import {chimeMode,prepareChime,moveChime,setChime} from '../story/chapter-two/heights/chime.mjs';
 import {prepareReef,beatAt,pull,isReef,pose,frameRig} from '../story/chapter-one/tideglass/nacre.mjs';
@@ -156,7 +156,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
      label='Lower union · Check under pressure first';btn.disabled=true;
     }
     btn.textContent=(n.getAttribute('aria-pressed')==='true'?'✓ ':'')+label;btn.disabled=btn.disabled||n.disabled;
-    btn.onclick=()=>{guideOpen(false);if(mode==='winch'||mode==='spring'||mode==='release')act(k);else fire(k)};
+    btn.onclick=()=>{guideOpen(false);if(mode==='winch'||mode==='spring'||mode==='release'||mode==='collar')act(k);else fire(k)};
     guide.append(btn);
    }else{const p=document.createElement('p');p.textContent=label;guide.append(p)}
   }
@@ -255,6 +255,8 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    }
    m.optical=optical;
    prepareGlass(m,o,glass,one('#observation-chart'),performance.now());
+  }else if(sight&&h.bearing){
+   prepareSight(m,h,sight);
   }else if(site==='ridge-survey'&&one('#survey-lens')&&h.balance===1&&h.housing===2){
    m.mode='survey';tab('surveyReference:');prepareSight(m,h,sight);
   }else if(sight){
@@ -372,6 +374,11 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   return clamp((gesture.y-gesture.sy)*(state.up?-1:1)/36,0,1);
  }
  function act(k){
+  if(mode==='collar'&&k==='detach'){
+   if(requested||state.done||!by(k))return;
+   requested=performance.now();gesture=null;
+   fire(k);return;
+  }
   if(mode==='release'&&k!=='exit'){
    if(requested||state.done||!by(k)||by(k).disabled)return;
    requested=performance.now();gesture=null;
@@ -411,6 +418,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   fire(k);
  }
  function title(k){
+  if(k==='detach')return 'Turn the collar';
   if(k==='beyond')return state.continueLabel;
   if(k==='sill')return 'Cabin ledge';
   if(watch){
@@ -497,7 +505,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
  function frame(t){
   if(!root.isConnected||!panel.open)return;
   if(!guide.hidden||!dirty&&t-lastPaint<31){raf=requestAnimationFrame(frame);return}
-  if(mode==='release'&&requested&&(t-requested>2500||state?.done)){
+  if((mode==='release'||mode==='collar')&&requested&&(t-requested>2500||state?.done)){
    requested=0;dirty=true;
   }
   if(mode==='spring'){
@@ -520,7 +528,8 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   if(dirty||t>=next){
    if(gesture&&!millCurrent(mode,gesture,read().investigation))gesture=null;
    const fresh=describe();
-   if(mode!==fresh.mode){until=0;activeDial=commandIndex=0;art={};gesture=null;mode=fresh.mode;root.dataset.scene=mode;root.toggleAttribute('data-pump',!!fresh.pump||!!fresh.gust);root.toggleAttribute('data-night',mode==='scope');}
+   if(fresh.mode==='collar'&&!fresh.done&&!mount)fresh.hint='Turn the collar to free the sight.';
+   if(mode!==fresh.mode){until=0;activeDial=commandIndex=0;art={};gesture=null;mode=fresh.mode;root.dataset.scene=mode==='collar'?'level':mode;root.toggleAttribute('data-pump',!!fresh.pump||!!fresh.gust);root.toggleAttribute('data-night',mode==='scope');}
    if(ledge&&(mode!=='ledge'||state?.phase!==fresh.phase)){ledge.dispose();ledge=null;keys.hidden=canvas.hidden=false}
    if(mode==='course'){
     if(!bench){
@@ -577,14 +586,14 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
     root.toggleAttribute('data-dawn',!!fresh.watch&&!fresh.watch.night);
     if(fresh.watch?.ink&&fresh.watch.ink!==state?.watch?.ink)scratch?.(.68);
    }
-   if(mode==='release'&&fresh.done)gesture=null;
+   if((mode==='release'||mode==='collar')&&fresh.done)gesture=null;
    state=fresh;dirty=false;next=t+150;
    if(bench||ledge){
     set(el('.name'),state.title);set(el('.region'),state.region);
    }else{
-    canvas.hidden=mode==='spring'&&(state.locked||state.done)||mode==='release'&&state.done;
+    canvas.hidden=mode==='spring'&&(state.locked||state.done)||(mode==='release'||mode==='collar')&&state.done;
     set(el('.name'),state.title);set(el('.region'),state.region);set(el('.hint'),state.hint);
-    const alert=!(mode==='release'&&state.done)&&!(mode==='spring'&&state.done)&&!(mode==='winch'&&state.raised)&&(!state.pump&&!state.gust||notice.startsWith('Move beside'))&&(!chime||/^(Move beside|Show Rook|Show Jun|Share the reef)/.test(notice))&&(!reef||/^(Move beside|Pause beside|Silt visibility|Normal silt|Dive beside|Share the coastal)/.test(notice))&&until>t&&notice&&(!state.dials.length||['level','phase','switch','tension','vane','water','gallery','intake'].includes(mode))&&!['paper','water','sluice','rubbing'].includes(mode)&&(!sight||/^(Keep turning|Move beside|Free the)/.test(notice))&&
+    const alert=(mode!=='collar'||notice.startsWith('Move beside'))&&!(mode==='release'&&state.done)&&!(mode==='spring'&&state.done)&&!(mode==='winch'&&state.raised)&&(!state.pump&&!state.gust||notice.startsWith('Move beside'))&&(!chime||/^(Move beside|Show Rook|Show Jun|Share the reef)/.test(notice))&&(!reef||/^(Move beside|Pause beside|Silt visibility|Normal silt|Dive beside|Share the coastal)/.test(notice))&&until>t&&notice&&(!state.dials.length||['level','phase','switch','tension','vane','water','gallery','intake'].includes(mode))&&!['paper','water','sluice','rubbing'].includes(mode)&&(!sight||/^(Keep turning|Move beside|Free the)/.test(notice))&&
      (mode!=='chart'||notice.startsWith('Move beside'))&&
      (mode!=='crown'||notice.startsWith('Move beside'))&&
      (!['flight','dock'].includes(mode)||notice.length<125);
@@ -609,6 +618,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
     canvas.width=Math.round(w*r);canvas.height=Math.round(h*r);
     canvas.getContext('2d').setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
    }
+   if(mode==='collar')state.hardware=!!mount;
    if(mode==='rubbing')state.hardware=!!page.slate;
    if(state.pump)state.hardware=!!mount;
    if(mode==='crown'){
@@ -639,7 +649,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
     const layout=`left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
     if(b.layout!==layout){b.style.cssText=layout;b.layout=layout}
    }
-   const refocus=(mode==='release'||mode==='crown'||state.pump)&&keys.contains(document.activeElement)&&!wanted.has(document.activeElement.dataset.play);
+   const refocus=(mode==='collar'||mode==='release'||mode==='crown'||state.pump)&&keys.contains(document.activeElement)&&!wanted.has(document.activeElement.dataset.play);
    for(const b of [...keys.children])if(!wanted.has(b.dataset.play))b.remove();
    if(refocus)(keys.firstElementChild||el('.help')).focus({preventScroll:true});
   }
@@ -712,6 +722,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
  listen(keys,'pointerdown',e=>{
   if(!e.isPrimary||e.button!==0||gesture)return;
   const k=(e.target.closest('button')?.dataset.play||'pan').replace(/Grip$/,'');
+  if(mode==='collar'&&(requested||state.done||k!=='detach'))return;
   if(mode==='release'&&(k!==state.actions[0]||state.done||requested))return;
   if(mode==='spring'&&(k!=='free'||state.done||state.locked||requested))return;
   if(mode==='winch'&&(k!=='raise'||state.raised||auto||requested))return;
@@ -764,6 +775,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   const dx=p.x-g.sx,dy=p.y-g.sy;
   if(Math.hypot(dx,dy)<7&&!g.moved)return;
   g.moved=true;
+  if(mode==='collar'){g.turn=pinTurn(g,p,width,height);dirty=true;return}
   if(state.gust){if(g.k==='crystal')art.missed=0;moveGust(state.gust,g);return}
   if(state.pump){pumpPull(g,state,width,height);return}
   if(mode==='level'){
@@ -813,6 +825,12 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   const g=gesture;if(!g||g.id!==e.pointerId)return;
   gesture=null;
   const p=point(e),dx=p.x-g.sx,dy=p.y-g.sy;
+  if(mode==='collar'){
+   if(g.k!=='detach'||g.epoch!==state.epoch)return;
+   if((!g.moved&&Math.hypot(dx,dy)<7)||pinTurn(g,p,width,height)>=.88)act('detach');
+   else dirty=true;
+   return;
+  }
   if(mode==='crown'&&/^(carry|pearl|paper)\//.test(g.k)){
    // Some phones coalesce a quick flick into just down and up.
    if(Math.hypot(dx,dy)>=7)g.moved=true;
@@ -919,6 +937,9 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    const parts=Array.from(keys.children),n=parts.indexOf(document.activeElement);
    parts[n<0?0:(n+parts.length+(['ArrowLeft','ArrowUp'].includes(e.key)?-1:1))%parts.length]?.focus();
   }
+  else if(mode==='collar'&&['ArrowLeft','a'].includes(e.key)){
+   if(!e.repeat&&!state.done)act('detach');
+  }
   else if(['ArrowLeft','ArrowRight','a','d'].includes(e.key)){
    const dial=document.activeElement.dataset.play?.match(/^(?:dial|step)\/(\d)/);if(dial)activeDial=+dial[1];
    turn(['ArrowLeft','a'].includes(e.key)?-1:1);
@@ -962,7 +983,8 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   get atReef(){return reef&&site},
   get atChime(){return chime&&site},
   get atGlass(){return (mode==='chart'||mode==='crown')&&site},
-  get atSurvey(){return mode==='level'||mode==='survey'||site==='ridge-nest'},
+  get collarTurn(){return mode==='collar'?(requested?1:gesture?.turn||0):0},
+  get atSurvey(){return mode==='collar'||mode==='level'||mode==='survey'||site==='ridge-nest'},
   get atPump(){return !!state?.pump},
   get atGust(){return !!state?.gust},
   get gustGesture(){return state?.gust&&(releaseAt!==null?openedJet:gesture||(art.recoil?art:null))},
@@ -1022,6 +1044,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    }
    if(sight&&width&&height){
     if(!stand)return;
+    if(mode==='collar'&&mount!==stand.eyepiece){mount=stand.eyepiece;dirty=true}
     if(gesture&&mode==='level'){
      const controls=stand.controls;
      if(gesture.level!=null)controls['level-bubble'].position.x=.257*gesture.level;
