@@ -249,6 +249,10 @@ export function installNaturalArt(kit,nature,foliage,terrain,sight){
  }
  const bank=nature.getObjectByName('bank-roots');
  if(bank)kit.add(bank);
+ for(const name of ['sandstone','sandstone-lod']){
+  const bed=nature.getObjectByName(name);
+  if(bed)kit.add(bed);
+ }
  const visited=new Set();kit.traverse(o=>{if(!o.isMesh||!o.material?.name.startsWith('natural-')||visited.has(o.material))return;const m=o.material;visited.add(m);const leaves=/leaves|needles|palm/.test(m.name);m.side=leaves?THREE.DoubleSide:THREE.FrontSide;m.roughness=.92;
   if(m.name==='natural-mineral'&&nature.userData.slate){
    m.map=nature.userData.slate;m.map.wrapS=THREE.RepeatWrapping;

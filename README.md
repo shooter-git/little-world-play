@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.127 · Under the desert sun** — Wind-carved sandstone, broad shelves and paired spires give the desert a new silhouette from the trail and the air.
+
 **1.7.126 · A turn of the brim** — A reshaped travelling hat catches the wind, with softer felt, hand-finished feathers and a tiny brass compass.
 
 **1.7.125 · A closer fit** — New handcrafted parts respond to touch and keyboard controls. Earlier choices now change what appears on the workbench.

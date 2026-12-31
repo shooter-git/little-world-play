@@ -92,3 +92,39 @@ test('Every skyline footing remains seated through the distance transition',asyn
  assert.equal(ground.stats().misses,0);
  assert.equal(hash.digest('hex'),'c9ca435cf18d901805e6ad1f2297116f5dc39e18cde46b75fa9c16675172e41b');
 });
+
+test('Desert outcrops keep their collider and meet the terrain at both detail levels',async()=>{
+ const world=createWorldData(),scene=new T.Scene(),ground=createTerrainContact(makeTerrain(new T.Texture()).geometry);
+ const base=await read('world-kit'),kit=await read('natural-kit');
+ kit.userData.slate=new T.Texture();
+ installNaturalArt(base,kit,new T.Texture(),new T.Texture());
+ const groups=createScatter(scene,base,world,ground).chunks.filter(c=>c.kind==='rock');
+ const sand=groups.find(c=>c.region==='sunstone');
+ assert.equal(sand.matrices.length,126);
+ assert.equal(groups.reduce((n,g)=>n+g.matrices.length,0),242);
+ const p=new T.Vector3(),axis=new T.Vector3(),f=new T.Vector3(.331,.217,.719);
+ for(const [k,batch] of [sand.objects,sand.lowObjects].entries()){
+  assert.equal(batch.length,1);
+  const [piece]=batch;
+  assert.equal(piece.geometry,base.getObjectByName(k?'sandstone-lod':'sandstone').geometry);
+  assert.equal(piece.material.map,kit.userData.slate);
+  assert.equal(piece.geometry.index.count/3,k?200:432);
+  const {position,_spur,_saddle}=piece.geometry.attributes;
+  const floor=new T.Box3().setFromObject(base.getObjectByName('rock'),true).min.y;
+  const basePoints=Array.from({length:position.count},(_,i)=>i).filter(i=>position.getY(i)===floor);
+  assert(basePoints.length>=12);
+  for(const m of sand.matrices){
+   const t=T.MathUtils.euclideanModulo(axis.setFromMatrixPosition(m).dot(f),1);
+   const c=T.MathUtils.smoothstep(t,.52,.76),b=T.MathUtils.smoothstep(t,.18,.42)*(1-c);
+   for(const i of basePoints){
+    p.fromBufferAttribute(position,i);
+    for(const [a,w] of [[_spur,b],[_saddle,c]]){
+     axis.fromBufferAttribute(a,i).multiplyScalar(255).subScalar(128);
+     p.addScaledVector(axis,.0075*w);
+    }
+    p.applyMatrix4(m);
+    assert(p.length()<ground.radiusAt(axis.copy(p).normalize().toArray()));
+   }
+  }
+ }
+});
