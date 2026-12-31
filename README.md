@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.146 · Fox on the ridge** — A carved fox, copper fittings and clearer floors in the high country.
+
 **1.7.145 · Mother of pearl** — New roof carvings and pearl fringes that stir in the breeze.
 
 **1.7.144 · Sea breezes** — New coastal rooflines, carved waves and hand-painted floats.

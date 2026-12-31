@@ -719,6 +719,9 @@ export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,
    }
   }
  });
+ // The alpine scatter crosses the settlement boundary. Reject roots inside
+ // the cabin footprint, including the eaves and the open front step.
+ const cabins=world.pois.filter(p=>p.kind==='building').map(p=>vec(p.normal));
  build('Alpine meadow',HIGH_MOUNTAIN,165,plant=>{
   for(let i=0;i<105;i++){
    const a=i*2.39996,r=12+rand()*54;
@@ -726,7 +729,10 @@ export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,
     const q=landscapePoint(HIGH_MOUNTAIN,6+Math.cos(a)*r+rand()*2,-47+Math.sin(a)*r+rand()*2);
     const hit=ground.sample(q);
     if(Math.hypot(...hit.position)<250||vec(hit.normal).dot(vec(q))<.8)continue;
-    plant(j?'lupine':'bracken',q,.32+rand()*.62,rand()*tau,1,color('c3daf2',.92),true);
+    // Consume both values before culling so the rest of the meadow stays put.
+    const size=.32+rand()*.62,yaw=rand()*tau,at=vec(q);
+    if(cabins.some(c=>c.distanceToSquared(at)<(5.25/WORLD_RADIUS)**2))continue;
+    plant(j?'lupine':'bracken',q,size,yaw,1,color('c3daf2',.92),true);
    }
   }
  });
