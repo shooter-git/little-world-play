@@ -184,6 +184,13 @@ function projectPortrait(face,start,end,v,height,width,slot=-1){
     const course=Math.abs(u*2-1);
     uv.setXY(i,(964+120*(wool?.18+.29*course:v))/width,.01+.98*(wool?v:course));
    }
+  }else if(original>=regions.felt&&original<regions.hatBand){
+   // Sweep the grain around the crown and out from the bound edge.
+   // Fold the sample at the back seam so both sides meet at the same dye.
+   const warp=face.geometry.attributes.uv;
+   const course=Math.abs(2*warp.getX(i)-1);
+   // The next repeat marks felt. Its brushwork is softer than hair.
+   uv.setXY(i,1+(386+188*(.035+.93*course))/width,.07+.84*warp.getY(i));
   }else if(original>=start&&original<end){
    // Preserve each UV copy, even when it shares a morph parent.
    const lock=face.geometry.attributes.uv;
