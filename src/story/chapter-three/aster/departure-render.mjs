@@ -1,5 +1,3 @@
-import {fitGust,mountGust} from '../../chapter-two/heights/gust-rig.mjs';
-import {mountPump,setBench} from '../workshop/bellows.mjs';
 import {poseRib,rollWheels} from '../workshop/copperbend-rig.mjs';
 import {plateShell} from '../workshop/shipwright.mjs';
 import {createDepartureFleet,mountPoints,twinDrive,chooseRig} from '../flight/departure-fleet.mjs';
@@ -40,7 +38,20 @@ export function createDepartureScene(scene,world,loader,prepare=async()=>{},deco
   return r2>=576?0:lee.dot(axis)*Math.min(1,(576-r2)/400);
  }
  function free(model){if(model.bellows)model.bellows.skin='disposed';const geometries=new Set(),materials=new Set(),textures=new Set();model.traverse(o=>{if(o.geometry)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[]){materials.add(m);for(const v of Object.values(m))if(v?.isTexture)textures.add(v);}});for(const t of textures)t.dispose();for(const m of materials)m.dispose();for(const g of geometries)g.dispose();}
- function load(name){if(disposed||models.has(name)||pending.has(name)||failures.has(name))return;const promise=loader.loadAsync('./assets/'+name+'.task').then(async g=>{if(disposed){free(g.scene);return;}plateShell(g.scene,name);g.scene.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=true;}});const attachment=mounts[name];
+ let gustRig,bellowsRig;
+ async function loadPiece(name){
+  // Fetch the matching controls in parallel with the physical instrument.
+  // If a module fails, release the decoded model without mounting half a rig.
+  const rig=name==='gust'?import('../../chapter-two/heights/gust-rig.mjs'):name==='bellows'?import('../workshop/bellows.mjs'):null;
+  if(!rig)return loader.loadAsync('./assets/'+name+'.task');
+  const [asset,controls]=await Promise.allSettled([loader.loadAsync('./assets/'+name+'.task'),rig]);
+  if(asset.status==='rejected')throw asset.reason;
+  if(controls.status==='rejected'){free(asset.value.scene);throw controls.reason;}
+  if(name==='gust')gustRig=controls.value;
+  else bellowsRig=controls.value;
+  return asset.value;
+ }
+ function load(name){if(disposed||models.has(name)||pending.has(name)||failures.has(name))return;const promise=loadPiece(name).then(async g=>{if(disposed){free(g.scene);return;}plateShell(g.scene,name);g.scene.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=true;}});const attachment=mounts[name];
   if(attachment&&decor){
    // This scene unloads independently of the shared decorations.
    const trim=decor.getObjectByName(attachment).clone();
@@ -67,8 +78,8 @@ export function createDepartureScene(scene,world,loader,prepare=async()=>{},deco
    const pos=tail.geometry.attributes.position;
    tail.cut=pos.array.slice();pos.setUsage(T.DynamicDrawUsage);
   }
-  if(name==='gust')mountGust(g.scene);
-  if(name==='bellows')mountPump(g.scene);
+  if(name==='gust')gustRig.mountGust(g.scene);
+  if(name==='bellows')bellowsRig.mountPump(g.scene);
   if(name==='journey-carriage'){
    const node=n=>g.scene.getObjectByName(n);
    g.scene.hoist={wheel:node('winder'),line:node('painter'),bell:node('sounding'),hook:node('shackle')};
@@ -116,7 +127,7 @@ export function createDepartureScene(scene,world,loader,prepare=async()=>{},deco
      pos.needsUpdate=true;tail.moving=!reduced;
     }
    }
-   if(name==='bellows')setBench(obj,d,distance<20*20);
+   if(name==='bellows')bellowsRig.setBench(obj,d,distance<20*20);
    if(name==='forming-stock')poseRib(obj,d.workshop);
    if(name==='forming-jig'){
     chooseRig(obj,Math.sqrt(distance));
@@ -165,7 +176,7 @@ export function createDepartureScene(scene,world,loader,prepare=async()=>{},deco
     if(work==='steer')rig.powered=true;
     if(work==='pack')rig.loaded=true;
    }
-   fitGust(rig,nose,d.flags.includes('guidance')?models.get('trailjet'):null,d.bench,fitted,time,reduced,gesture,d.observations.drive,sim.wingTier);
+   gustRig.fitGust(rig,nose,d.flags.includes('guidance')?models.get('trailjet'):null,d.bench,fitted,time,reduced,gesture,d.observations.drive,sim.wingTier);
   }
  }else if(near.id==='departure-tidal'){
   if(base)chooseRig(base,Math.sqrt(distance));

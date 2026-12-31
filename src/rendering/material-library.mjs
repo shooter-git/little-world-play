@@ -125,6 +125,9 @@ async function loadSculpt(loader,base,id,sheetId,hearthId){
  }
  return result;
 }
+export async function loadQuarry(loader){
+ return (await loadSculpt(loader,'./assets/',SUNLEAF.quarry)).scene;
+}
 export function artLoader(loader){
  const plain=loader.loadAsync.bind(loader);
  loader.loadAsync=async (url,onProgress)=>{

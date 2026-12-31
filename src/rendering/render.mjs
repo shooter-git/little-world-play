@@ -24,7 +24,7 @@ import {installPigment} from './pigment.mjs';
 import {batchArchitecture} from './architecture-batch.mjs';
 import {dressCast,coatIndex} from '../characters/expedition-cast.mjs';
 import {finishes,createHorizons} from '../world/terrain/horizons.mjs';
-import {artLoader} from './material-library.mjs';
+import {artLoader,loadQuarry} from './material-library.mjs';
 import {createTerrainStream} from '../world/terrain/terrain-tiles.mjs';
 import {departureSites} from '../story/chapter-three/departure.mjs';
 import {createDepartureWearables} from '../story/chapter-three/aster/departure-wearables.mjs';
@@ -56,7 +56,7 @@ import {installActorArt,animateGuide,updateGuideDetail} from '../characters/acto
 import {createTrailMask} from '../world/terrain/trail-surface.mjs';
 import {createGraphicsRenderer} from './graphics-startup.mjs';
 import {fitBankRoots} from '../world/terrain/bank-roots.mjs';
-import {fitCoppice,trailSight,slateShadow,oakShadow,windwardShadow,installNaturalArt,installArchitectureMaterials,installBotanicalProps,installLandmarkStone,regionalFoliage,updateNaturalArt} from '../art/natural-art.mjs';
+import {regionalBeds,fitCoppice,trailSight,slateShadow,oakShadow,windwardShadow,installNaturalArt,installArchitectureMaterials,installBotanicalProps,installLandmarkStone,regionalFoliage,updateNaturalArt} from '../art/natural-art.mjs';
 import {createAirCurrentVisual} from '../world/air-current-visual.mjs';
 import {installFlightVisual,updateFlightVisual,disposeFlightVisual} from '../flight/flight-visual.mjs';
 import {installExplorerRoll,applyExplorerRoll} from '../characters/explorer-roll.mjs';
@@ -605,6 +605,7 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
  const mapMarkers=new THREE.Group();scene.add(mapMarkers);for(const b of BIOMES){const marker=label(b.name);marker.position.copy(V(b.normal).multiplyScalar(WORLD_RADIUS+27));marker.scale.multiplyScalar(4.5);marker.userData.normal=b.normal;marker.userData.worldLabel.waystoneId=b.id+'-shrine';mapMarkers.add(marker);}mapMarkers.visible=false;
  const routeGeometry=new THREE.BufferGeometry(),routeLine=new THREE.Line(routeGeometry,new THREE.LineDashedMaterial({color:'#ffe7a6',dashSize:1.6,gapSize:1,transparent:true,opacity:.8,depthWrite:false}));scene.add(routeLine);
  const weather=createWeather(scene,ground);
+ scatter.quarry=regionalBeds(scatter,()=>loadQuarry(loader),()=>disposed);
  const refreshHabitat=habitatStream(scatter,WORLD_RADIUS),lastView=new THREE.Quaternion(),lastLodPosition=new THREE.Vector3();
  const remoteMotion=new Map(),indigo=new THREE.Color('#6474a8'),lilac=new THREE.Color('#efbbb0'),golden=new THREE.Color('#ffb777'),midday=new THREE.Color('#fff2d9'),teal=new THREE.Color('#286986'),clear=new THREE.Color('#b6dfee');
  let railView=0,fovSpeed=0,wingOffset=0,framingGuide=false;
@@ -1187,6 +1188,7 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
    lastView.copy(camera.quaternion);lastLodPosition.copy(pos);lodTimer=0;
    if(!mist&&!requestingMist&&localId!=='preview'&&mapBlend<.3&&visualTime>=nextStudy&&
     studies.some(site=>site.position.distanceToSquared(pos)<84*84))void streamStudies();
+   if(localId!=='preview'&&mapBlend<.3)scatter.quarry.approach(pos,visualTime);
    refreshHabitat(pos,camera,mapBlend,quality.profile.id);
    for(const item of staticObjects){const distance=item.position.distanceTo(pos);item.obj.visible=distance<(item.poi?.kind==='observation'||item.poi?.kind==='specimen'?54:quality.profile.id==='performance'&&(item.poi?.kind==='cache'||item.poi?.kind==='resource')?42:item.distance)||mapBlend>.5&&item.poi?.kind==='landmark';if(item.obj.visible){
  if(item.poi?.kind==='observation'&&!item.poi.waterFeature)updatePost(item.obj,distance);

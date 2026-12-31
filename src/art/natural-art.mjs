@@ -510,3 +510,48 @@ export function installLandmarkStone(kit,wardrobe,slate){
  grotto.add(span);
  old.removeFromParent();kit.add(grotto);kit.updateMatrixWorld(true);
 }
+
+// Reuse the original instances, placement matrices, depth program and
+// regional pigments. Until the complete pair arrives both cuts use slate.
+const beds={clover:'fold',shell:'strand',tideglass:'strand',northlight:'drumlin',ember:'column'};
+export function regionalBeds(scatter,load,closed){
+ const groups=scatter.chunks.filter(c=>c.kind==='rock'&&beds[c.region]);
+ let next=0;
+ const state={installed:false,ready:null,approach(pos,time){
+  if(state.installed||state.ready||time<next)return;
+  for(const c of groups){
+   if(c.bound.distanceToPoint(pos)>195)continue;
+   if(!c.positions.some(p=>p.distanceToSquared(pos)<195*195))continue;
+   state.ready=install(time);
+   break;
+  }
+ }};
+ async function install(time){
+  let art;
+  try{
+   art=await load();
+   if(closed())return;
+   const changes=[];
+   for(const c of groups)for(const low of [false,true]){
+    const mesh=(low?c.lowObjects:c.objects)[0];
+    const g=art.getObjectByName(beds[c.region]+(low?'-lod':'')).geometry;
+    if(!g.hasAttribute('_spur')||!g.index)throw Error('Incomplete regional model');
+    changes.push({mesh,g,c,low});
+   }
+   for(const {mesh,g,c,low} of changes){
+    mesh.geometry=g;
+    c[low?'lowCost':'cost']=g.index.count/3;
+   }
+   state.installed=true;
+  }catch(error){
+   next=time+30;state.ready=null;
+   console.warn('Using local slate',error);
+  }finally{
+   art?.traverse(o=>{
+    o.material?.dispose();
+    if(!state.installed)o.geometry?.dispose();
+   });
+  }
+ }
+ return state;
+}
