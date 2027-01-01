@@ -128,3 +128,28 @@ export function paintTelemetry(hud,p,nav){
   panel.secondary(outside?percent(p.pack):Math.floor(p.heat),outside?p.pack<=10:p.heat>=85);
  }
 }
+
+// Replace the engraving, never the button, meter or accessible name.
+// The pilot layer borrows these same controls and restores them intact.
+const routes={
+ flight:'M2 7l8-3 1 6-3 4-6-7Zm20 0-8-3-1 6 3 4 6-7ZM8 14l4 6 4-6M12 10v10',
+ dive:'M12 3v13m-5-5 5 5 5-5M3 20q2-2 4.5 0t4.5 0 4.5 0 4.5 0',
+ sail:'M3 19q2-2 4.5 0t4.5 0 4.5 0 4.5 0M4 15l5-5 4 2 6-1M7 8l5-4 5 4M16 14l4 1M20 7a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0',
+ stowed:'M5 9q0-5 7-5t7 5v11H5ZM9 4V2h6v2M5 10h14m-7-2v5M9 17h6'
+};
+const hand='M7 13V6a1.5 1.5 0 0 1 3 0v4-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v7c0 4-2 7-6 7s-5-2-7-5l-3-5q-1-3 2-2Z';
+const talk='M3 11C3 1 21 1 21 11c0 5-5 8-10 7l-6 3 1-5Q3 14 3 11ZM8 11h.1m3.9 0h.1m3.9 0h.1';
+function engrave(button,mode,path){
+ if(button.dataset.controlMode===mode)return;
+ button.querySelector('svg path').setAttribute('d',path);
+ button.dataset.controlMode=mode;
+}
+export function travelMarks(wing,jump,action,player,water,talking){
+ const sailing=player.sail?.active;
+ const key=sailing?'sail':water?'dive':player.equippedTransport==='none'?'stowed':'flight';
+ engrave(wing,key,routes[key]);
+ engrave(jump,water&&!sailing?'rise':'jump',water&&!sailing?
+  'M12 16V3M7 8l5-5 5 5M3 20q2-2 4.5 0t4.5 0 4.5 0 4.5 0':
+  'M12 16V3M6.5 8.5 12 3l5.5 5.5M4 17v3h16v-3');
+ engrave(action,talking?'talk':'use',talking?talk:hand);
+}

@@ -9,7 +9,7 @@ function prepareRig(){
 }
 let openSight,instrumentContext,openWinch;
 import {haulContext} from '../story/chapter-three/workshop/haul-feedback.mjs';
-let paintTelemetry,flightLocation,showFlightControls,updateDesktopControls,updateFlightInstrument,wingSwitch;
+let paintTelemetry,flightLocation,showFlightControls,updateDesktopControls,updateFlightInstrument,wingSwitch,travelMarks;
 import {dressPanel,refreshInstrument,rememberInstrumentTap} from '../interface/folio.mjs';
 import {trailGuide,idleHeartbeat,inputEdge} from '../interface/trail-guide.mjs';
 import {createDeparturePanelUpdates,departurePanelKey} from '../story/chapter-three/departure-panel-updates.mjs';
@@ -780,7 +780,7 @@ if(withSound){sound.mute(false);void sound.unlock().then(()=>sound.load());}else
   ]=panels);
   observationView=defaultObservationView();
   ({openSight,instrumentContext}=sights);
-  ({paintTelemetry,flightLocation,showFlightControls,updateDesktopControls,updateFlightInstrument,wingSwitch}=cockpit);
+  ({paintTelemetry,flightLocation,showFlightControls,updateDesktopControls,updateFlightInstrument,wingSwitch,travelMarks}=cockpit);
   openWinch=winch.openWinch;meetKeeper=keepers.meetKeeper;
   restore();
   flightScenes(sim.departure.flags,true);
@@ -929,16 +929,16 @@ function updateHud(){
  const inWater=['swim','dive'].includes(p.mode),runLabel=trimMode==='Trim'?'Hold to build speed while steering':trimMode?'Hold to flare while steering':inWater?'Swim faster':'Run';if($('run-touch').title!==runLabel){$('run-touch').title=runLabel;setHudAttribute($('run-touch'),'aria-label',runLabel);trimButton.querySelector('.button-label').textContent=trimMode||runLabel;}updateFlightInstrument($('flight-instrument'),p,sim.time,sim,renderer,sound,!camera.reel&&!camera.map&&!$('panel').open,camera.reducedMotion);const b=biomeAt(p.normal),q=trailGuide(sim,network.id,activeRegion);targetId=keeperTarget||q.targetId;setHudText('region-name',b.name);announceRegion(b,p);const weather=sampleEnvironment(b.id,campTime(sim,p.id),p.normal);if(!departureActive(sim,network.id))miniMap.update(sim,p,targetId,network.social.identities());setHudText('day-phase',weather.timeOfDay);setHudAttribute($('mini-map-button'),'aria-label',`Open world map · ${b.name} · ${weather.timeOfDay}`);if(panelMode==='telescope'&&scopeNight!==weather.night)refreshScope();paintScope();setHudText('weather-status',`${weather.label} · ${weather.timeOfDay}`);setHudText('restored-count',q.chapter===1?`${sim.restored.length} / 7 restored`:`Chapter ${q.chapter}`);setHudText('mission-title',q.title);setHudText('mission-text',q.text);if($('mission-progress').hidden!==(q.progress==null))$('mission-progress').hidden=q.progress==null;const progress=`${(q.progress||0)*100}%`;if($('mission-progress').style.width!==progress)$('mission-progress').style.width=progress;if($('party-count'))setHudText('party-count',`${network.peers.length}/4`);setHudText('movement-mode',{walk:'On foot',run:'On the trail',jump:'Airborne',swim:'Swimming',dive:`Diving · ${Math.max(0,Math.round(WORLD_RADIUS-Math.hypot(...p.position)))} m deep`,sail:'Sailing the coast',glide:`Gliding · level ${sim.gliderLevel}`}[p.mode]);
  const wingButton=$('glide-touch'),wingActive=wingButton.getAttribute('aria-pressed')==='true';
  const gear=equippedTransport(sim,network.id),underwaterControl=inWater&&ownsTool(sim,'charm');
- const mode=underwaterControl?'dive':'flight';
- wingButton.dataset.flightIcon??=wingButton.innerHTML;
- if(wingButton.dataset.controlMode!==mode){
-  wingButton.innerHTML=underwaterControl?'<svg class="control-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v14m-6-6 6 6 6-6M4 21h16"/></svg>':wingButton.dataset.flightIcon;
-  wingButton.dataset.controlMode=mode;
- }
- const title=p.sail?.active?'Leave sailboard and swim':underwaterControl?'Dive / hold to descend':
+ // Preserve the meter, button focus and active pointer across medium changes.
+ // Sail takes priority over diving while the board is in use.
+ const descent=underwaterControl&&!p.sail?.active;
+ const actionButton=$('action-touch');
+ context=camera.workbench?null:nearby();
+ travelMarks(wingButton,jumpControl,actionButton,p,descent,context?.kind==='npc');
+ const title=p.sail?.active?'Leave sailboard and swim':descent?(p.surfacing?'Tap to cancel auto-rise or hold to descend':p.diving?'Tap to surface or hold to descend':'Dive or hold to descend'):
   p.equippedTransport==='none'?'Choose flight gear':wingActive?'Fold wing':gear.name;
  setHudAttribute(wingButton,'title',title);
- setHudAttribute(wingButton,'aria-label',underwaterControl?'Dive or hold to descend':title===gear.name?'Fly with '+title:title);
+ setHudAttribute(wingButton,'aria-label',title===gear.name?'Fly with '+title:title);
  setHudAttribute(jumpControl,'aria-label',wingAction||(p.sail?.active?'Hop over a wave':underwaterControl?'Hold to rise to the surface':'Jump'));
  const fuel=$('flight-charge'),energy=p.flight?.energy??1;
  if(fuel){
@@ -950,7 +950,7 @@ function updateHud(){
  const packCharge=$('pack-charge');if(packCharge){if(packCharge.value!==energy)packCharge.value=energy;setHudText('pack-charge-label',`${Math.round((p.flight?.energy??1)*100)}%`);}
  if(camera.workbench){$('context').hidden=true;return;}
  $('mini-map').style.visibility='';
- context=nearby();if($('context').hidden!==!context)$('context').hidden=!context;
+ if($('context').hidden!==!context)$('context').hidden=!context;
  if(context){setHudText('context-title',context.label.replace(/^Explore The /,'Explore the '));setHudText('context-detail',context.id==='tool:sailboard'&&p.sail?.active&&sim.chapterOne.sailStage===3?skipHint(skip):context.kind==='departure'&&context.id!=='departure-tidal'&&context.id!=='departure-ridge'&&context.id===q.targetId?q.title:context.description);setHudAttribute($('action-touch'),'aria-label',context.kind==='npc'?'Talk':'Use');setHudAttribute($('action-touch'),'title',context.kind==='npc'?'Talk':'Use');let second=$('secondary-action');if(context.secondary){if(!second){second=document.createElement('button');second.id='secondary-action';second.className='secondary-action';input.bindActionButton(second,()=>doInteraction(true));$('context').append(second);}if(second.textContent!==context.secondary.label)second.textContent=context.secondary.label;if(second.hidden)second.hidden=false;}else if(second&&!second.hidden)second.hidden=true;}else {setHudAttribute($('action-touch'),'aria-label','Use');setHudAttribute($('action-touch'),'title','Use');}
  let target=resolveWaypoint(world,sim,targetId,network.social.identities());if(!target&&targetId?.startsWith('player:')){keeperTarget=null;targetId=q.targetId;target=resolveWaypoint(world,sim,targetId);toast('That explorer has left. Following your chapter again.');}camera.routeTarget=target||null;if(!target){setHudText('bearing','✦');delete $('bearing').dataset.rotation;$('bearing').style.transform='';setHudText('waypoint-text',q.title);}if(target){const distance=Math.acos(Math.max(-1,Math.min(1,dot(p.normal,target.normal))))*WORLD_RADIUS;setHudText('waypoint-text',`${target.kind==='board-work'?'Sailboard workbench':target.name} · ${Math.round(distance)} m`);const forward=renderer.getForward(p.normal),toward=normalize(sub(target.normal,scale(p.normal,dot(target.normal,p.normal)))),right=cross(forward,p.normal),angle=Math.atan2(dot(toward,right),dot(toward,forward));setHudText('bearing','↑');const rotation=`rotate(${angle.toFixed(4)}rad)`;if($('bearing').dataset.rotation!==rotation){$('bearing').dataset.rotation=rotation;$('bearing').style.transform=rotation;}}
  sound.update(p,b.id,sim.time,sim,!!renderer,!!camera.reel?.tent,weather);restUI.update();discoveries.update();

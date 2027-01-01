@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.167 · Under your thumb** — Brass and enamel touch controls with distinct marks for travel, conversation and diving.
+
 **1.7.166 · Made for the trail** — Hand-stitched boots with laced leather panels, enamel details and a lighter model.
 
 **1.7.165 · Below the waves** — Handcrafted seabed detail and gentler framing when swimming in close.

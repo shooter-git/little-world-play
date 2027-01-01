@@ -1018,3 +1018,51 @@ body.reading-aven #hud .topbar{justify-content:flex-end}
 @media(max-height:530px){.aven-chart .atlas-head em{display:none}}
 /* A message from the walk can still be fading as the atlas opens. */
 body.reading-aven #hud .toast{opacity:0;pointer-events:none}
+
+/* Windrose. One small orthographic bake for the stick and both states
+   of each button. Keep the shop's larger, rectangular tooling intact. */
+@media (pointer:coarse) {
+ #hud:not([data-shop]) .touch-controls{
+  --rose:url('./assets/windrose.webp');
+ }
+ #hud:not([data-shop]) #joystick{
+  border:0;background:var(--rose) 0 0/200% 200% no-repeat;
+  box-shadow:inset 0 0 0 1px #ffe5a488,0 2px 5px #0419237a;backdrop-filter:none
+ }
+ #hud:not([data-shop]) #joystick::after{content:none}
+ #hud:not([data-shop]) #joystick span{
+  left:50%;top:50%;translate:-50% -50%;border:0;
+  background:#164c42 var(--rose) 100% 0/200% 200% no-repeat;
+  box-shadow:0 2px 4px #031921a3,0 0 0 1px #381f10b8
+ }
+ #hud:not([data-shop]) #joystick[data-pace=fast]{
+  box-shadow:0 0 0 2px #fff0bb,0 0 0 4px #945321,0 0 12px 3px #ffbf417d
+ }
+ #hud:not([data-shop]) #joystick[data-pace=fast]::before{
+  content:"";position:absolute;inset:20%;border-radius:50%;pointer-events:none;
+  box-shadow:0 0 0 2px #ffe49d,inset 0 0 7px #ffb941
+ }
+ #hud:not([data-shop]) #joystick[data-pace=coast] span{
+  transform:none;background:#102932d9;box-shadow:inset 0 0 0 2px #ffefc4,inset 0 0 0 5px #b27c34bb
+ }
+ #hud:not([data-shop]) #joystick[data-pace=coast]::after{
+  content:"Recenter";top:11%;border-radius:7px;line-height:15px
+ }
+ #hud:not([data-shop]) .touch-actions button{
+  padding:0;border:0;color:#fff8df;transition:none;
+  background:#103a40 var(--rose) 0 100%/200% 200% no-repeat;
+  box-shadow:0 2px 5px #03172085;backdrop-filter:none
+ }
+ #hud:not([data-shop]) .touch-actions button:is([data-held=true],[data-key-held=true],[aria-pressed=true],:active){
+  background-position:100% 100%;background-color:#ffda86;color:#391e12;box-shadow:0 0 0 1px #ffdc86,0 2px 4px #2b1c1587
+ }
+ #hud:not([data-shop]) .touch-actions .control-icon{
+  stroke-width:1.95;pointer-events:none
+ }
+ #hud:not([data-shop]) .touch-actions .button-label{
+  line-height:1.12;letter-spacing:-.035em;font-size:12px
+ }
+ #hud:not([data-shop]) #jump-touch[data-wing=Empty]{opacity:.96}
+ #hud:not([data-shop]) #glide-touch:has(meter:not([hidden])) .control-icon{position:relative;top:-3px}
+ #hud:not([data-shop]) .flight-charge{bottom:9px;left:27%;width:46%;height:6px}
+}
