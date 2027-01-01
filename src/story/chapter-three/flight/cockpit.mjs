@@ -1,4 +1,4 @@
-export {updateDesktopControls,wingSwitch} from '../../../controls/desktop-controls.mjs';
+export {actionTitle,actionMark,actionText,updateDesktopControls,wingSwitch} from '../../../controls/desktop-controls.mjs';
 export {updateFlightInstrument} from '../../../flight/flight-hud.mjs';
 import {environment} from './departure-flight.mjs';
 // Keep the same touch targets and pointer ownership as walking. Exchange only the

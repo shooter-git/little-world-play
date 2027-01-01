@@ -1160,3 +1160,112 @@ body.reading-aven #hud .toast{opacity:0;pointer-events:none}
  #panel[data-panel=coastal-evidence] #panel-kicker{display:none}
  #panel[data-panel=coastal-evidence] .panel-shell h2{margin-top:0;font-size:22px}
 }
+
+/* Enamel action seals. The stretched primary target is a real button.
+   Sibling upgrade controls sit above it. Flight telemetry has its own layout. */
+#hud:not([data-cockpit]) #context{
+ --seal:42px;--key:32px;
+ max-width:min(432px,calc(100vw - var(--safe-left) - var(--safe-right) - 32px));
+ gap:10px;padding:8px calc(22px + var(--key)) 8px 9px;
+ background:linear-gradient(112deg,#103c3cf7,#08212cf5 75%);
+ border:1px solid #e7bd75c2;border-radius:32px 13px 13px 32px;
+ box-shadow:inset 0 0 0 3px #0d2229,inset 0 0 0 4px #b78c483d,0 3px 9px #01161f48;
+ overflow:visible;max-height:none
+}
+#context[data-mark=talk]{--u:0%;--v:0%}
+#context[data-mark=glass]{--u:50%;--v:0%}
+#context[data-mark=tools]{--u:100%;--v:0%}
+#context[data-mark=stone]{--u:0%;--v:50%}
+#context[data-mark=chest]{--u:50%;--v:50%}
+#context[data-mark=study]{--u:100%;--v:50%}
+#context[data-mark=camp]{--u:0%;--v:100%}
+#context[data-mark=wave]{--u:50%;--v:100%}
+#context[data-mark=wing]{--u:100%;--v:100%}
+#hud:not([data-cockpit]) #context[data-mark]::before{
+ content:"";width:var(--seal);height:var(--seal);flex:none;
+ border:1px solid #ae935e;border-radius:50%;
+ background:url("./assets/folio/quill.webp") var(--u) var(--v)/300% 300% no-repeat,radial-gradient(circle,#245158,#051b28);
+ box-shadow:0 2px 4px #0712197a,inset 0 0 0 2px #102d33
+}
+#hud:not([data-cockpit]) #context>div{min-width:0;overflow-wrap:anywhere}
+#hud:not([data-cockpit]) #context-title{font:600 17px/1.16 var(--display);letter-spacing:.005em}
+#hud:not([data-cockpit]) #context-detail{max-width:262px;line-height:1.32;margin-top:3px;text-wrap:pretty}
+#context-detail:empty{display:none}
+#hud:not([data-cockpit]) #interact-desktop{
+ display:flex;position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;
+ justify-content:flex-end;padding:0 12px 0 0;touch-action:none;filter:none;
+ min-width:0;min-height:0;gap:0;font-size:0;line-height:0;
+ background:transparent;border:0;box-shadow:none;transform:none;outline:0
+}
+#hud:not([data-cockpit]) #interact-desktop kbd{
+ display:grid;place-items:center;border-radius:8px;padding:0;min-width:32px;height:32px;
+ color:#163031;background:linear-gradient(#ffe7b4,#e8b567);border:1px solid #f7d28e;
+ box-shadow:0 2px #985d2e;font:700 15px/1 system-ui
+}
+#hud:not([data-cockpit]) #interact-desktop:after{
+ content:"";position:absolute;inset:0;border-radius:inherit;cursor:pointer
+}
+#hud:not([data-cockpit]) #interact-desktop:focus-visible:after{outline:3px solid #ffdf93;outline-offset:3px}
+#hud:not([data-cockpit]) #interact-desktop:active:after{background:#ffd39626;box-shadow:inset 0 0 0 2px #ffdf9e}
+#hud:not([data-cockpit]) #secondary-action{position:relative;z-index:1;overflow-wrap:anywhere;min-height:44px;background:#274942;color:#ffe3a6;font-size:12px;border:1px solid #dcb66b88;border-radius:8px;padding:6px 9px}
+#hud:not([data-cockpit]) #secondary-action:is(:active,[data-held=true]){background:#416557}
+@media(hover:hover){
+ #hud:not([data-cockpit]) #interact-desktop:hover:after{box-shadow:inset 0 0 0 2px #f6ce82}
+}
+@media(pointer:coarse),(max-width:700px){
+ #hud:not([data-cockpit]) #context{--seal:36px;--key:12px;max-width:min(338px,calc(100vw - var(--safe-left) - var(--safe-right) - 24px));padding:7px calc(22px + var(--key)) 7px 8px;gap:8px}
+ #hud:not([data-cockpit]) #interact-desktop kbd{display:none}
+ #hud:not([data-cockpit]) #interact-desktop:before{content:"";width:7px;height:7px;border:solid #ffdb8a;border-width:2px 2px 0 0;transform:rotate(45deg);margin:0 2px}
+ #hud:not([data-cockpit]) #context-title{font-size:16px}
+ #hud:not([data-cockpit]) #context-detail{max-width:216px}
+}
+@media(orientation:landscape) and (pointer:coarse),(orientation:landscape) and (max-width:700px){
+ #hud:not([data-cockpit]) #context{max-width:min(360px,calc(100vw - var(--safe-left) - var(--safe-right) - 316px));left:calc(50% + (var(--safe-left) - var(--safe-right))/2)}
+}
+@media(max-width:360px),(orientation:landscape) and (max-height:400px){
+ #hud:not([data-cockpit]) #context{--seal:32px}
+ #hud:not([data-cockpit]) #context-title{font-size:15px}
+ #hud:not([data-cockpit]) #context-detail{font-size:11px}
+ #hud:not([data-cockpit]) #secondary-action{font-size:11px;max-width:92px}
+}
+@media(min-width:701px) and (not (pointer:coarse)){
+ #hud .desktop-controls{
+  display:flex;flex-wrap:wrap;align-items:center;gap:6px 15px;padding:5px 6px 5px 12px;bottom:14px;
+  border-radius:12px;background:linear-gradient(115deg,#0c3138ee,#081d29ea);
+  border:1px solid #d8ae6380;box-shadow:0 3px 10px #02151542;
+  font:500 12px/1.32 system-ui
+ }
+ #hud .desktop-controls kbd{
+  display:inline-flex;align-items:center;justify-content:center;min-width:21px;min-height:22px;
+  padding:2px 5px;border:1px solid #b39860;border-bottom-width:2px;border-radius:5px;
+  color:#ffe4a9;background:#12353c;font:600 11px/1 system-ui;white-space:pre
+ }
+ #hud .desktop-controls [data-activity-controls]{gap:6px 12px}
+ #hud .desktop-controls .desktop-shortcuts{gap:6px 12px}
+ #hud .desktop-controls #controls-help{font:600 12px/1.2 system-ui;color:#fff1ca;min-height:36px;background:#284947;border-radius:8px;border:1px solid #d0ad6759}
+ #hud .desktop-controls #controls-help:hover{background:#3b625b}
+ #hud:not([data-cockpit]) #context{bottom:calc(var(--desktop-controls-height,65px) + 26px)}
+}
+@media(min-width:701px) and (not (pointer:coarse)) and (max-width:1260px){
+ #hud .desktop-shortcuts span{display:none}
+ #hud .desktop-controls{flex-wrap:nowrap}
+ #hud .desktop-controls #controls-help{white-space:nowrap}
+}
+
+/* The second action stays separate from the full-size primary hit area. */
+#hud:not([data-cockpit]) #context:has(#secondary-action:not([hidden])){padding-right:10px}
+#hud:not([data-cockpit]) #context:has(#secondary-action:not([hidden])) #interact-desktop{right:calc(var(--secondary) + 14px);width:auto;padding-right:0}
+#hud:not([data-cockpit]) #context:has(#secondary-action:not([hidden])) #interact-desktop :is(kbd),
+#hud:not([data-cockpit]) #context:has(#secondary-action:not([hidden])) #interact-desktop:before{display:none}
+#hud:not([data-cockpit]) #context{--secondary:112px}
+#hud:not([data-cockpit]) #secondary-action{width:var(--secondary);max-width:none}
+@media(max-width:600px){#hud:not([data-cockpit]) #context{--secondary:94px}}
+@media(orientation:portrait) and (max-height:690px){
+ body:not(.notes-open) #hud:not([data-cockpit]) #context{
+  bottom:auto;top:var(--message-top)
+ }
+ body:not(.notes-open) #hud:not([data-cockpit]):has(#context:not([hidden])) #toast{top:auto;bottom:calc(var(--safe-bottom) + 152px)}
+}
+@media(orientation:landscape) and (max-width:525px){
+ #hud:not([data-cockpit]) #context{max-width:calc(100vw - var(--safe-left) - var(--safe-right) - 28px);bottom:calc(var(--safe-bottom) + 132px)}
+}

@@ -17,9 +17,9 @@ export function createDiscoveryUI({element,getSim,getId,isReady,isPaused}){
   const desktop=matchMedia('(min-width:701px) and (not (pointer:coarse))').matches;
   const cardWidth=parseFloat(getComputedStyle(element).width)||Math.min(330,width-32),left=desktop?width-24-cardWidth:(width-cardWidth)/2;
   const crosses=r=>r&&r.left<left+cardWidth&&r.right>left;
-  let floor=Math.min(height-24,...['.touch-controls','.desktop-controls','#context'].map(visibleRect).filter(crosses).map(r=>r.top));
+  let floor=Math.min(height-24,...['.touch-controls','.desktop-controls'].map(visibleRect).filter(crosses).map(r=>r.top));
   let ceiling=Math.max(0,...['.topbar','.compass','.expedition-instruments','#flight-instrument'].map(visibleRect).filter(crosses).map(r=>r.bottom))+12;
-  for(const r of ['#mission','#toast'].map(visibleRect).filter(crosses)){if(r.top<height/2)ceiling=Math.max(ceiling,r.bottom+12);else floor=Math.min(floor,r.top);}
+  for(const r of ['#mission','#toast','#context'].map(visibleRect).filter(crosses)){if(r.top<height/2)ceiling=Math.max(ceiling,r.bottom+12);else floor=Math.min(floor,r.top);}
   // A translated or zoomed card may need more than two lines.
   // Defer the queue until it actually fits, including both gutters.
   if(floor-ceiling<60){hide();return;}

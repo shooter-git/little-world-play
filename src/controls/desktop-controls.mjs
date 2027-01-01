@@ -36,10 +36,39 @@ const legends=new WeakMap();
 export function updateDesktopControls(root,player,options={}){
  if(!root)return;
  const {mode,diving,surfacing,equippedTransport}=player,{charm,wingActive,hasWing}=options;
- const collar=options.collar,craft=options.craft?.mode,folded=options.craft?.packFolded;
+ const collar=options.collar,craft=options.craft?.mode,folded=options.craft?.packFolded,qualified=options.craft?.qualifiedPack;
  const gear=player.flight?.gear,drive=motorState(player.flight),old=legends.get(root);
- if(old&&collar===old.collar&&drive===old.drive&&gear===old.gear&&old.craft===craft&&old.folded===folded&&old.mode===mode&&old.diving===diving&&old.surfacing===surfacing&&old.equippedTransport===equippedTransport&&old.charm===charm&&old.wingActive===wingActive&&old.hasWing===hasWing)return;
- legends.set(root,{collar,drive,gear,craft,folded,mode,diving,surfacing,equippedTransport,charm,wingActive,hasWing});
+ if(old&&collar===old.collar&&drive===old.drive&&gear===old.gear&&old.craft===craft&&old.folded===folded&&old.qualified===qualified&&old.mode===mode&&old.diving===diving&&old.surfacing===surfacing&&old.equippedTransport===equippedTransport&&old.charm===charm&&old.wingActive===wingActive&&old.hasWing===hasWing)return;
+ legends.set(root,{collar,drive,gear,craft,folded,qualified,mode,diving,surfacing,equippedTransport,charm,wingActive,hasWing});
  const hints=activityControls(player,options);root.dataset.controls=JSON.stringify(hints);
  const row=root.querySelector('[data-activity-controls]');row.replaceChildren(...hints.map(([key,label])=>{const span=document.createElement('span'),kbd=document.createElement('kbd');kbd.textContent=key;span.append(kbd,document.createTextNode(label));return span;}));
+}
+
+// Field actions share one painted sheet and one native button. Keep flight
+// telemetry, workbench controls and the independent second action separate.
+const stamps={
+ npc:'talk',landscape:'study',observation:'study',specimen:'study',secret:'study',
+ cache:'chest',camp:'camp',shrine:'stone',resource:'tools',heights:'tools',
+ 'flight-trail':'wing',board:'wave','coast-watch':'wave','channel-marker':'wave',
+ 'board-work':'tools',coastal:'wave',departure:'tools'
+};
+export function actionMark(a){
+ if(a.id?.endsWith('-npc'))return 'talk';
+ if(a.id==='kelp-observation'||a.id==='anemone-observation'||a.id==='lanternfish-observation')return 'wave';
+ return stamps[a.kind]||'glass';
+}
+export function actionText(a){
+ if(a.secondary?.id?.endsWith(':upgrade'))return 'Flight upgrade ready.';
+ if(a.kind==='npc'&&a.description?.endsWith('then celebrate with both keepers.')){
+  // The conversation retains the keeper's full backstory.
+  return a.description.slice(a.description.lastIndexOf('Restore '));
+ }
+ if(a.kind==='npc'&&a.label.startsWith('Speak to ')&&a.description?.startsWith('Meet '))return '';
+ if(a.kind==='building')return 'Read the station’s field notes.';
+ if(a.kind==='cache'&&!a.description?.startsWith('Swim'))return '';
+ if(a.kind==='landscape'&&a.description==='Take a closer look; there is no hurry.')return '';
+ return a.description;
+}
+export function actionTitle(label){
+ return label.replace(/^(Explore|Pause at|Notice|Visit) The /,'$1 the ');
 }

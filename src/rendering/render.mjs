@@ -1496,7 +1496,7 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
   }
   for(const m of markers){
    if(options.reel||workLens)m.sprite.visible=m.ring.visible=false;
-   else if(m.poi.model==='reef-net')m.ring.visible=false;
+   else {if(m.poi.model==='reef-net')m.ring.visible=false;if(m.poi.id===options.promptSite&&!options.map)m.sprite.visible=false;}
   }
   const visibleLabels=markers.filter(m=>m.sprite.visible).sort((a,b)=>a.sprite.position.distanceTo(pos)-b.sprite.position.distanceTo(pos));for(const marker of visibleLabels.slice(2))marker.sprite.visible=false;if(capture)capture.phase('sceneUpdate',performance.now()-workStart);const renderStart=capture?performance.now():0;earth.update(workLens||camera);
   // The folded book scene has its own cast. Cull the distant village and

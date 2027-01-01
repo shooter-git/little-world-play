@@ -9,7 +9,7 @@ function prepareRig(){
 }
 let openSight,instrumentContext,openWinch;
 import {haulContext} from '../story/chapter-three/workshop/haul-feedback.mjs';
-let paintTelemetry,flightLocation,showFlightControls,updateDesktopControls,updateFlightInstrument,wingSwitch,travelMarks;
+let paintTelemetry,flightLocation,showFlightControls,actionMark,actionTitle,actionText,updateDesktopControls,updateFlightInstrument,wingSwitch,travelMarks;
 import {dressPanel,refreshInstrument,rememberInstrumentTap} from '../interface/folio.mjs';
 import {trailGuide,idleHeartbeat,inputEdge} from '../interface/trail-guide.mjs';
 import {createDeparturePanelUpdates,departurePanelKey} from '../story/chapter-three/departure-panel-updates.mjs';
@@ -462,7 +462,32 @@ function doInteraction(secondary=false){if(camera.reel||!launched||camera.map||n
   updateBlock();return;
  }
  network.action('interact',target);if(context.kind==='shrine'&&sim.unlocked.includes(context.id))openWorld();}
-$('interact-desktop').onclick=()=>doInteraction();
+$('interact-desktop').onclick=e=>{
+ // Native keyboard and assistive clicks. Pointers commit on release below.
+ if(!e.detail&&!e.pointerType)doInteraction();
+};
+const actionPrompt=$('interact-desktop');
+let promptPointer=null;
+actionPrompt.onpointerdown=e=>{
+ if(e.button!==0||promptPointer)return;
+ e.preventDefault();
+ promptPointer={id:e.pointerId,site:departureActive(sim,network.id)?'cockpit':context?.id,x:e.clientX,y:e.clientY};
+ try{actionPrompt.setPointerCapture(e.pointerId)}catch{}
+};
+const cancelPrompt=e=>{
+ if(!e||e.pointerId===promptPointer?.id)promptPointer=null;
+};
+actionPrompt.onpointercancel=actionPrompt.onlostpointercapture=cancelPrompt;
+window.addEventListener('blur',()=>cancelPrompt());
+actionPrompt.onpointerup=e=>{
+ const press=promptPointer;
+ if(!press||press.id!==e.pointerId)return;
+ promptPointer=null;
+ const hit=document.elementFromPoint(e.clientX,e.clientY);
+ if(!hit||!actionPrompt.contains(hit)||Math.hypot(e.clientX-press.x,e.clientY-press.y)>16)return;
+ const site=departureActive(sim,network.id)?'cockpit':nearby()?.id;
+ if(site&&site===press.site)doInteraction();
+};
 $('panel-content').addEventListener('click',async e=>{
  const button=e.target.closest('button');if(!button)return;
  rememberInstrumentTap($('panel'),button);
@@ -785,7 +810,7 @@ if(withSound){sound.mute(false);void sound.unlock().then(()=>sound.load());}else
   ]=panels);
   observationView=defaultObservationView();
   ({openSight,instrumentContext}=sights);
-  ({paintTelemetry,flightLocation,showFlightControls,updateDesktopControls,updateFlightInstrument,wingSwitch,travelMarks}=cockpit);
+  ({paintTelemetry,flightLocation,showFlightControls,actionMark,actionTitle,actionText,updateDesktopControls,updateFlightInstrument,wingSwitch,travelMarks}=cockpit);
   openWinch=winch.openWinch;meetKeeper=keepers.meetKeeper;
   restore();
   flightScenes(sim.departure.flags,true);
@@ -909,6 +934,11 @@ function updateHud(){
  }
  updateDesktopControls($('desktop-controls'),p,{craft,collar,hasWing:packed,charm:ownsTool(sim,'charm'),wingActive:$('glide-touch').getAttribute('aria-pressed')==='true'});
  if(craft){
+  camera.promptSite=null;
+  if(actionPrompt.hasAttribute('aria-label')){
+   actionPrompt.removeAttribute('aria-label');
+   actionPrompt.removeAttribute('aria-describedby');
+  }
   pilotWindow(craft);
   sound.departure(sim,network.id);soundSignal(sim.departure,network.id);
   const nav=pilotGuidance(sim.departure,network.id,sim.world),place=flightLocation(craft);
@@ -938,7 +968,7 @@ function updateHud(){
  // Sail takes priority over diving while the board is in use.
  const descent=underwaterControl&&!p.sail?.active;
  const actionButton=$('action-touch');
- context=camera.workbench?null:nearby();
+ context=camera.workbench?null:nearby();camera.promptSite=context?.entityId||context?.id;
  travelMarks(wingButton,jumpControl,actionButton,p,descent,context?.kind==='npc');
  const title=p.sail?.active?'Leave sailboard and swim':descent?(p.surfacing?'Tap to cancel auto-rise or hold to descend':p.diving?'Tap to surface or hold to descend':'Dive or hold to descend'):
   p.equippedTransport==='none'?'Choose flight gear':wingActive?'Fold wing':gear.name;
@@ -956,7 +986,12 @@ function updateHud(){
  if(camera.workbench){$('context').hidden=true;return;}
  $('mini-map').style.visibility='';
  if($('context').hidden!==!context)$('context').hidden=!context;
- if(context){setHudText('context-title',context.label.replace(/^Explore The /,'Explore the '));setHudText('context-detail',context.id==='tool:sailboard'&&p.sail?.active&&sim.chapterOne.sailStage===3?skipHint(skip):context.kind==='departure'&&context.id!=='departure-tidal'&&context.id!=='departure-ridge'&&context.id===q.targetId?q.title:context.description);setHudAttribute($('action-touch'),'aria-label',context.kind==='npc'?'Talk':'Use');setHudAttribute($('action-touch'),'title',context.kind==='npc'?'Talk':'Use');let second=$('secondary-action');if(context.secondary){if(!second){second=document.createElement('button');second.id='secondary-action';second.className='secondary-action';input.bindActionButton(second,()=>doInteraction(true));$('context').append(second);}if(second.textContent!==context.secondary.label)second.textContent=context.secondary.label;if(second.hidden)second.hidden=false;}else if(second&&!second.hidden)second.hidden=true;}else {setHudAttribute($('action-touch'),'aria-label','Use');setHudAttribute($('action-touch'),'title','Use');}
+ if(context){
+  setHudAttribute($('context'),'data-mark',actionMark(context));
+  const title=actionTitle(context.label);
+  setHudAttribute(actionPrompt,'aria-label',title);
+  setHudAttribute(actionPrompt,'aria-describedby','context-detail');
+  setHudText('context-title',title);setHudText('context-detail',context.id==='tool:sailboard'&&p.sail?.active&&sim.chapterOne.sailStage===3?skipHint(skip):context.kind==='departure'&&context.id!=='departure-tidal'&&context.id!=='departure-ridge'&&context.id===q.targetId?q.title:actionText(context));setHudAttribute($('action-touch'),'aria-label',context.kind==='npc'?'Talk':'Use');setHudAttribute($('action-touch'),'title',context.kind==='npc'?'Talk':'Use');let second=$('secondary-action');if(context.secondary){if(!second){second=document.createElement('button');second.id='secondary-action';second.className='secondary-action';input.bindActionButton(second,()=>doInteraction(true));$('context').append(second);}if(second.textContent!==context.secondary.label)second.textContent=context.secondary.label;if(second.hidden)second.hidden=false;}else if(second&&!second.hidden)second.hidden=true;}else {setHudAttribute($('action-touch'),'aria-label','Use');setHudAttribute($('action-touch'),'title','Use');}
  let target=resolveWaypoint(world,sim,targetId,network.social.identities());if(!target&&targetId?.startsWith('player:')){keeperTarget=null;targetId=q.targetId;target=resolveWaypoint(world,sim,targetId);toast('That explorer has left. Following your chapter again.');}camera.routeTarget=target||null;if(!target){setHudText('bearing','✦');delete $('bearing').dataset.rotation;$('bearing').style.transform='';setHudText('waypoint-text',q.title);}if(target){const distance=Math.acos(Math.max(-1,Math.min(1,dot(p.normal,target.normal))))*WORLD_RADIUS;setHudText('waypoint-text',`${target.kind==='board-work'?'Sailboard workbench':target.name} · ${Math.round(distance)} m`);const forward=renderer.getForward(p.normal),toward=normalize(sub(target.normal,scale(p.normal,dot(target.normal,p.normal)))),right=cross(forward,p.normal),angle=Math.atan2(dot(toward,right),dot(toward,forward));setHudText('bearing','↑');const rotation=`rotate(${angle.toFixed(4)}rad)`;if($('bearing').dataset.rotation!==rotation){$('bearing').dataset.rotation=rotation;$('bearing').style.transform=rotation;}}
  sound.update(p,b.id,sim.time,sim,!!renderer,!!camera.reel?.tent,weather);restUI.update();discoveries.update();
 }
