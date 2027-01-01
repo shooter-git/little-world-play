@@ -217,7 +217,7 @@ export async function createFlightView(canvas,world,options={}){
   const water=id==='aster'?coastWater(gyre,body.radius):
    new T.Mesh(new T.SphereGeometry(body.radius-.2,96,48),new T.MeshStandardMaterial({color:'#397a87',roughness:.4,transparent:true,opacity:.72}));
   sea=createTerrainStream(water,24,12);terrain.add(sea.mesh);
-  if(id==='little-world')ranges=avenRanges(scene,assets.get('horizons'),localViewer,null);
+  if(id==='little-world')ranges=avenRanges(scene,assets.get('horizons'),localViewer,terrainMap);
   if(id==='little-world')avenScene=createDepartureScene(scene,world,loader,undefined,assets.get('horizons'));
   else{crystalCoast(terrain,assets.get('horizons'),localViewer,terrainMap,assets.get('geode'));shore=assets.get('aster-shore').clone(true);const n=V(ASTER_SHORE_NORMAL),p=n.clone().multiplyScalar(body.radius+departureGround('aster',ASTER_SHORE_NORMAL));shore.position.copy(p).add(V(body.centre)).addScaledVector(n,.035);shore.quaternion.setFromUnitVectors(Y,n);scene.add(shore);signal=makeSignal(shore);receiver=assets.get('shore-receiver').clone(true);const rn=asterFieldTarget({x:17,z:31});receiver.position.fromArray(rn.map((v,i)=>v*(140+departureGround('aster',rn))+(i===0?1600:0)));receiver.quaternion.setFromUnitVectors(Y,V(rn));scene.add(receiver);}
  }

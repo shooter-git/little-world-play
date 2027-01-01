@@ -321,6 +321,10 @@ function distantPaint(eye,atlas=null,aven=false){
   // while the regular scene fog still softens the distant silhouette.
   if(aven)s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',`
    diffuseColor.rgb*=smoothstep(vec3(.002),vec3(.43),diffuseColor.rgb)*.73+.36;
+   // Keep the shaded face readable on the night side of Aven in flight.
+   #ifndef USE_FOG
+    totalEmissiveRadiance+=vec3(.013,.008,.016)+diffuseColor.rgb*.36;
+   #endif
    #include <roughnessmap_fragment>
   `);
   s.fragmentShader='varying float vistaDepth;varying vec3 vRidge;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`

@@ -1,3 +1,4 @@
+import {makeBindery} from './bindery.mjs';
 import {poseRib,rollWheels} from '../workshop/copperbend-rig.mjs';
 import {plateShell} from '../workshop/shipwright.mjs';
 import {createDepartureFleet,mountPoints,twinDrive,chooseRig} from '../flight/departure-fleet.mjs';
@@ -27,7 +28,7 @@ function ripple(flag,time,reduced){
 }
 export function createDepartureScene(scene,world,loader,prepare=async()=>{},decor=null){
  const fleet=createDepartureFleet(scene,loader,decor);const root=new T.Group();scene.add(root);const models=new Map(),pending=new Map(),failures=new Map(),sites=departureSites(world).map(site=>({...site}));let disposed=false,lastNear=0;
- const pilot=new T.Vector3(),transform=new T.Matrix4();
+ const pilotScale=new T.Vector3(),pilot=new T.Vector3(),transform=new T.Matrix4();
  for(const site of sites){site.centre=V(site.position);site.matrix=frame(site);}
 
  const high=sites.find(q=>q.id==='departure-ridge');
@@ -37,8 +38,8 @@ export function createDepartureScene(scene,world,loader,prepare=async()=>{},deco
   const r2=position.distanceToSquared(high.centre);
   return r2>=576?0:lee.dot(axis)*Math.min(1,(576-r2)/400);
  }
- function free(model){if(model.bellows)model.bellows.skin='disposed';const geometries=new Set(),materials=new Set(),textures=new Set();model.traverse(o=>{if(o.geometry)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[]){materials.add(m);for(const v of Object.values(m))if(v?.isTexture)textures.add(v);}});for(const t of textures)t.dispose();for(const m of materials)m.dispose();for(const g of geometries)g.dispose();}
- let gustRig,bellowsRig;
+ function free(model){if(model.bellows)model.bellows.skin='disposed';const geometries=new Set(),materials=new Set(),textures=new Set();model.traverse(o=>{if(o.geometry)geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[]){if(m===bindery?.surface)continue;materials.add(m);for(const v of Object.values(m))if(v?.isTexture)textures.add(v);}});for(const t of textures)t.dispose();for(const m of materials)m.dispose();for(const g of geometries)g.dispose();}
+ let gustRig,bellowsRig,bindery;
  async function loadPiece(name){
   // Fetch the matching controls in parallel with the physical instrument.
   // If a module fails, release the decoded model without mounting half a rig.
@@ -63,6 +64,11 @@ export function createDepartureScene(scene,world,loader,prepare=async()=>{},deco
    }
    g.scene.add(trim);
   }
+  if(name==='journey-yard'||name==='journey-instruments'){
+   const shop=bindery??=makeBindery();
+   shop.dress(g.scene);
+   if(attachment&&decor){const trim=g.scene.getObjectByName(attachment);trim.userData.detail='near';}
+  }
   if(name==='ridge-station'){
    const flag=g.scene.pennants=g.scene.getObjectByName('swallowtails');
    if(flag){
@@ -86,7 +92,7 @@ export function createDepartureScene(scene,world,loader,prepare=async()=>{},deco
   }
   if(name==='condenser-load')g.scene.dial=g.scene.getObjectByName('haul-dial');
   await prepare(g.scene);if(disposed){free(g.scene);return;}models.set(name,g.scene);root.add(g.scene);}).catch(e=>failures.set(name,e.message)).finally(()=>pending.delete(name));pending.set(name,promise);}
- function unload(){for(const m of models.values()){root.remove(m);free(m);}models.clear();}
+ function unload(){for(const m of models.values()){root.remove(m);free(m);}models.clear();bindery?.dispose();bindery=null;}
  function update(sim,p,time,reduced=false,gesture=null){if(disposed||!p)return;if(!p.flightScene)fleet.update(sim,p,time,reduced);pilot.fromArray(p.position);
  let near,distance=90*90;
  for(const site of sites){
@@ -97,6 +103,7 @@ export function createDepartureScene(scene,world,loader,prepare=async()=>{},deco
  for(const [name,obj]of models)obj.visible=name===near.model;
  const d=sim.departure;if(!d)return;
  if(near.id==='departure-yard'){if(d.flags.includes('frame'))fleet.preload(time);
+  if(base)chooseRig(base,Math.sqrt(distance));
   void load('journey-carriage');const carriage=models.get('journey-carriage');if(carriage){carriage.visible=true;
    chooseRig(carriage,Math.sqrt(distance));
    carriage.matrix.copy(near.matrix).multiply(transform.makeTranslation(0,6.8,Object.values(d.crew).some(c=>c.active)?-4.5:0));
@@ -112,9 +119,14 @@ export function createDepartureScene(scene,world,loader,prepare=async()=>{},deco
   }
   // The proof rig occupies the same worktop as the old paper recorder.
   const testing=d.flags.includes('condenser')&&!d.flags.includes('air-proof');
-  const pieces=[['bellows',testing,[-5.86,2.039,-4.24]],['forming-jig',true,[-5,0,0]],['forming-stock',!d.workshop.formed,[-5,1.55,0]],['loaded-cradle',d.workshop.hoisted&&!d.workshop.rolled,[d.workshop.cradle.x,0,d.workshop.cradle.z]],['launch-marks',true,[3,0,0]],['journey-instruments',!testing||!models.has('bellows'),[-6.18,1.27,-4.5]],['trailjet-course',d.flags.includes('pack-rig'),[4,0,-6]],...Object.entries(mountPoints).map(([name,[x,y,z]])=>[name,name==='wayfarer-frame'?d.flags.includes('frame')||d.bench.brace>0&&!d.workshop.hoisted:d.flags.includes(name==='wayfarer-cooler'?'cooler':'frame'),[3+x,y,z]]),['trailjet',d.flags.includes('pack-rig'),[-4.56,1.55,-4.15]],['breathing-mantle',d.flags.includes('air-bench'),[-7.72,1.69,-4.3]]];
+  const pieces=[['bellows',testing,[-5.86,2.24,-4.24]],['forming-jig',true,[-5,0,0]],['forming-stock',!d.workshop.formed,[-5,1.55,0]],['loaded-cradle',d.workshop.hoisted&&!d.workshop.rolled,[d.workshop.cradle.x,0,d.workshop.cradle.z]],['launch-marks',true,[3,0,0]],['journey-instruments',!testing||!models.has('bellows'),[-6.18,1.27,-4.5]],['trailjet-course',d.flags.includes('pack-rig'),[4,0,-6]],...Object.entries(mountPoints).map(([name,[x,y,z]])=>[name,name==='wayfarer-frame'?d.flags.includes('frame')||d.bench.brace>0&&!d.workshop.hoisted:d.flags.includes(name==='wayfarer-cooler'?'cooler':'frame'),[3+x,y,z]]),['trailjet',d.flags.includes('pack-rig'),[-4.414,1.493,-4.15]],['breathing-mantle',d.flags.includes('air-bench'),[-7.72,1.446,-4.69]]];
   const occupied=Object.keys(d.flight.players).length>0;
   for(const [name,show,position]of pieces){if(show)void load(name);const obj=models.get(name);if(obj){if(name==='wayfarer-drive'&&!obj.userData.paired){twinDrive(obj);obj.userData.paired=true;}if(name.startsWith("wayfarer-"))chooseRig(obj,Math.sqrt(distance));obj.visible=show&&!(occupied&&name.startsWith('wayfarer'));obj.matrix.copy(near.matrix).multiply(transform.makeTranslation(...position));if(name==='loaded-cradle')obj.matrix.multiply(transform.makeRotationY(-d.workshop.cradle.yaw));if(show){
+   // These are bench copies only. Use the same model scales as the
+   // chest rig and keep the loose chart rolls clear of the nozzles.
+   if(name==='trailjet'||name==='breathing-mantle'){
+    const k=name==='trailjet'?.72:.43;obj.matrix.scale(pilotScale.setScalar(k));
+   }
    if(obj.tail&&name==='trailjet-course'){
     obj.trim.visible=distance<22*22;
     const tail=obj.tail;
@@ -128,6 +140,7 @@ export function createDepartureScene(scene,world,loader,prepare=async()=>{},deco
     }
    }
    if(name==='bellows')bellowsRig.setBench(obj,d,distance<20*20);
+   if(name==='journey-instruments')obj.visible=distance<32*32;
    if(name==='forming-stock')poseRib(obj,d.workshop);
    if(name==='forming-jig'){
     chooseRig(obj,Math.sqrt(distance));

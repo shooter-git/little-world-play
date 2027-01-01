@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.171 · The workshop** — Handcrafted timberwork, painted instruments and clearer approaches in the high country.
+
 **1.7.170 · A light to follow** — Hand-finished field equipment with a clearer silhouette and steadier footing on slopes.
 
 **1.7.169 · A steadier view** — Handcrafted workshop details and smoother framing on steep descents.
