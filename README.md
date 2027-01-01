@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.164 · Winter sky** — Folded curtains of light, smoother twilight and a steady sky option with reduced motion.
+
 **1.7.163 · In motion** — Distinct visual cues for power, braking and coasting.
 
 **1.7.162 · Smoother turns** — Wildlife now banks more naturally on tight turns.
