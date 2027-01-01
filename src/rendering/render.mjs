@@ -1403,7 +1403,8 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
   }
   if(options.reel?.hopper){ambient.intensity=Math.max(2.32,ambient.intensity);hopper.camera(options.reel,camera,options.reducedMotion,actors.get(localId))}
   if(options.reel?.sheaf)fields.frame(options.reel,camera,options.reducedMotion);
-  const workLens=!options.reel&&!options.map&&(options.field?.view(camera,whisperScene.group,coastalScene.stations,heightsScene.chimes,observatoryScene.glass,observatoryScene.crown,heightsScene.survey,departureScene.pump,departureScene.gust,actors.get(localId),beach,spring,heightsScene.rigging,sounding)||options.workbench&&departureScene.workshopView(options.workbench,sim.departure.workshop,camera.aspect));
+  options.field?.stow?.();
+  const workLens=!options.reel&&!options.map&&(options.field?.view(camera,whisperScene.group,coastalScene.stations,heightsScene.chimes,observatoryScene.glass,observatoryScene.crown,heightsScene.survey,departureScene.pump,departureScene.gust,actors.get(localId),beach,spring,heightsScene.rigging,sounding,kit,ground,glow)||options.workbench&&departureScene.workshopView(options.workbench,sim.departure.workshop,camera.aspect));
   if(workLens)ambient.intensity=Math.max(ambient.intensity,2.12);
   if(workLens&&(options.field?.atGate||options.field?.atMill||options.field?.atReef||options.field?.atChime||options.field?.atSurvey||options.field?.atPump||options.field?.atGust||options.field?.atGlass)){
    // The local lantern borrows the existing fill. Restore sky lighting
@@ -1415,7 +1416,7 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
    moonFill.target.position.addScaledVector(vBench,2.7);
    moonFill.position.copy(workLens.position).addScaledVector(up,.65);
    moonFill.color.set('#ffd893');moonFill.intensity=2.85;
-   if(options.field?.atGate){
+   if(options.field?.atGate||options.field?.listening){
     ambient.intensity=1.75;moonFill.intensity=1.56-.71*localDay;
     for(const other of actors.values())if(other===actors.get(localId)||other.root.position.distanceToSquared(workLens.position)<42){
      other.root.visible=other.shadow.visible=other.nameplate.visible=false;

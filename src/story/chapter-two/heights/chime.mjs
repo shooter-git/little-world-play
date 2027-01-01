@@ -183,9 +183,12 @@ export function setChime(r,h,g,m,t,quiet){
   const pulse=quiet?0:tap?tap*(m.live?.87:.33):strike(m,t);
   r.pin.position.set(pinX(f??m?.peg??Math.max(0,h.sent)),y-.506,.265);
   r.hammer.position.set(.724,y-.297,.228);
-  r.hammer.rotation.z=.094+(tap?tap*.847:m?.waiting?pulse*.847:g?.swing??0);
-  r.gong.position.z=-pulse*.066;
-  r.gong.rotation.x=pulse*.052;
+  // The pivot leans out on its return stroke to miss the raised horns.
+  // A free drag stops just short of contact until the striker is released.
+  const swing=tap|| (m?.waiting?pulse:clamp((g?.swing??0)/.847,.913));
+  r.hammer.rotation.set(.155-.0655*clamp((swing-.764)/.236,1)+.03*(pulse-swing),0,.094+swing*.847,'ZXY');
+  r.gong.position.z=-pulse*.019;
+  r.gong.rotation.x=pulse*.015;
  }
 }
 export function moveChime(g,p,m){
@@ -214,7 +217,7 @@ export function paintChime(c,m,t,g,{hit,fade,sparkle,line,type}){
   hit(k,x+u*a,y-v*a,Math.max(44,w*a),Math.max(44,h*a),label);
  };
  function spark(u,v,z,intensity,color='#ffcc59'){
-  const p=unit(z),X=x+u*p,Y=y-v*p;
+  const p=unit(z),point=m.mount.mark?.(u,v,z),X=point?.x??x+u*p,Y=point?.y??y-v*p;
   fade(X,Y,p*.21*intensity,color+'b0');
   sparkle(X,Y,p*.059*intensity,color);
   if(!t)return;
@@ -305,7 +308,8 @@ export function paintChime(c,m,t,g,{hit,fade,sparkle,line,type}){
    if(hits)for(let i=0;i<4;i++){
     const n=hits[i],u=i===1?pinX(out?m.peg:m.reply):i===0?-.795:i===2?.105:.645;
     if(m.busy&&t&&beat<n)continue;
-    const a=unit(.293),X=x+a*(u+(n===9?.18:0)),Y=y+a*(out?.506:.296);
+    const a=unit(.293),point=out&&m.mount.mark?.(u,-.506,.333);
+    const X=point?.x??x+a*(u+(n===9?.18:0)),Y=point?.y??y+a*(out?.506:.296);
     if(n===9)line([[X-a*.18,Y],[X,Y]],'#72ffe6',2);
     sparkle(X,Y,a*(pulse&&beat-n<1?.068:.044),out?'#ffe598':'#72ffe6');
    }

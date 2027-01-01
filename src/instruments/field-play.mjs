@@ -1,3 +1,4 @@
+import {feelBrass,listenLens} from '../story/chapter-two/heights/resonate.mjs';
 import {porthole} from './porthole.mjs';
 import {chartBench} from './chartbench.mjs';
 import {rush} from '../story/chapter-two/coast/tide-rush.mjs';
@@ -82,7 +83,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   releaseAt=performance.now();dirty=true;cue('departure-fit');
  }
  let pulled=0,freed=false;
- let bench,ledge,passed='';
+ let listener,bench,ledge,passed='';
  function beyond(){passed=state.phase;dirty=true;commandIndex=0}
  let wind=0,auto=false,requested=0,lastPaint=0,raf,dirty=true,next=0,state,gesture,mode='',listKey='',commandIndex=0,flash=0,optical=false,notice='',until=0,prev='',activeDial=0,art={},width=0,height=0;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -96,6 +97,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    aimCrown?.(k);dirty=true;return;
   }
   if(!b||b.disabled)return;
+  if(mode==='ram'&&(k==='change'||k==='baseline'))ram.called=performance.now();
   if(mode==='windlass'){
    if(k==='2'){
     ram.start=from??state.dials[0].value;
@@ -1046,6 +1048,8 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   get gateTurn(){return mode==='winch'?wind:undefined},
   get atMill(){return kind==='investigation'},
   get atReef(){return reef&&site},
+  stow(){if(listener)listener.show(false)},
+  get listening(){return !!listener?.root.visible},
   get atChime(){return chime&&site},
   get fitting(){return mode==='chart'?glass.fitting:null},
   get atGlass(){return (mode==='chart'||mode==='crown')&&site},
@@ -1055,7 +1059,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   get atGust(){return !!state?.gust},
   get gustGesture(){return state?.gust&&(releaseAt!==null?openedJet:gesture||(art.recoil?art:null))},
   get wearingJet(){return !!state?.gust&&fitted()},
-  view(camera,mill,stations,chimes,comparator,receiver,stand,pump,gust,actor,beach,spring,rigging){
+  view(camera,mill,stations,chimes,comparator,receiver,stand,pump,gust,actor,beach,spring,rigging,sounding,kit,ground,glow){
    if(mode==='release'&&width&&height){
     const shown=!!mount;
     mount=rigging?.frame(site.slice(6),lens,keys.getBoundingClientRect(),innerWidth,innerHeight);
@@ -1168,8 +1172,21 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
     const hardware=chimes?.get(site);
     if(hardware){
      hardware.root.updateWorldMatrix(true,false);
-     mount=frameRig(hardware,lens,keys.getBoundingClientRect(),width,height);
-     setChime(hardware,read().heights,gesture,state,performance.now(),reduced.matches);
+     const box=keys.getBoundingClientRect(),now=performance.now();
+     mount=frameRig(hardware,lens,box,width,height);
+     mount.mark=null;
+     setChime(hardware,read().heights,gesture,state,now,reduced.matches);
+     if(mode==='ram'&&hardware.recorder&&ground&&!reduced.matches){
+      if(!listener&&kit)listener=feelBrass(kit,hardware.root,ground,glow);
+      if(listener){
+       const age=(now-state.outAt)/1000;
+       listener.show(!!state.waiting&&Math.abs(state.outAt-ram.called)<1500&&age<2.94);
+       if(listener.root.visible){
+        listener.pose(hardware.gong,age,false);
+        listenLens(hardware.root,lens,box,mount);
+       }
+      }
+     }
      return lens;
     }
     mount=null;
@@ -1264,6 +1281,6 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    if(lens.aspect!==camera.aspect||!lens.view||lens.view.offsetX!==(landscape?177:0))
     lens.setViewOffset(1000*camera.aspect,1000,landscape?177:0,0,1000*camera.aspect,1000);return lens;
   },
-  dispose(){ledge?.dispose();bench?.dispose();crown?.voice?.stop();silence();if(curtain)curtain.value=Number(read()?.investigation?.opened??true);abort.abort();observer.disconnect();cancelAnimationFrame(raf);root.remove();canvas.width=canvas.height=1}
+  dispose(){listener?.dispose();ledge?.dispose();bench?.dispose();crown?.voice?.stop();silence();if(curtain)curtain.value=Number(read()?.investigation?.opened??true);abort.abort();observer.disconnect();cancelAnimationFrame(raf);root.remove();canvas.width=canvas.height=1}
  };
 }
