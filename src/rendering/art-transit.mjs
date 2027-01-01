@@ -20,7 +20,7 @@ export const ART_TRANSIT={
  "living-deep-reef-v4.task": "63c39e1e7d797278",
  "living-high-mountain-v1.task": "8914df5fbbb4dd14",
  "living-high-mountain-v2.task": "0b23c75f90c13793",
- "living-high-mountain-v3.task": "cd354f8a397c073a",
+ "living-high-mountain-v3.task": "4b925b9b5a52d025",
  "loaded-cradle.task": "5fdf5c76956fdc04",
  "natural-kit.task": "f0d8db276f802c8b",
  "observatory-v1.task": "466380f038fcc47b",

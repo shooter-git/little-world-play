@@ -1,3 +1,4 @@
+import {cloudpetrels,bindPetrel,postFlock} from './cloudpetrel.mjs';
 import {alpinePart,scree,ledgeView} from './alpenglow.mjs';
 import {createGlassfins} from './glassfin.mjs';
 import {gardenPart,gardenInstance,finishGarden,openFlower,colonyMaterial,fitColonyView} from '../../story/chapter-one/tideglass/reef-garden.mjs';
@@ -77,14 +78,16 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
    z.imprint.dispose();z.imprint=null;
    bed.bankContact.value=null;bed.bankWeight.value.set(0,0);
   }
-  z.lastCull=null;z.surfaces?.dispose();z.surfaces=null;for(let i=cameraObjects.length-1;i>=0;i--)if(cameraObjects[i].userData.zone===z.name)cameraObjects.splice(i,1);for(const b of z.batches)for(const part of b.parts){part.mesh.dispose();part.bank?.dispose();}z.group.clear();for(const g of z.geometry)g.dispose();for(const m of z.materials)m.dispose();z.geometry.clear();z.materials.clear();z.batches=[];z.motion=[];z.kelp=null;z.tide=null;z.breeze=z.fell=null;z.banks=null;z.asset=null;}
+  z.lastCull=null;z.surfaces?.dispose();z.surfaces=null;for(let i=cameraObjects.length-1;i>=0;i--)if(cameraObjects[i].userData.zone===z.name)cameraObjects.splice(i,1);for(const b of z.batches)b.flock?.shade?.dispose();for(const b of z.batches)for(const part of b.parts){part.mesh.dispose();part.bank?.dispose();}z.group.clear();for(const g of z.geometry)g.dispose();for(const m of z.materials)m.dispose();z.geometry.clear();z.materials.clear();z.batches=[];z.motion=[];z.kelp=null;z.tide=null;z.breeze=z.fell=null;z.banks=null;z.asset=null;}
  function makeBatch(z,key,placements,animate=null){
   const source=z.asset.getObjectByName('living-'+key);if(!source)throw Error('Missing living landscape model '+key);const placement=livingPlacement(source,key);
   // Loose boulders and low alpine patches belong on ledges, not ravine walls.
   // Keep authored points of interest fixed; only decorative scatter is filtered.
   if(key==='rock'||key==='alpine')placements=placements.filter(p=>p.matrix||V(ground.sample(p.normal).normal).dot(V(p.normal))>=(key==='alpine'?.94:.8));
   const parts=[];
-  source.traverse(o=>{if(!o.isMesh)return;const batch=new T.InstancedMesh(o.geometry,o.material,placements.length);batch.castShadow=false;batch.receiveShadow=true;batch.frustumCulled=!animate;z.group.add(batch);const part={mesh:batch,local:o.matrixWorld.clone(),name:o.name};bindTide(part,o,placements.length,z.geometry);parts.push(part);});
+  source.traverse(o=>{if(!o.isMesh)return;const batch=new T.InstancedMesh(o.geometry,o.material,placements.length);batch.castShadow=false;batch.receiveShadow=true;batch.frustumCulled=!animate;z.group.add(batch);const part={mesh:batch,local:o.matrixWorld.clone(),name:o.name};bindTide(part,o,placements.length,z.geometry);
+   if(key==='petrel')bindPetrel(part,o,placements.length,z.geometry);
+   parts.push(part);});
   const transforms=placements.map(p=>p.matrix||ground.matrix(p.normal,p.yaw||0,p.scale||1,placement.bounds,placement.align,.08));
   if(['rock','cavern','shelter','lamp-rest','summit'].includes(key))for(const transform of transforms)for(const part of parts){const proxy=new T.Mesh(part.mesh.geometry,part.mesh.material);proxy.matrixAutoUpdate=false;proxy.matrix.multiplyMatrices(transform,part.local);proxy.updateMatrixWorld(true);proxy.userData.zone=z.name;cameraObjects.push(proxy);}
   const garden=z.name==='high-mountain'?alpinePart(z,key,transforms,ground):gardenPart(z,key,placements.length,transforms[0]);
@@ -127,6 +130,7 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
    parts.push({mesh,local:new T.Matrix4(),name:fitting.name});
   }
   const b={key,parts,placements,transforms,animate,garden:garden?.bank?garden:null};
+  if(key==='petrel')b.flock=cloudpetrels(placements[0].normal,ground,z);
   if(key==='glassfin'){
    b.shoal=createGlassfins(world.pois.find(p=>p.id==='reef-ravine-observation'));
    parts[0].mesh.name='Glassfin rank';
@@ -248,8 +252,6 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
    const speed=Math.hypot(...p.velocity);
    let floor;
    for(const b of z.motion){
-    b.stepDelta=b.lastMotionTime===undefined?0:Math.max(0,Math.min(.15,time-b.lastMotionTime));
-    b.lastMotionTime=time;
     if(!b.shoal)continue;
     if(b.animate==='glassfin'){
      b.swimmers=b.shoal.update(time,p,reduced,lamp);continue;
@@ -262,10 +264,11 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
    }
    for(const b of z.motion){
     const range=visibleRange(b,quality),max2=range*range;
+    if(b.flock){postFlock(b,observer,range,time,p,sim.players,reduced);continue}
     const tidal=b.parts[0]?.beat,flower=b.parts[0]?.bloom;
     let count=0,nearest=Infinity;
     for(let i=0;i<b.placements.length;i++){
-    const item=b.placements[i],t=reduced?0:time,phase=t*.3+i*2.39996;
+    const item=b.placements[i],t=reduced?0:time;
     if(flower){
      matrix.copy(b.transforms[i]);
     }else if(b.animate==='kelp'||b.animate==='anemone'){
@@ -274,9 +277,8 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
      let x=0,y=0,d=0,scale=1;
      if(b.swimmers){const f=b.swimmers[i];x=f.x;d=f.z;y=f.y;scale=b.animate==='ray'?1.25:b.animate==='glassfin'?f.scale:.85+i%4*.16;}
      if(b.animate==='jelly'){const spread=1.2+((i*7)%11)/11*3.4;x=Math.sin(i*2.4)*spread+Math.sin(t*.09+i)*.3;d=-31+Math.cos(i*2.4)*spread+Math.sin(t*.075+i*1.7)*.25;y=5+Math.sin(t*(.31+i*.012)+i)*1.5+i%3*1.2;scale=.8+i%3*.2;}
-     if(b.animate==='petrel'){const perched=(i+Math.floor(t/24))%3===0&&speed<1;b.perch??=[];const blend=b.perch[i]=(b.perch[i]||0)+((perched?1:0)-(b.perch[i]||0))*(reduced?0:1-Math.exp(-1.5*b.stepDelta));x=i*.8*blend+Math.sin(phase*.6)*(9+i)*(1-blend);d=3*blend+Math.cos(phase*.6)*(9+i)*(1-blend);y=.4*blend+(8+i%3*2)*(1-blend);scale=.85;}
      if(!item.axes){
-      const anchor=b.animate==='petrel'?item.normal:z.anchor;
+      const anchor=z.anchor;
       const basis=tangentBasis(anchor);
       item.axes={origin:V(anchor).multiplyScalar(WORLD_RADIUS),right:V(basis.right),forward:V(basis.forward)};
      }
@@ -341,11 +343,10 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
     for(const part of b.parts){
      partMatrix.copy(part.local);
      if(part.beat)part.beat.setXYZW(count,item.beat,item.gain,part.local.elements[14],item.tint);
-     else if(part.name.startsWith('wing-')||part.name.startsWith('fin-')){const side=part.name.startsWith('wing--')||part.name.startsWith('fin--')?-1:1;const bird=b.animate==='petrel';
-     const amplitude=bird?.12+.29*Math.max(0,Math.sin(t*.82+i)):.23;
-     const bend=bird?-.66*(b.perch?.[i]||0):0;
-     partMatrix.premultiply(turn.makeRotationZ(side*(bend+Math.sin(t*(bird?5.4:1.87)+i)*amplitude)));
-    }else if(part.name.startsWith('tail-')){
+     else if(part.name.startsWith('fin-')){
+      const side=part.name.startsWith('fin--')?-1:1;
+      partMatrix.premultiply(turn.makeRotationZ(side*Math.sin(t*1.87+i)*.23));
+     }else if(part.name.startsWith('tail-')){
      partMatrix.multiply(turn.makeRotationY(Math.sin(t*(6.7+i%5*.39)+i*2.43)*.43));
     }
     part.mesh.setMatrixAt(count,instance.multiplyMatrices(matrix,partMatrix));}

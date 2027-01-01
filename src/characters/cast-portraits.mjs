@@ -11,6 +11,7 @@ function paint(source,name,material){
  if(!mesh?.geometry?.attributes.color)throw Error('Missing painted part '+name);
  const image=mesh.clone();
  if(name==='shoal'||name==='shoal-tail')image.current=source.getObjectByName(name+'-shoalview')?.geometry;
+ if(name.startsWith("summit-petrel"))image.outer=source.getObjectByName(name+"-outer")?.geometry;
  if(name.startsWith("deep-"))image.drift=source.getObjectByName(name+"-drift")?.geometry;
  image.material=material;
  image.receiveShadow=image.castShadow=true;
