@@ -1,5 +1,5 @@
 import {fitJets,fireJets,retireJets} from './wisp.mjs';
-import {WISP} from './wisp-art.mjs';
+import {STARLING} from './starling-art.mjs';import {makeStake,updateStake,retireStake,finishStakes} from './starling.mjs';import {WISP} from './wisp-art.mjs';
 import {RIDGE,atHollow,departureSites} from '../departure.mjs';
 import {loadSaltwake,frameSaltwake} from './saltwake.mjs';
 import {loadGyre,coastWater} from '../../../world/gyre.mjs';
@@ -75,7 +75,7 @@ export async function createFlightView(canvas,world,options={}){
   // The craft remains controllable even if the decorative sky cannot be fetched.
   const fallback=new T.DataTexture(new Uint8Array([7,19,39,255]),1,1);fallback.needsUpdate=true;return fallback;
  });
- const names=['expedition','horizons','wayfarer-frame','wayfarer-cabin','wayfarer-drive','wayfarer-cooler','wayfarer-hatch','trailjet','breathing-mantle','aster-terrain','route-marker','drive-plume'];
+ const names=['expedition','horizons','wayfarer-frame','wayfarer-cabin','wayfarer-drive','wayfarer-cooler','wayfarer-hatch','trailjet','breathing-mantle','aster-terrain','drive-plume'];
  const assets=new Map(),porters=createPorterLibrary(loader);
  let disposed=false,actorMap,terrainMap,sky,gyre;
  // Wait for the complete batch even on failure so late loaders cannot leak resources.
@@ -83,7 +83,7 @@ export async function createFlightView(canvas,world,options={}){
   const textures=new T.TextureLoader();
   const jobs=[
    loadSculpture(new GLTFLoader(),WISP,'wisp.task').then(group=>assets.set('jets',group)).catch(()=>console.warn('Flight effect unavailable')),
-   loadSaltwake(new GLTFLoader(),assets),
+   loadSaltwake(new GLTFLoader(),assets),loadSculpture(new GLTFLoader(),STARLING,'route-marker.task').then(root=>assets.set('route-marker',finishStakes(root))),
    loader.loadAsync('./assets/drogue.task').then(({scene:rig})=>{
     const cloth=new T.MeshStandardMaterial({vertexColors:true,roughness:.8,side:T.DoubleSide});
     rig.traverse(o=>{if(o.isMesh){o.material.dispose();o.material=cloth;}});
@@ -277,7 +277,7 @@ export async function createFlightView(canvas,world,options={}){
    const actor=avatars.get(key);
    if(actor){scene.remove(actor.root,actor.shadow);disposeTree(actor.shadow);retireJets(actor);detachEquipment(actor);disposeExplorerSkin(actor);avatars.delete(key);}
   }
-  for(const [key,marker]of markers)if(!sim.departure.crew[key]?.marker){scene.remove(marker);markers.delete(key);}
+  for(const [key,marker]of markers)if(!sim.departure.crew[key]?.marker){retireStake(marker);markers.delete(key);}
   for(const [key,state]of Object.entries(ships)){
    let p=state;
    if(key!==id&&sim._networkSnapshot){
@@ -300,7 +300,7 @@ export async function createFlightView(canvas,world,options={}){
    deployEquipment(actor,p.qualifiedPack,p.qualifiedAir,p.packFolded,dt,opts.reducedMotion);
    fireJets(actor,assets.get('jets'),p,ep,sim.time,opts.reducedMotion,camera.position.distanceTo(actor.root.position));
   }}
-  for(const [id,c]of Object.entries(sim.departure.crew)){if(!c.marker)continue;let marker=markers.get(id);if(!marker){marker=assets.get('route-marker').clone(true);scene.add(marker);markers.set(id,marker);}marker.visible=local.world==='aster';marker.position.fromArray(c.marker);marker.quaternion.setFromUnitVectors(Y,V(environment(c.marker).up));}
+  for(const [id,c]of Object.entries(sim.departure.crew)){if(!c.marker)continue;let marker=markers.get(id);if(local.world!=='aster'){if(marker)marker.visible=false;continue}if(!marker){marker=makeStake(assets.get('route-marker'));scene.add(marker);markers.set(id,marker)}marker.visible=true;updateStake(marker,c.marker,contact,camera.position,dt,opts.reducedMotion,avatars)}
   avenScene?.update(sim,{position:local.position,flightScene:true},sim.time,opts.reducedMotion);
   const walking=local.mode==='excursion';
   frameCabin.update(!walking);
