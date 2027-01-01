@@ -10,7 +10,7 @@ const pinX=f=>-.435+.18*f;
 // and slide clear of the longest pipe. Same track in reverse when the handle comes home.
 const release=f=>clamp((Math.abs(f-1)-.19)*7,1);
 const travel=f=>clamp(Math.abs(f-1)*3,1);
-const carriage=f=>Math.sign(f-1)*.32*clamp((Math.abs(f-1)-1/3)*1.5,1);
+const carriage=f=>Math.sign(f-1)*.180*clamp((Math.abs(f-1)-1/3)*1.5,1);
 const reach=f=>-.01+.247*travel(f);
 const height=f=>.079+(f-1)*.392;
 const linkAngle=f=>(f-.5)*1.5;
@@ -243,8 +243,8 @@ export function moveChime(g,p,m){
  else if(g.k==='mallet')g.swing=clamp(-dx*1.4,.9);
  else if(g.k==='peg')g.f=clamp(g.origin+dx/.224,1);
 }
-// Bell centres relative to the operating pivot. Both mesh levels share these mouths.
-const mouths=[[-.742,1.145],[-.195,.925],[.292,.731],[.729,.521]];
+// Whistle slots relative to the operating pivot. Both mesh levels share these mouths.
+const mouths=[[-.57,.585],[-.21,.528],[.185,.494],[.57,.416]];
 export function paintChime(c,m,t,g,{hit,fade,sparkle,line,type}){
  if(!m.mount)return;
  const {x,y,ppm}=m.mount;
@@ -297,11 +297,11 @@ export function paintChime(c,m,t,g,{hit,fade,sparkle,line,type}){
     const power=Math.sin(age*Math.PI)*(1-age);
     for(let j=0;j<4;j++){
      const u=mouths[j][0],v=mouths[j][1];
-     const a=unit(.216);
-     fade(x+u*a,y-v*a,.227*a*power,'#fff3bf9a');
+     const a=unit(.156);
+     fade(x+u*a,y-v*a,.149*a*power,'#fff3bf9a');
      for(let k=0;k<3;k++){
       const l=(age+k*.24)%1;
-      fade(x+(u+.072*Math.sin(j+k*3+l*4))*a,y-(v+.067+l*.34)*a,.077*a*power*(1-l),'#cef8f78e');
+      fade(x+(u+.072*Math.sin(j+k*3+l*4))*a,y-(v+.067+l*.34)*a,.054*a*power*(1-l),'#cef8f78e');
      }
     }
    }

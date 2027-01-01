@@ -4,15 +4,16 @@ import {WORLD_RADIUS} from '../../../world/world-data.mjs';
 
 // Surface colour lives on the model. Attenuate the lamp at arm's length,
 // and let only pale scales and petal edges pick up light from the waves.
-export function lagoonPaint(material,kind,clock,amount){
+export function lagoonPaint(material,kind,clock,amount,wake){
  material.customProgramCacheKey=()=>'lagoon-'+kind;
  material.onBeforeCompile=shader=>{
   softenPointLight(shader);
   shader.uniforms.lagoonClock=clock;
   shader.uniforms.swell=amount;
+  if(wake)Object.assign(shader.uniforms,wake.uniforms);
   shader.vertexShader=`uniform float lagoonClock, swell;
    varying float wash;
-   ${kind==='fish'?'attribute vec2 paddle;':''}
+   ${kind==='fish'?'attribute vec2 paddle;':wake?'uniform int swimmerCount;uniform vec3 swimmers[4];':''}
    `+shader.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
     float angle=dot(instanceMatrix[3].xyz,vec3(.61,.23,.42));
@@ -21,7 +22,35 @@ export function lagoonPaint(material,kind,clock,amount){
     ${kind==='grass'?`
      // Root and holdfast stay pinned, the crest lags the middle of a blade.
      float w=max(0.,position.y-.075);
+     #ifdef USE_INSTANCING_COLOR
+      // The understorey grows out behind the open face of each fan.
+      // Keep the buried base, original yaw and colony position fixed.
+      if(instanceColor.g<.9){
+       transformed.z-=.36*smoothstep(.025,.31,position.y);
+       transformed.y-=.28*w;
+      }
+     #endif
      transformed.xz+=swell*w*w*vec2(.134*sin(drift-1.16*w),.081*sin(1.35*drift+position.x));
+     ${wake?`
+     if(swimmerCount>0&&w>0.){
+      // Compute the wake once per vertex from the same crown so the tip pearls and their stalk
+      // stay together. Factor in the instance's orientation on the globe.
+      vec3 centre=(instanceMatrix*vec4(0.,.43,0.,1.)).xyz;
+      vec2 push=vec2(0.);
+      float strength=0.;
+      for(int i=0;i<4;i++){
+       if(i>=swimmerCount)break;
+       vec3 delta=centre-swimmers[i];
+       float weight=1.-smoothstep(.02,1.82,dot(delta,delta));
+       vec2 away=vec2(dot(delta,instanceMatrix[0].xyz),dot(delta,instanceMatrix[2].xyz));
+       // Smooth superposition keeps the stems from snapping at a tie.
+       push+=away*weight;
+       strength+=weight;
+      }
+      push*=.64/max(1.,strength);
+      transformed.xz+=push*smoothstep(0.,.68,w);
+      transformed.y-=w*.52*dot(push,push);
+     }`:''}
     `:kind==='fish'?`
      // Body and tail both meet an immobile point in their own hinge frame.
      float beat=paddle.x;
@@ -86,4 +115,20 @@ export function makeBeads(grass,clock){
  points.name='Shallows · rising pearls';
  points.frustumCulled=false;
  return points;
+}
+
+// Reuse all four slots. Only divers close to the seabed affect the meadow.
+// Visual response is local and has no effect on physics or the shared save.
+export function createShallowWake(){
+ const swimmers={value:Array.from({length:4},()=>new T.Vector3())};
+ const swimmerCount={value:0};
+ return {uniforms:{swimmers,swimmerCount},update(players,off){
+  swimmerCount.value=0;
+  if(off)return;
+  for(const player of players){
+   if(player.mode!=='dive'||!player.position)continue;
+   swimmers.value[swimmerCount.value++].fromArray(player.position);
+   if(swimmerCount.value===4)break;
+  }
+ }};
 }

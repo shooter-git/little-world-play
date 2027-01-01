@@ -1,6 +1,6 @@
 import {createMarineMotion,stepMarineMotion} from './marine-behavior.mjs';
 import * as THREE from '../../vendor/three.module.min.js';
-import {lagoonPaint,makeBeads} from '../story/chapter-one/tideglass/lagoon.mjs';
+import {lagoonPaint,makeBeads,createShallowWake} from '../story/chapter-one/tideglass/lagoon.mjs';
 import {mergeGeometries} from '../../vendor/BufferGeometryUtils.mjs';
 import {WORLD_RADIUS,offsetNormal,sampleSurface,tangentBasis} from '../world/world-data.mjs';
 const V=a=>new THREE.Vector3().fromArray(a);
@@ -23,7 +23,7 @@ export function createMarine(scene,kit,world,ground){
  const grassMat=new THREE.MeshStandardMaterial({color:frond?'#ffffff':'#3b7960',vertexColors:!!frond,roughness:1,side:THREE.DoubleSide});
  const coralMat=new THREE.MeshStandardMaterial({color:branch?'#ffffff':'#b47765',vertexColors:!!branch,roughness:.84});
  coralMat.side=THREE.DoubleSide;
- lagoonPaint(grassMat,'grass',clock,amount);
+ const wake=createShallowWake();lagoonPaint(grassMat,'grass',clock,amount,wake);
  lagoonPaint(coralMat,'coral',clock,amount);
  for(const site of world.marine||[]){const group=new THREE.Group();group.name=site.id;scene.add(group);for(const grass of [false,true]){const mesh=new THREE.InstancedMesh(grass?grassGeo:coralGeo,grass?grassMat:coralMat,grass?20:7);mesh.receiveShadow=true;
    const source=grass?frond:branch;
@@ -32,7 +32,9 @@ export function createMarine(scene,kit,world,ground){
    const tint=new THREE.Color();
    let count=0;for(let i=0;i<(grass?20:7);i++){const a=i*2.399,n=offsetNormal(site.normal,Math.sin(a)*(1+(i%4)),Math.cos(a)*(1+(i%4))),floor=sampleSurface(n);if(floor> -1.6)continue;const scale=(grass?.8:1)*(.86+.079*(i%5));
    const tone=.5+.5*Math.sin(2.54*i+7*site.normal[0]);
-   mesh.setColorAt(count,grass?tint.setRGB(.67+.48*tone,.95,.9-.31*tone):tint.setRGB(1,.67+.45*tone,1.1-.47*tone));
+   // The first seven planting points also carry coral. Shade the
+   // understorey and comb it around the base in the grass shader.
+   mesh.setColorAt(count,grass?tint.setRGB(.67+.48*tone,i<7?.84:.95,.9-.31*tone):tint.setRGB(1,.67+.45*tone,1.1-.47*tone));
    if(ground){
     const hit=ground.sample(n);
     if(V(hit.normal).dot(V(n))<.74)continue;
@@ -62,6 +64,17 @@ export function createMarine(scene,kit,world,ground){
  const radial=new THREE.Vector3(),forward=new THREE.Vector3(),right=new THREE.Vector3();
  const up=new THREE.Vector3(),size=new THREE.Vector3(),origin=new THREE.Vector3();
  const matrix=new THREE.Matrix4(),tailPose=new THREE.Matrix4(),bend=new THREE.Matrix4();
+ let coast,pending=false,retired=false,nextTry=0;
+ function prepare(time){
+  if(pending||retired||coast||time<nextTry||!ground||typeof window==='undefined')return;
+  pending=true;
+  import('./cockle.mjs').then(async({loadStrand,settle})=>{
+   const geometry=await loadStrand();
+   if(retired){geometry.dispose();return}
+   const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.83,side:THREE.DoubleSide});
+   coast={geometry,material,settle};
+  }).catch(()=>{nextTry=time+20}).finally(()=>{pending=false});
+ }
  const swimmers=new Map();let visibleFish=0;
  const nearby=[];
  let closeFish=false;
@@ -80,9 +93,18 @@ export function createMarine(scene,kit,world,ground){
    min=Math.min(min,d);
    nearby.push(reef);
    reef.detail=d<(reef.detail?17*17:14*14);
+   if(reef.detail){
+    if(!coast)prepare(time);
+    else if(!reef.cups){
+     reef.cups=coast.settle(coast.geometry,coast.material,reef.site,ground);
+     reef.group.add(reef.cups);
+    }
+   }
+   if(reef.cups)reef.cups.visible=reef.detail;
    choose(reef.group.children[0],reef.detail);
    choose(reef.group.children[1],reef.detail);
   }
+  wake.update(players,reduced||min>=17*17);
   closeFish=min<(closeFish?18*18:15*15);
   for(const {mesh} of batches){mesh.count=0;choose(mesh,closeFish);}
   if(!nearby.length&&!openNets.length){for(const state of swimmers.values())state.time=state.flapAt=null;return;}
@@ -130,5 +152,12 @@ export function createMarine(scene,kit,world,ground){
    if(batch.paddle)batch.paddle.needsUpdate=true;
   }
  }
- return {update,stats:()=>({reefSites:reefs.length,visibleFish,fishDrawCalls:batches.filter(b=>b.mesh.count>0).length})};
+ function dispose(){
+  retired=true;
+  for(const reef of reefs)if(reef.cups){
+   reef.group.remove(reef.cups);reef.cups.dispose();reef.cups=null;
+  }
+  coast?.geometry.dispose();coast?.material.dispose();coast=null;
+ }
+ return {update,dispose,stats:()=>({reefSites:reefs.length,visibleFish,fishDrawCalls:batches.filter(b=>b.mesh.count>0).length})};
 }

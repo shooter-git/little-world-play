@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.179 · From shore to summit** — A hand-carved mountain instrument, clearer movement at the workbench and new coral, seagrass and shells along the coast.
+
 **1.7.178 · Pocket atlas** — Painted woodland symbols, clearer coastlines and a more legible compass while travelling.
 
 **1.7.177 · In the glasshouse** — New stained glass, hand-worked brass and windblown flowers.

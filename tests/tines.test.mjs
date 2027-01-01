@@ -37,10 +37,21 @@ test('The four sockets close flush and travel without crossing neighbours',async
    const pos=get(name).geometry.attributes.position;
    const crowns=[-.57,-.21,.185,.57].map(x=>{
     let y=0;
-    for(let j=0;j<pos.count;j++)if(Math.abs(pos.getX(j)-x)<.17)y=Math.max(y,pos.getY(j));
+    for(let j=0;j<pos.count;j++)if(pos.getZ(j)>-.042&&Math.abs(pos.getX(j)-x)<.16)y=Math.max(y,pos.getY(j));
     return y;
    });
    for(let j=1;j<4;j++)assert(crowns[j-1]>crowns[j]+.1,name);
+  }
+  // Sight along the operating camera. At either stop every lower ferrule
+  // must clear the projected rim of *every* receiver, even the next pipe.
+  for(const f of [0,2]){
+   setChime({pipes},h,{f},null,0,false);
+   const scale=2.44/(2.44-.018-pipes.position.z);
+   const axes=[-.57,-.21,.185,.57];
+   for(const a of axes)for(const b of axes){
+    const offset=Math.abs((a+pipes.position.x)*scale-b*2.44/(2.44-.008));
+    assert(offset>.060*scale+.060*2.44/(2.44-.008),'false join at '+f+' between '+a+' and '+b+' offset '+offset);
+   }
   }
   const collars=[-.57,-.21,.185,.57].map(x=>{
    let lip=-Infinity,top=Infinity;
@@ -93,7 +104,7 @@ test('The bellows effect has a short attack and dies away cleanly',()=>{
  }
 });
 
-test('The breath starts inside each bell and never fires on a preview',()=>{
+test('The breath starts inside each whistle and never fires on a preview',()=>{
  const m={mode:'reeds',mount:{x:200,y:320,ppm:120},dials:[{value:1}],breath:1000};
  const spots=[];
  const show=g=>paintChime({},m,1290,g,{hit(){},fade:(x,y,r,color)=>{if(color==='#fff3bf9a')spots.push([x,y])}});
@@ -101,8 +112,8 @@ test('The breath starts inside each bell and never fires on a preview',()=>{
  assert.equal(spots.length,0);
  show(null);
  assert.equal(spots.length,4);
- const scale=120*2.44/(2.44-.216);
- for(const [i,[u,v]]of [[-.742,2.575],[-.195,2.355],[.292,2.161],[.729,1.951]].entries()){
+ const scale=120*2.44/(2.44-.156);
+ for(const [i,[u,v]]of [[-.57,2.015],[-.21,1.958],[.185,1.924],[.57,1.846]].entries()){
   const [x,y]=spots[i];
   assert(Math.hypot(x-200-u*scale,y-320+(v-1.43)*scale)<1);
  }
