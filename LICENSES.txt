@@ -6,6 +6,8 @@ Painted limestone, moss, sandstone and coral sheet created for Little World usin
 
 Citrus embroidery generated for Little World with the built-in image tool. Original Blender models, texture and wind animation under MIT.
 
+Mountain and coastal emblems, feather inlay and embroidered cloth generated for Little World with the built-in image tool. Original Blender models, shared artwork and pennant motion under MIT.
+
 Three.js 0.185.0, Copyright 2010–2026 Three.js Authors, MIT. Full notice: vendor/THREE-LICENSE.txt. Loader utility example import paths adapted to same-run dependencies; documentation-only external import examples removed for the host preflight.
 
 Audio reused from the user's existing Little World asset set, with original provenance records retained privately; all listed source recordings licensed CC0 1.0. MP3 derivatives encoded in this invocation with FFmpeg for broad browser playback compatibility:
