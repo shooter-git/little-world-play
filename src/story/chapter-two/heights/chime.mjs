@@ -6,7 +6,12 @@ const clamp=(v,n)=>Math.min(n,Math.max(0,v));
 const siteMode={'mountain-bypass':'linkage','mountain-tension':'windlass','mountain-phase':'reeds','mountain-response':'ram'};
 export const chimeMode=site=>siteMode[site];
 const pinX=f=>-.435+.18*f;
-const carriage=f=>(f-1)*.32;
+// Cam guide. Draw out from the flush sockets, lower off the bronze seats
+// and slide clear of the longest pipe. Same track in reverse when the handle comes home.
+const release=f=>clamp((Math.abs(f-1)-.19)*7,1);
+const travel=f=>clamp(Math.abs(f-1)*3,1);
+const carriage=f=>Math.sign(f-1)*.32*clamp((Math.abs(f-1)-1/3)*1.5,1);
+const reach=f=>-.01+.247*travel(f);
 const height=f=>.079+(f-1)*.392;
 const linkAngle=f=>(f-.5)*1.5;
 export function mountChime(root,site,enamel,cedar){
@@ -67,9 +72,18 @@ export function testFork(session,h,t,cue){
 export function repairNeeded(h){
  return !h.bypass?'Route the arm past the crack.':h.tension!==1?'Lift the weight into the green jaws.':h.phase!==1?'Join the pipes at the bench.':'';
 }
+// Visual settling only. No timer dispatches a second expedition command.
+export function glideAt(m,t,quiet){
+ const step=m?.settle;
+ if(!step||quiet||!t||step.to!==m.dials[0]?.value)return;
+ const u=(t-step.at)/step.ms;
+ if(u<0||u>=1)return;
+ return step.from+(step.to-step.from)*u*u*(3-2*u);
+}
 export function prepareChime(m,h,session,t,simTime){
  m.mode=siteMode[m.site];m.chime=true;m.actions=[];
  const d=m.dials[0];
+ if(session.settle&&session.settle.until>t)m.settle=session.settle;
  if(m.mode==='linkage'){
   d.items.reverse();d.names.reverse();d.value=+h.bypass;
   m.title='The broken fork';m.hint=h.bypass?'The right fork is humming.':'Which side can still carry a knock?';
@@ -154,9 +168,11 @@ function writeTrace(d,h,g,m,t,quiet){
  d.red.visible=!!h.reply&&beat>=hits[1];d.red.position.x=column(hits[1]);
 }
 export function setChime(r,h,g,m,t,quiet){
- const f=g?.f, y=1.43;
+ const f=g?.f??glideAt(m,t,quiet), y=1.43;
  if(r.link){
-  r.link.position.set(0,y-.43,.118);r.link.rotation.z=-linkAngle(f??+h.bypass);
+  const n=f??+h.bypass;
+  r.link.position.set(0,y-.43,.118+.036*Math.min(1,n*15,(1-n)*15));
+  r.link.rotation.z=-linkAngle(n);
  }else if(r.hub){
   const n=f??winchAt(m,t,quiet)??h.tension;
   r.hub.position.set(-.306,y+.075,.079);r.hub.rotation.z=(1-n)*(6*Math.PI/14);
@@ -175,7 +191,7 @@ export function setChime(r,h,g,m,t,quiet){
   r.rope.scale.y=.60-height(n);
  }else if(r.pipes){
   const n=f??h.phase;
-  r.pipes.position.set(carriage(n),y-.087*Math.min(1,Math.abs(n-1)*4)+.091,-.01);
+  r.pipes.position.set(carriage(n),y-.087*release(n)+.091,reach(n));
  }else{
   if(r.recorder)writeTrace(r.recorder,h,g,m,t,quiet);
 
@@ -194,7 +210,7 @@ export function setChime(r,h,g,m,t,quiet){
 export function moveChime(g,p,m){
  const {x,y,ppm}=m.mount;
  const dx=(p.x-g.sx)/ppm,dy=(p.y-g.sy)/ppm;
- if(m.mode==='linkage')g.f=clamp(g.origin+dx/1.29,1);
+ if(m.mode==='linkage')g.f=clamp(g.origin+dx/(g.k==='grip'?.67:1.29),1);
  else if(m.mode==='windlass'){
   const start=g.grab??g.origin;
   if(g.k==='weight')g.f=clamp(start-dy/.392,2);
@@ -227,18 +243,20 @@ export function paintChime(c,m,t,g,{hit,fade,sparkle,line,type}){
    line([[X+r*Math.cos(a),Y+r*Math.sin(a)],[X+r*1.14*Math.cos(a),Y+r*1.14*Math.sin(a)]],color,1.8);
   }c.globalAlpha=1;
  }
- const f=g?.f??winchAt(m,t,false)??m.dials[0]?.value;
+ const f=g?.f??glideAt(m,t,false)??winchAt(m,t,false)??m.dials[0]?.value;
  if(m.mode==='linkage'){
   for(let j=0;j<2;j++)target('step/0/'+j,j?.61:-.61,.23,.16,.49,.56,j?'Use the sound fork':'Return to cracked fork');
-  target('dial/0',0,-.43,.116,.45,.46,'Swing the linkage');
+  target('dial/0',0,-.43,.187,.45,.46,'Swing the linkage');
+  const a=linkAngle(f);
+  target('grip',.447*Math.sin(a),-.43+.447*Math.cos(a),.258,.32,.356,'Drag the wrapped grip');
   // Watch the travelling spark die at the fracture or reach the bell.
-  const a=linkAngle(f),ok=f>.91;
-  const u=t?t*.00072%1:.79;
+  const ok=f>.98;
+  const u=t?t*.00072%1:(ok?.78:.669);
   if(u<.48)spark(Math.sin(a)*1.86*u,-.43+Math.cos(a)*1.86*u,.216,.75);
-  else if(ok||f<.09){
+  else if(ok||f<.02){
    const dir=ok?1:-1;
    const q=(u-.48)/.52;
-   if(ok||q<.31)spark(dir*Math.min(.61,.61*(1-q)*2),.23+Math.min(.61,q*1.22),.13,.93,ok?'#8fffe6':'#ff9054');
+   if(ok||q<.38)spark(dir*.61*(1-clamp((q-.6)*2.5,1)),.23+Math.min(.65,q*.994),.13,.81,ok?'#8fffe6':'#ff9054');
   }
  }else if(m.mode==='windlass'){
   target('dial/0',-.306,.075,.103,1.075,1.08,'Wind the wheel');
@@ -249,8 +267,8 @@ export function paintChime(c,m,t,g,{hit,fade,sparkle,line,type}){
   }
   if(Math.abs(f-1)<.115)for(const side of [-1,1])spark(.584+side*.234,.079,.095,.56,'#8dfff5');
  }else if(m.mode==='reeds'){
-  target('comb',carriage(f),-.38,.227,1.39,.51,'Move the sliding comb');
-  if(Math.abs(f-1)<.125){
+  target('comb',carriage(f),-.366-.087*release(f),reach(f)+.233,1.41,.49,'Move the sliding comb');
+  if(Math.abs(f-1)<.008){
    const j=t?Math.floor(t*.003)%4:0;
    for(let i=0;i<4;i++)spark([-.57,-.21,.185,.57][i],[.3,.088,.239,.024][i],.017,i===j?.88:.38,'#80ffea');
   }

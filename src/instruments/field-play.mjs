@@ -7,7 +7,7 @@ import {watchState,prepareWatch,watchAction} from './nightwatch.mjs';
 import {benchState,pumpAction,pumpPull,pumpView,samePumpControl} from '../story/chapter-three/workshop/bellows.mjs';
 import {terrace,prepareSight,sightCamera,pan,slide,geometry,pinTurn} from '../story/chapter-two/heights/swallow.mjs';
 import {fittingScale,fittingMotion,fitStep,glassState,prepareGlass,linkGlass,indexRim,pressGlass,moveRim} from '../story/chapter-one/starglass.mjs';
-import {chimeMode,prepareChime,moveChime,setChime,testFork,ratchetSound,winchAt} from '../story/chapter-two/heights/chime.mjs';
+import {chimeMode,prepareChime,moveChime,setChime,testFork,ratchetSound,winchAt,glideAt} from '../story/chapter-two/heights/chime.mjs';
 import {prepareReef,beatAt,pull,isReef,pose,frameRig} from '../story/chapter-one/tideglass/nacre.mjs';
 import {sheet,paper,stroke,charcoalStatus} from '../story/chapter-two/charcoal.mjs';
 import {step,millLayout,grasp,crank,loadedAngle,millCurrent} from '../story/chapter-one/clover/rain-mill.mjs';
@@ -497,6 +497,11 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   const d=state.dials[i];if(!d)return;
   activeDial=i;
   n=clamp(Math.round(n),0,d.items.length-1);
+  if(n!==d.value&&(mode==='linkage'||mode==='reeds')){
+   const at=performance.now(),origin=from??glideAt(state,at,reduced.matches)??d.value;
+   const ms=Math.abs(n-origin)*(mode==='linkage'?235:340);
+   ram.settle=reduced.matches||ms<16?null:{from:origin,to:n,at,ms,until:at+ms};
+  }
   if(n!==d.value)fire(d.items[n],from);
  }
  function turn(dir){
@@ -660,7 +665,16 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
     displayCrown(state,w,h,gesture,t,reduced.matches,cue);
    }
    if(mode==='winch'||mode==='spring'||mode==='release')state.mount=mount;
-   if(chime)state.mount=mount;
+   if(chime){
+    state.mount=mount;
+    if(mode==='linkage'||mode==='reeds'){
+     const n=gesture?.moved?gesture.f:null;
+     const parked=n!=null&&Math.round(n)!==gesture.origin;
+     set(el('.read'),n==null?state.status:!parked?'Pull a little farther.':
+      mode==='reeds'?(Math.round(n)===1?'Release to seat the comb.':'Release to slide it clear.'):
+      (n>.5?'Release on the right.':'Release on the left.'));
+    }
+   }
    if(mode==='chart'){
     state.mount=mount||(state.view==='mount'?{x:w/2,y:h/2-.105*fittingScale(w,h),ppm:fittingScale(w,h),fallback:true}:{x:w/2,y:h/2-.083*Math.min(w/2.16,h/2.36,375),fallback:true});
    }
@@ -741,6 +755,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
     return;
    }
    if(k==='peg'){setPeg(1-ram.peg);return}
+   if(k==='grip'){change(0,1-state.dials[0].value);return}
    if(k==='weight'||k==='comb'||k==='dial/0'&&mode==='windlass'){
     const f=state.dials[0].value;
     change(0,f===2?1:f+1);return;
@@ -916,7 +931,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    return;
   }
   if(chime&&state.dials.length&&g.origin!==state.dials[0].value)return;
-  if(chime&&g.moved){
+  if(chime&&(g.moved||Math.hypot(dx,dy)>=7)){
    moveChime(g,p,state);
    if(g.k===state.tear){if(g.pull>=.74)trigger(g.k)}
    else if(g.k==='peg')setPeg(Math.round(g.f));

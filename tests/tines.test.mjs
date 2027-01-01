@@ -1,0 +1,59 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import * as T from '../vendor/three.module.min.js';
+import {MeshoptDecoder} from '../vendor/meshopt_decoder.mjs';
+import {GLTFLoader} from '../vendor/GLTFLoader.mjs';
+import {CARILLON} from '../src/story/chapter-two/heights/carillon-art.mjs';
+import {glideAt,setChime,moveChime} from '../src/story/chapter-two/heights/chime.mjs';
+
+test('The four sockets close flush and travel without crossing neighbours',async()=>{
+ const read=k=>readFileSync(new URL('../assets/'+k,import.meta.url));
+ const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+ for(const glb of [read('carillon.task'),gunzipSync(read('stream/'+CARILLON+'.task'))]){
+  const {scene}=await loader.parseAsync(Uint8Array.from(glb).buffer,'');
+  const get=k=>scene.getObjectByName('carillon-'+k);
+  const pipes=get('comb'),link=get('arm'),fixed=get('phase');
+  const p=new T.Vector3(),h=Object.freeze({phase:1,bypass:false});
+  const collars=[-.57,-.21,.185,.57].map(x=>{
+   let lip=-Infinity,top=Infinity;
+   for(const obj of [pipes,fixed]){
+    const pos=obj.geometry.attributes.position;
+    for(let j=0;j<pos.count;j++){
+     p.fromBufferAttribute(pos,j);
+     if(Math.abs(p.x-x)>.125||Math.abs(p.z-.008)>.12)continue;
+     if(obj===pipes)lip=Math.max(lip,p.y);
+     else if(p.y>1.3)top=Math.min(top,p.y);
+    }
+   }
+   assert(Math.abs(top-lip-1.521)<.002);
+   return {x,lip,top};
+  });
+  for(let i=0;i<=480;i++){
+   const f=i/240;
+   setChime({pipes},h,{f},null,0,false);
+   for(const a of collars)for(const b of collars){
+    const radial=Math.hypot(a.x+pipes.position.x-b.x,.01+pipes.position.z);
+    const gap=b.top-a.lip-pipes.position.y;
+    assert(radial>.223||gap>-.002);
+    if(a!==b&&gap<0)assert(radial>.24);
+   }
+   setChime({link},h,{f:f/2},null,0,false);
+   p.set(0,.895,.012).applyQuaternion(link.quaternion).add(link.position);
+   if(i===0||i===480)assert(p.distanceTo(new T.Vector3(i?.61:-.61,1.655,.132))<.003);
+   if(i>31&&i<449)assert(p.z>.16);
+  }
+ }
+});
+test('Touch arcs, local settling, reduced motion and superseding shared state',()=>{
+ const m={mode:'linkage',mount:{x:160,y:290,ppm:100},dials:[{value:1}],settle:{at:100,from:0,to:1,ms:240}};
+ const g={k:'grip',origin:0,sx:20,sy:50};
+ moveChime(g,{x:87,y:50},m);
+ assert.equal(g.f,1);
+ assert.equal(glideAt(m,220,false),.5);
+ assert.equal(glideAt(m,220,true),undefined);
+ assert.equal(glideAt(m,342,false),undefined);
+ m.dials[0].value=0;
+ assert.equal(glideAt(m,220,false),undefined);
+});
