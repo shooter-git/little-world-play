@@ -62,6 +62,9 @@ test('Reef fittings seat in the bed, clear the hoist and follow the live current
     assert(!r.plate.visible&&!r.weight.visible&&!r.slide.visible&&!r.line.visible);
     for(let j=0;j<=50;j++){
      pose(r,c,{f:j/50},0,0,240+j*33,false);
+     for(const pulley of [mesh('brook-sheave'),mesh('Return sheave')]){
+      assert(Math.abs(pulley.rotation.z*.121+hatch.position.y-1.24)<1e-6);
+     }
      assert(drop.position.equals(r.weight.position)&&hatch.position.equals(r.slide.position));
      for(const rope of [haul,fall])assert(Math.abs(rope.position.y+rope.scale.y-2.215)<1e-6);
      assert(Math.abs(haul.scale.y+fall.scale.y-1.634)<1e-5);

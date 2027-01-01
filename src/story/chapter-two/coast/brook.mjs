@@ -1,6 +1,7 @@
 // Hand-painted near kits for the two weirs, plus the current test at the garden.
 import * as T from '../../../../vendor/three.module.min.js';
 import {loadSculpture} from '../../../rendering/packed-sculpture.mjs';
+import {weathered} from './reef-grain.mjs';
 import {BROOK} from './brook-art.mjs';
 
 export async function loadBrook(loader){
@@ -62,18 +63,7 @@ function drift(mesh){
 const turn=new T.Matrix4(),tint=new T.Color();
 export function mountBrook(scene,stations,atlas){
  const originals=new Set(),geometries=new Set(),extra=[];
- const stone=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.86,emissive:0xffffff,emissiveIntensity:.21});
- // Borrow the resident mineral atlas. Project across the masonry in local
- // coordinates so each chipped edge keeps its grain, including the back.
- if(atlas)stone.onBeforeCompile=shader=>{
-  shader.uniforms.reefGrain={value:atlas};
-  shader.vertexShader='varying vec3 cutFace;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n cutFace=position;');
-  shader.fragmentShader='varying vec3 cutFace; uniform sampler2D reefGrain;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-   vec2 slab=cutFace.xy+cutFace.z*vec2(.47,-.74);
-   vec3 mineral=texture2D(reefGrain,vec2(.51,.01)+.48*abs(fract(slab*.48)*2.-1.)).rgb;
-   diffuseColor.rgb*=clamp(.53+mineral*1.43,.57,1.54);`);
-  shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance *= diffuseColor.rgb;');
- };
+ const swell={value:0},stone=weathered(atlas,swell);
  const silk=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,toneMapped:false});
  const light=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,toneMapped:false});
  scene.traverse(o=>{if(o.isMesh){originals.add(o.material);geometries.add(o.geometry)}});
@@ -87,7 +77,7 @@ export function mountBrook(scene,stations,atlas){
   geometries.add(surface);
   const cloth=new T.Mesh(surface,silk);cloth.name='Nori’s current ribbon';cloth.frustumCulled=false;
   const old=[];
-  let hatch,drop,fall,haul,bank;
+  let hatch,drop,fall,haul,bank,first,second;
   let water,swirl;
   if(!garden){
    const part=name=>{
@@ -98,6 +88,9 @@ export function mountBrook(scene,stations,atlas){
    part(gate?'lip':'sill');part('recess');
    hatch=part('hatch');drop=part('drop');
    fall=part('run');haul=part('run');haul.name='Hauling rope';
+   first=part('sheave');second=part('sheave');
+   first.position.set(.121,2.215,0);second.position.set(.893,2.215,0);
+   second.name='Return sheave';
    old.push(site.plate,site.slide,site.weight,site.line);
    for(const key of gate?['coast-bypass-coast-coral','coast-bypass-coast-stone']:['gallery-fan','baffle-base'])old.push(site.root.getObjectByName(key));
    water=new T.InstancedMesh(find('glint').geometry,light,glints);
@@ -125,6 +118,9 @@ export function mountBrook(scene,stations,atlas){
     fall.position.set(1.014,drop.position.y+.23,.30);
     haul.scale.y=2.215-haul.position.y;
     fall.scale.y=2.215-fall.position.y;
+    // Arc length on the groove equals the length of line paid out.
+    first.rotation.z=second.rotation.z=(1.24-hatch.position.y)/.121;
+    swell.value=quiet?0:now*.00157;
    }
    if(!group.visible||!show&&!water?.visible){cloth.visible=false;return}
    cloth.visible=show&&(!garden||open);

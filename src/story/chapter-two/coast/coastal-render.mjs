@@ -15,7 +15,9 @@ export function createCoastalScene(scene,world,loader,atlas,prepare=async()=>{},
  let shorePos,shoreTime,shoreReduced,shoreDay,shorePlayer,shoreFlow,shoreLight,shorePassage;
  let road,loadingRoad,roadError,enamel,customWinch=false,customSpring=false;
  let brook,brookTask,brookError;
+ let instruments,stationTask,stationError;
  function free(){
+  instruments?.dispose();instruments=stationTask=stationError=null;
   brook?.dispose();brook=brookTask=brookError=null;
   lee?.dispose();lee=pendingLee=leeError=null;
   road?.dispose();road=loadingRoad=roadError=null;
@@ -67,6 +69,16 @@ export function createCoastalScene(scene,world,loader,atlas,prepare=async()=>{},
   }).catch(e=>{if(loadingRoad===pending)roadError=e});
  }
  const c=sim.coastal||{};
+ if(!stationTask&&allowLoad&&typeof document!=='undefined'&&models.some(m=>m.base.distanceToSquared(pos)<42**2&&(m.poi.model==='vane'||m.poi.model==='well'))){
+  const pending=stationTask=import('./coquina.mjs').then(async m=>{
+   const kit=await m.loadStations(loader);
+   if(disposed||pending!==stationTask){
+    kit.traverse(o=>{if(o.isMesh){o.material.dispose();o.geometry.dispose()}});
+    return;
+   }
+   instruments=m.installStations(kit,stations,atlas);
+  }).catch(e=>{if(pending===stationTask)stationError=e});
+ }
  if(!brookTask&&allowLoad&&typeof document!=='undefined'&&models.some(m=>m.base.distanceToSquared(pos)<48**2&&(m.poi.id==='reef-vane-b'||stations.get(m.poi.id)?.gate))){
   const pending=brookTask=import('./brook.mjs').then(async m=>{
    const kit=await m.loadBrook(loader);
@@ -92,6 +104,7 @@ export function createCoastalScene(scene,world,loader,atlas,prepare=async()=>{},
   }
   continue;
  }
+ if(station?.instrument)station.instrument.range(base.distanceTo(pos),operating===poi.id);
  if(station?.current)station.current.range(base.distanceTo(pos),operating===poi.id,c.nori);
  if(station){if(operating!==poi.id)pose(station,c.vanes?c:{vanes:[0,0,0],baffle:0,bypass:false,response:false},null,-1,-1,performance.now(),reduced);continue}
  const part=name=>Object.entries(a).find(([n])=>n===name||n.startsWith(name+'.'))?.[1];const shift=(name,value,axis='z')=>{const o=part(name);if(!o)return;o.userData.rest??=o.position.clone();o.position[axis]=o.userData.rest[axis]+value;};
@@ -109,5 +122,5 @@ export function createCoastalScene(scene,world,loader,atlas,prepare=async()=>{},
  road?.update(p,time,reduced,flow,held,day,c.passage);
  ribbon.visible=!road&&!operating&&!!c.nori&&!!p.lanternOn&&!!flow;if(ribbon.visible){const side=V(p.heading).cross(V(p.normal)).normalize();ribbon.position.copy(pos).addScaledVector(side,.45).addScaledVector(V(p.normal),.15);ribbon.quaternion.setFromUnitVectors(up,V(flow).normalize().negate());if(!reduced)ribbon.rotateY(Math.sin(time*2)*.14);}
  }
- return {group,stations,update,coverSpring(){customSpring=true},coverWinch(){customWinch=true},dispose(){disposed=true;free();scene.remove(group);},stats:()=>({loaded:!!asset,loading,error:brookError?.message||failed?.message||roadError?.message||leeError?.message||null,resources:geometries.size+materials.size,visibleProps:models.filter(m=>m.model.visible).length,prepareMs,maxTaskMs,siltOpacity:silt?.material.opacity||0})};
+ return {group,stations,update,coverSpring(){customSpring=true},coverWinch(){customWinch=true},dispose(){disposed=true;free();scene.remove(group);},stats:()=>({loaded:!!asset,loading,error:stationError?.message||brookError?.message||failed?.message||roadError?.message||leeError?.message||null,resources:geometries.size+materials.size,visibleProps:models.filter(m=>m.model.visible).length,prepareMs,maxTaskMs,siltOpacity:silt?.material.opacity||0})};
 }

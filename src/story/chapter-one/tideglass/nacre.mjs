@@ -139,9 +139,9 @@ function water(r,f,open,now,quiet){
   const v=Math.min(1,(d-.332)/.658);
   const theta=a+bend*v*v-(bend?0:.086*v);
   const side=Math.sin(19*j+t*7)*(.012+(j<16?.013:.081)*u);
-  const s=(j<16?.87:.55)*(1.06-u*.56);
+  const s=(j<16?.87:.55)*(1.06-u*.56)*(r.instrument&&u<.28?.48:1);
   const sn=Math.sin(theta),cs=Math.cos(theta);
-  drop(flow,n++,d*sn+side*cs,d*cs-side*sn,.102+.034*Math.sin(j*8),s,j<16?3.34:1.33,theta+2*bend*v*v);
+  drop(flow,n++,d*sn+side*cs,d*cs-side*sn,(r.instrument ? .16-.062*v:.102)+.034*Math.sin(j*8),s,j<16?3.34:1.33,theta+2*bend*v*v);
  }
  if(catchment>0)for(let j=0;j<20;j++){
   const u=(j*.618034+t*.79)%1;
@@ -178,7 +178,12 @@ export function pose(r,c,g,beat=-1,track=-1,now=performance.now(),quiet=false){
   if(g?.moved&&g.k==='record'&&!c.response){pos.x+=g.freeX;pos.y+=g.freeY}
   else if(!c.response)pos.y+=rest;
   pos.z+=.11;
- }else return water(r,f,c.bypass,now,quiet);
+ }else{
+  water(r,f,c.bypass,now,quiet);
+  r.instrument?.sync(now,quiet);
+  return;
+ }
+ r.instrument?.sync(now,quiet);
  const reading=c.response?RESPONSE_PULSE:null;
  const hot=beat>=0&&beat<=8.44?Math.round(beat):-1;
  const code=(hot<0?0:(track+1))*10000+(reading?.[1]??0)*1000+(reading?.[3]??0)*100+hot;
@@ -189,7 +194,7 @@ export function pose(r,c,g,beat=-1,track=-1,now=performance.now(),quiet=false){
   if(n===undefined)break;
   const lit=hot===n&&(track===-1||track===k);
   temp.position.set(column(n),level(k),.071);
-  temp.scale.set(k?1:1.5,lit?1.47:1,1);
+  temp.scale.set(r.instrument?(lit?1.23:1):k?1:1.5,lit?1.47:1,1);
   temp.updateMatrix();lights.setMatrixAt(j,temp.matrix);
   lights.setColorAt(j,lit?glint:k?bottom:top);
  }
@@ -198,7 +203,7 @@ export function pose(r,c,g,beat=-1,track=-1,now=performance.now(),quiet=false){
 export function frameRig(r,lens,box,w,h){
  const gate=r.gate;
  const vane=!!r.rotor;
- const ppm=r.chime?Math.min(w/2.51,h/2.58,420):Math.min(w/(gate?3.46:vane&&r.x?2.38:2.04),h/(gate?3.22:2.57),435);
+ const ppm=r.chime?Math.min(w/2.51,h/2.58,420):Math.min(w/(gate?3.46:vane&&r.x?2.56:2.35),h/(gate?3.22:2.84),435);
  const x=w/2-(vane?r.x*.202*ppm:0),y=h/2+(r.chime?.11*ppm:gate?0:vane?(r.y*.5-.23)*ppm:.225*ppm);
  origin.copy(r.plate.position).applyMatrix4(r.root.matrixWorld);
  lens.up.setFromMatrixColumn(r.root.matrixWorld,1);
