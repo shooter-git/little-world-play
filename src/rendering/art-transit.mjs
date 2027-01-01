@@ -7,7 +7,7 @@ export const ART_TRANSIT={
  "chapter-one-kit.task": "b983e3bf49f453ff",
  "coast-reef-v1.task": "e4252d1114cec8d7",
  "crowns.task": "cd088c05aa8ee68b",
- "expedition.task": "5d1ce199ebc4611f",
+ "expedition.task": "156d57de09f324b0",
  "forming-jig.task": "b2100ff1065a3da9",
  "heights-mountain-v1.task": "5c1f789018d5eda1",
  "horizons.task": "e624ea2f3c249246",
