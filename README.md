@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.176 · Light on water** — New enamel and brass work, clearer reflections and more responsive instrument controls.
+
 **1.7.175 · In bloom** — Watch branches spread, leaves unfurl and golden bells open in the starting gardens.
 
 **1.7.174 · By hand** — Rebuilt a mountain instrument with hand-shaped metalwork. New coastal illustrations, easier navigation and visual playback in the field journal.

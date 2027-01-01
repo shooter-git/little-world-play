@@ -47,6 +47,7 @@ export function settle(w,elapsed){
   w.speed=e*(v*c-(k*v+(k*k+f*f)*x)*sn/f);
  }
  if(w.kind==='mirror'){
+  w.recoil=Math.max(0,(w.recoil||0)-dt/.32);
   w.beam+=(w.value-w.beam)*(1-Math.exp(-dt*15));
   if(Math.abs(w.beam-w.value)<.002)w.beam=w.value;
  }
@@ -60,17 +61,27 @@ export function settle(w,elapsed){
  if(w.hold>=span){
   w.lit|=1<<w.aim;
   w.step++;w.last=w.time;
-  if(w.step>=w.route.length){w.ready=true;w.beam=w.value=w.goal;w.zoom=1;w.pressure=w.goal;}
+  if(w.step>=w.route.length){w.ready=true;w.recoil=0;w.beam=w.value=w.goal;w.zoom=1;w.pressure=w.goal;}
   else{w.aim=w.route[w.step];w.hold=w.fraction=0;w.aligned=false;}
  }
 }
 
+// Unseated pressure is feedback only. Never send a speculative action
+// or discard a correctly aimed beam while the brass springs back.
+export function tryPin(w){
+ if(w.kind!=='mirror'||w.done||w.ready||w.sent||w.recoil>0)return false;
+ w.recoil=1;
+ w.warning=w.aligned?'Let the light settle.':'Aim for the halo.';
+ w.warnUntil=w.time+.82;
+ return true;
+}
 export function advice(w){
- if(w.done)return guides[w.kind][2];
+ if(w.done)return w.kind==='mirror'?'Prism shard collected.':guides[w.kind][2];
  if(w.sent)return 'Waiting for the expedition…';
  if(w.ready&&w.kind==='valve')return w.wheel?'Press the brass hub.':'Lock the valve.';
  if(w.ready&&w.kind==='lens'&&w.handle)return 'Press the brass catch.';
  if(w.ready)return w.kind==='mirror'?'Light steady. Set the lock.':'Aligned. Secure the setting.';
+ if(w.time<w.warnUntil)return w.warning;
  if(w.help)return 'Guiding the instrument…';
  if(w.aligned&&w.started)return w.kind==='valve'?'Steady…':'Hold there…';
  if(w.kind==='lens'&&Math.abs(w.delta)<.088)return w.zoom<1?'Widen the focus.':'Narrow the focus.';
@@ -155,9 +166,18 @@ export function openSight({site,setting,send,leave,cue,knock}){
  }
  // Drag on the glass, clear of the control panel. A full sweep spans
  // the detents. A vertical stroke changes star spacing independently.
+ function attempt(){
+  if(w.ready||w.done){lock.click();return}
+  if(!tryPin(w))return;
+  if(w.pinSound)knock?.(w.pinSound,1,'mirror-pin');
+  paint();
+ }
  let gesture=null;
  dialog.onpointerdown=e=>{
   if(e.target!==dialog||w.done||gesture||e.button!==0)return;
+  if(mirror&&w.handle&&Math.hypot(e.clientX-w.handle.x,e.clientY-w.handle.y)<31){
+   e.preventDefault();attempt();return;
+  }
   if(w.ready){
    if(w.handle&&Math.hypot(e.clientX-w.handle.x,e.clientY-w.handle.y)<(w.wheel?Math.max(25,w.wheel.r*.46):38)){
     e.preventDefault();lock.click();
@@ -226,7 +246,7 @@ export function openSight({site,setting,send,leave,cue,knock}){
   if(valve)text(label,marks[Math.round(w.value)]);
   text(status,advice(w));
   text(count,w.done?'Done':mirror?marks[Math.round(w.value)]:'');
-  text(tip,w.done?'The setting is saved.':w.ready?valve?'Pressure steady':mirror?'Press the brass lever.':w.handle?'Below the glass':'Ready to lock':valve?'Target · '+marks[w.goal]:w.offline?'Use the guide or Assist.':mirror?'Face '+marks[w.goal].toLowerCase()+' · tap or drag':lens&&w.glass?'Drag up or down on the glass to focus.':g[1]);
+  text(tip,w.done?mirror?'The canal is lit.':'The setting is saved.':w.ready?valve?'Pressure steady':mirror?'Press the brass lever.':w.handle?'Below the glass':'Ready to lock':valve?'Target · '+marks[w.goal]:w.offline?'Use the guide or Assist.':mirror?'Drag the mirror or tap a stone.':lens&&w.glass?'Drag up or down on the glass to focus.':g[1]);
   fill.style.transform='scaleX('+(w.done?1:w.fraction||0)+')';
   assist.setAttribute('aria-pressed',String(w.help));text(assist,w.help?'Stop':'Assist');
   const show=!!(w.ready||w.done);
@@ -261,7 +281,7 @@ export function openSight({site,setting,send,leave,cue,knock}){
   }
   if(e.code==='Escape'){e.preventDefault();close();}
   if((e.code==='KeyE'||e.code==='Space'&&e.target.tagName!=='BUTTON')&&!e.repeat){
-   e.preventDefault();if(w.ready||w.done)lock.click();
+   e.preventDefault();attempt();
   }
  },opts);
  document.body.append(dialog);document.body.classList.add('at-winch');dialog.showModal();
@@ -269,12 +289,14 @@ export function openSight({site,setting,send,leave,cue,knock}){
  w.tick=(dt,phase,valid)=>{
   if(!valid||phase==null)return close();
   if(phase===1&&!w.done){
+   if(mirror&&w.sent)w.reward=0;
    w.done=true;w.beam=w.pressure=w.value=w.goal;w.zoom=1;w.step=w.route.length;
    if(lens&&w.pawl)knock?.(w.pawl,.72,'glass-pawl');
    cue(lens?'observatory-record':valve?'heights-record':'coast-record');
    lock.disabled=false;
   }
   if(w.sent&&!w.done&&(wait+=dt)>8)return close();
+  if(w.reward!==undefined)w.reward=Math.min(1,w.reward+dt);
   if(w.done&&(mirror||lens))w.latched=Math.min(1,w.latched+dt*3.4);
   const step=w.step;
   settle(w,dt);

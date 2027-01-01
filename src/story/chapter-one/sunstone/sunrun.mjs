@@ -8,6 +8,17 @@ const axis=new T.Vector3(0,1,0),point=new T.Vector3(),tip=new T.Vector3();
 function onStone(v,p){
  return p.set((v-1.5)*1.22,.208,-4.78);
 }
+// A tooth shudders against the unseated lock. The effects bus caches
+// this short mechanical buzz at the device sample rate.
+export function springPin(rate){
+ const sound=new Float32Array(Math.ceil(.168*rate));
+ for(let i=0;i<sound.length;i++){
+  const t=i/rate;
+  const tooth=Math.max(0,Math.sin(t*181+.74));
+  sound[i]=(.27*Math.sin(1197*t)+.19*Math.sin(5630*t)*tooth+.28*Math.sin(13987*t)*tooth**4)*Math.exp(-19*t);
+ }
+ return sound;
+}
 export async function cutChannel(loader,keep,dead,glow){
  const kit=await loadSculpture(loader,SUNRUN,'sunrun.task');
  for(const part of kit.children){
@@ -56,7 +67,16 @@ export async function cutChannel(loader,keep,dead,glow){
  const gold=keep(new T.MeshBasicMaterial({color:0xfffcad}));
  const haze=keep(new T.MeshBasicMaterial({color:0xffab30,transparent:true,opacity:.44,depthWrite:false,blending:T.AdditiveBlending}));
  const core=keep(new T.CylinderGeometry(1,1,1,8));
- const circle=keep(new T.TorusGeometry(.39,.032,6,32));
+ const circle=keep(new T.TorusGeometry(.418,.026,5,40));
+ const gems=[0xffac20,0x1aeccb,0xff5338].map(color=>{
+  const gem=keep(new T.MeshBasicMaterial({color,vertexColors:true,side:T.DoubleSide}));
+  gem.onBeforeCompile=s=>{
+   s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`
+    #include <color_fragment>
+    diffuseColor.rgb+=vec3(.84,.97,1.)*smoothstep(.66,.995,vColor.g)*.79;`);
+  };
+  return gem;
+ });
  const lit=keep(new T.MeshBasicMaterial({color:0x18ffd2}));
  const glint=keep(new T.MeshBasicMaterial({color:0x39ffca,map:glow,transparent:true,depthWrite:false,opacity:.89}));
  const halo=keep(new T.MeshBasicMaterial({color:0xffbf42,map:glow,transparent:true,opacity:.97,depthWrite:false,blending:T.AdditiveBlending}));
@@ -78,6 +98,9 @@ export async function cutChannel(loader,keep,dead,glow){
   const banks=part('rill-bank',stone),distance=part('rill-far',stone),petals=part('poppy-bank',stone);
   const plinth=part('bronze-stand',brass),base=part('bronze-far',brass);
   const bezel=part('sun-frame',brass,mirror),frame=part('frame-far',brass,mirror);
+  const socket=part('prism-catch',brass,mirror);
+  const shard=part('prism-shard',gems[q.index??0],mirror);
+  // The presentation mirror used by Safa carries no expedition reward.
   const lever=part('brass-lock',brass,mirror);
   part('sky-silver',silver,mirror);part('cut-water',water);
   const glimmer=part(splash,glint);
@@ -88,6 +111,8 @@ export async function cutChannel(loader,keep,dead,glow){
   const dots=new T.BufferAttribute(new Float32Array(42),3);
   geometry.setAttribute('position',dots);
   const spray=new T.Points(geometry,sparks);spray.frustumCulled=false;group.add(spray);
+  const rim=part(circle,gold);
+  rim.rotation.x=-Math.PI/2;
   const hits=Array.from({length:4},()=>({x:0,y:0}));
   const handle={x:0,y:0};
   let near=false;
@@ -106,7 +131,7 @@ export async function cutChannel(loader,keep,dead,glow){
    w.stones=hits;
    tip.set(.71,-.279,.55).applyAxisAngle(axis,mirror.rotation.y).add(mirror.position).applyMatrix4(q.obj.matrix).project(camera);
    handle.x=(1+tip.x)*innerWidth*.5;handle.y=(1-tip.y)*innerHeight*.5;
-   w.handle=handle;
+   w.handle=handle;w.pinSound=springPin;
   }
   return (w,work,camera,d,t,day,map,compact,awake)=>{
    if(!q.lesson)returnBar.value=awake?1:0;
@@ -126,12 +151,30 @@ export async function cutChannel(loader,keep,dead,glow){
    mirror.rotation.y=-.5*Math.atan2((v-1.5)*1.22,4.78);
    lever.visible=near;
    const latch=done&&w&&t?w.latched:done?1:0;
-   lever.rotation.x=latch*latch*(3-2*latch)*.98;
-   lever.material=w?.ready&&!done?gold:brass;
+   const kick=w?.recoil||0;
+   const deflect=kick&&t ? .53*Math.sin(Math.PI*2.45*(1-kick))*kick:0;
+   lever.rotation.x=latch*latch*(3-2*latch)*.98+deflect;
+   const prize=done&&t&&w?.reward?Math.min(1,Math.max(0,(w.reward-.1)/.76)):0;
+   socket.visible=near&&!q.lesson;
+   shard.visible=socket.visible&&(!done||!!w?.reward&&prize<1&&!!t);
+   if(shard.visible){
+    // Leave the groove vertically, rotate to present the cut face,
+    // then fall toward the pack. No reward on merely lining up the beam.
+    const rise=T.MathUtils.smoothstep(prize,0,.44),drop=T.MathUtils.smoothstep(prize,.68,1);
+    shard.position.set(-.777-.23*rise+.32*drop,.057+.485*rise-1.09*drop,.092+.36*rise+.56*drop);
+    shard.rotation.set(-.46-.4*rise,Math.PI*2*rise,.21*rise);
+    shard.scale.setScalar((1+.84*rise)*(1-drop));
+   }
+   lever.material=w?.ready&&!done?gold:kick>.6?gems[2]:brass;
    if(q.lesson)mirror.rotation.y=work.angle;
    else if(w)view(camera,w);
    glimmer.visible=near&&!done;
    pin.visible=ray.visible=spot.visible=shine.visible=near||done;
+   rim.visible=!!(w?.fraction&&!done&&near);
+   if(rim.visible){
+    onStone(q.goal,rim.position);rim.position.y=.243;
+    rim.scale.setScalar(1.39-.37*w.fraction);
+   }
    if(!ray.visible){spray.visible=false;return}
    pin.material=done?gold:lit;
    onStone(q.goal,pin.position);pin.position.y=.231;

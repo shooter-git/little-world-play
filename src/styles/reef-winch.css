@@ -188,6 +188,11 @@
 #reef-winch.canal .winch-read{font-size:14px;line-height:1.26}
 #reef-winch.canal .winch-tools span{font-size:14px}
 #reef-winch.canal .iris-row button{border-radius:50%}
+/* Four luminous divisions line up with the physical detents. The native
+   range still owns touch, keyboard focus and assistive input. */
+#reef-winch.canal input{appearance:none;background:linear-gradient(#efcd80,#987143) center/100% 2px no-repeat,repeating-linear-gradient(90deg,#eec98a 0 2px,transparent 2px calc((100% - 2px)/3)) center/calc(100% - 16px) 11px no-repeat}
+.canal input::-webkit-slider-thumb{appearance:none;width:17px;height:17px;border-radius:4px;transform:rotate(45deg);border:2px solid #ffdb8b;background:radial-gradient(#effff9 15%,#54c8ce 24%,#075d70 78%);box-shadow:0 0 0 2px #0d2233}
+.canal input::-moz-range-thumb{width:13px;height:13px;border-radius:4px;transform:rotate(45deg);border:2px solid #ffdb8b;background:radial-gradient(#effff9 15%,#54c8ce 24%,#075d70 78%);box-shadow:0 0 0 2px #0d2233}
 @media(max-height:540px){
  #reef-winch.canal::backdrop{background:linear-gradient(90deg,transparent 44%,#091d29e6 55%,#091b26)}
  #reef-winch.canal .winch-top,#reef-winch.canal .winch-desk{width:min(44vw,390px)}
