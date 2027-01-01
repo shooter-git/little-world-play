@@ -2,7 +2,7 @@
 // original local origins. Only the visible working parts change.
 import * as T from '../../../../vendor/three.module.min.js';
 import {loadSculpture} from '../../../rendering/packed-sculpture.mjs';
-import {CARILLON,IBEX} from './carillon-art.mjs';
+import {CARILLON,SIROCCO} from './carillon-art.mjs';
 
 const joints={
  entry:{},
@@ -30,11 +30,15 @@ export async function loadHall(loader,oak,prepare){
   s.fragmentShader='varying vec3 localCut;\n'+s.fragmentShader;
   s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',inlay?`
    #ifdef USE_MAP
-    // Keep the worn metal legible in shade without whitening the inlay.
-    vec3 ink=texture2D(map,vMapUv).rgb;
-    if(vMapUv.x>.001)diffuseColor.rgb=ink*(1.+.74*max(vec3(0.),1.-ink*3.5));
-    if(vMapUv.x>.32 && vMapUv.x<.37 && vMapUv.y>.61 && vMapUv.y<.73)
-      diffuseColor.rgb+=vec3(.004,.044,.057);
+    // The atlas modulates hand-set pigments. Leave unwrapped metal untouched.
+    if(vMapUv.x>.001){
+     vec3 ink=texture2D(map,vMapUv).rgb;
+     // The slate foot uses only the luminance of hammered metal.
+     float strength=vMapUv.y<.5?1.64:(vMapUv.x>.5?1.4:1.12);
+     if(vMapUv.y<.5 && vMapUv.x>.5 && localCut.y<.61)
+      diffuseColor.rgb*=.33+dot(ink,vec3(.76,1.6,.8));
+     else diffuseColor.rgb*=ink*strength+vec3(.015);
+    }
    #endif
   `:`
    #ifdef USE_MAP
@@ -56,7 +60,7 @@ export async function loadHall(loader,oak,prepare){
  const organ=paint.clone();organ.map=null;
  paint.onBeforeCompile=s=>chisel(s,false);
  organ.onBeforeCompile=s=>chisel(s,true);
- organ.customProgramCacheKey=()=> 'ibex-inlay-1';
+ organ.customProgramCacheKey=()=> 'sirocco-1';
  const geo=new Set(),retired=new Set(),sets=new Map();
  const dispose=()=>{
   for(const {root,prior,rig,original} of sets.values()){
@@ -154,7 +158,7 @@ export async function loadHall(loader,oak,prepare){
 async function hallAssets(loader){
  const [hall,paint]=await Promise.allSettled([
   loadSculpture(loader,CARILLON,'carillon.task'),
-  typeof document==='undefined'?null:new T.TextureLoader().loadAsync('./assets/stream/'+IBEX+'.webp')
+  typeof document==='undefined'?null:new T.TextureLoader().loadAsync('./assets/stream/'+SIROCCO+'.webp')
  ]);
  if(hall.status==='rejected'){paint.value?.dispose();throw hall.reason}
  return [hall.value,paint.value];

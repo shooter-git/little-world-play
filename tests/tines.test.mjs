@@ -35,25 +35,21 @@ test('The four sockets close flush and travel without crossing neighbours',async
   }
   for(const name of ['phase','choir']){
    const pos=get(name).geometry.attributes.position;
-   // Each bore is open at the rim. Check the slit through the curved
-   // front wall and the recessed, shadowed plate behind the whistle.
-   for(const [x,top]of [[-.585,2.585],[-.195,2.858],[.195,2.858],[.585,2.585]]){
-    let rim=0,lower=0,upper=0;
+   // The cone must turn back into a dark recess on both levels of detail.
+   const mesh=get(name);mesh.material.side=T.DoubleSide;
+   for(const [x,y,r,dx,dz] of [[-.882,2.421,.277,-.72,.66],[-.296,2.78,.241,-.34,.51],
+                               [.225,2.600,.193,.24,.42],[.791,2.336,.304,.77,.67]]){
+    const lip=new T.Vector3(x,y,.082);
+    const dir=new T.Vector3(dx,Math.sqrt(1-dx*dx-dz*dz*.59),dz).normalize();
+    let rim=0;
     for(let j=0;j<pos.count;j++){
-     p.fromBufferAttribute(pos,j);
-     const radial=Math.hypot(p.x-x,p.z+.091);
-     if(radial>.19)continue;
-     if(Math.abs(p.y-top)<.001){assert(radial>.146);rim++}
-     if(Math.abs(p.x-x)<.094&&p.z>.05){
-      if(Math.abs(p.y-top+.246)<.001)lower++;
-      if(Math.abs(p.y-top+.166)<.001)upper++;
-     }
+     p.fromBufferAttribute(pos,j).sub(lip);
+     if(Math.abs(p.dot(dir))<.002&&Math.abs(p.length()-r-.005)<.002)rim++;
     }
-    assert(rim>=20&&upper&&lower,name+' missing aperture '+x);
-    const probe=new T.Raycaster(new T.Vector3(x,top-.206,.5),new T.Vector3(0,0,-1));
-    const mesh=get(name);mesh.material.side=T.DoubleSide;
+    assert(rim>=10,name+' missing rolled edge at '+x);
+    const probe=new T.Raycaster(lip.clone().addScaledVector(dir,.025),dir.negate());
     const hit=probe.intersectObject(mesh,false)[0];
-    assert(hit&&Math.abs(hit.point.z+.007)<.002,'obstructed slot '+x);
+    assert(hit&&hit.distance>.16,name+' plugged throat at '+x);
    }
   }
   // Sight along the operating camera. At either stop every lower ferrule
@@ -144,7 +140,7 @@ test('The bellows effect has a short attack and dies away cleanly',()=>{
  }
 });
 
-test('The breath starts inside each whistle and never fires on a preview',()=>{
+test('The breath starts inside each bell and never fires on a preview',()=>{
  const m={mode:'reeds',mount:{x:200,y:320,ppm:120},dials:[{value:1}],breath:1000};
  const spots=[];
  const show=g=>paintChime({},m,1290,g,{hit(){},fade:(x,y,r,color)=>{if(color==='#fff3bf9a')spots.push([x,y])}});
@@ -152,8 +148,8 @@ test('The breath starts inside each whistle and never fires on a preview',()=>{
  assert.equal(spots.length,0);
  show(null);
  assert.equal(spots.length,4);
- const scale=u=>120*2.44/(2.44-.083);
- for(const [i,[u,v]]of [[-.585,2.379],[-.195,2.652],[.195,2.652],[.585,2.379]].entries()){
+ const scale=u=>120*2.44/(2.44-.082);
+ for(const [i,[u,v]]of [[-.882,2.421],[-.296,2.78],[.225,2.600],[.791,2.336]].entries()){
   const [x,y]=spots[i];
   assert(Math.hypot(x-200-u*scale(u),y-320+(v-1.43)*scale(u))<1);
  }

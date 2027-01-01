@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.189 · Brass and walnut** — A rebuilt wind instrument brings a new silhouette and clearer moving parts to the highlands.
+
 **1.7.188 · In the breeze** — Embroidered cloth moves with the wind above the glasshouse. New enamel petals catch the afternoon light.
 
 **1.7.187 · Stone and tide** — Painted limestone, moss and coral give the heights and shallows a more distinct character. The shared artwork also downloads faster.

@@ -112,7 +112,7 @@ export function prepareChime(m,h,session,t,simTime){
   m.status=m.slip?(t-m.slip<415?'The ratchet slips…':'The catch holds the weight.'):['Turn the wheel to lift the weight.',h.bypass?'In contact · Follow the pipes.':'In contact · Repair the fork.','Too high · Let out a little rope.'][d.value];
  }else if(m.mode==='reeds'){
   d.value=h.phase;m.title='The missing voice';m.hint='Four pipes. One breath.';
-  m.status=d.value===1?'The pipes sing. Try the ram gong.':'Slide the leather grip to line up the pipes.';
+  m.status=d.value===1?'The horns answer. Try the ram gong.':'Slide the grip to join the matching collars.';
  }else{
   m.title='The answering ram';
   m.block=h.due?'':repairNeeded(h);
@@ -243,8 +243,8 @@ export function moveChime(g,p,m){
  else if(g.k==='mallet')g.swing=clamp(-dx*1.4,.9);
  else if(g.k==='peg')g.f=clamp(g.origin+dx/.224,1);
 }
-// Whistle slots relative to the operating pivot. Both mesh levels share these mouths.
-const mouths=[[-.585,.949],[-.195,1.222],[.195,1.222],[.585,.949]];
+// Bell rims relative to the operating pivot. Both mesh levels share these mouths.
+const mouths=[[-.882,.991],[-.296,1.350],[.225,1.170],[.791,.906]];
 export function paintChime(c,m,t,g,{hit,fade,sparkle,line,type}){
  if(!m.mount)return;
  const {x,y,ppm}=m.mount;
@@ -297,7 +297,7 @@ export function paintChime(c,m,t,g,{hit,fade,sparkle,line,type}){
     const power=Math.sin(age*Math.PI)*(1-age);
     for(let j=0;j<4;j++){
      const u=mouths[j][0],v=mouths[j][1];
-     const a=unit(.083);
+     const a=unit(.082);
      fade(x+u*a,y-v*a,.11*a*power,'#fff3bf9a');
      for(let k=0;k<3;k++){
       const l=(age+k*.24)%1;
