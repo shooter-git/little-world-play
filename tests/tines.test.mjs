@@ -6,7 +6,7 @@ import * as T from '../vendor/three.module.min.js';
 import {MeshoptDecoder} from '../vendor/meshopt_decoder.mjs';
 import {GLTFLoader} from '../vendor/GLTFLoader.mjs';
 import {CARILLON} from '../src/story/chapter-two/heights/carillon-art.mjs';
-import {flueBreath,glideAt,setChime,moveChime} from '../src/story/chapter-two/heights/chime.mjs';
+import {flueBreath,glideAt,setChime,moveChime,paintChime} from '../src/story/chapter-two/heights/chime.mjs';
 
 test('The four sockets close flush and travel without crossing neighbours',async()=>{
  const read=k=>readFileSync(new URL('../assets/'+k,import.meta.url));
@@ -90,5 +90,20 @@ test('The bellows effect has a short attack and dies away cleanly',()=>{
   assert(samples.every(v=>Number.isFinite(v)&&Math.abs(v)<1));
   assert(samples.some(v=>Math.abs(v)>.1));
   assert(samples.slice(-20).every(v=>Math.abs(v)<.001));
+ }
+});
+
+test('The breath starts inside each bell and never fires on a preview',()=>{
+ const m={mode:'reeds',mount:{x:200,y:320,ppm:120},dials:[{value:1}],breath:1000};
+ const spots=[];
+ const show=g=>paintChime({},m,1290,g,{hit(){},fade:(x,y,r,color)=>{if(color==='#fff3bf9a')spots.push([x,y])}});
+ show({f:1});
+ assert.equal(spots.length,0);
+ show(null);
+ assert.equal(spots.length,4);
+ const scale=120*2.44/(2.44-.216);
+ for(const [i,[u,v]]of [[-.742,2.575],[-.195,2.355],[.292,2.161],[.729,1.951]].entries()){
+  const [x,y]=spots[i];
+  assert(Math.hypot(x-200-u*scale,y-320+(v-1.43)*scale)<1);
  }
 });

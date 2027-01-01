@@ -24,7 +24,7 @@ let observatoryPanel,observatoryEvidence,paintObservationChart;
 import {plateObserver,plateView,ARCHIVE_TIMES} from '../story/chapter-two/observatory/observatory.mjs';
 let heightsPanel,heightsEvidence;
 import {surveyBearings} from '../story/chapter-two/heights/heights.mjs';
-let coastalPanel,coastalEvidence;
+let coastalPanel,coastalEvidence,bindCoastalBook,closeBook;
 let investigationPanel,routeEvidenceMarkup;
 import {CHAPTER_MILESTONES,chapterMilestoneMarkup,earnedCard,shoreCrossing} from '../interface/chapter-milestone.mjs';
 let fieldRecordsMarkup,fieldRecordDetail;
@@ -94,6 +94,7 @@ function paintScope(){if(panelMode==='telescope'&&scopeView.mode==='bodies'&&ren
 function refreshScope(){if(panelMode==='telescope'&&$('panel').open&&sim.players[network?.id]){scopeNight=sampleEnvironment(biomeAt(sim.players[network.id].normal).id,campTime(sim,network.id),sim.players[network.id].normal).night;const focus=document.activeElement?.dataset||{},scroll=$('panel-content').scrollTop;$('panel-content').innerHTML=telescopeMarkup(sim,network.id,scopeView);$('panel-content').scrollTop=scroll;paintScope();for(const key of ['skyPan','skyZoom','skyPattern','scopeBody','scopeMode'])if(focus[key])$('panel-content').querySelector(`[data-${key.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())}="${focus[key]}"]`)?.focus({preventScroll:true});}}
 function dismissPanel(){if(panelMode==='field-record'){openFieldRecords(fieldRecordCategory);return;}if(panelMode==='field-records'){returnToFieldJournal();return;}if(journalReturn){journal();return;}if(panelBackpackReturn){panelBackpackReturn=false;openPanel('Your backpack','backpack',backpackMarkup(sim,network.id,network.role==='owner',packSelected,packFeedback,packPocket));$('panel-content').querySelector('[data-pack-back]')?.focus({preventScroll:true});return;}closePanel();}
 function closePanel(){
+ closeBook?.();closeBook=null;
  if(panelMode==='story'&&exchange){
   const x=exchange;exchange=null;
   if(x.after&&x.epoch===sim.epoch){x.after();return;}
@@ -124,6 +125,7 @@ function leaveField(){
  delete $('panel').dataset.field;
 }
 function prepareField(kind){
+ closeBook?.();closeBook=null;
  if(kind==='story'&&exchange?.title==='Aboard Wayfarer'&&sim.departure?.observations.ridgeLit){
   if(windowShot===exchange)return;
   leaveField();
@@ -156,7 +158,9 @@ function prepareField(kind){
   camera.field=field;
  }).catch(error=>{console.warn('Field instrument unavailable',error);if(fieldKey===key){leaveField();if(site==='soundpost')$('panel-content').querySelector('[data-coastal]')?.removeAttribute('hidden')}});
 }
-function openPanel(title,kind,html){if(!launched)return;camera.reel?.close();prepareField(kind);if(refreshInstrument($('panel'),kind,title,html))return;rememberJournal();journalReturn=['evidence','coastal-evidence','heights-notes','observatory-notes'].includes(kind)&&(panelMode==='journal'||journalReturn);panelBackpackReturn=['journal','atlas','telescope','field-records','field-record','coastal-evidence','heights-notes','observatory-notes'].includes(kind)&&(panelMode==='backpack'||panelBackpackReturn);chat?.close();packFlow.cancel();if(panelMode==='telescope'&&kind!=='telescope'){renderer?.releaseCelestialLens();network.action('interact','tool:stow');}panelMode=kind;$('panel').dataset.panel=kind;$('panel-close').setAttribute('aria-label',kind==='field-record'?'Back to discoveries':kind==='field-records'||journalReturn?'Back to journal':panelBackpackReturn?'Back to backpack':'Close');$('panel-title').textContent=title;panelIdentity(title,kind);$('panel-content').innerHTML=html;dressPanel($('panel'),kind);$('panel-content').scrollTop=0;document.body.classList.add('modal');setWorldView(kind==='map');if(!$('panel').open)$('panel').showModal();input.clear();updateBlock();$('panel-close').focus({preventScroll:true});$('panel-content').scrollTop=0;}
+function openPanel(title,kind,html){if(!launched)return;camera.reel?.close();prepareField(kind);if(refreshInstrument($('panel'),kind,title,html))return;rememberJournal();journalReturn=['evidence','coastal-evidence','heights-notes','observatory-notes'].includes(kind)&&(panelMode==='journal'||journalReturn);panelBackpackReturn=['journal','atlas','telescope','field-records','field-record','coastal-evidence','heights-notes','observatory-notes'].includes(kind)&&(panelMode==='backpack'||panelBackpackReturn);chat?.close();packFlow.cancel();if(panelMode==='telescope'&&kind!=='telescope'){renderer?.releaseCelestialLens();network.action('interact','tool:stow');}panelMode=kind;$('panel').dataset.panel=kind;$('panel-close').setAttribute('aria-label',kind==='field-record'?'Back to discoveries':kind==='field-records'||journalReturn?'Back to journal':panelBackpackReturn?'Back to backpack':'Close');$('panel-title').textContent=title;panelIdentity(title,kind);$('panel-content').innerHTML=html;dressPanel($('panel'),kind);
+ if(kind==='coastal-evidence')closeBook=bindCoastalBook($('panel'),k=>sound.listenReef(k));
+ $('panel-content').scrollTop=0;document.body.classList.add('modal');setWorldView(kind==='map');if(!$('panel').open)$('panel').showModal();input.clear();updateBlock();$('panel-close').focus({preventScroll:true});$('panel-content').scrollTop=0;}
 function setFieldNotes(open){$('mission').hidden=!open;document.body.classList.toggle('notes-open',open);$('notes-btn').setAttribute('aria-expanded',String(open));}
 function toggleFieldNotes(){setFieldNotes($('mission').hidden);}
 setFieldNotes(!matchMedia('(pointer:coarse),(max-width:700px)').matches);
@@ -487,7 +491,7 @@ $('panel-content').addEventListener('click',async e=>{
  if(button.dataset.milestone==='rowans-trail'&&sim.observatory?.reported){showChapterMilestone('rowans-trail');return;}
  if(button.dataset.observatory){network.action('interact',button.dataset.observatory);return;}if(button.hasAttribute('data-observatory-notes')){openPanel('Sky records','observatory-notes',observatoryEvidence(sim));return;}if(button.dataset.obsFrame){observationView.frame=button.dataset.obsFrame;showObservatory(observatoryTarget);return;}if(button.dataset.obsPlate){observationView.plate=+button.dataset.obsPlate;showObservatory(observatoryTarget);return;}if(button.hasAttribute('data-obs-contrast')){observationView.contrast=!observationView.contrast;showObservatory(observatoryTarget);return;}if(button.dataset.obsLens){const live=button.dataset.obsLens==='live',time=live?sim.time:ARCHIVE_TIMES[observationView.plate],observer=live?sim.players[network.id].position:plateObserver(world),view=plateView(observer,time,live);renderer.renderCelestialLens($('observation-lens'),view,observer,time);$('observation-lens-status').textContent=(live?'Live sky · expedition time '+Math.floor(time)+' s':'Archived plate · '+(observationView.plate?'19':'18')+' Rainmoot')+(view.visible?' · Ocean world within view.':' · The planet blocks this direction. Use the archived view to continue the comparison.');return;}
  if(button.dataset.heights){network.action('interact',button.dataset.heights);return;}if(button.hasAttribute('data-heights-notes')){openPanel('Survey and response notes','heights-notes',heightsEvidence(sim));return;}if(button.dataset.surveyReference){surveyView.reference=button.dataset.surveyReference;showHeights('ridge-survey');return;}if(button.dataset.surveyTurn){surveyView.angle=(surveyView.angle+Number(button.dataset.surveyTurn)+360)%360;showHeights('ridge-survey');return;}if(button.hasAttribute('data-survey-assist')){surveyView.angle=surveyBearings(world)[surveyView.reference];showHeights('ridge-survey');return;}
- if(button.dataset.coastal){network.action('interact',button.dataset.coastal);return;}if(button.dataset.coastNotes){openPanel('Coast and reef notes','coastal-evidence',coastalEvidence(sim));return;}if(button.dataset.coastListen){sound.cue(button.dataset.coastListen);return;}if(button.dataset.silt){const reduced=button.dataset.silt==='reduce';try{localStorage.setItem('little-world.silt',reduced?'reduced':'normal');}catch{}showCoastal(coastalTarget, reduced?'Silt visibility reduced on this device.':'Normal silt visibility restored.');return;}
+ if(button.dataset.coastal){network.action('interact',button.dataset.coastal);return;}if(button.dataset.coastNotes){openPanel('Coast and reef notes','coastal-evidence',coastalEvidence(sim));return;}if(button.dataset.coastListen){if(!closeBook)sound.cue(button.dataset.coastListen);return;}if(button.dataset.silt){const reduced=button.dataset.silt==='reduce';try{localStorage.setItem('little-world.silt',reduced?'reduced':'normal');}catch{}showCoastal(coastalTarget, reduced?'Silt visibility reduced on this device.':'Normal silt visibility restored.');return;}
  if(button.dataset.investigation){network.action('interact',button.dataset.investigation);return;}if(button.dataset.evidence&&sim.investigation?.sketch){openPanel('The route notes','evidence',routeEvidenceMarkup(sim));return;}if(button.hasAttribute('data-evidence-back')){journal();return;}
  if(button.hasAttribute('data-records-journal')){returnToFieldJournal();return;}if(button.hasAttribute('data-records')){openFieldRecords(button.dataset.records);return;}if(button.dataset.record){openFieldRecord(button.dataset.record,button.dataset.step);return;}if(button.hasAttribute('data-pack-return')){dismissPanel();return;}if(button.dataset.scopeMode){if(button.dataset.scopeMode==='patterns')renderer?.releaseCelestialLens();scopeView=button.dataset.scopeMode==='bodies'?bodyScope('pale-moon'):centreScope(CONSTELLATIONS[0],sim.players[network.id].position,sim.time);refreshScope();return;}if(button.dataset.scopeBody){scopeView=bodyScope(button.dataset.scopeBody);refreshScope();return;}if(button.hasAttribute('data-scope-centre')){scopeView=scopeView.mode==='bodies'?bodyScope(scopeView.bodyId):centreScope(CONSTELLATIONS.find(c=>c.id===scopeView.id),sim.players[network.id].position,sim.time);refreshScope();return;}if(button.hasAttribute('data-locate-planet')){scopeView=bodyScope('aster');refreshScope();return;}if(button.hasAttribute('data-planet')){scopeView=bodyScope('aster');refreshScope();return;}
  if(button.dataset.star){network.action('interact','sky:'+button.dataset.star);return;}
@@ -771,7 +775,7 @@ if(withSound){sound.mute(false);void sound.unlock().then(()=>sound.load());}else
    {departurePanel,paintDepartureReadings},
    {observatoryPanel,observatoryEvidence,defaultObservationView,paintObservationChart},
    {heightsPanel,heightsEvidence},
-   {coastalPanel,coastalEvidence},
+   {coastalPanel,coastalEvidence,bindCoastalBook},
    {investigationPanel,routeEvidenceMarkup},
    {fieldRecordsMarkup,fieldRecordDetail},
    {journalMarkup},

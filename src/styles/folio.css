@@ -1066,3 +1066,97 @@ body.reading-aven #hud .toast{opacity:0;pointer-events:none}
  #hud:not([data-shop]) #glide-touch:has(meter:not([hidden])) .control-icon{position:relative;top:-3px}
  #hud:not([data-shop]) .flight-charge{bottom:9px;left:27%;width:46%;height:6px}
 }
+
+/* The coastal archive is one notebook with an index of earned leaves. */
+#panel[data-panel=coastal-evidence]{
+ width:min(796px,calc(100vw - 24px));--leaf-edge:clamp(16px,4vw,34px);
+ --ink:#183f41;--muted:#304944;--gold:#7d391f;--line:#84542654
+}
+#panel[data-panel=coastal-evidence] #panel-content{
+ display:flex;flex-direction:column;flex:1;gap:0;padding:0;color:var(--ink);scroll-padding-block:55px 15px;scrollbar-color:#8a6946 #f7eaca;color-scheme:light;
+ background:linear-gradient(90deg,#95622d2b,transparent 4%,transparent 96%,#95622d18),
+ radial-gradient(ellipse at top,#fff8e6,#f8eed8 60%,#eddbb9)
+}
+#panel .coast-index{
+ flex:none;position:sticky;top:0;z-index:1;display:flex;justify-content:stretch;
+ background:#ead5ac;box-shadow:0 1px #6444236b,0 3px 8px #401e0914
+}
+#panel #panel-content .coast-index button{
+ min-width:0;flex:1;border:none;border-radius:0;box-shadow:none;background:none;
+ color:#62412a;min-height:46px;padding:5px 1px;font:650 clamp(13px,2vw,15px)/1.25 system-ui
+}
+#panel #panel-content .coast-index button+button{border-left:1px solid #84602e55}
+#panel #panel-content .coast-index button[aria-current]{background:#fffaeb;color:#114449;box-shadow:inset 0 -4px #19706d}
+#panel .coast-book{flex:1 0 auto;padding:clamp(16px,3vh,26px) var(--leaf-edge) 16px}
+#panel .coast-leaf:not([hidden]){display:grid;gap:15px;grid-template-columns:minmax(0,1fr)}
+#panel .coast-leaf .leaf-caption,#panel .coast-leaf blockquote b{
+ color:#8b4329;font:700 11px/1.3 system-ui;text-transform:uppercase;letter-spacing:.13em
+}
+#panel #panel-content .coast-leaf h3{
+ font:normal clamp(25px,4vw,34px)/1.12 var(--display);letter-spacing:-.025em;margin:4px 0 0;color:#153a3c
+}
+#panel .leaf-study,#panel .leaf-copy{display:grid;align-items:center;gap:16px;grid-template-columns:minmax(0,1fr)}
+#panel #panel-content .coast-leaf p{font-size:15px;line-height:1.52;color:#304644;margin:0;text-wrap:pretty}
+#panel .coast-leaf .route-sketch{width:100%;margin:0;display:block;height:auto;border-radius:3px;mix-blend-mode:multiply}
+#panel .coast-leaf[data-page=route] .route-sketch{box-shadow:1px 2px 6px #55361444;transform:rotate(-1.2deg)}
+#panel .tide-margin{
+ display:grid;grid-template-columns:auto 1fr;column-gap:12px;font-size:14px;margin:0;
+ border-bottom:1px solid var(--line)
+}
+#panel .tide-margin>*{margin:0;border-top:1px solid var(--line);padding:7px 0}
+#panel .tide-margin dt,.ledger-line strong{font-variant-numeric:tabular-nums;color:#85341d;font-weight:700}
+#panel #panel-content .coast-leaf .field-pencil,#panel .coast-leaf blockquote{
+ font:italic 18px/1.38 var(--display);color:#174745;margin:0
+}
+#panel .ledger-line{border-block:1px solid var(--line);padding:8px 0}
+#panel .ledger-line strong{padding-right:18px}
+#panel .coast-leaf blockquote{padding:3px 0 3px 16px;border-left:3px solid #b96a40}
+#panel .coast-leaf blockquote b{display:block;margin-bottom:5px}
+#panel .coast-leaf summary{min-height:44px;padding:10px 0;font-size:15px}
+#panel[data-panel=coastal-evidence] .panel-shell{height:min(790px,calc(var(--panel-height) - 2px))}
+#panel[data-panel=coastal-evidence] #panel-content .panel-back{
+ flex:none;align-self:stretch;justify-content:flex-start;text-align:left;
+ border-top:1px solid var(--line);color:#28514f;font-size:14px;margin:0;padding:10px var(--leaf-edge);border-radius:0
+}
+#panel .leaf-heading{display:flex;align-items:center;gap:8px;justify-content:space-between}
+#panel .leaf-heading img{object-fit:contain;flex:none;filter:drop-shadow(0 3px 1px #3d1f1136);transform:rotate(10deg)}
+#panel .coast-leaf[data-page=route] .leaf-heading img{width:49px}
+#panel .coast-leaf .route-sketch{mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent),linear-gradient(0deg,transparent,#000 4%,#000 96%,transparent);mask-composite:intersect}
+#panel #panel-content .coast-book :is(summary,button):focus-visible,#panel .coast-index button:focus-visible{outline:2px solid #a94412;outline-offset:-3px}
+#panel .paired-sounding{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+#panel .coast-strip{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:0;min-width:0}
+#panel .coast-strip figcaption{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 14px;justify-content:space-between;
+ font:600 16px/1.3 var(--display);color:var(--ink)}
+#panel .coast-strip small{color:#75411d;font:600 13px/1.3 system-ui;font-variant-numeric:tabular-nums}
+#panel .ink-track{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));color:#694619;
+ background:linear-gradient(transparent 15px,#5741225c 15px 16px,transparent 16px);border-block:1px solid var(--line)}
+#panel .ink-track i{
+ display:grid;justify-items:center;grid-template-rows:31px 19px;align-items:center;
+ font:600 12px/1 system-ui;font-variant-numeric:tabular-nums
+}
+#panel .ink-track i+i{border-left:1px dashed #815d363d}
+#panel .ink-track i::before{content:"";width:4px;height:4px;border-radius:50%;background:#977c54}
+#panel .ink-track i.knock::before{width:10px;height:19px;transform:rotate(23deg);border-radius:70% 10% 70% 10%;background:#145852;box-shadow:inset -2px 0 #02272a}
+#panel .ink-track i.strike{background:#f4c477;color:#471f08}
+#panel .ink-track i.strike::before{background:#9e351b;box-shadow:none}
+#panel #panel-content .coast-strip button{display:flex;align-items:center;justify-content:center;
+ background:#114549;color:#fff4d2;box-shadow:inset 0 0 0 2px #104347,inset 0 0 0 3px #caa45f;
+ border-radius:6px;padding:10px 15px;font:600 14px/1.4 system-ui;gap:12px}
+#panel .coast-strip button::before{content:"";border:7px solid transparent;border-left:11px solid #ffda96;border-right:none}
+#panel .coast-strip.sounding button::before{border:none;background:#fff1c6;width:12px;height:12px}
+#panel #panel-content .coast-strip.sounding button{background:#884526}
+@media(min-width:700px){
+ #panel .leaf-study{grid-template-columns:1.27fr 1fr;gap:24px}
+ #panel .coast-strip{grid-template-columns:minmax(0,1fr) 184px;column-gap:22px}
+ #panel .coast-strip figcaption{grid-area:1/1}
+ #panel .ink-track{grid-area:2/1}
+ #panel .coast-strip button{grid-area:2/2}
+ #panel[data-panel=coastal-evidence] .panel-shell{height:min(600px,calc(var(--panel-height) - 2px))}
+ #panel .coast-leaf{row-gap:22px}
+ #panel .leaf-study{padding:6px 0}
+}
+@media(max-height:480px){
+ #panel[data-panel=coastal-evidence] .panel-shell>header{padding-block:6px}
+ #panel[data-panel=coastal-evidence] #panel-kicker{display:none}
+ #panel[data-panel=coastal-evidence] .panel-shell h2{margin-top:0;font-size:22px}
+}
