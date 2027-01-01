@@ -1,6 +1,16 @@
 import {interactOnce as interact} from '../instruments/reef-command.mjs';
-import {addPlayer,setInput,equipTransport,returnHome,travel} from './simulation.mjs';
+import {stepSimulation,addPlayer,setInput,equipTransport,returnHome,travel} from './simulation.mjs';
 import {rosterIdentities} from '../characters/explorer-profile.mjs';
+
+// The local clock delivers the reply without another interaction. Only
+// sound that transition, never a sheet already waiting in a restored save.
+export function stepSolo(sim,dt,sound){
+  const pending=sim.heights?.due;
+  stepSimulation(sim,dt,null);
+  if(pending&&!sim.heights.due&&sim.heights.reply>=0){
+    sound.cue(sim.heights.reply?'mountain-reply-b':'mountain-reply-a');
+  }
+}
 
 // Keep the explorer ID stable across reloads, including in the ship's crew.
 export function createSolo(getSim,name,onResult) {

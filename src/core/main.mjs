@@ -57,10 +57,10 @@ let backpackMarkup,inventoryItems,backpackStateKey,unfold;
 import {adjustCamera,inputAvailability,fitMapDistance} from '../controls/camera-controls.mjs';
 import {sampleEnvironment} from '../world/environment.mjs';
 import {createWorldData,BIOMES,biomeAt,WORLD_RADIUS,normalize,sub,dot,cross,scale} from '../world/world-data.mjs';
-import {createSimulation,stepSimulation,setInput,contextAction,questInfo,getSnapshot,applySnapshot,validateSnapshot,addPlayer} from './simulation.mjs';
+import {createSimulation,setInput,contextAction,questInfo,getSnapshot,applySnapshot,validateSnapshot,addPlayer} from './simulation.mjs';
 import {createRenderer} from '../rendering/journey-renderer.mjs';
 import {createInput} from '../controls/input.mjs';
-import {createSolo,loadJourney,writeJourney,hasPrevious} from './solo.mjs';
+import {createSolo,stepSolo,loadJourney,writeJourney,hasPrevious} from './solo.mjs';
 import {downloadWorld} from '../../public/install.mjs';
 import {createAudio,plantingCue} from '../audio/audio.mjs';
 installViewportSizing();
@@ -977,7 +977,7 @@ function frame(now){if(ended)return;const diagnosticStart=diagnostics.active?per
  if(launched){const p=sim.players[network.id];if(p){if(checkedLoadoutEpoch!==sim.epoch&&p.grounded&&(!p.flight||p.flight.phase==='idle')){checkedLoadoutEpoch=sim.epoch;const remembered=loadoutPreference(preferenceStorage,loadoutKey(),sim);if(remembered&&remembered!==p.equippedTransport)network.action('equip',remembered);}if(p.flight?.cooldown>0&&input.finishGlide()){if(p.flight.reason==='clearance')toast('Find open ground for takeoff.');else if(p.flight.reason==='water')toast('Reach dry ground to take off.');}if(departureActive(sim,network.id)){const ready=renderer.ready&&!input.blocked&&!document.hidden&&!network.stale;if(!ready)sim.departure.crew[network.id].viewReady=false;const key=network.id+':'+ready;if(departureHoldSent!==key){departureHoldSent=key;network.action('interact','departure:view:'+(ready?'ready':'hold'));}}else departureHoldSent=null;const ship=departureActive(sim,network.id)?sim.departure.flight.players[network.id]:null,controlNormal=ship?departureEnvironment(ship.position).up:p.normal;camera.workbench=workshop.update(sim.departure,network.id);const value=pilotAxes(input.sample(controlNormal,renderer.getForward(controlNormal,true),ship?null:p,!!camera.workbench,ship?.mode==='excursion'),ship);workshop.drive(value,input.blocked);pulse?.apply(value,dt,ship,input.blocked||!renderer.ready||network.stale);if(!renderer.ready){value.moveX=value.moveY=value.vertical=0;value.jump=value.sprint=false;}network.input(value);
  if(skip.epoch!==sim.epoch){skip.owner=null;skip.epoch=sim.epoch;}
  if(skipTurn(skip,!network.stale&&!input.blocked&&sim.chapterOne?.sailStage===3&&p?.sail?.active?p:null,now*.001))sound.cue('reef-vane');
- stepSimulation(sim,dt,null);}
+ stepSolo(sim,dt,sound);}
  saveClock+=dt;if(saveClock>7){saveClock=0;void saveState().catch(()=>{});}hudClock+=dt;if(hudClock>.1){hudClock=0;updateHud();}}
  if(diagnostics.active)diagnostics.phase('simulationAndHud',performance.now()-diagnosticStart);
  if(camera.reel&&!document.hidden){

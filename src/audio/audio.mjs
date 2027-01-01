@@ -311,6 +311,8 @@ export function createAudio(){
    void ensureHeights(id).then(()=>{if(!disposed&&ctx&&ctx.currentTime-from<(id==='assent'?.48:.19))play(id,'effects',id==='assent'?.63:.46)});
    return;
   }
+  // Cache the corresponding recording during the three-second trip.
+  if(id==='mountain-send-a'||id==='mountain-send-b')void ensureHeights(id==='mountain-send-a'?'mountain-reply-a':'mountain-reply-b');
   if(HEIGHTS_AUDIO.includes(id)){void ensureHeights(id).then(()=>play(id,'effects',.58));return;}if(id==='dive')return;/* Water transitions supply the actual submerge sound once. */play(id,'effects',id==='restore'?.48:id==='step'?.25:.7);},stroke(p,t,speed){
   if(!ctx||waterState.mode!==p.mode||t-waterState.lastTransition<.32||t-waterState.lastStroke<.35)return;
   const e=strokeSample(waterState,p.mode,speed,t);
