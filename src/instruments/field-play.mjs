@@ -617,7 +617,9 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
      (mode!=='chart'||notice.startsWith('Move beside'))&&
      (mode!=='crown'||notice.startsWith('Move beside'))&&
      (!['flight','dock'].includes(mode)||notice.length<125);
-    set(el('.read'),alert?notice:state.status);
+    const hauling=reef&&gesture?.moved&&(mode==='gallery'||mode==='intake');
+    const release=hauling&&Math.round(gesture.f)!==gesture.origin;
+    set(el('.read'),alert?notice:hauling?(release?'Release to set the gate.':'Pull a little farther.'):state.status);
    }
    controls(state);
   }

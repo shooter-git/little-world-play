@@ -28,9 +28,9 @@ export function prepareReef(m,c,p){
   const intake=site==='reef-bypass';
   m.mode=intake?'intake':'gallery';
   d.items.reverse();d.names.reverse();d.value=1-d.value;
-  m.hint=d.value?(intake?'The side channel carries the flow past the coral.':'The weight holds the gate clear.') :intake?'Lift the sluice to send water around the living coral.':'Pull the grip down to lift the weight.';
-  m.status=d.value?(intake?'The stream is clear. Find the quiet shell wheels.':'The gallery is quiet. Swim to the well.'):
-   (intake?'The intake is blocked.':'The current runs through the gallery.');
+  m.hint=d.value?(intake?'The side channel carries the flow past the coral.':'The baffle diverts the silty stream.') :intake?'Follow the red ribbon. Lift the sluice to spare the coral.':'Pull down on the grip to divert the silt.';
+  m.status=d.value?(intake?'The stream is clear. Find the quiet shell wheels.':'The gallery is clear. Swim to the well.'):
+   (intake?'The current pulls toward the coral.':'The current runs through the gallery.');
   return;
  }
  const well=site==='reef-well';
@@ -163,6 +163,7 @@ export function pose(r,c,g,beat=-1,track=-1,now=performance.now(),quiet=false){
  const {gate,bypass,site,plate,lights,well}=r;
  const i=site.charCodeAt(site.length-1)-97;
  const f=g?.f??(gate?+(bypass?c.bypass:c.baffle):well?+c.response:c.vanes[i]);
+ r.current?.draw(f,now,quiet,c.bypass);
  if(gate){
   const y=(f-.5)*travel*(bypass?1:-1);
   r.slide.position.y=plate.position.y+y;
@@ -196,7 +197,7 @@ export function pose(r,c,g,beat=-1,track=-1,now=performance.now(),quiet=false){
 export function frameRig(r,lens,box,w,h){
  const gate=r.gate;
  const vane=!!r.rotor;
- const ppm=r.chime?Math.min(w/2.51,h/2.58,420):Math.min(w/(gate?2.56:vane&&r.x?2.38:2.04),h/(gate?2.59:2.57),435);
+ const ppm=r.chime?Math.min(w/2.51,h/2.58,420):Math.min(w/(gate?3.04:vane&&r.x?2.38:2.04),h/(gate?3.22:2.57),435);
  const x=w/2-(vane?r.x*.202*ppm:0),y=h/2+(r.chime?.11*ppm:gate?0:vane?(r.y*.5-.23)*ppm:.225*ppm);
  origin.copy(r.plate.position).applyMatrix4(r.root.matrixWorld);
  lens.up.setFromMatrixColumn(r.root.matrixWorld,1);
@@ -207,7 +208,7 @@ export function frameRig(r,lens,box,w,h){
  if(fov!==lens.fov||lens.view?.offsetX!==ox||lens.view.offsetY!==oy||lens.view.fullWidth!==innerWidth||lens.view.fullHeight!==innerHeight){
   lens.fov=fov;lens.setViewOffset(innerWidth,innerHeight,ox,oy,innerWidth,innerHeight);
  }
- const mount=r.mount??={};mount.x=x;mount.y=y;mount.ppm=ppm;return mount;
+ const mount=r.mount??={};mount.x=x;mount.y=y;mount.ppm=ppm;mount.flow=!!r.current;return mount;
 }
 export function pull(g,p,m){
  const {x,y,ppm}=m.mount,dx=p.x-x,dy=y-p.y;
@@ -237,7 +238,7 @@ export function paintReef(c,m,w,h,t,g,{hit,fade,type,sparkle,line}){
    hit('step/0/'+j,x,Y,Math.max(64,p),Math.min(Math.abs(dy)*.83,Math.max(48,p*.6)),d.names[j]);
   }
   hit('counterweight',x+1.014*ppm,y-dy*(d.value-.5),Math.max(44,ppm*.43),Math.max(55,ppm*.58),'Move the counterweight');
-  if(t)for(let i=0;i<24;i++){
+  if(t&&!m.mount.flow)for(let i=0;i<24;i++){
    const f=g?.f??d.value;
    const v=(i*.618+t*.00028)%1;
    const X=x+ppm*((v-.5)*3),Y=y+ppm*(Math.sin(v*Math.PI*2)*.12+(i%7-3)*.044)+(f-.5)*dy;
