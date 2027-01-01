@@ -65,16 +65,19 @@ export function assemble(scene,atlas){
   if(name==='hollow-stone'&&atlas){
    // A single lookup on the existing rock tile. Recessed paint is authored
    // in Blender. The tile is shared with other sites and never owned here.
-   shell.material.customProgramCacheKey=()=> 'swallow-stone-1';
+   shell.material.customProgramCacheKey=()=> 'swallow-stone-2';
    shell.material.onBeforeCompile=sh=>{
     sh.uniforms.layer={value:atlas};
-    sh.vertexShader='varying vec3 carve;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ncarve=position;');
-    sh.fragmentShader='varying vec3 carve;uniform sampler2D layer;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-     vec2 strata=vec2(carve.x+.35*carve.z,carve.y-.65*carve.z)*.39;
-     vec3 grain=texture2D(layer,vec2(.013,.513)+.474*fract(strata+.45)).rgb;
-     float stone=1.-smoothstep(.12,.22,diffuseColor.r-diffuseColor.g);
-     diffuseColor.rgb*=mix(vec3(1.),.54+min(vec3(1.),grain*3.28),.84*stone);
-     diffuseColor.rgb*=1.-.58*(1.-smoothstep(.36,.77,length(carve*vec3(1.,2.,1.25)-vec3(0.,1.,0.))));`);
+    sh.vertexShader='varying vec4 carve;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ncarve=vec4(position,1.);\n#ifdef USE_COLOR_ALPHA\ncarve.w=vColor.a; vColor.a=1.;\n#endif\n');
+    sh.fragmentShader='varying vec4 carve;uniform sampler2D layer;\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+     if(carve.w<.8){
+      vec2 strata=vec2(carve.x+.35*carve.z,carve.y-.65*carve.z);
+      vec2 tile=vec2(.013,.513-.5*step(.50,carve.w));
+      vec3 grain=texture2D(layer,tile+.474*abs(fract(strata*.25+.32)*2.-1.)).rgb;
+      float moss=smoothstep(.29,.60,carve.w);
+      diffuseColor.rgb=mix(diffuseColor.rgb,grain*(.21+1.8*diffuseColor.g),.62+.19*moss);
+     }
+     diffuseColor.rgb*=1.-.58*(1.-smoothstep(.36,.77,length(carve.xyz*vec3(1.,2.,1.25)-vec3(0.,1.,0.))));`);
    };
   }
   shell.receiveShadow=true;root.add(shell);

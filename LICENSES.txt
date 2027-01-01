@@ -2,6 +2,8 @@ Little World · The Living Wilds
 
 Original game implementation and Blender sculpture family created for this workspace in this redesign. Terrain material atlas and illustrated cover generated with the built-in image-generation tool in this invocation. The cover is concept artwork, not gameplay capture.
 
+Painted limestone, moss, sandstone and coral sheet created for Little World using the built-in image generation tool. Original Blender models and materials distributed under MIT.
+
 Three.js 0.185.0, Copyright 2010–2026 Three.js Authors, MIT. Full notice: vendor/THREE-LICENSE.txt. Loader utility example import paths adapted to same-run dependencies; documentation-only external import examples removed for the host preflight.
 
 Audio reused from the user's existing Little World asset set, with original provenance records retained privately; all listed source recordings licensed CC0 1.0. MP3 derivatives encoded in this invocation with FFmpeg for broad browser playback compatibility:

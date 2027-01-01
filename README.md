@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.187 · Stone and tide** — Painted limestone, moss and coral give the heights and shallows a more distinct character. The shared artwork also downloads faster.
+
 **1.7.186 · Carved in the highlands** — A hand-carved instrument brings new detail to the highlands, with clearer moving parts on small screens.
 
 **1.7.185 · Along the ridge** — Hand-painted limestone, trailing plants and finer detail on the hillside.
