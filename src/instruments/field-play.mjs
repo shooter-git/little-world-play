@@ -102,7 +102,8 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   if(k.startsWith('obsFrame')||k.startsWith('obsPlate')||k.startsWith('register=')||k.startsWith('compare='))optical=false;
   if(k.startsWith('set:')&&b.getAttribute('aria-pressed')==='true')return;
   if(glass&&k.startsWith('obsPlate:'))cue('observatory-fit');
-  if(mode==='release')cue('heights-mechanism');
+  if(k==='tear-first'||k==='tear-second')scratch?.(.96);
+  else if(mode==='release')cue('heights-mechanism');
   else if(state?.gust||state?.pump)cue(k==='fit-drive'?'departure-fit':k.startsWith('work:')?'departure-rig':state?.pump&&k==='set:seal=2'?'tighten':k==='fit-cooler'?'departure-fit':'heights-mechanism');
   else if(mode!=='ledge'&&!watch&&!sight&&!glass&&!crown&&!reef&&kind!=='investigation'&&!k.startsWith('coastListen'))cue('reef-vane');
   flash=performance.now();
@@ -150,7 +151,8 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
      label='Assisted rubbing · copy the whole sheet';
      btn.disabled=!state.lit;
     }
-    if(chime&&mode==='ram'&&(state.busy||state.block||k==='change'&&!state.baseline))btn.disabled=true;
+    if(mode==='ram'&&k.startsWith('tear-')&&state.tear!==k)continue;
+    if(chime&&mode==='ram'&&(state.busy||state.block||state.tear&&k!==state.tear||k==='change'&&!state.baseline))btn.disabled=true;
     if(reef&&k==='record'&&state.block&&!state.saved)btn.disabled=true;
     if(k.startsWith('set:')&&!label.includes('·'))label=labels[k.split(/[:=]/)[1]]+' · '+label;
     if(mode==='cool'&&k==='set:seal=2'&&!read().departure.observations.seep){
@@ -589,7 +591,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    if(gesture&&mode==='crown'&&gesture.stage!==fresh.stage)gesture=null;
    if(glass&&fresh.view!=='mount'){glass.fitting.motion=null;glass.fitting.pending=0}
    if(gesture&&glass&&(gesture.epoch!==glass.key||fresh.complete!==state?.complete||fresh.required!==state?.required||fresh.plate!==state?.plate))gesture=null;
-   if(fresh.chime&&gesture&&(fresh.busy||fresh.dials[0]&&gesture.origin!==fresh.dials[0].value))gesture=null;
+   if(fresh.chime&&gesture&&(fresh.busy||fresh.tear!==state?.tear||fresh.dials[0]&&gesture.origin!==fresh.dials[0].value))gesture=null;
    if(mode==='chart'&&fresh.optical&&gesture)gesture=null;
    if(fresh.reef){
     const key=fresh.signal?.join()||'';
@@ -619,7 +621,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
      (!['flight','dock'].includes(mode)||notice.length<125);
     const hauling=reef&&gesture?.moved&&(mode==='gallery'||mode==='intake');
     const release=hauling&&Math.round(gesture.f)!==gesture.origin;
-    set(el('.read'),alert?notice:hauling?(release?'Release to set the gate.':'Pull a little farther.'):state.status);
+    set(el('.read'),alert?notice:state.tear&&gesture?.pull>=.74?'Release to keep the strip.':hauling?(release?'Release to set the gate.':'Pull a little farther.'):state.status);
    }
    controls(state);
   }
@@ -673,14 +675,14 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
     const layout=`left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
     if(b.layout!==layout){b.style.cssText=layout;b.layout=layout}
    }
-   const refocus=(mode==='collar'||mode==='release'||mode==='crown'||state.pump)&&keys.contains(document.activeElement)&&!wanted.has(document.activeElement.dataset.play);
+   const refocus=(mode==='ram'||mode==='collar'||mode==='release'||mode==='crown'||state.pump)&&keys.contains(document.activeElement)&&!wanted.has(document.activeElement.dataset.play);
    for(const b of [...keys.children])if(!wanted.has(b.dataset.play))b.remove();
    if(refocus)(keys.firstElementChild||el('.help')).focus({preventScroll:true});
   }
   raf=requestAnimationFrame(frame);
  }
  function setPeg(n){
-  if(state.busy||state.block||!state.baseline)return;
+  if(state.pending||state.busy||state.block||!state.baseline)return;
   if(ram.peg!==n){ram.peg=n;dirty=true;cue('heights-mechanism')}
  }
  function trigger(k,g){
@@ -720,6 +722,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    pressGlass(state,k,fire,performance.now());dirty=true;return;
   }
   if(chime){
+   if(state.tear){if(k===state.tear)fire(k);return}
    if(k==='strike'||k==='mallet'){
     if(!state.busy&&!state.block)fire(ram.peg?'change':'baseline');
     return;
@@ -897,7 +900,8 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   if(chime&&state.dials.length&&g.origin!==state.dials[0].value)return;
   if(chime&&g.moved){
    moveChime(g,p,state);
-   if(g.k==='peg')setPeg(Math.round(g.f));
+   if(g.k===state.tear){if(g.pull>=.74)trigger(g.k)}
+   else if(g.k==='peg')setPeg(Math.round(g.f));
    else if(g.k==='mallet'){if(dx<-mount.ppm*.29)trigger('strike')}
    else if(g.k==='strike'){if(Math.hypot(dx,dy)<mount.ppm*.43)trigger('strike')}
    else change(0,g.f);
@@ -991,7 +995,8 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    const dir=e.key==='ArrowUp'?-1:1;
    if(mode==='release'){
     if(!state.done&&!e.repeat&&state.up===(dir<0))act(state.actions[0]);
-   }else if(mode==='windlass')turn(-dir);
+   }else if(state.tear&&dir>0&&!e.repeat)trigger(state.tear);
+   else if(mode==='windlass')turn(-dir);
    else if(mode==='intake'||mode==='gallery')change(0,Number((mode==='intake')===(dir<0)));
    else if(state.dials.length){activeDial=(activeDial+dir+state.dials.length)%state.dials.length;keys.querySelector('[data-play="dial/'+activeDial+'"]')?.focus()}
    else if(mode==='scope')fire('skyPan:'+(dir<0?'up':'down'));
@@ -999,7 +1004,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    if(state.stage==='saved')exit();
    else if(keys.contains(document.activeElement))trigger(document.activeElement.dataset.play);
    else keys.firstElementChild?.focus({preventScroll:true});
-  }else if(e.key==='e'&&!e.repeat&&chime)trigger(mode==='ram'?'strike':'dial/0');
+  }else if(e.key==='e'&&!e.repeat&&chime)trigger(mode==='ram'?state.tear||'strike':'dial/0');
   else if(e.key==='e'&&!e.repeat)act(state.actions[commandIndex]||'');
   else return;
   e.preventDefault();e.stopPropagation();

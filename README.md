@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.155 · Workshop details** — More responsive instruments, clearer feedback and improved touch controls.
+
 **1.7.154 · Mountain craftsmanship** — Richer stonework, timber frames and moving details in the high country.
 
 **1.7.153 · The living reef** — Rebuilt underwater instruments, richer marine scenery and more natural movement.

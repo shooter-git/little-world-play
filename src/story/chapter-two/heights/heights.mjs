@@ -1,6 +1,11 @@
 import {WORLD_RADIUS,BIOMES,sub,dot,length,tangentBasis,normalize,offsetNormal} from '../../../world/world-data.mjs';
 import {carriesSight,RIDGE_ANCHOR,ridgeCoordinates,LOCAL_SAMPLE,CHALLENGE_SAMPLE,RETURN_SAMPLES} from './heights-layout.mjs';
 export const newHeights=()=>({version:2,detached:false,jun:false,screen:false,bridge:false,lock:false,balance:0,housing:0,sight:false,ridge:false,notch:false,bearing:false,rook:false,bypass:false,tension:0,phase:0,baseline:false,challenge:false,sent:-1,due:0,reply:-1,reported:false});
+// A reply is the sheet on the drum. The existing earned flags mean it has
+// been torn off. An old save with either flag already set keeps that paper.
+export function paperOnDrum(h){
+ return !h.due&&h.reply>=0&&!(h.reply?h.challenge:h.baseline);
+}
 export function validHeights(h,s){if(h===undefined)return true;if(!h||Array.isArray(h)||![1,2].includes(h.version))return false;
  const shape=newHeights();
  if(h.version===1)delete shape.detached;
@@ -9,9 +14,9 @@ export function validHeights(h,s){if(h===undefined)return true;if(!h||Array.isAr
  for(const k of ['jun','screen','bridge','lock','sight','ridge','notch','bearing','rook','bypass','baseline','challenge','reported'])if(typeof h[k]!=='boolean')return false;
  for(const k of ['balance','housing','tension','phase'])if(!Number.isInteger(h[k])||h[k]<0||h[k]>2)return false;
  if(![-1,0,1].includes(h.sent)||![-1,0,1].includes(h.reply)||!Number.isFinite(h.due)||h.due<0||h.due>s.time+3.01)return false;
- if((h.balance||h.housing)&&!h.lock||h.sight&&!h.lock||(h.tension||h.phase)&&!h.rook||h.sent===1&&!h.baseline||h.reply===0&&!h.baseline||h.reply===1&&!h.challenge)return false;
- if(h.jun&&!s.coastal?.reported||[h.screen,h.bridge,h.lock,h.sight].some(Boolean)&&!h.jun||h.ridge&&!h.sight||h.notch&&!h.sight||h.bearing&&(!h.ridge||!h.notch)||h.rook&&!h.bearing||[h.bypass,h.baseline,h.challenge,h.reported].some(Boolean)&&!h.rook||h.challenge&&!h.baseline||h.reported&&!h.challenge||h.due&&h.sent<0)return false;return true;}
-export function heightsTick(sim){const h=sim.heights;if(!h?.due||sim.time<h.due)return;h.reply=h.sent;h.due=0;if(h.sent===0)h.baseline=true;else if(h.baseline){h.challenge=true;if(!sim.secrets.echoes.includes('ember'))sim.secrets.echoes.push('ember');}}
+ if((h.balance||h.housing)&&!h.lock||h.sight&&!h.lock||(h.tension||h.phase)&&!h.rook||h.sent===1&&!h.baseline||paperOnDrum(h)&&(!h.rook||h.sent!==h.reply))return false;
+ if(h.jun&&!s.coastal?.reported||[h.screen,h.bridge,h.lock,h.sight].some(Boolean)&&!h.jun||h.ridge&&!h.sight||h.notch&&!h.sight||h.bearing&&(!h.ridge||!h.notch)||h.rook&&!h.bearing||[h.bypass,h.baseline,h.challenge,h.reported].some(Boolean)&&!h.rook||h.challenge&&!h.baseline||h.reported&&!h.challenge||h.due&&(h.sent<0||h.reply!==-1))return false;return true;}
+export function heightsTick(sim){const h=sim.heights;if(!h?.due||sim.time<h.due)return;h.reply=h.sent;h.due=0;}
 export function heightsNpc(sim,id){return id==='clover-npc'&&sim.coastal?.reported||id==='ember-npc'&&sim.heights?.bearing;}
 export function heightsHint(sim){if(!sim.coastal?.reported)return null;const h=sim.heights||newHeights();
  if(!h.jun)return ['The ridge in the reef record','Jun may recognise the ridge carved beside the well.','clover-npc'];
@@ -20,6 +25,8 @@ export function heightsHint(sim){if(!sim.coastal?.reported)return null;const h=s
  if(!h.bearing&&(!h.lock||h.balance!==1||h.housing!==2))return ['A steady reference','Release the survey instrument’s transit lock, centre its level and turn it toward the reference ridge.','ridge-survey'];
  if(!h.bearing)return ['Two lines across the landscape','Use the survey sight to compare the ridge and the notch in the coastal beacon. Record both observations.','ridge-survey'];
  if(!h.rook)return ['The mountain end','Show Rook the ridge bearing and the reef response.','ember-npc'];
+ if(paperOnDrum(h))return ['At the brass cutter','Pull the paper down from the drum beneath the ram. Clip it into your journal.','mountain-response'];
+ if(h.due)return ['An answer on the way','Listen for the horns. The recorder sits beneath the brass ram.','mountain-response'];
  if(!h.bypass)return ['Around the cracked mounting','At the Deep Resonator, find the split in the fork. Swing the arm to the sound side.','mountain-bypass'];
  if(h.tension!==1)return ['Bring the coupling into contact','Wind the wheel until the hanging striker rests between the green jaws.','mountain-tension'];
  if(h.phase!==1)return ['The missing voice','At the phase bench, fit the four pipes of the reef comb to the pipes above.','mountain-phase'];
@@ -34,6 +41,7 @@ export function heightsAction(sim,p,poi,command){const h=sim.heights??=newHeight
  if(poi.id==='clover-npc'){h.jun=true;message="Jun: Well. I owe Rowan an apology. I thought he was just dodging orchard chores up on that shelf—watching clouds to put off a long hike home. Turns out there’s an old survey bench tucked right behind the upper saddle, invisible from down here. Read the seeds—that thermal’ll carry either wing straight up to the shelf. Just watch the crosswind when you land; drop in behind the canvas windscreen. And if you misjudge it, the meadow below is soft enough for a second try.";}
  else if(poi.id==='ember-npc'){if(!h.bearing)return fail('Record the survey bearing first.');
  if(!carriesSight(h))return fail('The survey sight is still on the tripod at Copperwind. Turn the red notch to lift it free.');
+ if(paperOnDrum(h))return fail('Rook: Don’t leave that sheet on the drum. Pull it down against the cutter, just below the ram.');
  h.rook=true;if(h.challenge){h.reported=true;message="Rook: Okay. That’s not a loose rock, and it’s not an echo. Something out there heard you change the beat and changed right back. Could be an old automated relay. Could be someone standing beside one. Safa’s workshop mark. Keep both strips dry and take them straight down to Dawnwell—she’s the only one on Aven I trust not to lose her head over this.";cue='heights-record';}else if(command==='help')message="Rook: Throw the linkage onto the good tine. Crank the striker up until it sits between the green jaws, slide the reef comb under all four pipes, and give the brass ram a clean hit. Then shift the red interval peg one slot and hit it again. Don’t rush the gap.";else message="Rook: Well, damn it. I’ve spent six months tearing my own pipes apart hunting for an echo fault at this end—and you just brought me the sound of the far end. Old resonator vault’s right below the deck. Years back, before the island went quiet, keepers used to strike the brass ram down there and time the rebound off the sea cliffs. Then one side of the tuning fork developed a hairline crack and everybody wrote the vault off as scrap. Let’s see if the clean tine still carries.";}
  else {if(!h.jun)return fail('Show Jun the reef’s ridge drawing first.');if(poi.region==='ember'&&!h.rook)return fail('Show Rook your bearing before adjusting this station.');if(!command)return {ok:true,changed:false,kind:'heights',entityId:poi.id};switch(poi.id){
  case 'ridge-approach':message='A broad meadow lies below the saddle. Rising seed heads mark local lift beside the slope; the cloth hangs more quietly behind the screen. Land there, or circle back through the meadow. No progress is lost by another approach.';break;
@@ -58,7 +66,23 @@ export function heightsAction(sim,p,poi,command){const h=sim.heights??=newHeight
  case 'mountain-bypass':if(!['isolate','restore'].includes(command))return fail('Choose a route for the linkage.');h.bypass=command==='isolate';message=h.bypass?'The right fork hums. Wind the striker up between the green jaws.':'The original mounting is connected again. Isolate it to obtain a clear reading.';break;
  case 'mountain-tension':if(!['0','1','2'].includes(command))return fail('Choose a tension setting.');h.tension=+command;message=h.tension===1?'The coupling makes contact. The suspended weight settles in the engraved band.':h.tension===0?'The slack coupling cannot carry the full response.':'The coupling is too tight. Ease it back into the engraved band.';break;
  case 'mountain-phase':if(!['0','1','2'].includes(command))return fail('Choose a comparison position.');h.phase=+command;message=h.phase===1?'The four pipes join. The old reef call can travel through the mountain.':'The pipes are still apart. Slide the comb until the ends meet.';break;
- case 'mountain-response':if(!h.bypass||h.tension!==1||h.phase!==1)return fail('Route the fork around the crack, centre the weight and join the pipes first.');if(!['baseline','change'].includes(command))return fail('Choose a pattern to send.');if(h.due)return fail('The pulse is on its way. Wait for the returning trace.');if(command==='change'&&!h.baseline)return fail('Record the ordinary response before changing the outgoing pattern.');h.sent=command==='change'?1:0;h.reply=-1;h.due=sim.time+3;message='The outgoing pulse travels into the mountain. Listen to the horns.';cue=h.sent?'mountain-send-b':'mountain-send-a';break;
+ case 'mountain-response':
+ // Match the sheet as well as the site. A second player releasing a stale
+ // drag cannot take the next sheet, or reset a call already in flight.
+ if(command==='tear-first'||command==='tear-second'){
+  if(!paperOnDrum(h)||command!==(h.reply?'tear-second':'tear-first'))return fail('That strip isn’t on the drum.');
+  if(h.reply){
+   h.challenge=true;
+   if(!sim.secrets.echoes.includes('ember'))sim.secrets.echoes.push('ember');
+   message='Both strips are clipped inside your journal. A scrap of Rowan’s notes was tucked behind the roll.';
+  }else{
+   h.baseline=true;
+   message='The first strip is in your journal. What if you change the call?';
+  }
+  cue='heights-record';break;
+ }
+ if(paperOnDrum(h))return fail('Pull the paper off the drum before striking again.');
+ if(!h.bypass||h.tension!==1||h.phase!==1)return fail('Route the fork around the crack, centre the weight and join the pipes first.');if(!['baseline','change'].includes(command))return fail('Choose a pattern to send.');if(h.due)return fail('The pulse is on its way. Wait for the returning trace.');if(command==='change'&&!h.baseline)return fail('Record the ordinary response before changing the outgoing pattern.');h.sent=command==='change'?1:0;h.reply=-1;h.due=sim.time+3;message='The outgoing pulse travels into the mountain. Listen to the horns.';cue=h.sent?'mountain-send-b':'mountain-send-a';break;
  default:return fail('This place has no adjustable instrument.');}}
  return {ok:true,changed:JSON.stringify(h)!==before||observed!==sim.observed.length,kind:'heights',entityId:poi.id,message,cue};}
 export function mountainTrace(h){return {outgoing:h.sent===1?CHALLENGE_SAMPLE:LOCAL_SAMPLE,reply:h.reply>=0?RETURN_SAMPLES[h.reply]:null};}

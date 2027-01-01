@@ -203,8 +203,8 @@ export function pose(r,c,g,beat=-1,track=-1,now=performance.now(),quiet=false){
 export function frameRig(r,lens,box,w,h){
  const gate=r.gate;
  const vane=!!r.rotor;
- const ppm=r.chime?Math.min(w/2.51,h/2.58,420):Math.min(w/(gate?3.46:vane&&r.x?2.56:2.35),h/(gate?3.22:2.84),435);
- const x=w/2-(vane?r.x*.202*ppm:0),y=h/2+(r.chime?.11*ppm:gate?0:vane?(r.y*.5-.23)*ppm:.225*ppm);
+ const ppm=r.kind==='ram'?Math.min(w/2.66,h/3.56,420):r.chime?Math.min(w/2.51,h/2.58,420):Math.min(w/(gate?3.46:vane&&r.x?2.56:2.35),h/(gate?3.22:2.84),435);
+ const x=w/2-(vane?r.x*.202*ppm:0),y=h/2+(r.kind==='ram'?-.31*ppm:r.chime?.11*ppm:gate?0:vane?(r.y*.5-.23)*ppm:.225*ppm);
  origin.copy(r.plate.position).applyMatrix4(r.root.matrixWorld);
  lens.up.setFromMatrixColumn(r.root.matrixWorld,1);
  lens.position.copy(origin).addScaledVector(axis.setFromMatrixColumn(r.root.matrixWorld,2),range);
@@ -214,7 +214,7 @@ export function frameRig(r,lens,box,w,h){
  if(fov!==lens.fov||lens.view?.offsetX!==ox||lens.view.offsetY!==oy||lens.view.fullWidth!==innerWidth||lens.view.fullHeight!==innerHeight){
   lens.fov=fov;lens.setViewOffset(innerWidth,innerHeight,ox,oy,innerWidth,innerHeight);
  }
- const mount=r.mount??={};mount.x=x;mount.y=y;mount.ppm=ppm;mount.flow=!!r.current;return mount;
+ const mount=r.mount??={};mount.x=x;mount.y=y;mount.ppm=ppm;mount.flow=!!r.current;mount.recorder=!!r.recorder;return mount;
 }
 export function pull(g,p,m){
  const {x,y,ppm}=m.mount,dx=p.x-x,dy=y-p.y;

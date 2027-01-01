@@ -60,6 +60,13 @@ export async function loadHall(loader,oak,prepare){
    const part=k=>source.getObjectByName('carillon-'+k).clone();
    const far=part(entry?'silhouette':'case'),parts={};
    near.add(part(entry?'nave':kind));
+   if(kind==='response'){
+    const roll=part('drum'),pen=part('scribe'),paper=part('paper'),red=part('notch');
+    const ink=Array.from({length:4},()=>part('ink'));
+    paper.add(...ink,red);
+    near.add(part('platen'),roll,pen,paper);
+    parts.recorder={roll,pen,paper,ink,red};
+   }
    if(entry)near.add(part('glass'),part('lamplight'));
    for(const [joint,name]of Object.entries(moving)){
     parts[joint]=part(name);near.add(parts[joint]);
@@ -92,6 +99,7 @@ export async function loadHall(loader,oak,prepare){
      set.rig=chimes.get(poi.id);
      for(const [key,m] of Object.entries(set.parts)){
       const old=set.original[key]=set.rig[key];
+      if(key==='recorder'){set.rig.recorder=m;continue}
       m.position.copy(old.position);m.rotation.copy(old.rotation);m.scale.copy(old.scale);
       set.rig[key]=m;
      }

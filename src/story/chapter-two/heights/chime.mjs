@@ -1,6 +1,7 @@
 // The ram's instrument. Shared settings are owned by heights.mjs.
 // Peg position is a rehearsal until the player actually strikes the gong.
 import {LOCAL_SAMPLE,CHALLENGE_SAMPLE,RETURN_SAMPLES} from './heights-layout.mjs';
+import {paperOnDrum} from './heights.mjs';
 const clamp=(v,n)=>Math.min(n,Math.max(0,v));
 const siteMode={'mountain-bypass':'linkage','mountain-tension':'windlass','mountain-phase':'reeds','mountain-response':'ram'};
 export const chimeMode=site=>siteMode[site];
@@ -48,6 +49,11 @@ export function prepareChime(m,h,session,t,simTime){
   }else if(session.wait&&h.reply>=0){
    session.replyAt=t;session.wait=0;session.peg=h.reply;
   }
+  m.pending=paperOnDrum(h);
+  if(m.pending){
+   m.block='';
+   session.peg=h.reply;
+  }
   m.peg=session.peg;
   m.waiting=!!h.due;
   m.reply=h.reply;
@@ -57,7 +63,12 @@ export function prepareChime(m,h,session,t,simTime){
   m.hint=m.block|| (m.busy?(m.waiting?'Four knocks travel into the mountain.':'Listen to the horns.') :
    !h.baseline?'What will the mountain send back?':h.challenge?(h.reply===1?'The last knock came back late.':'The original call comes back unchanged.'):'Was that just an echo?');
   m.status=m.block?'The gong is silent.':m.busy?(m.waiting?'Wait for the answer…':'The mountain answers…'):
-   h.challenge?'Both calls saved · Tell Rook.':!h.baseline?'Strike the ram.':m.peg?'Strike again. Listen for the last knock.':'Move the red peg to delay the second knock.';
+   h.reported?'Both strips are in your journal.':h.challenge?'Both strips filed · Show Rook.':!h.baseline?'Strike the ram.':m.peg?'Strike again. Listen for the last knock.':'Move the red peg to delay the second knock.';
+  if(m.pending&&!m.busy){
+   m.tear=h.reply?'tear-second':'tear-first';
+   m.hint=h.reply?'The last knock came back late.':'Four marks on the paper.';
+   m.status='Pull the strip down against the cutter.';
+  }
  }
 }
 function strike(m,t){
@@ -68,6 +79,29 @@ function strike(m,t){
  let pulse=0;
  for(const n of hits)if(beat>=n&&beat<n+.93)pulse=1-(beat-n)/.93;
  return pulse;
+}
+// Roll the paper in time with the audible reply. Its four marks come
+// from the same source as the sound pulses, dashboard and journal.
+const column=beat=>(beat-4.5)*.126;
+function writeTrace(d,h,g,m,t,quiet){
+ const pending=paperOnDrum(h),printing=m?.busy&&!m.waiting;
+ const beat=printing?(t-m.replyAt)/250:10;
+ const slide=g?.pull||0,show=pending||printing;
+ const hits=RETURN_SAMPLES[h.reply];
+ d.roll.position.set(0,.610,.495);
+ d.roll.rotation.x=quiet?0:clamp(beat/10,1)*2.65+slide;
+ d.pen.position.set(column(printing&&!quiet?clamp(beat,9):0),.756,.588);
+ d.paper.visible=show;
+ if(!show||!hits)return;
+ d.paper.position.set(0,.462-slide*.085,.597+slide*.07);
+ d.paper.rotation.x=-slide*.31;
+ d.paper.rotation.z=slide*.063;
+ d.paper.scale.y=quiet?1:.51+.49*clamp(beat/10,1);
+ for(let j=0;j<4;j++){
+  const mark=d.ink[j];
+  mark.visible=beat>=hits[j];mark.position.x=column(hits[j]);
+ }
+ d.red.visible=!!h.reply&&beat>=hits[1];d.red.position.x=column(hits[1]);
 }
 export function setChime(r,h,g,m,t,quiet){
  const f=g?.f, y=1.43;
@@ -84,6 +118,8 @@ export function setChime(r,h,g,m,t,quiet){
   const n=f??h.phase;
   r.pipes.position.set(carriage(n),y-.087*Math.min(1,Math.abs(n-1)*4)+.091,-.01);
  }else{
+  if(r.recorder)writeTrace(r.recorder,h,g,m,t,quiet);
+
   const pulse=quiet?0:strike(m,t);
   r.pin.position.set(pinX(f??m?.peg??Math.max(0,h.sent)),y-.506,.265);
   r.hammer.position.set(.724,y-.297,.228);
@@ -104,6 +140,7 @@ export function moveChime(g,p,m){
    g.f=clamp(g.origin+Math.atan2(Math.sin(a),Math.cos(a))/1.36,2);
   }
  }else if(m.mode==='reeds')g.f=clamp(g.origin+dx/.365,2);
+ else if(g.k===m.tear)g.pull=clamp((p.y-g.sy)/Math.max(24,Math.min(60,.31*ppm)),1);
  else if(g.k==='mallet')g.swing=clamp(-dx*1.4,.9);
  else if(g.k==='peg')g.f=clamp(g.origin+dx/.224,1);
 }
@@ -150,12 +187,30 @@ export function paintChime(c,m,t,g,{hit,fade,sparkle,line,type}){
    for(let i=0;i<4;i++)spark([-.57,-.21,.185,.57][i],[.3,.088,.239,.024][i],.017,i===j?.88:.38,'#80ffea');
   }
  }else{
-  if(!m.block&&!m.busy){
+  if(m.tear){
+   target(m.tear,0,-1.073,.629,1.34,.355,'Tear off the '+(m.reply?'red-notched':'first')+' strip');
+  }else if(!m.block&&!m.busy){
    target('strike',0,.255,.10,1.25,1.24,'Strike the ram gong');
    target('mallet',.737,.24,.235,.26,.93,'Swing the mallet');
    if(m.baseline)target('peg',-.345,-.506,.302,.596,.346,'Move the second peg');
   }
-  if(m.baseline&&!m.busy&&!m.block&&!m.peg)spark(pinX(1),-.506,.32,.70);
+  // A usable sheet also exists if neither highland model can load.
+  if(!m.mount.recorder&&m.pending&&c.fillRect){
+   const a=unit(.629),top=y+a*(.964+(g?.pull||0)*.122);
+   c.fillStyle='#ffebba';c.fillRect(x-a*.66,top,a*1.32,a*.266);
+   const hits=RETURN_SAMPLES[m.reply];
+   for(const n of hits){
+    if(t&&m.busy&&t-m.replyAt<n*250)continue;
+    const X=x+column(n)*a;
+    line([[X,top+a*.035],[X,top+a*.195]],'#34202b',.028*a);
+    if(n===3)line([[X-a*.024,top+a*.228],[X+a*.024,top+a*.228]],'#b42c1c',.046*a);
+   }
+  }
+  if(m.tear&&!g){
+   const a=unit(.629),Y=y+1.29*a+(t?Math.sin(t*.005)*.018*a:0);
+   line([[x-.04*a,Y],[x,Y+.035*a],[x+.04*a,Y]],'#ffdf90',3);
+  }
+  if(!m.pending&&m.baseline&&!m.busy&&!m.block&&!m.peg)spark(pinX(1),-.506,.32,.70);
   if(m.busy||m.reply>=0){
    const out=m.waiting,pulse=strike(m,t);
    const hits=out?(m.peg?CHALLENGE_SAMPLE:LOCAL_SAMPLE):RETURN_SAMPLES[m.reply];

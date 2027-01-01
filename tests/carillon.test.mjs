@@ -9,7 +9,7 @@ import {GLTFLoader} from '../vendor/GLTFLoader.mjs';
 import {CARILLON} from '../src/story/chapter-two/heights/carillon-art.mjs';
 import {loadHall} from '../src/story/chapter-two/heights/carillon.mjs';
 import {mountChime,setChime} from '../src/story/chapter-two/heights/chime.mjs';
-import {mountainRoof} from '../src/story/chapter-two/heights/heights.mjs';
+import {newHeights,heightsTick,heightsAction,validHeights,heightsHint,mountainRoof} from '../src/story/chapter-two/heights/heights.mjs';
 import {createWorldData,tangentBasis,sampleSurface} from '../src/world/world-data.mjs';
 import {createTerrainGeometry} from '../src/world/terrain/terrain-geometry.mjs';
 import {createTerrainContact} from '../src/world/terrain/terrain-contact.mjs';
@@ -95,6 +95,23 @@ test('Workshop follows the terrace, preserves both routes and drives the live pi
       a.updateMatrix();b.updateMatrix();
       assert(a.matrix.equals(b.matrix),kind+' '+k);
      }
+     if(rig.recorder){
+      const {ink,red,roll,pen,paper}=rig.recorder;
+      for(const reply of [0,1])for(const still of [true,false]){
+       const h={sent:reply,reply,baseline:!!reply},t=i*42;
+       const m={reply,replyAt:1,busy:true,waiting:false,peg:reply};
+       setChime(rig,h,null,m,1+t,still);
+       const beats=reply?[0,3,5,9]:[0,2,5,8];
+       assert(paper.visible);
+       assert.deepEqual(ink.map(x=>x.visible),beats.map(n=>n*250<=t));
+       assert.equal(red.visible,!!reply&&t>=750);
+       if(red.visible)assert.equal(red.position.x,ink[1].position.x);
+       if(still)assert.equal(roll.rotation.x,0);
+       else assert(Math.abs(pen.position.x-(Math.min(9,t/250)-4.5)*.126)<1e-6);
+       setChime(rig,{...h,baseline:true,challenge:true},null,null,t,still);
+       assert(!paper.visible);
+      }
+     }
      if(rig.rope)assert(Math.abs(rig.rope.position.y+rig.rope.scale.y-2.17)<1e-5);
     }
     if(rig.pipes){
@@ -118,4 +135,24 @@ test('Workshop follows the terrace, preserves both routes and drives the live pi
   }
  }
  terrain.dispose();oak.dispose();
+});
+
+test('Collection is local to the instrument and safe on retries and rejoining',()=>{
+ const h={...newHeights(),jun:true,screen:true,lock:true,sight:true,ridge:true,notch:true,bearing:true,detached:true,rook:true,bypass:true,tension:1,phase:1};
+ const sim={heights:h,coastal:{reported:true},time:0,secrets:{echoes:[]},observed:[]};
+ const q={id:'mountain-response',region:'ember',position:[0,0,0]};
+ const act=(command,p=q)=>heightsAction(sim,p,q,command).ok;
+ for(const [call,keep] of [['baseline','tear-first'],['change','tear-second']]){
+  assert(act(call));assert(!act(keep));
+  sim.time+=3;heightsTick(sim);
+  assert(validHeights(h,sim));
+  assert.equal(heightsHint(sim)[2],q.id);
+  assert(!act('baseline'));assert(!act('change'));
+  assert(!act(keep,{position:[0,10,0]}));
+  assert(!act(keep==='tear-first'?'tear-second':'tear-first'));
+  assert(!h[call==='change'?'challenge':'baseline']);
+  assert(act(keep));assert(!act(keep));assert(validHeights(h,sim));
+ }
+ assert.deepEqual(sim.secrets.echoes,['ember']);
+ assert.equal(heightsHint(sim)[2],'ember-npc');
 });
