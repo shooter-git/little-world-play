@@ -1,13 +1,87 @@
-.campsite-actions{display:grid;gap:12px;margin-top:22px}.campsite-actions button{min-height:48px;text-align:left}.rest-invitation{position:fixed;z-index:55;left:50%;top:48%;transform:translate(-50%,-50%);width:min(340px,calc(100vw - 32px));padding:15px 18px;border:1px solid #dcca9060;border-radius:16px;background:#102c2fed;color:#f0eddc;box-shadow:0 8px 28px #00101540;pointer-events:auto}.rest-invitation[hidden],.rest-invitation [hidden]{display:none!important}.rest-invitation p{margin:0 0 10px;font-size:14px;line-height:1.5}.rest-invitation>div{display:flex;gap:10px;flex-wrap:wrap}.rest-invitation button{min-height:44px;padding:8px 14px;border-radius:12px;border:1px solid #dcca9060;background:#244440;color:#f0eddc;font:inherit;font-size:13px}.rest-invitation button:focus-visible{outline:2px solid #a8dbe4;outline-offset:3px}.camp-time-transition{position:fixed;inset:0;background:#0b2026;z-index:90;pointer-events:none;animation:camp-time-fade 1.3s ease-out forwards}@keyframes camp-time-fade{from{opacity:.65}to{opacity:0}}@media(prefers-reduced-motion:reduce){.camp-time-transition{display:none}}
-
+/* The continuous horizon is a single lazy image. Sky controls remain
+   labelled and usable if the picture hasn't decoded or the device is offline. */
 #reef-winch.camp-fire[open]{align-items:center;justify-content:space-between}
-#reef-winch.camp-fire::backdrop{background:linear-gradient(#210c0ada,transparent 36% 59%,#24100af5)}
-#reef-winch.camp-fire header{text-align:center;font:clamp(24px,4.5vmin,40px)/1.15 Georgia,serif;text-shadow:0 2px 6px #210b05;margin-top:3vh}
+#reef-winch.camp-fire::backdrop{background:linear-gradient(#210c0ada,transparent 32% 61%,#170e09ee)}
+#reef-winch.camp-fire header{text-align:center;font:clamp(24px,4.5vmin,40px)/1.15 var(--display,Georgia);text-shadow:0 2px 6px #210b05;margin-top:2vh}
 #reef-winch.camp-fire small{display:block;font:15px/1.4 system-ui;margin-top:6px;color:#ffe0ad}
-#reef-winch.camp-fire div{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:680px}
-#reef-winch.camp-fire span{flex-basis:100%;text-align:center;letter-spacing:.15em;text-transform:uppercase;font-size:11px;font-weight:650;color:#ffe1ac;text-shadow:0 1px 4px #240603;margin-bottom:4px}
-#reef-winch.camp-fire button{border-radius:30px;padding:0 clamp(14px,2.6vw,26px);font-size:16px;color:#fff6df;background:#462821e8;border:1px solid #ecb579}
-#reef-winch.camp-fire button:nth-child(-n+4){background:#f7d698;color:#472819}
-#reef-winch.camp-fire button:active{transform:translateY(2px);filter:brightness(.84)}
-@media(max-width:560px){#reef-winch.camp-fire div{max-width:320px}}
-@media(max-height:540px){#reef-winch.camp-fire header{margin-top:0}#reef-winch.camp-fire small{display:none}#reef-winch.camp-fire div{gap:6px}#reef-winch.camp-fire button{padding:0 12px}}
+#reef-winch.camp-fire .camp-dock{width:min(100%,470px)}
+.camp-sky{flex:1 0 100%;min-width:0;text-align:center;color:#ffe1a4;font:600 11px/1.4 system-ui;letter-spacing:.19em;text-transform:uppercase}
+.camp-sky>span{display:flex;align-items:center;justify-content:center;gap:14px;margin:0 auto 8px;text-shadow:0 1px 4px #240603}
+.camp-sky>span::before,.camp-sky>span::after{content:"";width:15%;height:1px;background:linear-gradient(90deg,transparent,#f5ca81)}
+.camp-sky>span::after{transform:rotate(180deg)}
+.camp-light{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));height:clamp(94px,14dvh,138px);border:1px solid #e6b671;border-radius:38% 38% 15px 15px / 22% 22% 12px 12px;overflow:hidden;box-shadow:0 0 0 3px #311e14,0 0 0 4px #e8c07773,0 4px 13px #10070060;background:linear-gradient(transparent 43%,#07112250 59%,#071120ed 82%),url("./assets/folio/eventide.webp") center 39%/100% 100% no-repeat,#10273a}
+#reef-winch.camp-fire .camp-light button,#panel .camp-sky .camp-light button{
+ position:relative;display:flex;align-items:flex-end;justify-content:center;min-width:0;min-height:44px;padding:0 1px 9px;
+ font:500 clamp(16px,2.4vh,21px)/1.15 var(--display,Georgia);color:#ffefd1;text-shadow:0 1px 4px #031124;letter-spacing:0;
+ border:0;border-radius:0;background:transparent;box-shadow:none;touch-action:manipulation;transition:background-color .14s ease-out}
+#reef-winch.camp-fire .camp-light button+button,#panel .camp-sky .camp-light button+button{border-left:1px solid #fce2a445}
+#reef-winch.camp-fire .camp-light button:is(:active,:focus-visible),#panel .camp-sky .camp-light button:is(:active,:focus-visible){background-color:#ffd79a2b;outline:0;box-shadow:inset 0 -4px #ffe3a4,inset 0 0 0 2px #ffe3a4b5}
+@media(hover:hover){#reef-winch.camp-fire .camp-light button:hover,#panel .camp-sky .camp-light button:hover{background-color:#ffd79a24}}
+.camp-tools,.campsite-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:15px}
+#reef-winch.camp-fire .camp-tools button{min-height:44px;padding:0 clamp(10px,3vw,21px);border-radius:8px 15px;background:#241918bf;border:1px solid #edc384a8;color:#ffe7b7;font:600 14px/1.2 system-ui}
+#reef-winch.camp-fire .camp-tools button:active{background:#735033}
+#reef-winch.camp-fire [hidden],#panel .camp-fallback[hidden],.rest-invitation[hidden],.rest-invitation [hidden]{display:none!important}
+.camp-fallback .camp-sky{margin:4px auto 20px;max-width:420px}
+#panel .inventory-actions .camp-sky{grid-column:1/-1;width:100%;order:-1;margin:5px auto 10px;max-width:420px}
+#panel .camp-light{height:auto;aspect-ratio:3/1;min-height:82px}
+.rest-invitation,.camp-fire .rest-invitation,#panel .rest-invitation{width:min(352px,100%);padding:16px;border:1px solid #e0b172;border-radius:14px 26px;color:#fff3dc;text-align:center;background:#09212e;box-shadow:0 8px 28px #00101540;pointer-events:auto}
+#hud .rest-invitation{position:fixed;z-index:55;left:50%;top:44%;transform:translate(-50%,-50%);width:min(352px,calc(100vw - 32px))}
+.rest-invitation strong{display:block;margin:-16px -16px 10px;border-radius:13px 25px 0 0;padding:50px 10px 6px;text-shadow:0 2px 4px #070917;font:24px/1.1 var(--display,Georgia);background:linear-gradient(transparent 30%,#09212e 99%),url("./assets/folio/eventide.webp") var(--hour,50%) 38%/225% auto}
+.rest-invitation[data-period=dusk]{--hour:10%}
+.rest-invitation[data-period=morning]{--hour:90%}
+.rest-invitation p,#panel .rest-invitation p{margin:0;font:14px/1.45 system-ui;color:#f9e8c8;overflow-wrap:anywhere}
+.rest-invitation>div{display:flex;gap:10px;justify-content:center;margin-top:12px}
+.rest-invitation button,#reef-winch .rest-invitation button,#panel .rest-invitation button{min-height:44px;padding:6px 12px;border-radius:6px 12px;border:1px solid #dcca9080;background:#124847;color:#f0eddc;font:600 14px/1.3 system-ui}
+.rest-invitation button:first-child,#reef-winch .rest-invitation button:first-child,#panel .rest-invitation button:first-child{color:#38261c;background:#ffe0a0}
+.rest-invitation button:focus-visible{outline:2px solid #a8dbe4;outline-offset:3px}
+.camp-time-transition{position:fixed;inset:0;background:#0b2026;z-index:90;pointer-events:none;animation:camp-time-fade 1.3s ease-out forwards}
+@keyframes camp-time-fade{from{opacity:.65}to{opacity:0}}
+@media(prefers-reduced-motion:reduce){.camp-time-transition{display:none}#reef-winch.camp-fire .camp-light button,#panel .camp-sky .camp-light button{transition:none}}
+@media(max-width:360px),(max-height:660px){
+ #reef-winch.camp-fire .camp-light{height:80px}
+ #reef-winch.camp-fire .camp-light button{padding-bottom:6px}
+ #reef-winch.camp-fire .camp-tools{gap:6px;margin-top:10px}
+ #reef-winch.camp-fire .camp-tools button{padding:0 9px;font-size:13px}
+ #reef-winch.camp-fire .camp-sky>span{margin-bottom:5px}
+}
+@media(max-height:540px){
+ #reef-winch.camp-fire header{margin-top:0}
+ #reef-winch.camp-fire small{display:none}
+ #reef-winch.camp-fire .camp-dock{width:min(100%,732px);display:flex;align-items:end;justify-content:center;gap:14px}
+ #reef-winch.camp-fire .camp-sky{flex:1 1 325px;max-width:340px}
+ #reef-winch.camp-fire .camp-light{height:clamp(62px,19vh,79px)}
+ #reef-winch.camp-fire .camp-tools{flex-wrap:nowrap;margin:0;align-self:end}
+ #reef-winch.camp-fire .rest-invitation strong{padding-top:20px}
+}
+@media(max-height:540px) and (max-width:619px){
+ #reef-winch.camp-fire .camp-sky>span{display:none}
+ #reef-winch.camp-fire .camp-tools{display:grid;grid-template-columns:repeat(2,auto);gap:5px}
+ #reef-winch.camp-fire .camp-tools button:first-child:nth-last-child(3){grid-column:span 2}
+}
+#reef-winch.camp-fire header:focus{outline:none}
+#panel .inventory-actions[hidden]{display:none!important}
+#panel .rest-invitation{margin:12px auto}
+@media(max-height:610px) and (orientation:portrait){
+ #reef-winch.camp-fire .camp-light{height:73px}
+ #reef-winch.camp-fire .camp-sky>span{margin-bottom:3px}
+}
+@media(max-height:540px) and (orientation:landscape){
+ #reef-winch.camp-fire .camp-dock{width:100%;max-width:960px;justify-content:space-between}
+ #reef-winch.camp-fire .camp-sky{max-width:clamp(216px,39vw,336px)}
+ #reef-winch.camp-fire .camp-tools{max-width:38%;flex-wrap:wrap;justify-content:flex-end}
+ #reef-winch.camp-fire .camp-tools button{font-size:13px}
+ #reef-winch.camp-fire .rest-invitation{align-self:flex-start;max-width:min(39vw,335px);padding:10px}
+ #reef-winch.camp-fire .rest-invitation strong{margin:-10px -10px 6px}
+ #reef-winch.camp-fire .rest-invitation button{padding:4px 8px}
+}
+/* Give the keepsake the centre of the frame, even on short phones. */
+@media(orientation:portrait) and (max-height:685px){
+ #reef-winch.camp-fire .rest-invitation{padding:9px}
+ #reef-winch.camp-fire .rest-invitation strong{margin:-9px -9px 6px;padding:9px 12px 7px;font-size:20px;background-position:var(--hour,50%) 60%}
+ #reef-winch.camp-fire .rest-invitation>div{margin-top:7px}
+}
+@media(max-height:540px) and (orientation:portrait){
+ #reef-winch.camp-fire .camp-tools{display:flex;margin-top:10px}
+ #reef-winch.camp-fire .camp-sky{max-width:100%}
+ #reef-winch.camp-fire .camp-dock{display:block}
+}

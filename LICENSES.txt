@@ -78,3 +78,5 @@ A closer look. Original Blender models, a synthesized sound effect and illustrat
 Travel kit update: original Blender geometry and hand-painted details for the pack, gloves and hands. Equipment portraits rendered from the game models. MIT.
 
 Fernwood canopy and bird calls use new edits of TinyWorlds’ CC0 Forest Ambience credited above. Rain on leaves and cricket pulses use original procedural effects.
+
+Camp panorama. Original illustration created with OpenAI image generation, released under MIT.

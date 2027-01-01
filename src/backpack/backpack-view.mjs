@@ -1,3 +1,5 @@
+import {campHorizon} from './campsite-ui.mjs';
+import {campNearby} from './campsite.mjs';
 import {SECRET_TEXT} from '../story/secrets.mjs';
 import {ITEM_ART} from '../art/item-art.mjs';
 import {backpackContents,ITEM_CATALOG} from './backpack.mjs';
@@ -74,7 +76,7 @@ function detail(item,sim,id,back){
    <button data-secret="${site.id}">Return to this place ↗</button>`;
  }
  if(item.category==='transport')action=`<button data-equip="${item.active?'none':item.id}" aria-pressed="${item.active}">${item.active?'Stow wing':'Equip wing'}</button>`;
- else if(item.owned&&item.category==='tool')action=`<button data-tool="${item.id}" ${['lantern','charm','camp','sailboard'].includes(item.id)?`aria-pressed="${item.active}"`:''}>${item.id==='sailboard'?(item.active?'Pack away':'Launch board'):item.id==='lantern'?(item.active?'Extinguish':'Light lantern'):item.id==='camp'?(item.active?'Pack camp':'Pitch camp'):item.id==='charm'?(item.active?'Rise to surface':p.surfacing?'Resume diving':'Dive'):item.verb}</button>${item.id==='camp'&&p.camp?'<button data-rest="night">Wait for night · shared world</button><button data-rest="morning">Wait for morning · shared world</button>':''}`;
+ else if(item.owned&&item.category==='tool')action=`<button data-tool="${item.id}" ${['lantern','charm','camp','sailboard'].includes(item.id)?`aria-pressed="${item.active}"`:''}>${item.id==='sailboard'?(item.active?'Pack away':'Launch board'):item.id==='lantern'?(item.active?'Extinguish':'Light lantern'):item.id==='camp'?(item.active?'Pack camp':'Pitch camp'):item.id==='charm'?(item.active?'Rise to surface':p.surfacing?'Resume diving':'Dive'):item.verb}</button>${item.id==='camp'&&campNearby(sim,id,id)?campHorizon(id):''}`;
  else if(item.id==='survey-sight')action='<button data-heights-notes>Read the survey notes</button>';
  else if(item.category==='attachment')action='<button data-coast-notes="read">Read the field notes</button>';
  else if(item.category==='supply'){
@@ -141,7 +143,7 @@ function firstSlot(item){
 }
 
 // Only visible inventory state: no position, clock or animation churn.
-export function backpackStateKey(sim,id){return JSON.stringify([sim.quests?.fernwood,sim.departure?.flags?.length,sim.departure?.crew?.[id]?.keepsakes,sim.departure?.observations?.ridgeLit,inventoryItems(sim,id).map(i=>[i.id,i.active,i.parked,i.quantity])]);}
+export function backpackStateKey(sim,id){return JSON.stringify([campNearby(sim,id,id),sim.quests?.fernwood,sim.departure?.flags?.length,sim.departure?.crew?.[id]?.keepsakes,sim.departure?.observations?.ridgeLit,inventoryItems(sim,id).map(i=>[i.id,i.active,i.parked,i.quantity])]);}
 
 // Replay a short rig study only on request. No changes to the equipped wing.
 export async function unfold(button,label=button){

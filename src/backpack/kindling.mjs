@@ -1,3 +1,4 @@
+import {campHorizon} from './campsite-ui.mjs';
 import {keepsake} from '../journal/keepsake.mjs';
 import {campNearby} from './campsite.mjs';
 // NEON 04. Foldaway canvas, stone circle and Rowan's pocket keepsake.
@@ -308,18 +309,29 @@ export function kindling(model,ground,cover,kit,loader){
    if(closed)return;
    closed=true;player?.rest();started=undefined;d.close();d.remove();document.body.classList.remove('at-winch');leave();
   }
+  // Announce the scene first. Pressing Enter to enter camp must not pick dusk.
+  header.tabIndex=-1;header.autofocus=true;
+  dock.className='camp-dock';
+  dock.innerHTML=campHorizon(owner);
+  const tools=document.createElement('div');tools.className='camp-tools';
+  dock.append(tools);
   function action(label,kind){
-   const b=document.createElement('button');b.textContent=label;b.type='button';
-   b.onclick=()=>{if(closed)return;close();if(kind==='watch')return watch();if(kind)send('camp:'+kind+':'+owner)};
-   dock.append(b);
+   const button=document.createElement('button');button.textContent=label;button.type='button';
+   button.dataset.campAction=kind;tools.append(button);
   }
-  action('Dusk','dusk');action('Night','night');action('Dawn','morning');
-  if(watch)action('Watch the stars','watch');
+  if(watch)action('Watch stars','watch');
   if(id===owner)action('Pack up','pack');
-  action('Leave');
-  const help=document.createElement('span');
-  help.textContent='Wait until';
-  dock.prepend(help);
+  action('Leave','leave');
+  dock.onclick=e=>{
+   const b=e.target.closest('button');
+   if(closed||!b||dock.hidden)return;
+   const kind=b.dataset.rest||b.dataset.campAction;
+   close();
+   if(kind==='watch')watch();
+   else if(kind!=='leave')send('camp:'+kind+':'+owner);
+  };
+  // Escape belongs to the native dialog, not the expedition menu.
+  d.addEventListener('keydown',e=>e.stopPropagation());
   d.oncancel=e=>{e.preventDefault();close()};
   document.body.append(d);document.body.classList.add('at-winch');d.showModal();
   return {id:'kindling',epoch,tent:owner,close,tick(dt,phase,valid){

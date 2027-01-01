@@ -32,7 +32,7 @@ import {createAchievementAudio} from '../audio/achievement-audio.mjs';
 let journalMarkup;
 import {restoreCoastalExplorer} from './simulation.mjs';
 
-import {campsiteMarkup,createRestUI} from '../backpack/campsite-ui.mjs';
+let campsiteMarkup,restUI;
 let discoveries;
 import {BODY_BY_ID,bodyVisibility,celestialDirection} from '../world/celestial-model.mjs';
 import {createPerformanceDiagnostics,diagnosticsDevice,diagnosticsMarkup,requestKind} from '../rendering/performance-diagnostics.mjs';
@@ -301,7 +301,6 @@ function openCampsite(owner){
   updateBlock();
  }else openPanel('At the campsite','campsite',campsiteMarkup(sim,network.id,owner));
 }
-const restUI=createRestUI({getSim:()=>sim,getNetwork:()=>network,isReady:()=>launched&&!network?.stale,isObscured:()=>!!$('panel').open||!!$('confirm-dialog').open||!!chat?.open});
 let departureTarget='departure-yard',departureMessage='',departureHoldSent=null,departurePanelUpdates;
 function departurePresentationKey(){return departurePanelKey(sim,network?.id);}
 function showDeparture(target=departureTarget,message=departureMessage){
@@ -652,7 +651,7 @@ function onResult(result){
    leave(){camera.reel=null;updateBlock();$('world').focus({preventScroll:true})}});
   updateBlock();return;
  }
- showCoastal(result.entityId,result.message);}else if(panelMode==='coastal')showCoastal(coastalTarget,result.message);else if(result.message)toast(result.message);return;}if(result?.ok&&result.changed)refreshFieldRecords();restUI.result();if(result?.ok&&result.kind==='campsite')openCampsite(result.entityId);if(result?.ok&&result.kind==='tool'&&result.entityId==='camp'&&panelMode==='campsite')closePanel();if(launched&&network?.role==='owner'&&!network.serverManaged)discoveries.observe();const keepPackOpen=packFlow.keepOpen,packResult=packFlow.result(result);if(result?.kind==='equip'){if(result.ok){rememberLoadout(preferenceStorage,loadoutKey(),sim,result.entityId);if(network.role==='owner')void saveState().catch(()=>{});}refreshBackpack();}if(result?.ok&&['npc','upgrade'].includes(result.kind)){keeperTarget=null;const guide=world.pois.find(p=>p.id===result.entityId);if(guide)activeRegion=guide.region;}if(result?.kind==='investigation'&&result.ok){if(result.evidence==='route-sketch')targetId='fernwood-secret';
+ showCoastal(result.entityId,result.message);}else if(panelMode==='coastal')showCoastal(coastalTarget,result.message);else if(result.message)toast(result.message);return;}if(result?.ok&&result.changed)refreshFieldRecords();restUI.result(result);if(result?.ok&&result.kind==='campsite')openCampsite(result.entityId);if(result?.ok&&result.kind==='tool'&&result.entityId==='camp'&&panelMode==='campsite')closePanel();if(launched&&network?.role==='owner'&&!network.serverManaged)discoveries.observe();const keepPackOpen=packFlow.keepOpen,packResult=packFlow.result(result);if(result?.kind==='equip'){if(result.ok){rememberLoadout(preferenceStorage,loadoutKey(),sim,result.entityId);if(network.role==='owner')void saveState().catch(()=>{});}refreshBackpack();}if(result?.ok&&['npc','upgrade'].includes(result.kind)){keeperTarget=null;const guide=world.pois.find(p=>p.id===result.entityId);if(guide)activeRegion=guide.region;}if(result?.kind==='investigation'&&result.ok){if(result.evidence==='route-sketch')targetId='fernwood-secret';
  const overlay=result.evidence==='route-rubbing';
  if(result.entityId==='mira-sketch'&&(overlay||result.changed)&&meetKeeper&&!camera.map&&!camera.reel&&!$('panel').open&&!$('confirm-dialog').open){
   const guide=world.pois.find(p=>p.id==='fernwood-npc');
@@ -756,8 +755,8 @@ async function launch(withSound){if(!sceneReady||joining||launched)return;joinin
  }
 if(withSound){sound.mute(false);void sound.unlock().then(()=>sound.load());}else sound.mute(true);$('play').disabled=$('silent-play').disabled=true;$('boot-status').textContent='Opening Aven…';
  try{
-  const [sights,winch,keepers,cockpit,{createDiscoveryUI},pack,...panels]=await Promise.all([import('../instruments/iris-play.mjs'),import('../instruments/reef-winch.mjs'),import('../story/cove-talk.mjs'),import('../story/chapter-three/flight/cockpit.mjs'),
-   import('../interface/discovery-ui.mjs'),import('../backpack/backpack-view.mjs'),
+  const [sights,winch,keepers,cockpit,{createDiscoveryUI},pack,camp,...panels]=await Promise.all([import('../instruments/iris-play.mjs'),import('../instruments/reef-winch.mjs'),import('../story/cove-talk.mjs'),import('../story/chapter-three/flight/cockpit.mjs'),
+   import('../interface/discovery-ui.mjs'),import('../backpack/backpack-view.mjs'),import('../backpack/campsite-ui.mjs'),
    import('../story/chapter-three/departure-view.mjs'),
    import('../story/chapter-two/observatory/observatory-view.mjs'),
    import('../story/chapter-two/heights/heights-view.mjs'),
@@ -768,6 +767,8 @@ if(withSound){sound.mute(false);void sound.unlock().then(()=>sound.load());}else
    import('../interface/social-ui.mjs'),
    import('../story/secrets-view.mjs')]);
   ({backpackMarkup,inventoryItems,backpackStateKey,unfold}=pack);
+  campsiteMarkup=camp.campsiteMarkup;
+  restUI??=camp.createRestUI({getSim:()=>sim,getNetwork:()=>network,isReady:()=>launched&&!network?.stale,isObscured:()=>!!$('panel').open||!!$('confirm-dialog').open||!!chat?.open});
   discoveries=createDiscoveryUI({element:$('discovery-notice'),getSim:()=>sim,getId:()=>network?.id,isReady:()=>launched&&!network?.stale&&!!sim.players[network?.id],isPaused:()=>$('panel').open||$('confirm-dialog').open||camera.map||!!document.querySelector('.expedition-chat.is-open')});
   // Join with the views ready before a restored expedition can dispatch its first interaction.
   let defaultObservationView;

@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.181 · By the campfire** — Choose when to rest on a painted horizon at the tent or in your pack.
+
 **1.7.180 · Mountain air** — Rebuilt a workshop instrument in copper and carved wood, with clearer moving parts and a better fit for touch controls.
 
 **1.7.179 · From shore to summit** — A hand-carved mountain instrument, clearer movement at the workbench and new coral, seagrass and shells along the coast.
