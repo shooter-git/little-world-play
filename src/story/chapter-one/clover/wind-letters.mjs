@@ -68,6 +68,13 @@ export function letters(model,ground,site,paper){
  const map=new T.MeshBasicMaterial({map:paper,vertexColors:true,toneMapped:false,side:T.DoubleSide});
  materials.add(shared);materials.add(map);
  const near=part('fence'),far=part('fence-hill'),note=part('letter');
+ // Hold the sheet up to the light from behind. Keep the ink on its front.
+ map.onBeforeCompile=shader=>{
+  shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+   #include <map_fragment>
+   if(!gl_FrontFacing)diffuseColor.rgb=vec3(.92,.79,.53);
+  `);
+ };
  near.material=far.material=shared;note.material=map;near.castShadow=true;
  near.receiveShadow=far.receiveShadow=true;post.add(near,far,note);
  for(const k of ['swallow','swallow-hill']){
@@ -137,7 +144,7 @@ export function letters(model,ground,site,paper){
   const a=seed()*6.283185,t=j%4===0?Math.sqrt(seed())*10:6.4+seed()*6.5+1.58*Math.sin(3*a);
   const n=new T.Vector3(Math.cos(a)*t,0,Math.sin(a)*t*.87).applyMatrix4(field).normalize();
   const k=.85+.5*seed(),mat=ground.matrix(n.toArray(),seed()*6.283,k,null,false,.02);
-  points.push({mat,tone:new T.Color().setRGB(.89+.26*seed(),.83+.29*seed(),.7+.37*seed())});
+  points.push({mat,tone:new T.Color().setRGB(.84+.32*seed(),.78+.34*seed(),.62+.51*seed())});
  }
  // Inner and outer LOD use the same root distribution. No floating circle on slopes.
  for(const key of ['bloom','bloom-hill']){
@@ -153,18 +160,23 @@ export function letters(model,ground,site,paper){
  const unit=new T.Vector3(),angles=new T.Euler(),tint=new T.Color();
  petals.name='Poppy lift';petals.visible=false;petals.frustumCulled=false;art.add(petals);
  const seeds=Array.from({length:petals.count},(_,j)=>{
-  petals.setColorAt(j,tint.set(j%4?'#fff9ad':'#ff3817'));
-  return {a:seed()*Math.PI*2,r:.36+seed()*1.83,delay:seed()*.25};
+  petals.setColorAt(j,tint.set(j%3?'#fffbe1':'#ff472e'));
+  const a=seed()*Math.PI*2,r=.42+seed()*1.77,delay=seed()*.21;
+  return {a,r,delay,spin:(j%2?-1:1)*(3.8+seed()*3),scale:.64+.64*seed(),
+   height:.46+seed()*.84,life:.72+.30*seed(),x:Math.cos(a)*r,z:Math.sin(a)*r};
  });
  let last=-1,epoch,remember=-1,detailed=false,landed=false,lift=-10;
  function scatter(t){
-  let i=0;
-  for(const {a,r,delay} of seeds){
-   const b=Math.max(0,Math.min(1,t-delay));
-   at.set(Math.cos(a)*r*(.21+.78*b)+b*.74,4*b*(1-b)*(.26+.39*r),Math.sin(a)*r*(.21+.82*b)-b*.49);
-   rotation.setFromEuler(angles.set(a+7*b,4*b-a,9*b));
-   unit.setScalar(Math.sin(Math.PI*b)*(.72+r*.46));
-   petals.setMatrixAt(i++,puff.compose(at,rotation,unit).premultiply(burst));
+  for(let i=0;i<seeds.length;i++){
+   const {a,x,z,delay,height,spin,life,scale}=seeds[i];
+   const b=Math.max(0,Math.min(1,(t-delay)/life));
+   // Fast push from the disturbed stems, then settle in the same breeze.
+   const rise=4*b*(1-b),fan=.13+.87*b*(2-b),twist=a+b*spin;
+   at.set(x*fan+b*b*.65+.14*rise*Math.sin(twist),
+    .14+rise*(height+.13*Math.cos(twist)),z*fan-b*.38+.12*rise*Math.cos(twist));
+   rotation.setFromEuler(angles.set(twist,4*b-a,twist*.62));
+   unit.setScalar(scale*Math.min(1,b*7,(1-b)*3));
+   petals.setMatrixAt(i,puff.compose(at,rotation,unit).premultiply(burst));
   }
   petals.instanceMatrix.needsUpdate=true;
  }
@@ -180,7 +192,7 @@ export function letters(model,ground,site,paper){
   const d=wind.setFromMatrixPosition(fence).distanceToSquared(pos);
   post.visible=d<90**2;
   near.visible=reading||d<(near.visible?22:18)**2;far.visible=!near.visible;
-  note.visible=reading||d<28**2;
+  note.visible=near.visible;
   for(let i=0;i<3;i++){
    const {obj,origin,caught,spring}=cloth[i],bit=1<<i,done=!!(mask&bit);
    obj.visible=ready&&!data?.landed&&!reading&&pos.distanceToSquared(origin)<150**2;

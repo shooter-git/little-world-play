@@ -55,7 +55,7 @@ export const ART_TRANSIT={
  "hopper.task": "ffb4fa7d064ff8e8",
  "wicket.task": "630c9f3b7c2832f9",
  "oat.task": "d624b47a5d32bb60",
- "swallow.task": "86f3f73f5ef60eb8",
+ "swallow.task": "8ee696becf3b9445",
  "kindling.task": "e7fdd6db1a85986f",
  "saltbox.task": "fa0cc6fa53c2cf46",
  "wick.task": "8804d91e896c24f1",

@@ -1,1 +1,1 @@
-export const SWALLOW='1eac5c20de7dea3f',NOTE='061bc4610ed17a2c';
+export const SWALLOW='c439e8195333d8fc',NOTE='061bc4610ed17a2c';

@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.168 · In the wildflowers** — Carved timber, windblown poppies and a softer landing in the meadow.
+
 **1.7.167 · Under your thumb** — Brass and enamel touch controls with distinct marks for travel, conversation and diving.
 
 **1.7.166 · Made for the trail** — Hand-stitched boots with laced leather panels, enamel details and a lighter model.
