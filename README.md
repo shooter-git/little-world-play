@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.185 · Along the ridge** — Hand-painted limestone, trailing plants and finer detail on the hillside.
+
 **1.7.184 · Close at hand** — Illustrated prompts, larger touch targets and clearer keyboard hints.
 
 **1.7.183 · Mountain music** — An alpine instrument takes shape in carved walnut, leather and copper, with a new response to your touch.

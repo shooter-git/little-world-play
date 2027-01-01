@@ -3,7 +3,7 @@ import {orchardVerge,meadowBeds,meadowContacts,brushContact} from '../../story/c
 import * as THREE from '../../../vendor/three.module.min.js';
 import {banks} from './flurry-art.mjs';
 import {chips} from '../../story/chapter-two/heights/ember-chips.mjs';
-import {WORLD_RADIUS,BIOMES,biomeAt,sampleSurface,tangentBasis,dot} from '../world-data.mjs';
+import {WORLD_RADIUS,FLIGHT_CLIFF,BIOMES,biomeAt,sampleSurface,tangentBasis,dot} from '../world-data.mjs';
 const V=a=>new THREE.Vector3().fromArray(a);
 const hash=(row,column,salt=0)=>{let n=Math.imul(row+7219,374761393)^Math.imul(column+317,668265263)^salt;n=Math.imul(n^n>>>13,1274126177);return ((n^n>>>16)>>>0)/4294967296;};
 
@@ -224,7 +224,15 @@ export function createGroundCover(scene,world,foliageAtlas=null,ground=null,flow
   const drift=banks[sample.type];
   const footprint=drift||sample.type==='scoria'?bounds.get(sample.type):null;
   const m=ground.matrix(sample.normal,sample.yaw,sample.scale,footprint,true,drift ? .006 : .02);
-  if(sample.region==='clover')vergeHeight?.(m);
+  if(sample.region==='clover'){
+   vergeHeight?.(m);
+   // The bank's seed positions remain stable, but grain cannot grow
+   // sideways on the exposed face. Measure the actual triangle once.
+   if(dot(sample.normal,FLIGHT_CLIFF)>.993){
+    const [x,y,z]=sample.normal,e=m.elements;
+    sample.scree=x*e[4]+y*e[5]+z*e[6]<.71*Math.hypot(e[4],e[5],e[6]);
+   }
+  }
   if(sample.region==='fernwood'&&beds){
    // Keep every planted root and yaw. Across the banks the runners
    // spread sideways, with patches of shorter growth between the ferns.
@@ -273,6 +281,7 @@ export function createGroundCover(scene,world,foliageAtlas=null,ground=null,flow
   if(verge)verge.count=0;
   for(const mesh of meshes.values())mesh.count=0;
   sampleLoop:for(const sample of samples){
+   if(sample.scree)continue;
    if(sample.region==='sunstone'&&canal?.(sample.position))continue;
    for(const pad of pads){
     const [x,y,z]=sample.position;
