@@ -74,6 +74,7 @@ export function recoverStage(part,dt){
 }
 function record(p,id){if(!p.records.includes(id))p.records.push(id);}
 function finishFlight(p,outcome){
+  p.jetBrake=false;p.thrust=0;
   if(p.maxAltitude>5)record(p,'low-hop-observed');
   if(p.heat>=55)record(p,'heat-limit-observed');
   if(p.maxAltitude>5&&p.heat<55)record(p,'early-landing-recorded');
@@ -115,7 +116,7 @@ export function command(session,id,action){
     p.lastMessage='Outside the cabin. Walk and jump with local gravity; air and pack power are separate. Return beside the cabin to board.';return true;
   }
   if(action==='board'&&excursionStatus(p).canBoard){if(env.body.id==='aster'&&['aster-walk-tested','aster-jump-tested','aster-personal-thrust-tested','aster-brake-tested','aster-marker-placed'].every(id=>p.records.includes(id)))record(p,'aster-excursion-returned');p.position=[...p.parkedPosition];delete p.parkedPosition;finishFlight(p,'landed');return true;}
-  if(action==='fold-pack'&&p.mode==='excursion'){p.packFolded=!p.packFolded;record(p,p.packFolded?'pack-folded':'pack-unfolded');p.lastMessage=p.packFolded?'Trailjet folded close for the narrow way.':'Trailjet opened. Power and air remain separate.';return true;}
+  if(action==='fold-pack'&&p.mode==='excursion'){p.packFolded=!p.packFolded;p.jetBrake=false;p.thrust=0;record(p,p.packFolded?'pack-folded':'pack-unfolded');p.lastMessage=p.packFolded?'Trailjet folded close for the narrow way.':'Trailjet opened. Power and air remain separate.';return true;}
   if(action==='jump'&&excursionStatus(p).grounded){p.velocity=add(p.velocity,mul(env.up,6.5));record(p,env.body.id==='aster'?'aster-jump-tested':'aven-jump-tested');return true;}
   if(action==='bailout'&&p.mode==='pod'&&env.world!=='space'&&env.altitude<50&&speed<12&&p.qualifiedPack&&p.qualifiedAir&&p.air>20&&p.pack>20){
     p.mode='excursion';p.parkedPosition=[...p.checkpoint.position];record(p,'safe-bailout-proved');return true;
@@ -129,7 +130,7 @@ export function step(session,id,input={},dt=1/60){
   session.time+=dt;
   const env=environment(p.position),throttle=number(input.throttle)?bound(input.throttle,0,1):0;
   if(vector(input.heading)&&length(input.heading)>.001)p.heading=unit(input.heading);
-  const braking=input.brake===true;p.thrust=0;
+  const braking=input.brake===true;p.thrust=0;p.jetBrake=false;
   // With a proved loop, continuous full thrust settles near 24 on the heat dial.
   // Coasting still sheds heat. The unmodified first hop keeps its original limits.
   const rejection=p.coolingReady?9+Math.min(6,p.heat*.125):9;
@@ -163,6 +164,9 @@ export function step(session,id,input={},dt=1/60){
       p.reserve=Math.max(0,p.reserve-dt*(vent?.31:.25)*throttle);
       p.heat+=dt*(vent?10:12)*throttle;
     }
+    // Presentation only. A held brake is distinct from a coasting pack.
+    p.jetBrake=braking&&outside&&p.qualifiedPack&&!p.packFolded&&env.clearance>EXPLORER_CLEARANCE+.025&&
+      (env.body.id==='little-world'||length(p.velocity)>0);
     if(braking&&outside&&length(p.velocity)>1)record(p,env.body.id==='aster'?'aster-brake-tested':'aven-brake-tested');
     if(braking&&outside&&env.body.id==='little-world'&&!excursionStatus(p).grounded&&p.qualifiedPack&&!p.packFolded){
      // Bring horizontal motion to rest, then sink at walking speed while held.
@@ -263,6 +267,7 @@ export function restore(value){
          ['rested','returning'].some(k=>part[k]!==undefined&&typeof part[k]!=='boolean'))throw Error('Invalid recovery rig');
     }
     if(!Array.isArray(p.records)||p.records.some(x=>typeof x!=='string')||new Set(p.records).size!==p.records.length)throw Error('Invalid flight log');
+    if(p.jetBrake!==undefined&&typeof p.jetBrake!=='boolean')throw Error('Invalid pack brake');
     if(length(p.heading)<.001||typeof p.qualifiedPack!=='boolean'||typeof p.qualifiedAir!=='boolean'||typeof p.packFolded!=='boolean'||['heat','reserve','air','pack'].some(k=>p[k]>100))throw Error('Invalid equipment state');
     if(p.approach!==undefined&&!['outer','direct'].includes(p.approach))throw Error('Invalid approach');const berth=environment(p.checkpoint.position);if(berth.body.id!==p.checkpoint.world||!validBerth(berth))throw Error('Checkpoint must be on its stated world');
     if(p.mode==='excursion'){

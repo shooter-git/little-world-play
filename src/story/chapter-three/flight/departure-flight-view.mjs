@@ -1,3 +1,5 @@
+import {fitJets,fireJets,retireJets} from './wisp.mjs';
+import {WISP} from './wisp-art.mjs';
 import {RIDGE,atHollow,departureSites} from '../departure.mjs';
 import {loadSaltwake,frameSaltwake} from './saltwake.mjs';
 import {loadGyre,coastWater} from '../../../world/gyre.mjs';
@@ -80,6 +82,7 @@ export async function createFlightView(canvas,world,options={}){
  try{
   const textures=new T.TextureLoader();
   const jobs=[
+   loadSculpture(new GLTFLoader(),WISP,'wisp.task').then(group=>assets.set('jets',group)).catch(()=>console.warn('Flight effect unavailable')),
    loadSaltwake(new GLTFLoader(),assets),
    loader.loadAsync('./assets/drogue.task').then(({scene:rig})=>{
     const cloth=new T.MeshStandardMaterial({vertexColors:true,roughness:.8,side:T.DoubleSide});
@@ -224,14 +227,7 @@ export async function createFlightView(canvas,world,options={}){
  }
  const skyUp=pos=>environment(pos).up;
  function explorer(id,remote){if(avatars.has(id))return avatars.get(id);const root=assets.get('explorer').clone(true);for(const name of ['explorer-glider','explorer-paraglider','explorer-paramotor','explorer-backpack']){const obj=root.getObjectByName(name);if(obj)obj.visible=false;}const actor=installExplorerSkin({root});if(remote){actor.glider=root.getObjectByName('explorer-glider');actor.paraglider=root.getObjectByName('explorer-paraglider');actor.motor=root.getObjectByName('explorer-paramotor');installPartySkin(actor,assets.get('expedition'));}const jet=assets.get('trailjet').clone(true);const air=assets.get('breathing-mantle').clone(true);mountEquipment(actor,jet,air);
-  const flame=new T.ConeGeometry(.083,.48,7).rotateX(Math.PI).translate(0,-.225,0);
-  const pigment=new T.MeshBasicMaterial({color:0x72eeff,transparent:true,opacity:.86,depthWrite:false});
-  actor.plumes=[];
-  for(const name of ['nozzle--0.38','nozzle-0.38']){
-   const socket=jet.getObjectByName(T.PropertyBinding.sanitizeNodeName(name));if(!socket)continue;
-   const plume=new T.Mesh(flame,pigment);
-   plume.visible=false;socket.add(plume);actor.plumes.push(plume);
-  }
+  fitJets(actor,assets.get('jets'));
   const shadow=new T.Mesh(new T.CircleGeometry(.58,24),new T.MeshBasicMaterial({color:'#061016',transparent:true,opacity:.24,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));shadow.material.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.a*=1.-smoothstep(.12,.5,length(vUv-vec2(.5)));');s.vertexShader='#define USE_UV\n'+s.vertexShader;s.fragmentShader='#define USE_UV\n'+s.fragmentShader;};scene.add(shadow);Object.assign(actor,{rig:actor.rig||explorerRig(root),jet,air,shadow});scene.add(root);avatars.set(id,actor);return actor;}
  // The contact disc must lie on the slope, including for remote explorers.
  const yard=departureSites(world)[0],yardUp=V(yard.normal),yardOrigin=V(yard.position);
@@ -279,7 +275,7 @@ export async function createFlightView(canvas,world,options={}){
   for(const [key,vehicle] of vehicles)if(!ships[key]){
    scene.remove(vehicle.root,vehicle.stage);vehicles.delete(key);motions.delete(key);
    const actor=avatars.get(key);
-   if(actor){scene.remove(actor.root,actor.shadow);disposeTree(actor.shadow);actor.plumes[0]?.geometry.dispose();actor.plumes[0]?.material.dispose();detachEquipment(actor);disposeExplorerSkin(actor);avatars.delete(key);}
+   if(actor){scene.remove(actor.root,actor.shadow);disposeTree(actor.shadow);retireJets(actor);detachEquipment(actor);disposeExplorerSkin(actor);avatars.delete(key);}
   }
   for(const [key,marker]of markers)if(!sim.departure.crew[key]?.marker){scene.remove(marker);markers.delete(key);}
   for(const [key,state]of Object.entries(ships)){
@@ -293,14 +289,17 @@ export async function createFlightView(canvas,world,options={}){
    if(same)flyVessel(model,p,sim.departure.flags,sim.time,opts.reducedMotion,centre,skyUp,sim.departure.crew[key]);
    else model.stage.visible=false;
    const actor=avatars.get(key)||(same&&p.mode==='excursion'?explorer(key,key!==id):null);if(!actor)continue;actor.root.visible=same&&p.mode==='excursion';actor.shadow.visible=actor.root.visible;if(actor.root.visible){const ep=environment(p.position),n=V(ep.up),fwd=V(p.heading).projectOnPlane(n).normalize();if(fwd.lengthSq()<.01)fwd.fromArray(surfaceFrame(p.position).forward);const right=new T.Vector3().crossVectors(n,fwd).normalize();actor.root.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(right,n,fwd));actor.root.position.fromArray(p.position).addScaledVector(n,-EXPLORER_CLEARANCE);animateExplorer(actor,sim.time,V(p.velocity).projectOnPlane(n).length(),ep.clearance<=EXPLORER_CLEARANCE+.025&&V(p.velocity).dot(n)<=.2?'walk':'jump',dt,0,1,{ground:contact,lowGravity:ep.body.id==='aster',airDensity:ep.density,jetThrust:p.thrust,verticalVelocity:V(p.velocity).dot(n),clearance:ep.clearance-EXPLORER_CLEARANCE,reducedMotion:opts.reducedMotion,heading:p.heading,normal:ep.up});actor.root.position.addScaledVector(n,actor.bodyOffset||0);placeShadow(actor,ep,contact);actor.shadow.material.opacity=.24*Math.max(0,1-(ep.clearance-EXPLORER_CLEARANCE)/5);if(key!==id){
-    updatePartySkin(actor,centre.distanceTo(actor.root.position),quality.profile.id,camera.position.distanceTo(actor.root.position));
+    const eyeRange=camera.position.distanceTo(actor.root.position);
+    // On the far side of a party the camera can be a full boom length
+    // farther away than the pilot. Keep nearby faces on the detailed rig.
+    const pilotRange=centre.distanceTo(actor.root.position);
+    const distant=quality.profile.id==='performance'&&pilotRange>3&&eyeRange>(actor.partySuit?.low.visible?8.2:9.2);
+    updatePartySkin(actor,distant?eyeRange:pilotRange,quality.profile.id,eyeRange);
     porters.update(actor,p.qualifiedPack,p.qualifiedAir);
    }
    deployEquipment(actor,p.qualifiedPack,p.qualifiedAir,p.packFolded,dt,opts.reducedMotion);
-   for(const plume of actor.plumes){
-    plume.visible=!!p.thrust&&!p.packFolded;
-    if(plume.visible)plume.scale.y=p.thrust*(opts.reducedMotion?1:1+.13*Math.sin(27*sim.time));
-   }}}
+   fireJets(actor,assets.get('jets'),p,ep,sim.time,opts.reducedMotion,camera.position.distanceTo(actor.root.position));
+  }}
   for(const [id,c]of Object.entries(sim.departure.crew)){if(!c.marker)continue;let marker=markers.get(id);if(!marker){marker=assets.get('route-marker').clone(true);scene.add(marker);markers.set(id,marker);}marker.visible=local.world==='aster';marker.position.fromArray(c.marker);marker.quaternion.setFromUnitVectors(Y,V(environment(c.marker).up));}
   avenScene?.update(sim,{position:local.position,flightScene:true},sim.time,opts.reducedMotion);
   const walking=local.mode==='excursion';
@@ -338,6 +337,6 @@ export async function createFlightView(canvas,world,options={}){
  }
  const frameCabin=cabinFraming(camera);
  function resize(){rect=null;const r=canvas.getBoundingClientRect();const ratio=graphicsPixelRatio(quality.profile,devicePixelRatio,r.width,r.height);if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);renderer.setSize(Math.max(1,r.width),Math.max(1,r.height),false);frameCabin.resize(r.width,r.height);camera.aspect=Math.max(1,r.width)/Math.max(1,r.height);camera.updateProjectionMatrix();}
- function dispose(){if(disposed)return;disposed=true;watch?.disconnect();porters.dispose();stopTracking();actorMap?.dispose();sky.dome.material.uniforms.skyMap.value.dispose();avenScene?.dispose();disposeTree(scene);for(const a of assets.values())disposeTree(a);terrainMap.dispose();renderer.dispose();}
+ function dispose(){if(disposed)return;disposed=true;watch?.disconnect();porters.dispose();for(const actor of avatars.values())retireJets(actor);stopTracking();actorMap?.dispose();sky.dome.material.uniforms.skyMap.value.dispose();avenScene?.dispose();disposeTree(scene);for(const a of assets.values())disposeTree(a);terrainMap.dispose();renderer.dispose();}
  resize();return {update,resize,dispose,getForward:()=>lastForward,getCameraState:()=>({position:camera.position.toArray(),target:target.toArray(),forward:lastForward}),stats:()=>({memory:{...renderer.info.memory},drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,world:terrainBody,vehicles:vehicles.size,quality:quality.status(),programs:renderer.info.programs.length}),sampleQuality:quality.sample,resetQuality:quality.reset,getQuality:quality.status,setQuality:quality.setMode,getOrbitYaw:()=>0};
 }
