@@ -35,6 +35,17 @@ export function meetKeeper(options){
   w.paint();
   return w;
  }
+ if(options.coast&&guide.id==='tideglass-npc'){
+  const w=meet({...options,message:(options.message.startsWith('Iona: Hear that')?options.message.split(' Don’t force flow')[0]:options.message).replace(/ (?=The reef isn’t|Rowan tried|Listening cup|Those old carved|Give the current|When I was a kid|They weren’t|That silhouette|Keep both|And if you’ve got|Just enough)/g,'\n')});
+  w.sketch=(dialog,i,lines)=>{
+   const notes=dialog.querySelector('[data-moth]');
+   notes.hidden=i!==lines.length-1;
+   notes.textContent='Read the reef notes';
+   notes.onclick=options.notes;
+  };
+  w.paint();
+  return w;
+ }
  if(options.coast&&guide.id==='shell-npc'){
   const w=meet(options);
   w.chart=options.message.startsWith('Nori: 18 Rainmoot.');

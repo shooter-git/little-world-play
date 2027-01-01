@@ -142,18 +142,19 @@ function prepareField(kind){
   }).catch(()=>{if(camera.cradle===shot)leaveField()});
   return;
  }
- const site=({investigation:investigationTarget,coastal:coastalTarget,heights:heightsTarget,observatory:observatoryTarget,departure:departureTarget,telescope:'scope'})[kind];
+ const site=({sounding:'soundpost',investigation:investigationTarget,coastal:coastalTarget,heights:heightsTarget,observatory:observatoryTarget,departure:departureTarget,telescope:'scope'})[kind];
  const key=site&&site!=='journal'&&site!=='mira-sketch'&&!site.endsWith('-npc')?kind+'/'+site:'';
  if(key===fieldKey&&!camera.cradle)return;
  leaveField();if(!key)return;
  fieldKey=key;$('panel').dataset.field='loading';
  import('../instruments/field-play.mjs').then(async mod=>{
+  if(site==='soundpost'){await mod.ready;mod=await import('../story/chapter-two/coast/pier-play.mjs')}
   if(site==='salt-ledger'){await mod.ready;mod=await import('../story/chapter-two/coast/visitor-book.mjs')}
   await mod.ready;
   if(fieldKey!==key||field||!$('panel').open)return;
-  field=mod.play({panel:$('panel'),site,kind,read:()=>sim,id:network.id,exit:dismissPanel,cue:(k,make)=>sound.cue(k,make),hear:key=>sound.listenReef(key),surveyView,refreshSurvey:()=>showHeights('ridge-survey'),takeSurvey:k=>network.action('interact',site+':'+k),aimCrown:k=>network.action('interact',site+':'+k),scratch:speed=>sound.charcoal(speed)});
+  field=mod.play({panel:$('panel'),site,kind,read:()=>sim,id:network.id,exit:dismissPanel,cue:(k,make)=>sound.cue(k,make),hear:key=>sound.listenReef(key),surveyView,refreshSurvey:()=>showHeights('ridge-survey'),takeSurvey:k=>network.action('interact',site+':'+k),aimCrown:k=>network.action('interact',site+':'+k),scratch:speed=>sound.charcoal(speed),knock:sound.knock,quiet:()=>camera.reducedMotion,finish:()=>{closePanel();network.action('interact','tideglass-npc')}});
   camera.field=field;
- }).catch(error=>{console.warn('Field instrument unavailable',error);if(fieldKey===key)leaveField();});
+ }).catch(error=>{console.warn('Field instrument unavailable',error);if(fieldKey===key){leaveField();if(site==='soundpost')$('panel-content').querySelector('[data-coastal]')?.removeAttribute('hidden')}});
 }
 function openPanel(title,kind,html){if(!launched)return;camera.reel?.close();prepareField(kind);if(refreshInstrument($('panel'),kind,title,html))return;rememberJournal();journalReturn=['evidence','coastal-evidence','heights-notes','observatory-notes'].includes(kind)&&(panelMode==='journal'||journalReturn);panelBackpackReturn=['journal','atlas','telescope','field-records','field-record','coastal-evidence','heights-notes','observatory-notes'].includes(kind)&&(panelMode==='backpack'||panelBackpackReturn);chat?.close();packFlow.cancel();if(panelMode==='telescope'&&kind!=='telescope'){renderer?.releaseCelestialLens();network.action('interact','tool:stow');}panelMode=kind;$('panel').dataset.panel=kind;$('panel-close').setAttribute('aria-label',kind==='field-record'?'Back to discoveries':kind==='field-records'||journalReturn?'Back to journal':panelBackpackReturn?'Back to backpack':'Close');$('panel-title').textContent=title;panelIdentity(title,kind);$('panel-content').innerHTML=html;dressPanel($('panel'),kind);$('panel-content').scrollTop=0;document.body.classList.add('modal');setWorldView(kind==='map');if(!$('panel').open)$('panel').showModal();input.clear();updateBlock();$('panel-close').focus({preventScroll:true});$('panel-content').scrollTop=0;}
 function setFieldNotes(open){$('mission').hidden=!open;document.body.classList.toggle('notes-open',open);$('notes-btn').setAttribute('aria-expanded',String(open));}
@@ -317,6 +318,8 @@ const workshop=workControls($('hud'),{
 function nearby(){
  if(!rig&&!awaitingRig&&sim.quests.shell>=3)prepareRig();
  const a=instrumentContext(haulContext(sim,network.id,contextAction(sim,network.id)));
+ if(a?.id==='tideglass-npc'&&sim.coastal?.account&&!sim.coastal.iona)
+  return {...a,label:'Join Iona at the sounding post',description:'Try the harbour rhythm with your Resonance Cell.'};
  if(a?.id==='reef-ravine-observation'){
   const p=sim.players[network.id],recorded=sim.observed.includes(a.id);
   const label=a.distance>3.4?'Watch the glassfins':recorded?'Glassfin shelter':'Record the glassfins';
@@ -345,6 +348,11 @@ function doInteraction(secondary=false){if(camera.reel||!launched||camera.map||n
   return;
  }
  context=nearby();if(!context){toast('Move closer to a keeper, work site, or landmark.');return;}if(context.kind==='departure'){showDeparture(context.id,'');return;}const target=secondary?context.secondary?.id:context.id;if(!target)return;
+ if(target==='tideglass-npc'&&sim.coastal?.account&&!sim.coastal.iona){
+  if(context.distance>3.4)return toast('Move closer to Iona’s bench.');
+  openPanel('The sounding post','sounding','<p>Fit the Resonance Cell at the pier. If the workbench fails to load, return to Iona.</p><button hidden data-coastal="tideglass-npc">Return to Iona</button>');
+  return;
+ }
  if(target==='reef-ravine-observation'){
   if(context.distance>3.4)return toast(context.description);
   network.action('interact','reef-ravine-observation:observe');return;
@@ -632,7 +640,7 @@ function onResult(result){
   toast(sim.coastal.ledger?'The three stones match the rubbing.':'The three stones match the rubbing. Continue to the far shelter.');
   return;
  }
- if((result.entityId==='shell-npc'||result.entityId==='clover-npc')&&meetKeeper&&!camera.map&&!camera.reel&&!$('panel').open&&!$('confirm-dialog').open){
+ if((result.entityId==='shell-npc'||result.entityId==='tideglass-npc'||result.entityId==='clover-npc')&&meetKeeper&&!camera.map&&!camera.reel&&!$('panel').open&&!$('confirm-dialog').open){
   const guide=world.pois.find(p=>p.id===result.entityId);
   input.clear();chat?.close();
   camera.reel=meetKeeper({guide,sim,message:result.message,coast:true,revisit:!result.changed,cue:(k,make)=>sound.cue(k,make),
@@ -918,7 +926,7 @@ function updateHud(){
   setHudAttribute($('jump-touch'),'aria-label',craft.mode==='excursion'?'Jump or hold for Trailjet thrust':'Hold for drive thrust');
   return;
  }
- const inWater=['swim','dive'].includes(p.mode),runLabel=trimMode==='Trim'?'Hold to build speed while steering':trimMode?'Hold to flare while steering':inWater?'Swim faster':'Run';if($('run-touch').title!==runLabel){$('run-touch').title=runLabel;setHudAttribute($('run-touch'),'aria-label',runLabel);trimButton.querySelector('.button-label').textContent=trimMode||runLabel;}updateFlightInstrument($('flight-instrument'),p,sim.time);const b=biomeAt(p.normal),q=trailGuide(sim,network.id,activeRegion);targetId=keeperTarget||q.targetId;setHudText('region-name',b.name);announceRegion(b,p);const weather=sampleEnvironment(b.id,campTime(sim,p.id),p.normal);if(!departureActive(sim,network.id))miniMap.update(sim,p,targetId,network.social.identities());setHudText('day-phase',weather.timeOfDay);setHudAttribute($('mini-map-button'),'aria-label',`Open world map · ${b.name} · ${weather.timeOfDay}`);if(panelMode==='telescope'&&scopeNight!==weather.night)refreshScope();paintScope();setHudText('weather-status',`${weather.label} · ${weather.timeOfDay}`);setHudText('restored-count',q.chapter===1?`${sim.restored.length} / 7 restored`:`Chapter ${q.chapter}`);setHudText('mission-title',q.title);setHudText('mission-text',q.text);if($('mission-progress').hidden!==(q.progress==null))$('mission-progress').hidden=q.progress==null;const progress=`${(q.progress||0)*100}%`;if($('mission-progress').style.width!==progress)$('mission-progress').style.width=progress;if($('party-count'))setHudText('party-count',`${network.peers.length}/4`);setHudText('movement-mode',{walk:'On foot',run:'On the trail',jump:'Airborne',swim:'Swimming',dive:`Diving · ${Math.max(0,Math.round(WORLD_RADIUS-Math.hypot(...p.position)))} m deep`,sail:'Sailing the coast',glide:`Gliding · level ${sim.gliderLevel}`}[p.mode]);
+ const inWater=['swim','dive'].includes(p.mode),runLabel=trimMode==='Trim'?'Hold to build speed while steering':trimMode?'Hold to flare while steering':inWater?'Swim faster':'Run';if($('run-touch').title!==runLabel){$('run-touch').title=runLabel;setHudAttribute($('run-touch'),'aria-label',runLabel);trimButton.querySelector('.button-label').textContent=trimMode||runLabel;}updateFlightInstrument($('flight-instrument'),p,sim.time,sim,renderer,sound,!camera.reel&&!camera.map&&!$('panel').open,camera.reducedMotion);const b=biomeAt(p.normal),q=trailGuide(sim,network.id,activeRegion);targetId=keeperTarget||q.targetId;setHudText('region-name',b.name);announceRegion(b,p);const weather=sampleEnvironment(b.id,campTime(sim,p.id),p.normal);if(!departureActive(sim,network.id))miniMap.update(sim,p,targetId,network.social.identities());setHudText('day-phase',weather.timeOfDay);setHudAttribute($('mini-map-button'),'aria-label',`Open world map · ${b.name} · ${weather.timeOfDay}`);if(panelMode==='telescope'&&scopeNight!==weather.night)refreshScope();paintScope();setHudText('weather-status',`${weather.label} · ${weather.timeOfDay}`);setHudText('restored-count',q.chapter===1?`${sim.restored.length} / 7 restored`:`Chapter ${q.chapter}`);setHudText('mission-title',q.title);setHudText('mission-text',q.text);if($('mission-progress').hidden!==(q.progress==null))$('mission-progress').hidden=q.progress==null;const progress=`${(q.progress||0)*100}%`;if($('mission-progress').style.width!==progress)$('mission-progress').style.width=progress;if($('party-count'))setHudText('party-count',`${network.peers.length}/4`);setHudText('movement-mode',{walk:'On foot',run:'On the trail',jump:'Airborne',swim:'Swimming',dive:`Diving · ${Math.max(0,Math.round(WORLD_RADIUS-Math.hypot(...p.position)))} m deep`,sail:'Sailing the coast',glide:`Gliding · level ${sim.gliderLevel}`}[p.mode]);
  const wingButton=$('glide-touch'),wingActive=wingButton.getAttribute('aria-pressed')==='true';
  const gear=equippedTransport(sim,network.id),underwaterControl=inWater&&ownsTool(sim,'charm');
  const mode=underwaterControl?'dive':'flight';

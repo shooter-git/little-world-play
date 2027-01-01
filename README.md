@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.150 · At the water’s edge** — New coastal details, tactile controls and clearer underwater feedback.
+
 **1.7.149 · The coastal shelter** — Hand-painted details and a new way to interact with the world on the coast.
 
 **1.7.148 · Brass and slate** — Carved wood, inlaid brass and a more responsive touch interaction in the snow.

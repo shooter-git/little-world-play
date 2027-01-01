@@ -254,3 +254,23 @@ body #panel[data-field]>.panel-shell,body #panel[data-field]::before,body #panel
  #instrument[data-scene=landing] .commands{margin-top:2px}
  #instrument[data-scene=landing] [data-play=press]{padding:8px 16px}
 }
+
+#instrument[data-scene=sounding]{
+ background:linear-gradient(#031827ed,#05182ac2 15%,transparent 33%,transparent 65%,#052331da 87%,#031827);
+}
+#instrument[data-scene=sounding] [data-play=piece]{
+ position:absolute;transform:translate(-50%,-50%);background:transparent;cursor:grab;
+ border:none;padding:0;box-shadow:none;
+}
+#instrument[data-scene=sounding] [data-play=piece]:active{cursor:grabbing}
+#instrument[data-scene=sounding] [data-play=assist]{
+ padding:10px 23px;background:linear-gradient(#ffedb2,#f4bb6c);color:#082133;
+ clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,10px 100%,0 50%);
+}
+#instrument[data-scene=sounding] .commands{margin-top:13px}
+@media(max-height:545px) and (orientation:landscape){
+ #instrument[data-scene=sounding]{background:linear-gradient(90deg,transparent 48%,#071824e0 64%,#031724 100%)}
+ #instrument[data-scene=sounding] .hint{margin:0;padding:5px 0;font-size:14px}
+ #instrument[data-scene=sounding] .commands{margin-top:3px}
+ #instrument[data-scene=sounding] [data-play=assist]{padding:8px 15px}
+}

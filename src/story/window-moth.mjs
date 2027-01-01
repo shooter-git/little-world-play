@@ -15,6 +15,7 @@ const keepers={
 export function linesFor(guide,sim,message){
  const region=guide.region,stage=sim.quests[region],notes=keepers[region];
  let text=message.replace(new RegExp('^'+guide.name+':\\s*'),'');
+ if(region==='tideglass'&&/^(Hear that overhang|All this time|Don’t force flow)/.test(text))return text.split('\n');
  if(region==='clover'&&text.startsWith('18 Rainmoot?'))
   return text.split(/ (?=Came skimming|asked me if|Remember it clear|Never saw)/);
  if(region==='shell'&&text.startsWith('18 Rainmoot.'))

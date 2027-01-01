@@ -18,5 +18,5 @@ export const VANE_TARGETS=[1,2,0];
 export const ROUTE_DATE='18 Rainmoot';
 export const COASTAL_ATTACHMENTS=[
  {id:'current-ribbon',category:'attachment',name:'Current ribbon',description:'Clipped to your tide lantern. Near the protected passage and reef, the cloth follows the local water flow. Inspect an instrument for a written direction. No switch needed.'},
- {id:'listening-cup',category:'attachment',name:'Listening cup',description:'Fitted to your resonance cell. Use the marked listening well to record a comparison. Pulse diagrams in your journal preserve everything you can hear.'},
+ {id:'listening-cup',category:'attachment',name:'Listening cup',description:'Fitted to your resonance cell. Turn underwater. A fuller gold band and a warmer pulse lead to the source. Record a comparison at the well. Pulse diagrams in your journal preserve everything you can hear.'},
 ];

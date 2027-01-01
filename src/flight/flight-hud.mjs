@@ -1,3 +1,4 @@
+import {hearCup} from '../story/chapter-two/coast/cup-bearing.mjs';
 import {motorState} from './flight.mjs';
 import {WORLD_RADIUS,WATER_LEVEL,sampleSurface,dot,length} from '../world/world-data.mjs';
 import {sampleUpdraft} from '../world/air-currents.mjs';
@@ -16,7 +17,8 @@ function assign(node,key,value){
 function attribute(node,key,value){
  if(node.getAttribute?.(key)!==value)node.setAttribute(key,value);
 }
-export function updateFlightInstrument(element,player,time){
+export function updateFlightInstrument(element,player,time,sim,renderer,sound,active,quiet){
+ const cup=hearCup(element,player,sim,renderer,sound,active,quiet);
  const reading=flightInstrument(player,time);
  assign(element,'hidden',!reading.visible);
  attribute(element,'data-mode',player.mode);
@@ -32,7 +34,7 @@ export function updateFlightInstrument(element,player,time){
  // The centre notch is level. Clamp just the needle, never the numeric rate.
  const tick=String(Math.round(Math.max(-1,Math.min(1,reading.vertical/10))*15))+'px';
  if(element.style&&element.style.getPropertyValue('--lift')!==tick)element.style.setProperty('--lift',tick);
- assign(q('current'),'textContent',reading.diving?'Reef Siphon':reading.status);
+ assign(q('current'),'textContent',cup?'Cup · '+cup:reading.diving?'Reef Siphon':reading.status);
  assign(q('reference'),'textContent',reading.diving?'Depth':'Above ground');
  const charge=Math.round((player.flight?.energy??1)*100);
  assign(q('power'),'hidden',!reading.powered||reading.diving);
@@ -40,5 +42,5 @@ export function updateFlightInstrument(element,player,time){
  const f=player.flight,drive=player.mode==='glide'?motorState(f):'';
  const flag=drive==='armed'?'In '+Math.ceil(2-f.elapsed)+'s':drive==='off'?'Off':drive==='on'?'On':'';
  assign(q('charge-label'),'textContent',(flag?flag+' · ':'')+charge+'%');
- attribute(element,'aria-label',(reading.diving?`${depth} metres underwater.`:reading.airborne?reading.description:'')+(reading.powered?` Solar cell ${charge} percent.`:''));
+ attribute(element,'aria-label',(reading.diving?`${depth} metres underwater.${cup?" Listening Cup. "+cup+".":""}`:reading.airborne?reading.description:'')+(reading.powered?` Solar cell ${charge} percent.`:''));
 }
