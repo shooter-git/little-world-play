@@ -112,9 +112,9 @@ test('The breath starts inside each whistle and never fires on a preview',()=>{
  assert.equal(spots.length,0);
  show(null);
  assert.equal(spots.length,4);
- const scale=120*2.44/(2.44-.156);
- for(const [i,[u,v]]of [[-.57,2.015],[-.21,1.958],[.185,1.924],[.57,1.846]].entries()){
+ const scale=u=>120*2.44/(2.44-.099+.017*u);
+ for(const [i,[u,v]]of [[-.57,2.053],[-.21,2.037],[.185,2.021],[.57,2.005]].entries()){
   const [x,y]=spots[i];
-  assert(Math.hypot(x-200-u*scale,y-320+(v-1.43)*scale)<1);
+  assert(Math.hypot(x-200-u*scale(u),y-320+(v-1.43)*scale(u))<1);
  }
 });

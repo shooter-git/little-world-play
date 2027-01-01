@@ -244,7 +244,7 @@ export function moveChime(g,p,m){
  else if(g.k==='peg')g.f=clamp(g.origin+dx/.224,1);
 }
 // Whistle slots relative to the operating pivot. Both mesh levels share these mouths.
-const mouths=[[-.57,.585],[-.21,.528],[.185,.494],[.57,.416]];
+const mouths=[[-.57,.623],[-.21,.607],[.185,.591],[.57,.575]];
 export function paintChime(c,m,t,g,{hit,fade,sparkle,line,type}){
  if(!m.mount)return;
  const {x,y,ppm}=m.mount;
@@ -288,7 +288,7 @@ export function paintChime(c,m,t,g,{hit,fade,sparkle,line,type}){
   }
   if(Math.abs(f-1)<.115)for(const side of [-1,1])spark(.584+side*.234,.079,.095,.56,'#8dfff5');
  }else if(m.mode==='reeds'){
-  target('comb',carriage(f),-.439-.087*release(f),reach(f)+.31,1.35,.49,'Slide the reef comb by its leather grip');
+  target('comb',carriage(f),-.377-.087*release(f),reach(f)+.325,1.35,.49,'Slide the reef comb by its leather grip');
   // A single breath leaves the four mouths together. No cycling lights
   // suggesting a sequence to solve. Unconfirmed previews stay silent.
   if(!g&&t&&m.breath&&Math.abs(f-1)<.008){
@@ -297,7 +297,7 @@ export function paintChime(c,m,t,g,{hit,fade,sparkle,line,type}){
     const power=Math.sin(age*Math.PI)*(1-age);
     for(let j=0;j<4;j++){
      const u=mouths[j][0],v=mouths[j][1];
-     const a=unit(.156);
+     const a=unit(.099-.017*u);
      fade(x+u*a,y-v*a,.149*a*power,'#fff3bf9a');
      for(let k=0;k<3;k++){
       const l=(age+k*.24)%1;
