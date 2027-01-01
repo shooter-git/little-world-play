@@ -263,6 +263,8 @@ export function createGroundCover(scene,world,foliageAtlas=null,ground=null,flow
  }
  const bank=new THREE.Matrix4(),tint=new THREE.Color();
  let pads=[],clover=false;
+ let canal;
+ function setCanal(test){canal=test;if(anchor)rebuild(uniforms.coverViewer.value);}
  function setPads(next){
   pads=next;
   if(anchor)rebuild(uniforms.coverViewer.value);
@@ -271,6 +273,7 @@ export function createGroundCover(scene,world,foliageAtlas=null,ground=null,flow
   if(verge)verge.count=0;
   for(const mesh of meshes.values())mesh.count=0;
   sampleLoop:for(const sample of samples){
+   if(sample.region==='sunstone'&&canal?.(sample.position))continue;
    for(const pad of pads){
     const [x,y,z]=sample.position;
     if((x-pad.x)**2+(y-pad.y)**2+(z-pad.z)**2<2.68**2)continue sampleLoop;
@@ -353,7 +356,7 @@ export function createGroundCover(scene,world,foliageAtlas=null,ground=null,flow
   beds.plantClover(art);clover=true;
   if(anchor)rebuild(uniforms.coverViewer.value);
  }
- return {group,update,prepare,setPads,setDensity,setBlooms,meshes,plantClover,stats(){
+ return {group,update,prepare,setCanal,setPads,setDensity,setBlooms,meshes,plantClover,stats(){
   const herbs=beds?.stats(),all={...counts,...herbs?.counts};
   return {instances:Object.values(all).reduce((a,b)=>a+b,0),density,triangles:triangles+(herbs?.triangles||0),counts:all,
    drawCalls:(herbs?.calls||0)+(verge?.count?1:0)+[...meshes.values()].filter(m=>m.count>0).length};

@@ -228,7 +228,13 @@ function rosettes(zone,mesh,geometry,herb=false,hollow=false){
  const nearest=herb&&!ice&&!quartz&&!sapling?null:new Float64Array(16);
  let mode,crowded;
  zone.root.add(near);
- return {near,select(position,tier,partySize=1){
+ let reserved;
+ function reserve(test){
+  reserved=test?new Uint8Array(close.length):null;
+  if(test)for(let i=0;i<close.length;i++)reserved[i]=test(poses,i*16+12)?1:0;
+  mode=null;
+ }
+ return {near,reserve,select(position,tier,partySize=1){
   const rock=mesh.userData.form==='cinder';
   const thin=herb&&!rock&&!ice&&!quartz&&tier==='performance'&&partySize>=3;
   if(mode===tier&&thin===crowded&&position.distanceToSquared(last)<.36)return;
@@ -244,6 +250,7 @@ function rosettes(zone,mesh,geometry,herb=false,hollow=false){
   if(nearest){
    nearest.fill(Infinity);
    for(let i=0;i<count;i++){
+    if(reserved?.[i])continue;
     const k=16*i;
     const d2=(poses[k+12]-position.x)**2+(poses[k+13]-position.y)**2+(poses[k+14]-position.z)**2;
     const weight=d2*(close[i] ? .84 : 1);
@@ -254,6 +261,7 @@ function rosettes(zone,mesh,geometry,herb=false,hollow=false){
    }
   }
   for(let i=0;i<count;i++){
+    if(reserved?.[i])continue;
    const k=16*i,dx=poses[k+12]-position.x,dy=poses[k+13]-position.y,dz=poses[k+14]-position.z;
    const d2=dx*dx+dy*dy+dz*dz;
    if(d2>outer){close[i]=0;continue;}
@@ -652,6 +660,14 @@ export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,
     }
    }
    const path=sites.find(p=>p.kind==='landmark');
+   if(path&&id==='sunstone'){
+    // A soft baked shadow under the irrigated sand, in the existing trail mask.
+    const dir=vec(path.normal).projectOnPlane(vec(n)).normalize(),side=dir.clone().cross(vec(n));
+    for(let t=7;t<25;t+=.65)for(const sign of [-1,1]){
+     const p=vec(n).multiplyScalar(248.89).addScaledVector(dir,t).addScaledVector(side,sign*(t<8?2.32:3.44+.17*Math.sin((t-8)*.73)));
+     roots.push({normal:p.normalize().toArray(),radius:t<8?1.34:2.03});
+    }
+   }
    if(path&&['fernwood','clover','shell','tideglass'].includes(id)){
     const at=vec(n).lerp(vec(path.normal),.55).normalize().toArray();
     const dir=vec(path.normal).projectOnPlane(vec(at)).normalize(),basis=tangentBasis(at);
