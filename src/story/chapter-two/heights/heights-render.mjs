@@ -4,6 +4,7 @@ import * as THREE from '../../../../vendor/three.module.min.js';
 import {tangentBasis,offsetNormal,positionAt} from '../../../world/world-data.mjs';
 const V=a=>new THREE.Vector3().fromArray(a),wait=()=>new Promise(r=>setTimeout(r,0));
 export function createHeightsScene(scene,world,loader,atlas,prepare=async()=>{},soil=null){
+ let hall,hallRequest;
  let rigging,rigRequest,socketRequest;
  const chimes=new Map();let survey,hollow,approach,bank,verge;let enamel,cedar,rim,oak;
  const group=new THREE.Group();scene.add(group);group.visible=false;const sites=world.pois.filter(p=>p.kind==='heights'),models=[],geometries=new Set(),materials=new Set();let asset=null,loading=false,disposed=false,error=null,lastNear=0,maxTaskMs=0,prepareMs=0;
@@ -12,6 +13,7 @@ export function createHeightsScene(scene,world,loader,atlas,prepare=async()=>{},
  for(const [x,z,w,d,y,h]of [[-7,10,2.8,24,3.5,7],[7,10,2.8,24,3.5,7],[0,11,13,22,6.1,1.8]]){const g=new THREE.BoxGeometry(w,h,d);g.translate(x,y,z);shellGeometries.push(g);cameraShell.add(new THREE.Mesh(g,shellMaterial));}
  function free(){
   if(soil&&bank){soil.map.value=null;soil.weight.value=0}
+  hall?.dispose();hall=hallRequest=null;
   socketRequest=null;survey?.eyepiece?.dispose();
   rigging?.dispose();rigging=rigRequest=null;
   bank?.dispose();bank=verge=null;hollow?.dispose();hollow=approach=null;survey=null;oak?.map?.dispose();oak?.dispose();oak=null;rim?.map?.dispose();rim?.dispose();rim=null;chimes.clear();enamel?.map?.dispose();enamel?.dispose();enamel=null;cedar?.map?.dispose();cedar?.dispose();cedar=null;group.clear();models.length=0;for(const g of geometries)g.dispose();for(const m of materials)m.dispose();geometries.clear();materials.clear();asset=null;}
@@ -54,7 +56,17 @@ export function createHeightsScene(scene,world,loader,atlas,prepare=async()=>{},
  if(chimeMode(poi.id))chimes.set(poi.id,mountChime(model,poi.id,enamel,cedar));models.push({poi,model,parts,position:V(poi.position)});const ms=performance.now()-start;prepareMs+=ms;maxTaskMs=Math.max(maxTaskMs,ms);await wait();if(disposed){free();return;}}
  await prepare(group);if(disposed){free();return;}asset=gltf.scene;
  }catch(e){error=e.message;console.error('Heights artwork could not load',e);}finally{loading=false;}}
- function update(sim,p,time,mapBlend=0,reduced=false,allowLoad=true,operating=null,field=null){if(soil)soil.weight.value=0;if(!p)return;const pos=V(p.position),distance=Math.min(...sites.map(q=>V(q.position).distanceTo(pos)));if(allowLoad&&distance<65&&mapBlend<.3){lastNear=time;void load();}group.visible=!!asset&&distance<105&&mapBlend<.3;if(!group.visible){if(asset&&distance>145&&time-lastNear>12)free();return;}const h=sim.heights||{};
+ function update(sim,p,time,mapBlend=0,reduced=false,allowLoad=true,operating=null,field=null,daylight=1,ground=null){if(soil)soil.weight.value=0;if(!p)return;const pos=V(p.position),distance=Math.min(...sites.map(q=>V(q.position).distanceTo(pos)));if(allowLoad&&distance<65&&mapBlend<.3){lastNear=time;void load();}group.visible=!!asset&&distance<105&&mapBlend<.3;if(!group.visible){if(asset&&distance>145&&time-lastNear>12)free();return;}const h=sim.heights||{};
+ if(!hallRequest&&allowLoad&&typeof window!=='undefined'&&models.some(m=>m.poi.model==='entry'&&m.position.distanceToSquared(pos)<68**2)){
+  const request=hallRequest=import('./carillon.mjs').then(m=>{
+   if(hallRequest===request)return m.loadHall(loader,oak,prepare);
+  });
+  request.then(kit=>{
+   if(hallRequest!==request){kit?.dispose();return}
+   kit.mount(models,chimes,ground);
+   hall=kit;
+  }).catch(e=>console.warn('Using the resonator fallback',e));
+ }
  if(!rigRequest&&allowLoad&&typeof window!=='undefined'&&models.some(m=>m.poi.model==='screen'&&m.position.distanceToSquared(pos)<80**2)){
   const request=rigRequest=import('./luff.mjs').then(m=>{
    if(rigRequest===request)return m.loadRigging(loader,oak,prepare);
@@ -71,6 +83,7 @@ export function createHeightsScene(scene,world,loader,atlas,prepare=async()=>{},
   }).catch(e=>console.warn('Using the ridge fallback',e));
  }
  for(const {poi,model,parts,position}of models){
+  hall?.update(poi.model,position.distanceToSquared(pos),operating===poi.id,daylight);
   if(rigging?.sets[poi.model])rigging.update(poi.model,position.distanceToSquared(pos),time,reduced,!!h[poi.model],field);
   model.visible=position.distanceTo(pos)<65;if(parts['ridge-crest'])parts['ridge-crest'].visible=model.visible;if(!model.visible)continue;const shift=(n,v,axis='y')=>{const o=parts[n];if(o)o.position[axis]=o.userData.rest[axis]+v;},turn=(n,v,axis='z')=>{const o=parts[n];if(o)o.rotation[axis]=o.userData.rotation[axis]+v;};
  if(poi.model==='nest'){
