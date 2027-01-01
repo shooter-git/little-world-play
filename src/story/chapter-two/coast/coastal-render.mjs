@@ -67,14 +67,14 @@ export function createCoastalScene(scene,world,loader,atlas,prepare=async()=>{},
   }).catch(e=>{if(loadingRoad===pending)roadError=e});
  }
  const c=sim.coastal||{};
- if(!brookTask&&allowLoad&&typeof document!=='undefined'&&models.some(m=>m.base.distanceToSquared(pos)<24**2&&(m.poi.id==='reef-vane-b'||stations.get(m.poi.id)?.gate))){
+ if(!brookTask&&allowLoad&&typeof document!=='undefined'&&models.some(m=>m.base.distanceToSquared(pos)<48**2&&(m.poi.id==='reef-vane-b'||stations.get(m.poi.id)?.gate))){
   const pending=brookTask=import('./brook.mjs').then(async m=>{
    const kit=await m.loadBrook(loader);
    if(disposed||pending!==brookTask){
     kit.traverse(o=>{if(o.isMesh){o.material.dispose();o.geometry.dispose()}});
     return;
    }
-   brook=m.mountBrook(kit,stations);
+   brook=m.mountBrook(kit,stations,atlas);
   }).catch(e=>{if(pending===brookTask)brookError=e});
  }
  for(const item of models){const {poi,model,mechanical:a,base}=item;model.visible=!(lee&&poi===ravine)&&!(road&&poi.id==='salt-channel')&&!(customSpring&&poi.id==='salt-float')&&!(customWinch&&poi.id==='salt-winch')&&base.distanceTo(pos)<46;if(!model.visible)continue;const station=stations.get(poi.id);

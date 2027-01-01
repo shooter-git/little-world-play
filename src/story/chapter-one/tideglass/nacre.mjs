@@ -163,13 +163,14 @@ export function pose(r,c,g,beat=-1,track=-1,now=performance.now(),quiet=false){
  const {gate,bypass,site,plate,lights,well}=r;
  const i=site.charCodeAt(site.length-1)-97;
  const f=g?.f??(gate?+(bypass?c.bypass:c.baffle):well?+c.response:c.vanes[i]);
- r.current?.draw(f,now,quiet,c.bypass);
+ if(!gate)r.current?.draw(f,now,quiet,c.bypass);
  if(gate){
   const y=(f-.5)*travel*(bypass?1:-1);
   r.slide.position.y=plate.position.y+y;
   r.weight.position.set(1.014,plate.position.y-y,.15);
   r.line.position.set(1.014,r.weight.position.y,.15);
   r.line.scale.y=.932+y;
+  r.current?.draw(f,now,quiet,c.bypass);
   return;
  }
  if(well){
@@ -197,7 +198,7 @@ export function pose(r,c,g,beat=-1,track=-1,now=performance.now(),quiet=false){
 export function frameRig(r,lens,box,w,h){
  const gate=r.gate;
  const vane=!!r.rotor;
- const ppm=r.chime?Math.min(w/2.51,h/2.58,420):Math.min(w/(gate?3.04:vane&&r.x?2.38:2.04),h/(gate?3.22:2.57),435);
+ const ppm=r.chime?Math.min(w/2.51,h/2.58,420):Math.min(w/(gate?3.46:vane&&r.x?2.38:2.04),h/(gate?3.22:2.57),435);
  const x=w/2-(vane?r.x*.202*ppm:0),y=h/2+(r.chime?.11*ppm:gate?0:vane?(r.y*.5-.23)*ppm:.225*ppm);
  origin.copy(r.plate.position).applyMatrix4(r.root.matrixWorld);
  lens.up.setFromMatrixColumn(r.root.matrixWorld,1);

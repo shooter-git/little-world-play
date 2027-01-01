@@ -46,18 +46,25 @@ test('Reef fittings seat in the bed, clear the hoist and follow the live current
     const a=ledge.geometry.attributes.position,corners=new Set();
     for(let i=0;i<a.count;i++){
      p.fromBufferAttribute(a,i).add(ledge.position);
-     assert(p.y<=.451||Math.hypot(p.x-1.014,p.z-.15)>=.207,'counterweight path');
+     // Full stone below the knot, narrow bridle up to the pulley.
+     if(p.y>.46&&p.y<2.045)assert(Math.hypot(p.x-1.014,p.z-.30)>(p.y<1.965?.148:.058),'counterweight path');
      if(p.y>-.38)continue;
+     if(!p.x||!p.z)continue;
      const side=Math.sign(p.x)+','+Math.sign(p.z);
      p.applyMatrix4(r.root.matrix);
      const gap=p.length()-ground.radiusAt(p.normalize().toArray());
      assert(gap<-.01,'unseated '+r.site+' '+gap);corners.add(side);
     }
-    assert(corners.size>=4,'footing coverage '+r.site+' '+[...corners]);
+    assert.equal(corners.size,4,'footing coverage '+r.site+' '+[...corners]);
     const center=()=>{silk.geometry.computeBoundingBox();return silk.geometry.boundingBox.getCenter(p).x};
-    const closed=center();
+    const closed=center(),mesh=name=>r.root.getObjectByName(name);
+    const haul=mesh('Hauling rope'),fall=mesh('brook-run'),drop=mesh('brook-drop'),hatch=mesh('brook-hatch');
+    assert(!r.plate.visible&&!r.weight.visible&&!r.slide.visible&&!r.line.visible);
     for(let j=0;j<=50;j++){
      pose(r,c,{f:j/50},0,0,240+j*33,false);
+     assert(drop.position.equals(r.weight.position)&&hatch.position.equals(r.slide.position));
+     for(const rope of [haul,fall])assert(Math.abs(rope.position.y+rope.scale.y-2.215)<1e-6);
+     assert(Math.abs(haul.scale.y+fall.scale.y-1.634)<1e-5);
      assert(Math.abs(r.weight.position.y+r.slide.position.y-2*r.plate.position.y)<1e-5);
      assert(Math.abs(r.weight.position.y+r.line.scale.y-r.plate.position.y-.932)<1e-5);
     }
@@ -73,7 +80,11 @@ test('Reef fittings seat in the bed, clear the hoist and follow the live current
    assert.deepEqual(silk.geometry.attributes.position.array,points);
    r.current.range(1,true,false);pose(r,c,null,0,0,2400,true);assert(!silk.visible);
    r.current.range(19,false,true);pose(r,c,null,0,0,2400,true);assert(!silk.parent.visible);
-   if(r.gate)assert(!r.weight.getObjectByName('brook-brass').visible);
+   if(r.gate){
+    assert(r.root.getObjectByName('brook-bank').visible);
+    r.current.range(1,false,true);pose(r,c,null,0,0,2400,true);
+    assert(!r.root.getObjectByName('brook-bank').visible);
+   }
   }
   assert.equal(kit.bearing(new Vector3(),c),null);
   kit.dispose();

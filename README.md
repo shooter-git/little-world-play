@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.152 · Tideworn stone** — New underwater scenery, natural materials and finer moving details.
+
 **1.7.151 · Below the waves** — Richer underwater scenery and clearer movement around working instruments.
 
 **1.7.150 · At the water’s edge** — New coastal details, tactile controls and clearer underwater feedback.
