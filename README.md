@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.173 · Life on the strand** — Hermit crabs scurry through flowering dunes and peek out when the shore falls quiet.
+
 **1.7.172 · The water gardens** — Painted tiles, flowing water and windblown garden beds along a desert walk.
 
 **1.7.171 · The workshop** — Handcrafted timberwork, painted instruments and clearer approaches in the high country.
