@@ -1039,10 +1039,10 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
    if(bank.visible&&bank.boundingSphere.distanceToPoint(pos)<rayLength+5)sightTargets.push(bank);
   }
   const solidFaces=sightTargets;sightHits.length=0;const hit=raycaster.intersectObjects(solidFaces,false,sightHits)[0];if(hit)safeDistance=Math.max(1.1,hit.distance-.45);wanted.copy(target).addScaledVector(direction,safeDistance);
-  // Track translation in the already filtered player frame. Only damp the
-  // residual offset, so sprinting and flying do not pull the camera off target.
+  // Carry fast descents with the folded wing. Ease out ordinary step and jump bob.
   if(initialized&&!work&&!options.map&&mapBlend<.01){
-   travelStep.projectOnPlane(up).clampLength(0,dt*32);
+   const fall=options.follow&&!options.reel&&!local.departureCabin&&!diving&&local.mode==='jump'&&!local.grounded?clamp(travelStep.dot(up)+dt*3,-dt*30,0):0;
+   travelStep.projectOnPlane(up).clampLength(0,dt*32).addScaledVector(up,fall);
    cameraTarget.addScaledVector(travelStep,.88);
    cameraPosition.addScaledVector(travelStep,.88);
   }
