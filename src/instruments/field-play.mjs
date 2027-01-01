@@ -944,7 +944,8 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   }
   if(mode==='crown'){
    // Reject abandoned presses. The fork and the pearl rail are draggable.
-   if(state.stage!=='point'&&Math.hypot(dx,dy)>Math.max(24,state.dial.r*.22))return;
+   const flick=(g.k==='bell'||g.k==='replay')&&Math.abs(dy)<Math.max(22,state.dial.r*.14)&&Math.abs(dx)<state.dial.r*.6;
+   if(!flick&&state.stage!=='point'&&Math.hypot(dx,dy)>Math.max(24,state.dial.r*.22))return;
    if(Math.hypot(dx,dy)>=7)g.moved=true;
    crownMotion(state,g,p);
    strikeCrown(state,g.k,fire,cue,performance.now(),g);dirty=true;return;
@@ -1104,7 +1105,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
     setCrown(receiver,state.o,state.angle,state.shift,['plate=reef','plate=ridge','plate=response'].indexOf(gesture?.k));
     receiver.fork.visible=state.stage==='point';
     if(state.stage==='saved')for(const key of receiver.keys.slice(0,2))key.position.y=2.445;
-    receiver.bell.visible=(state.stage!=='strike'||state.receiver.loaded)&&!receiver.fork.visible&&!receiver.comb.visible;
+    receiver.bell.rotation.z=state.bellSwing||0;
     if(state.stage==='quiet')receiver.comb.visible=false;
     anchor.copy(receiver.sea.position);anchor.z+=.009;anchor.applyMatrix4(base.matrixWorld);
     lens.up.setFromMatrixColumn(base.matrixWorld,1);

@@ -19,7 +19,7 @@ export function setCrown(r,o,angle=o.angle,shift=o.filter,down=-1){
  r.fork.rotation.z=-angle*Math.PI/180;
  r.comb.visible=o.plates.includes('reef')&&!quiet&&!o.confirmed;
  r.comb.position.x=(shift-1)*.165;
- r.bell.visible=!r.comb.visible&&!r.fork.visible;
+ r.bell.rotation.z=0;
  for(let i=0;i<3;i++){
   const key=r.keys[i],active=o.plates.includes(['reef','ridge','response'][i]);
   key.position.y=2.445+(active?.09:0);

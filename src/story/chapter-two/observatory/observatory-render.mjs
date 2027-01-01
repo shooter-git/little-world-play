@@ -29,7 +29,17 @@ export function createObservatoryScene(scene,world,loader,atlas,ground,prepare=a
   }));
   if(disposed){free();return}
  }
- for(const m of materials)if(m.name==='observatory-stone'||m.name==='observatory-wood'){m.onBeforeCompile=sh=>{sh.uniforms.obsAtlas={value:atlas};sh.vertexShader='varying vec3 obsP;\n'+sh.vertexShader;sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nobsP=position;');sh.fragmentShader='uniform sampler2D obsAtlas;varying vec3 obsP;\n'+sh.fragmentShader;sh.fragmentShader=sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nvec3 grain=texture2D(obsAtlas,vec2(0.,.5)+(.02+fract(obsP.xz*.30+obsP.y*.12)*.96)*.5).rgb;diffuseColor.rgb*=mix(vec3(1.),grain*1.7,.28);');};m.customProgramCacheKey=()=> 'observatory-grain-v1';}
+ // Tint the shared fill by each painted surface. White fill buries the
+ // carving in grey after sunset, especially on the dark slate and wood.
+ for(const m of materials)if(m.name==='night-brass'){
+  m.emissive.setRGB(.31,.32,.4);
+  m.roughness=.58;
+  m.onBeforeCompile=shader=>{
+   const chunk='#include <emissivemap_fragment>';
+   shader.fragmentShader=shader.fragmentShader.replace(chunk,chunk+'\n totalEmissiveRadiance*=diffuseColor.rgb;');
+  };
+  m.customProgramCacheKey=()=> 'painted-instrument-v1';
+ }
  for(let i=0;i<sites.length;i++){const start=performance.now(),root=gltf.scene.getObjectByName(i?'observatory-crown':'observatory-table');if(!root)throw Error('Missing observatory model');const model=new T.Group();model.add(root.clone(true));if(!i)glass=mountGlass(model,enamel);else crown=mountCrown(model,water);model.matrix.copy(observatoryFrame(sites[i],ground));model.matrixAutoUpdate=false;group.add(model);models.push({model,arm:model.getObjectByName('receiving-arm'),position:positions[i]});const duration=performance.now()-start;prepareMs+=duration;maxTaskMs=Math.max(maxTaskMs,duration);await yieldTask();if(disposed){free();return;}}
  await prepare(group);if(disposed){free();return;}loaded=true;
  }catch(e){error=e.message;free();console.error('Observatory artwork could not load',e);}finally{loading=false;}}

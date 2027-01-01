@@ -28,7 +28,7 @@ const stages={
  ridge:['A break in the clouds','Fit the key that lifts the horizon.','The water falls quiet. One key remains.'],
  point:['The far shore','Swing the fork toward the light above the ridge.','Both tips turn blue when they catch the light.'],
  strike:['A familiar sound','Two traces from the mountain. One brass reader.','The pins remember where each knock fell.'],
- loaded:['The paper catches','The brass bell is free to move.','Strike the bell.'],
+ loaded:['The paper catches','The brass bell is free to move.','Tap or flick the hanging bell.'],
  tray:['A line through the snow','A brass-rimmed recording slips out of the drum.','Lift it from the tray. Both keys come free.'],
  send:['The last knock','Watch the four knocks leave the bell.','The mountain sends its call.'],
  echo:['The last knock','Listen for the last knock coming back.','Three lights have found their reflections…'],
@@ -218,6 +218,18 @@ export function strikeCrown(m,k,fire,cue,now,g){
   break;
  }
 }
+// The bell hangs in front of the controls. Project its waist through the
+// instrument camera, using the enamel surface as the focal plane.
+const projection=3.05/(3.05+1.349-1.69);
+export const bellCentre=[.604*projection,(2.445-1.205)*projection];
+export function bellStroke(notes,elapsed){
+ let angle=0;
+ for(let i=0;i<notes.length;i++){
+  const age=elapsed-250*notes[i];
+  if(age>=0&&age<480)angle+=(i%2?-1:1)*.31*Math.sin(age*.036)*Math.exp(-age*.009);
+ }
+ return Math.max(-.21,Math.min(.21,angle));
+}
 export function displayCrown(m,w,h,g,now,quiet,cue){
  m.dial=layout(w,h);
  const l=m.receiver;
@@ -226,8 +238,12 @@ export function displayCrown(m,w,h,g,now,quiet,cue){
  m.quiet=quiet;
  m.shift=g?.shift??m.o.filter;
  m.angle=g?.angle??m.o.angle;
- const tick=m.view==='send'||m.view==='echo'?Math.floor((soundTime(l,now))/250):-1;
- m.tick=tick;
+ const sounding=m.view==='send'||m.view==='echo',elapsed=sounding?soundTime(l,now):0;
+ m.tick=sounding?Math.floor(elapsed/250):-1;
+ // Only the outbound notes strike here. The distant answer belongs to the lake.
+ m.bellSwing=quiet?0:m.view==='send'?bellStroke(CHALLENGE_SAMPLE,elapsed):
+  g&&(g.k==='bell'||g.k==='replay')?Math.min(.21,Math.max(-.21,(g.x-g.sx)/m.dial.r)):
+  m.view==='strike'&&now-l.bounce<2480?bellStroke(RETURN_SAMPLES[0],now-l.bounce):0;
  if(m.stage==='point'&&g?.moved){
   const aligned=angleDistance(m.angle,l.goal)<=6;
   if(aligned&&!g.rang)cue('observatory-record');
@@ -298,15 +314,16 @@ export function paintCrown(c,m,w,h,t,g,{hit,fade,circ,line,type,sparkle,image}){
  // Brass conductors in the lettering light one after another.
  const approach=g?.moved&&g.k.startsWith('carry/')&&Math.abs(g.v-1.295)<.35;
  for(let i=0;i<3;i++){
-  const u=socket(i),v=m.o.plates.includes(keys[i])&&!(stage==='saved'&&i<2)?1.199:1.295;
+  const hanging=live&&i===2;
+  const u=hanging?bellCentre[0]:socket(i),v=hanging?bellCentre[1]:m.o.plates.includes(keys[i])&&!(stage==='saved'&&i<2)?1.199:1.295;
   const done=m.o.plates.includes(keys[i])&&!(i<2&&stage==='saved');
-  const on=i===2?(stage==='listen'&&!l.tray||l.loaded):!done&&approach&&Math.abs(g.u-u)<.31;
+  const on=i===2?(view==='listen'||l.loaded):!done&&approach&&Math.abs(g.u-u)<.31;
   const col=on?snow:done?ice:'#caaf89';
   if(!live)ink(u,v,.18,night,gold);
   if(on){
-   glow(u,v,.31,'#ffd04799');
-   ink(u,v,.162+.021*pulse,null,gold);
-   firefly(...point(u,v-.18),r*.024,gold);
+   glow(u,v,.31,hanging?'#ffdf5433':'#ffd04799');
+   if(!hanging)ink(u,v,.162+.021*pulse,null,gold);
+   firefly(...point(u,v-(hanging?.24:.18)),r*.024,gold);
   }
   const fitted=i<2&&done&&image(i?'items/mountain-key':'items/wave-key');
   if(fitted){
@@ -318,7 +335,7 @@ export function paintCrown(c,m,w,h,t,g,{hit,fade,circ,line,type,sparkle,image}){
   }else if(i===1){
    path([[-.095,v+.052],[-.044,v-.02],[-.014,v+.01],[.033,v-.067],[.101,v+.05]],col,.018);
    path([[.006,v-.022],[.049,v-.008],[.06,v-.029]],col,.012);
-  }else{
+  }else if(!live){
    path([[-.073,.031],[-.05,0],[-.045,-.043],[0,-.061],[.045,-.043],[.05,0],[.073,.031],[-.073,.031]].map(([a,b])=>[a+u,b+v]),col,.016);
    ink(u,v+.059,.018,col);ink(u,v-.079,.014,col);
   }

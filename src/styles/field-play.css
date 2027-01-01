@@ -87,6 +87,10 @@ body #panel[data-field]>.panel-shell,body #panel[data-field]::before,body #panel
 #instrument:is([data-scene=chart],[data-scene=crown]){
  background:linear-gradient(#010919f2,#03112687 21%,transparent 37%,transparent 61%,#05132bcc 82%,#030e21f5),radial-gradient(ellipse,transparent 26%,#010a22a6 82%);
 }
+/* Leave the hanging controls below the dial in full light. */
+#instrument[data-scene=crown]{
+ background:linear-gradient(#010919f2,#03112687 21%,transparent 37%,transparent 81%,#030e21ef 91%,#030e21fa);
+}
 #instrument:is([data-scene=chart],[data-scene=crown]) .read{min-height:2.8em;display:grid;align-items:center}
 #instrument:is([data-scene=chart],[data-scene=crown]) .hint{min-height:2.8em}
 #instrument:is([data-scene=chart],[data-scene=crown]) .commands{min-height:48px}
