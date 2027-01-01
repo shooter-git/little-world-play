@@ -148,6 +148,7 @@ function prepareField(kind){
  leaveField();if(!key)return;
  fieldKey=key;$('panel').dataset.field='loading';
  import('../instruments/field-play.mjs').then(async mod=>{
+  if(site==='salt-ledger'){await mod.ready;mod=await import('../story/chapter-two/coast/visitor-book.mjs')}
   await mod.ready;
   if(fieldKey!==key||field||!$('panel').open)return;
   field=mod.play({panel:$('panel'),site,kind,read:()=>sim,id:network.id,exit:dismissPanel,cue:(k,make)=>sound.cue(k,make),hear:key=>sound.listenReef(key),surveyView,refreshSurvey:()=>showHeights('ridge-survey'),takeSurvey:k=>network.action('interact',site+':'+k),aimCrown:k=>network.action('interact',site+':'+k),scratch:speed=>sound.charcoal(speed)});

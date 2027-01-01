@@ -5,7 +5,7 @@ export const ART_TRANSIT={
  "aster-terrain.task": "4768bae200ad1955",
  "breathing-mantle.task": "381e5e3d50eb52df",
  "chapter-one-kit.task": "b983e3bf49f453ff",
- "coast-reef-v1.task": "bcc45a87bd61be04",
+ "coast-reef-v1.task": "e4252d1114cec8d7",
  "crowns.task": "cd088c05aa8ee68b",
  "expedition.task": "5d1ce199ebc4611f",
  "forming-jig.task": "b2100ff1065a3da9",
