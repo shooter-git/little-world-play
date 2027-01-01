@@ -35,21 +35,22 @@ test('The four sockets close flush and travel without crossing neighbours',async
   }
   for(const name of ['phase','choir']){
    const pos=get(name).geometry.attributes.position;
-   // The cone must turn back into a dark recess on both levels of detail.
+   // Sight down each open bore. The tilted edge must survive both
+   // simplification and the compressed export, with stone clear of the air column.
    const mesh=get(name);mesh.material.side=T.DoubleSide;
-   for(const [x,y,r,dx,dz] of [[-.882,2.421,.277,-.72,.66],[-.296,2.78,.241,-.34,.51],
-                               [.225,2.600,.193,.24,.42],[.791,2.336,.304,.77,.67]]){
-    const lip=new T.Vector3(x,y,.082);
-    const dir=new T.Vector3(dx,Math.sqrt(1-dx*dx-dz*dz*.59),dz).normalize();
-    let rim=0;
+   for(const [x,y] of [[-.57,2.712],[-.21,2.49],[.185,2.263],[.57,2.375]]){
+    let edge=0;
     for(let j=0;j<pos.count;j++){
-     p.fromBufferAttribute(pos,j).sub(lip);
-     if(Math.abs(p.dot(dir))<.002&&Math.abs(p.length()-r-.005)<.002)rim++;
+     p.fromBufferAttribute(pos,j);
+     const dx=p.x-x,dz=p.z-.082;
+     if(Math.abs(p.y-y-.61*dx+.85*dz)<.002&&Math.abs(Math.hypot(dx,dz)-.082)<.002)edge++;
     }
-    assert(rim>=10,name+' missing rolled edge at '+x);
-    const probe=new T.Raycaster(lip.clone().addScaledVector(dir,.025),dir.negate());
-    const hit=probe.intersectObject(mesh,false)[0];
-    assert(hit&&hit.distance>.16,name+' plugged throat at '+x);
+    assert(edge>=10,name+' missing rolled edge at '+x);
+    for(const offset of [0,-.05,.05]){
+     const probe=new T.Raycaster(new T.Vector3(x+offset,y+.15,.082),new T.Vector3(0,-1,0));
+     const hit=probe.intersectObject(mesh,false)[0];
+     assert(hit&&Math.abs(hit.point.y-1.993)<.003,name+' obstructed throat at '+x);
+    }
    }
   }
   // Sight along the operating camera. At either stop every lower ferrule
@@ -140,7 +141,7 @@ test('The bellows effect has a short attack and dies away cleanly',()=>{
  }
 });
 
-test('The breath starts inside each bell and never fires on a preview',()=>{
+test('The breath starts inside each pipe and never fires on a preview',()=>{
  const m={mode:'reeds',mount:{x:200,y:320,ppm:120},dials:[{value:1}],breath:1000};
  const spots=[];
  const show=g=>paintChime({},m,1290,g,{hit(){},fade:(x,y,r,color)=>{if(color==='#fff3bf9a')spots.push([x,y])}});
@@ -149,7 +150,7 @@ test('The breath starts inside each bell and never fires on a preview',()=>{
  show(null);
  assert.equal(spots.length,4);
  const scale=u=>120*2.44/(2.44-.082);
- for(const [i,[u,v]]of [[-.882,2.421],[-.296,2.78],[.225,2.600],[.791,2.336]].entries()){
+ for(const [i,[u,v]]of [[-.57,2.712],[-.21,2.49],[.185,2.263],[.57,2.375]].entries()){
   const [x,y]=spots[i];
   assert(Math.hypot(x-200-u*scale(u),y-320+(v-1.43)*scale(u))<1);
  }

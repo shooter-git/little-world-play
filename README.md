@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.192 · Carved from the ridge** — An alpine instrument gets a carved stone crest, burnished brass and a hand-tooled grip.
+
 **1.7.191 · Sand and stone** — New surface artwork brings fine ripples and weathered stone to the desert.
 
 **1.7.190 · On the skyline** — Carved wings, painted enamel and windblown pennants give the high country a new silhouette.
