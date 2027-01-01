@@ -53,6 +53,28 @@ test('The four sockets close flush and travel without crossing neighbours',async
     assert(offset>.060*scale+.060*2.44/(2.44-.008),'false join at '+f+' between '+a+' and '+b+' offset '+offset);
    }
   }
+  // Project the full front edges of the posts and their rivets against
+  // the swept carriage, even where its widest lip crosses in front of them.
+  const bars=pipes.geometry.attributes.position;
+  const bounds=[-1,1].map(side=>{
+   let inner=Infinity,front=-Infinity;
+   for(let i=0;i<a.position.count;i++){
+    p.fromBufferAttribute(a.position,i);
+    if(p.y<.912||p.y>1.71||p.x*side<.81)continue;
+    inner=Math.min(inner,p.x*side);
+    front=Math.max(front,p.z);
+   }
+   assert(inner<.88&&front>.07);
+   return {side,inner,front};
+  });
+  // Separate the top lip from the iron body. A single box around both
+  // would add a volume of empty air at the back of the drawer.
+  const sweep=[];
+  for(let j=0;j<bars.count;j++){
+   p.fromBufferAttribute(bars,j);
+   if(Math.abs(p.x)>.625)sweep.push(p.clone());
+  }
+  assert(sweep.length>50);
   const collars=[-.57,-.21,.185,.57].map(x=>{
    let lip=-Infinity,top=Infinity;
    for(const obj of [pipes,fixed]){
@@ -70,6 +92,10 @@ test('The four sockets close flush and travel without crossing neighbours',async
   for(let i=0;i<=480;i++){
    const f=i/240;
    setChime({pipes},h,{f},null,0,false);
+   for(const {side,inner,front} of bounds)for(const v of sweep){
+    if((v.x+pipes.position.x)*side>=inner-.001)
+     assert(v.z+pipes.position.z>front+.002,'slide intersects the upright at '+f);
+   }
    for(const a of collars)for(const b of collars){
     const radial=Math.hypot(a.x+pipes.position.x-b.x,.01+pipes.position.z);
     const gap=b.top-a.lip-pipes.position.y;
@@ -112,7 +138,7 @@ test('The breath starts inside each whistle and never fires on a preview',()=>{
  assert.equal(spots.length,0);
  show(null);
  assert.equal(spots.length,4);
- const scale=u=>120*2.44/(2.44-.099+.017*u);
+ const scale=u=>120*2.44/(2.44-.133+.017*u);
  for(const [i,[u,v]]of [[-.57,2.053],[-.21,2.037],[.185,2.021],[.57,2.005]].entries()){
   const [x,y]=spots[i];
   assert(Math.hypot(x-200-u*scale(u),y-320+(v-1.43)*scale(u))<1);
