@@ -80,3 +80,5 @@ Travel kit update: original Blender geometry and hand-painted details for the pa
 Fernwood canopy and bird calls use new edits of TinyWorlds’ CC0 Forest Ambience credited above. Rain on leaves and cricket pulses use original procedural effects.
 
 Camp panorama. Original illustration created with OpenAI image generation, released under MIT.
+
+Highland instrument update. Original Blender models with a painted inlay developed using OpenAI ImageGen. Distributed with the game under MIT.

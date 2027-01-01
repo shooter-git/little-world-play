@@ -2,7 +2,7 @@
 // original local origins. Only the visible working parts change.
 import * as T from '../../../../vendor/three.module.min.js';
 import {loadSculpture} from '../../../rendering/packed-sculpture.mjs';
-import {CARILLON} from './carillon-art.mjs';
+import {CARILLON,IBEX} from './carillon-art.mjs';
 
 const joints={
  entry:{},
@@ -12,13 +12,13 @@ const joints={
  response:{gong:'gong',pin:'peg',hammer:'mallet'}
 };
 export async function loadHall(loader,oak,prepare){
- const source=await loadSculpture(loader,CARILLON,'carillon.task');
+ const [source,ink]=await hallAssets(loader);
  const spill=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
  spill.forceSinglePass=true;
  const paint=oak.clone(),glass=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
  paint.color.set(0xffffff);paint.emissive.set(0xffffff);paint.emissiveIntensity=.165;
  const breath={value:0};
- paint.onBeforeCompile=s=>{
+ const chisel=(s,inlay)=>{
   s.uniforms.bellows=breath;
   s.vertexShader='varying vec3 localCut; uniform float bellows;\n'+s.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
@@ -28,7 +28,15 @@ export async function loadHall(loader,oak,prepare){
     vColor.a=1.;
    #endif`);
   s.fragmentShader='varying vec3 localCut;\n'+s.fragmentShader;
-  s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
+  s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',inlay?`
+   #ifdef USE_MAP
+    // Keep the worn metal legible in shade without whitening the inlay.
+    vec3 ink=texture2D(map,vMapUv).rgb;
+    if(vMapUv.x>.001)diffuseColor.rgb=ink*(1.+.74*max(vec3(0.),1.-ink*3.5));
+    if(vMapUv.x>.32 && vMapUv.x<.37 && vMapUv.y>.61 && vMapUv.y<.73)
+      diffuseColor.rgb+=vec3(.004,.044,.057);
+   #endif
+  `:`
    #ifdef USE_MAP
     vec2 cell=floor(vMapUv*2.);
     vec2 plane=localCut.xy+vec2(.879,-.53)*localCut.z;
@@ -43,6 +51,12 @@ export async function loadHall(loader,oak,prepare){
   `).replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance *= diffuseColor.rgb;');
  };
  paint.customProgramCacheKey=()=> 'ember-chisel-2';
+ // One atlas shared across both distances and the travelling drawer.
+ // If offline before the paint arrived, retain the baked vertex pigments.
+ const organ=paint.clone();organ.map=null;
+ paint.onBeforeCompile=s=>chisel(s,false);
+ organ.onBeforeCompile=s=>chisel(s,true);
+ organ.customProgramCacheKey=()=> 'ibex-inlay-1';
  const geo=new Set(),retired=new Set(),sets=new Map();
  const dispose=()=>{
   for(const {root,prior,rig,original} of sets.values()){
@@ -52,13 +66,15 @@ export async function loadHall(loader,oak,prepare){
   }
   sets.clear();
   for(const g of geo)g.dispose();
+  organ.map?.dispose();organ.dispose();
   paint.dispose();glass.dispose();spill.dispose();
  };
  try{
+  if(ink){ink.flipY=false;ink.colorSpace=T.SRGBColorSpace;organ.map=ink;}
   source.traverse(o=>{
    if(!o.isMesh)return;
    geo.add(o.geometry);retired.add(o.material);
-   o.material=o.name==='carillon-glass'?glass:o.name==='carillon-lamplight'?spill:paint;
+   o.material=o.name==='carillon-glass'?glass:o.name==='carillon-lamplight'?spill:/^carillon-(phase|comb|choir)$/.test(o.name)?organ:paint;
    o.receiveShadow=true;
   });
   for(const m of retired)m.dispose();
@@ -120,7 +136,7 @@ export async function loadHall(loader,oak,prepare){
     const set=sets.get(name);
     if(!set)return;
     if(name==='entry'){
-     paint.emissiveIntensity=.165+.194*(1-day);
+     organ.emissiveIntensity=paint.emissiveIntensity=.165+.194*(1-day);
      spill.opacity=(.021+.169*(1-day))*(1-T.MathUtils.smoothstep(distance,22*22,32*32));
      set.lamp.visible=spill.opacity>.001&&set.grounded;
     }
@@ -132,4 +148,14 @@ export async function loadHall(loader,oak,prepare){
    dispose
   };
  }catch(e){dispose();throw e}
+}
+
+// Start both requests on approach. A missing finish must never block play.
+async function hallAssets(loader){
+ const [hall,paint]=await Promise.allSettled([
+  loadSculpture(loader,CARILLON,'carillon.task'),
+  typeof document==='undefined'?null:new T.TextureLoader().loadAsync('./assets/stream/'+IBEX+'.webp')
+ ]);
+ if(hall.status==='rejected'){paint.value?.dispose();throw hall.reason}
+ return [hall.value,paint.value];
 }

@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.186 · Carved in the highlands** — A hand-carved instrument brings new detail to the highlands, with clearer moving parts on small screens.
+
 **1.7.185 · Along the ridge** — Hand-painted limestone, trailing plants and finer detail on the hillside.
 
 **1.7.184 · Close at hand** — Illustrated prompts, larger touch targets and clearer keyboard hints.

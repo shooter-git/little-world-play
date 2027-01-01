@@ -35,21 +35,26 @@ test('The four sockets close flush and travel without crossing neighbours',async
   }
   for(const name of ['phase','choir']){
    const pos=get(name).geometry.attributes.position;
-   // Measure the actual rolled rims. All four rings should surround
-   // an open bore and agree with the breath origins in the operating camera.
-   const crowns=[[-.815,2.802,-.24],[-.289,2.64,-.12],[.274,2.475,.16],[.82,2.31,.55]].map(([x,y,tilt])=>{
-    const axis=new T.Vector3(tilt,1,.70).normalize(),centre=new T.Vector3(x,y,.17);
-    let rim=0,high=0;
+   // Each bore is open at the rim. Check the slit through the curved
+   // front wall and the recessed, shadowed plate behind the whistle.
+   for(const [x,top]of [[-.585,2.585],[-.195,2.858],[.195,2.858],[.585,2.585]]){
+    let rim=0,lower=0,upper=0;
     for(let j=0;j<pos.count;j++){
-     p.fromBufferAttribute(pos,j).sub(centre);
-     if(p.length()>.239||Math.abs(p.dot(axis))>.004)continue;
-     assert(p.length()>.147,'blocked horn');
-     rim++;high=Math.max(high,p.y+y);
+     p.fromBufferAttribute(pos,j);
+     const radial=Math.hypot(p.x-x,p.z+.091);
+     if(radial>.19)continue;
+     if(Math.abs(p.y-top)<.001){assert(radial>.146);rim++}
+     if(Math.abs(p.x-x)<.094&&p.z>.05){
+      if(Math.abs(p.y-top+.246)<.001)lower++;
+      if(Math.abs(p.y-top+.166)<.001)upper++;
+     }
     }
-    assert(rim>=12,name+' missing rolled rim at '+x);
-    return high;
-   });
-   for(let j=1;j<4;j++)assert(crowns[j-1]>crowns[j]+.1,name);
+    assert(rim>=20&&upper&&lower,name+' missing aperture '+x);
+    const probe=new T.Raycaster(new T.Vector3(x,top-.206,.5),new T.Vector3(0,0,-1));
+    const mesh=get(name);mesh.material.side=T.DoubleSide;
+    const hit=probe.intersectObject(mesh,false)[0];
+    assert(hit&&Math.abs(hit.point.z+.007)<.002,'obstructed slot '+x);
+   }
   }
   // Sight along the operating camera. At either stop every lower ferrule
   // must clear the projected rim of *every* receiver, even the next pipe.
@@ -147,8 +152,8 @@ test('The breath starts inside each whistle and never fires on a preview',()=>{
  assert.equal(spots.length,0);
  show(null);
  assert.equal(spots.length,4);
- const scale=u=>120*2.44/(2.44-.17);
- for(const [i,[u,v]]of [[-.815,2.802],[-.289,2.64],[.274,2.475],[.82,2.31]].entries()){
+ const scale=u=>120*2.44/(2.44-.083);
+ for(const [i,[u,v]]of [[-.585,2.379],[-.195,2.652],[.195,2.652],[.585,2.379]].entries()){
   const [x,y]=spots[i];
   assert(Math.hypot(x-200-u*scale(u),y-320+(v-1.43)*scale(u))<1);
  }
