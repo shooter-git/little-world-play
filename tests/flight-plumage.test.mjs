@@ -23,6 +23,16 @@ test('Highland birds tuck their primaries, perch, and break away from approachin
  const flock=cloudpetrels(n,g),three=flock.birds.slice(0,3);
  const clearance=v=>v.length()-g.radiusAt(v.clone().normalize().toArray());
  for(let j=0;j<=240;j++)flock.update(477+j/30,pl,{pl},false);
+ // Run beyond the slowest bird's full circuit, including the seam.
+ const circuit=cloudpetrels(n,g);
+ for(let j=0;j<=600;j++){
+  const last=circuit.birds.map(r=>r.pos.clone());
+  circuit.update(j/30,guest,{guest},false);
+  if(j)for(const bird of circuit.birds){
+   const travel=bird.pos.clone().sub(last[bird.i]);
+   assert.ok(bird.axis.dot(travel.normalize())>.985,'Nose must follow the curve through the bottom turn');
+  }
+ }
  const toes=new T.Vector3();
  for(const suffix of ['','-outer']){
   for(const part of ['','-wing-1','-wing--1']){

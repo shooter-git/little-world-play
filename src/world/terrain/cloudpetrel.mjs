@@ -10,7 +10,7 @@ function route(i,landing){
  const d=i%3,a=i>2?2:0;
  // Windward lip, sunny wall, bank into the lee. Keep the high group
  // above the three landing lanes. No sampled elevation in free flight.
- const track=[[-9,-1.3+a+d,-3.4],[-13,.3+d,-7],[-12.7,4+d,-10],[-8,7.2+d+a,-13],[-1,9+d+a,-11],[1+d,8+d+a,-6],[-5,6+d+a,-5],[-11,3+d+a,-4]];
+ const track=[[-10.35,-.83+a+d,-4.64],[-13,.3+d,-7],[-12.7,4+d,-10],[-8,7.2+d+a,-13],[-1,9+d+a,-11],[1+d,8+d+a,-6],[-5,6+d+a,-5],[-9.78,3+d+a,-2.91]];
  if(landing){
   const [x,z]=pads[d];
   return new T.CatmullRomCurve3([[-11,3+d,-4+d],[-8.4,1.8+d*.42,z-.68],[-5.6,.73+d*.18,z-.2],[x-.76,.19,z-.056],[x,0,z]].map(v));

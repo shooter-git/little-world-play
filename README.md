@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.162 · Smoother turns** — Wildlife now banks more naturally on tight turns.
+
 **1.7.161 · On the wing** — New highland wildlife models and smoother flight and landing animations.
 
 **1.7.160 · Mountain craftsmanship** — Refined workshop models, framing and sound feedback on touch and desktop.
