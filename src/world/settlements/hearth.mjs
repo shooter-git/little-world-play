@@ -21,7 +21,7 @@ export function furnishCottage(obj,poi,atlas,print,crests){
  const cell=Math.max(0,doors.indexOf(poi.region));
  const bloom=new Color(flowers[cell]);
  const shutter=new Color(tiles[poi.region]||tiles.fernwood);
- finish.customProgramCacheKey=()=>'hearth-7-'+Boolean(print)+'-'+Boolean(crests);
+ finish.customProgramCacheKey=()=>'hearth-8-'+Boolean(print)+'-'+Boolean(crests);
  finish.onBeforeCompile=s=>{
   if(crests){
    s.uniforms.medallion={value:crests};
@@ -129,6 +129,9 @@ export function furnishCottage(obj,poi,atlas,print,crests){
     }
    `).replace('#include <opaque_fragment>',`
      outgoingLight+=diffuseColor.rgb*vec3(.085,.081,.10)*(.31+.87*natureDay);
+     // Stained lantern glass, with its own pigment rather than a point light.
+     if(paneIndex==6. && abs(vWash.x-.977)<.00002 && abs(vWash.y-.433)<.00002)
+       outgoingLight+=diffuseColor.rgb*(.31+1.09*(1.-natureDay));
      if(!paper && accent && vWash.x<=1. && abs(vWash.y-.1)<.001 && vColor.r>.36 && vColor.g>.15)
        outgoingLight+=diffuseColor.rgb*(1.-natureDay)*.55;
      if(pane)outgoingLight+=mix(vec3(1.95,.74,.14),diffuseColor.rgb*.44,natureDay);

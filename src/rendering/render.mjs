@@ -602,6 +602,8 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
  let retryTidespire=0;
  const emberSlope=V(BIOMES.find(b=>b.id==='ember').normal);
  let retryCragfox=0;
+ const snowSlope=V(BIOMES.find(b=>b.id==='northlight').normal);
+ let retrySnowglass=0;
  const fernwoodSky=V(BIOMES[0].normal);
  function place(kind,p,scale=1){const obj=isDewBed(p)?plantBed(nursery,p,wardrobe.scene.userData.tailor):p.kind==='observation'&&!p.waterFeature?createObservationPost(kit):makeModel(kit,p.kind==='npc'?'npc-'+p.region:kind);obj.matrix.copy(matrixAt(p.normal,p.position,p.yaw||0,isDewBed(p)?1:(p.scale||1)*scale));obj.matrixAutoUpdate=false;scene.add(obj);if(p.kind==='npc')obj.updateMatrixWorld(true);return obj;}
  for(const poi of world.pois){if(poi.kind==='departure'||poi.kind==='landscape'||poi.kind==='heights'||poi.kind==='coastal'||poi.kind==='investigation'||poi.id==='fernwood-secret')continue;const kind=resolveModel(poi);
@@ -1069,6 +1071,10 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
   if(visualTime>=retryCragfox&&localId!=='preview'&&mapBlend<.1&&up.dot(emberSlope)>.77){
    retryCragfox=Infinity;
    import('../world/settlements/cragfox.mjs').then(m=>disposed?null:m.fitEmber(loader,staticObjects,()=>disposed)).catch(()=>{retryCragfox=visualTime+20;});
+  }
+  if(visualTime>=retrySnowglass&&localId!=='preview'&&mapBlend<.1&&up.dot(snowSlope)>.77){
+   retrySnowglass=Infinity;
+   import('../world/settlements/snowglass.mjs').then(m=>disposed?null:m.fitNorthlight(loader,staticObjects,()=>disposed)).catch(()=>{retrySnowglass=visualTime+20;});
   }
   if(localId!=='preview'&&mapBlend<.1&&up.dot(pasture)>.804){
    if(visualTime>=retryLoft){
