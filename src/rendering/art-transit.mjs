@@ -6,7 +6,7 @@ export const ART_TRANSIT={
  "breathing-mantle.task": "381e5e3d50eb52df",
  "chapter-one-kit.task": "b983e3bf49f453ff",
  "coast-reef-v1.task": "e4252d1114cec8d7",
- "crowns.task": "cd088c05aa8ee68b",
+ "crowns.task": "9748aac7628b67bd",
  "expedition.task": "6789f1b9c65a7795",
  "forming-jig.task": "b2100ff1065a3da9",
  "heights-mountain-v1.task": "105d23bbc7f6cb11",

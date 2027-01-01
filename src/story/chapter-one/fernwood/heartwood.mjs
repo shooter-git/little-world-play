@@ -1,7 +1,7 @@
 import {natureUniforms} from '../../../art/natural-art.mjs';
 import {MeshStandardMaterial,MeshDepthMaterial,RGBADepthPacking,DoubleSide} from '../../../../vendor/three.module.min.js';
 
-export function finishGarden(root,atlas,foliage,citrus){
+export function finishGarden(root,atlas,foliage,citrus,neroli){
  const frame=root.getObjectByName('heartwood-frame');
  if(!frame)return;
  const finish=new MeshStandardMaterial({name:'Heartwood enamel',vertexColors:true,roughness:.79,map:atlas||null,side:DoubleSide});
@@ -11,6 +11,7 @@ export function finishGarden(root,atlas,foliage,citrus){
  const sample=`
   varying vec2 vOrchard;
   uniform sampler2D orchard;
+  ${neroli?'uniform sampler2D pennant;':''}
   vec4 spray(){
    vec2 cell=vec2(vOrchard.x/.015,vOrchard.y);
    return texture2D(orchard,${citrus?'cell':'vec2(.514,.516)+.469*vec2(fract(cell.x*2.),1.-fract(cell.y*2.))'});
@@ -18,6 +19,7 @@ export function finishGarden(root,atlas,foliage,citrus){
  `;
  function cut(s,shadow=false){
   s.uniforms.orchard={value:sprays};
+  if(neroli&&!shadow)s.uniforms.pennant={value:neroli};
   Object.assign(s.uniforms,natureUniforms);
   // Frame and shadow use the same deformation. Only the fourth spray hangs.
   s.vertexShader='varying vec2 vOrchard; uniform float natureTime,natureWind;\n'+s.vertexShader.replace('#include <begin_vertex>',`
@@ -29,10 +31,23 @@ export function finishGarden(root,atlas,foliage,citrus){
     float tip=smoothstep(.022,.98,mix(along,1.-along,hanging));
     float gust=2.17*natureTime+position.x*.96+position.z*.7;
     transformed.xz+=vec2(sin(gust),cos(.71*gust))*tip*(.008+.046*natureWind);
-   }else if(position.y>7. && position.x>.08){
-    float ripple=sin(3.1*natureTime-4.2*position.x)*smoothstep(.09,1.8,position.x);
-    transformed.z+=ripple*(.035+.19*natureWind);
-    transformed.y+=ripple*.047;
+   }else if(uv.x>.9815){
+    // The sleeve stays on the spindle. The two tapered ends catch gusts apart.
+    float reach=clamp((uv.x-.982)/.017,0.,1.);
+    float gust=clamp(natureWind,0.,1.);
+    float phase=4.36*natureTime-6.26*reach+.61*uv.y;
+    float billow=sin(phase)+.24*reach*sin(1.73*phase+3.1*uv.y);
+    transformed.z+=reach*(.05+.18*gust)*billow;
+    transformed.y+=reach*(.104*gust*cos(phase)+.066*gust);
+    transformed.x-=.043*reach*gust*billow*billow;
+   }
+  `);
+  if(!shadow)s.vertexShader=s.vertexShader.replace('#include <beginnormal_vertex>',`
+   #include <beginnormal_vertex>
+   if(uv.x>.9815){
+    float reach=clamp((uv.x-.982)/.017,0.,1.);
+    float phase=4.36*natureTime-6.26*reach+.61*uv.y;
+    objectNormal.x+=objectNormal.z*reach*(.2+.57*natureWind)*cos(phase);
    }
   `);
   s.fragmentShader=sample+s.fragmentShader.replace('#include <map_fragment>',`
@@ -43,10 +58,24 @@ export function finishGarden(root,atlas,foliage,citrus){
     ${shadow?'':'diffuseColor.rgb=ink.rgb*vColor.rgb;'}
    }
   `);
+  // Read the embroidery after vertex colour, keeping the woven vertex
+  // fallback for the bare GLB. Brass edging follows the actual fork cut.
+  if(!shadow&&neroli)s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`
+   #include <color_fragment>
+   if(vOrchard.x>.9815){
+    vec2 st=vec2(clamp((vOrchard.x-.982)/.017,0.,1.),vOrchard.y);
+    float edge=1.-.244*(1.-abs(2.*st.y-1.))-st.x;
+    float trim=min(min(edge,st.x),.47*min(st.y,1.-st.y));
+    float thread=1.-smoothstep(.008,.014,trim);
+    vec3 silk=texture2D(pennant,st).rgb;
+    silk+=vec3(.008,.105,.095)*(1.-smoothstep(.05,.42,silk.r));
+    diffuseColor.rgb=mix(silk*1.23,vec3(1.,.59,.105),thread);
+   }
+  `);
  }
- finish.customProgramCacheKey=()=>'heartwood-3-'+!!citrus;
+ finish.customProgramCacheKey=()=>'heartwood-4-'+!!citrus+'-'+!!neroli;
  const depth=new MeshDepthMaterial({depthPacking:RGBADepthPacking,side:DoubleSide});
- depth.customProgramCacheKey=()=>'heartwood-shade-3-'+!!citrus;
+ depth.customProgramCacheKey=()=>'heartwood-shade-4-'+!!citrus;
  depth.onBeforeCompile=s=>cut(s,true);
  finish.orchardDepth=depth;
  function paint(s,plant=false){
@@ -59,8 +88,9 @@ export function finishGarden(root,atlas,foliage,citrus){
    #endif
   `).replace('#include <opaque_fragment>',`
     outgoingLight+=diffuseColor.rgb*vec3(.065,.076,.12);
+    if(vOrchard.x>.9815)outgoingLight+=diffuseColor.rgb*.17*natureDay;
     #ifdef USE_MAP
-     ${plant?'':`if(vMapUv.x>.5 && vMapUv.y>.5){
+     ${plant?'':`if(vMapUv.x>.5 && vMapUv.x<.9815 && vMapUv.y>.5){
       outgoingLight+=vec3(1.,.56,.134)*mix(2.8,.4,natureDay);
      }`}
     #endif
@@ -72,7 +102,7 @@ export function finishGarden(root,atlas,foliage,citrus){
  };
  const leaves=finish.clone();
  leaves.name='Heartwood espalier';
- leaves.customProgramCacheKey=()=>'heartwood-leaf-3-'+!!citrus;
+ leaves.customProgramCacheKey=()=>'heartwood-leaf-4-'+!!citrus+'-'+!!neroli;
  leaves.onBeforeCompile=s=>{
   cut(s);paint(s,true);
   s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',`
@@ -129,6 +159,8 @@ export function gardenDistance(root){
  glass.castShadow=low.castShadow=false;
  // Cloning a THREE.Object3D drops custom depth material bindings.
  frame.customDepthMaterial=frame.material.orchardDepth;
+ const crown=root.getObjectByName('crown-fernwood');
+ if(crown)crown.customDepthMaterial=frame.customDepthMaterial;
  const beds=root.children.filter(o=>o.userData.atelier).map(b=>{
   const near=b.children.find(o=>o.name.startsWith('heartwood-specimen'));
   const distant=b.children.find(o=>o.name.startsWith('heartwood-sprout'));

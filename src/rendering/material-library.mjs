@@ -57,13 +57,14 @@ async function loadSculpt(loader,base,id,sheetId,hearthId){
   if(!r.ok||!r.body)throw Error('Missing art stream '+id);
   return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
  }
- const [mesh,{MeshoptDecoder},texture,hearth,print,citrus,crests,burl,azimuth,dawnwell,slate]=await Promise.all([decode(id),import('../../vendor/meshopt_decoder.mjs'),sheetId?decode(sheetId).catch(()=>null):null,hearthId?decode(hearthId).catch(()=>null):null,
+ const [mesh,{MeshoptDecoder},texture,hearth,print,citrus,crests,burl,azimuth,dawnwell,neroli,slate]=await Promise.all([decode(id),import('../../vendor/meshopt_decoder.mjs'),sheetId?decode(sheetId).catch(()=>null):null,hearthId?decode(hearthId).catch(()=>null):null,
   hearthId?new TextureLoader().loadAsync(base+'stream/'+GARDEN.print+'.webp').catch(()=>null):null,
   hearthId?new TextureLoader().loadAsync(base+'stream/'+GARDEN.citrus+'.webp').catch(()=>null):null,
   hearthId?new TextureLoader().loadAsync(base+'stream/'+GARDEN.crests+'.webp').catch(()=>null):null,
   hearthId?new TextureLoader().loadAsync(base+'stream/'+GARDEN.burl+'.webp').catch(()=>null):null,
   hearthId?new TextureLoader().loadAsync(base+'stream/'+GARDEN.azimuth+'.webp').catch(()=>null):null,
   hearthId?new TextureLoader().loadAsync(base+'stream/'+GARDEN.dawnwell+'.webp').catch(()=>null):null,
+  hearthId?new TextureLoader().loadAsync(base+'stream/'+GARDEN.neroli+'.webp').catch(()=>null):null,
   sheetId===SUNLEAF.grain?new TextureLoader().loadAsync(base+'stream/'+SUNLEAF.slate+'.webp').catch(()=>null):null]);
  await MeshoptDecoder.ready;
  loader.setMeshoptDecoder(MeshoptDecoder);
@@ -73,6 +74,7 @@ async function loadSculpt(loader,base,id,sheetId,hearthId){
  if(azimuth){azimuth.flipY=false;azimuth.colorSpace=SRGBColorSpace;result.scene.userData.azimuth=azimuth;}
  if(burl){burl.flipY=false;burl.colorSpace=SRGBColorSpace;result.scene.userData.burl=burl;}
  if(crests){crests.flipY=false;crests.colorSpace=SRGBColorSpace;result.scene.userData.crests=crests;}
+ if(neroli){neroli.flipY=false;neroli.colorSpace=SRGBColorSpace;result.scene.userData.neroli=neroli;}
  if(citrus){
   citrus.name='Heartwood · orange blossom and coral bells';
   citrus.flipY=false;citrus.colorSpace=SRGBColorSpace;
