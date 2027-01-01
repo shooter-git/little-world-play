@@ -243,8 +243,8 @@ export function moveChime(g,p,m){
  else if(g.k==='mallet')g.swing=clamp(-dx*1.4,.9);
  else if(g.k==='peg')g.f=clamp(g.origin+dx/.224,1);
 }
-// Whistle slots relative to the operating pivot. Both mesh levels share these mouths.
-const mouths=[[-.57,.623],[-.21,.607],[.185,.591],[.57,.575]];
+// Bell centres relative to the operating pivot. Both mesh levels share these mouths.
+const mouths=[[-.815,1.372,-.24],[-.289,1.21,-.12],[.274,1.045,.16],[.82,.88,.55]];
 export function paintChime(c,m,t,g,{hit,fade,sparkle,line,type}){
  if(!m.mount)return;
  const {x,y,ppm}=m.mount;
@@ -297,11 +297,11 @@ export function paintChime(c,m,t,g,{hit,fade,sparkle,line,type}){
     const power=Math.sin(age*Math.PI)*(1-age);
     for(let j=0;j<4;j++){
      const u=mouths[j][0],v=mouths[j][1];
-     const a=unit(.133-.017*u);
+     const a=unit(.17);
      fade(x+u*a,y-v*a,.149*a*power,'#fff3bf9a');
      for(let k=0;k<3;k++){
       const l=(age+k*.24)%1;
-      fade(x+(u+.072*Math.sin(j+k*3+l*4))*a,y-(v+.067+l*.34)*a,.054*a*power*(1-l),'#cef8f78e');
+      fade(x+(u+mouths[j][2]*l*.27+.046*Math.sin(j+k*3+l*4))*a,y-(v+.035+l*.27)*a,.054*a*power*(1-l),'#cef8f78e');
      }
     }
    }

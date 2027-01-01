@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.183 · Mountain music** — An alpine instrument takes shape in carved walnut, leather and copper, with a new response to your touch.
+
 **1.7.182 · Mountain craft** — Rebuilt a workshop instrument with aged copper, clearer moving parts and a more precise touch target.
 
 **1.7.181 · By the campfire** — Choose when to rest on a painted horizon at the tent or in your pack.

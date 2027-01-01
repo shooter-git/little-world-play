@@ -35,10 +35,19 @@ test('The four sockets close flush and travel without crossing neighbours',async
   }
   for(const name of ['phase','choir']){
    const pos=get(name).geometry.attributes.position;
-   const crowns=[-.57,-.21,.185,.57].map(x=>{
-    let y=0;
-    for(let j=0;j<pos.count;j++)if(pos.getZ(j)>-.042&&Math.abs(pos.getX(j)-x)<.16)y=Math.max(y,pos.getY(j));
-    return y;
+   // Measure the actual rolled rims. All four rings should surround
+   // an open bore and agree with the breath origins in the operating camera.
+   const crowns=[[-.815,2.802,-.24],[-.289,2.64,-.12],[.274,2.475,.16],[.82,2.31,.55]].map(([x,y,tilt])=>{
+    const axis=new T.Vector3(tilt,1,.70).normalize(),centre=new T.Vector3(x,y,.17);
+    let rim=0,high=0;
+    for(let j=0;j<pos.count;j++){
+     p.fromBufferAttribute(pos,j).sub(centre);
+     if(p.length()>.239||Math.abs(p.dot(axis))>.004)continue;
+     assert(p.length()>.147,'blocked horn');
+     rim++;high=Math.max(high,p.y+y);
+    }
+    assert(rim>=12,name+' missing rolled rim at '+x);
+    return high;
    });
    for(let j=1;j<4;j++)assert(crowns[j-1]>crowns[j]+.1,name);
   }
@@ -138,8 +147,8 @@ test('The breath starts inside each whistle and never fires on a preview',()=>{
  assert.equal(spots.length,0);
  show(null);
  assert.equal(spots.length,4);
- const scale=u=>120*2.44/(2.44-.133+.017*u);
- for(const [i,[u,v]]of [[-.57,2.053],[-.21,2.037],[.185,2.021],[.57,2.005]].entries()){
+ const scale=u=>120*2.44/(2.44-.17);
+ for(const [i,[u,v]]of [[-.815,2.802],[-.289,2.64],[.274,2.475],[.82,2.31]].entries()){
   const [x,y]=spots[i];
   assert(Math.hypot(x-200-u*scale(u),y-320+(v-1.43)*scale(u))<1);
  }
