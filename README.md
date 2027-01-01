@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.191 · Sand and stone** — New surface artwork brings fine ripples and weathered stone to the desert.
+
 **1.7.190 · On the skyline** — Carved wings, painted enamel and windblown pennants give the high country a new silhouette.
 
 **1.7.189 · Brass and walnut** — A rebuilt wind instrument brings a new silhouette and clearer moving parts to the highlands.

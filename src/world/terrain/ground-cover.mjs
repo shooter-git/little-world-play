@@ -271,6 +271,24 @@ export function createGroundCover(scene,world,foliageAtlas=null,ground=null,flow
  }
  const bank=new THREE.Matrix4(),tint=new THREE.Color();
  let pads=[],clover=false;
+ function placeShale({shale,ripple}){
+  if(meshes.has('shale'))return;
+  const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.94});
+  material.onBeforeCompile=shader=>{
+   shader.uniforms.coverViewer=uniforms.coverViewer;
+   shader.vertexShader='uniform vec3 coverViewer;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    float retiring=smoothstep(18.,25.,distance((modelMatrix*instanceMatrix)[3].xyz,coverViewer));
+    transformed.y-=retiring*.16;
+   `);
+  };
+  for(const [type,packed] of Object.entries({shale,ripple})){
+   const mesh=new THREE.InstancedMesh(bankGeometry(packed),material,COVER_LIMIT);
+   mesh.name='Ground '+type;mesh.count=0;mesh.frustumCulled=false;mesh.receiveShadow=true;
+   group.add(mesh);meshes.set(type,mesh);
+  }
+  if(anchor)rebuild(uniforms.coverViewer.value);
+ }
  let canal;
  function setCanal(test){canal=test;if(anchor)rebuild(uniforms.coverViewer.value);}
  function setPads(next){
@@ -290,7 +308,7 @@ export function createGroundCover(scene,world,foliageAtlas=null,ground=null,flow
    const local=beds&&sample.region==='fernwood';
    const keep=local?(.39+.61*density):density;
    if(hash(Math.round(sample.normal[0]*1e6),Math.round(sample.normal[2]*1e6),0x52719)>keep)continue;const mesh=meshes.get(sample.type);
-   let matrix=sample.matrix;
+   let matrix=sample.matrix,shape=sample.type,instance=mesh;
    if(!matrix){
     const up=V(sample.normal),forward=V(tangentBasis(sample.normal).forward).applyAxisAngle(up,sample.yaw);
     matrix=new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(up,forward).normalize(),up,forward).scale(new THREE.Vector3().setScalar(sample.scale)).setPosition(V(sample.position));
@@ -329,7 +347,13 @@ export function createGroundCover(scene,world,foliageAtlas=null,ground=null,flow
      bank.elements[8+i]*=.52+.48*width;
     }
     matrix=bank;
-    if(!winter){
+    // Keep the sheltered oat pockets in their original locations.
+    // Smaller splits weather out of the other crests.
+    if(sample.region==='sunstone'&&sample.type==='sand'&&meshes.has('shale')){
+     if(sample.distance>36)continue;
+     shape=!sheltered&&hash(sample.cell,184)<.42?'shale':'ripple';
+     instance=meshes.get(shape);
+    }else if(!winter){
      tint.setHex(sample.region==='sunstone'?0xe6b9a3:0xfef6e8);
      mesh.setColorAt(mesh.count,tint);
     }
@@ -341,7 +365,9 @@ export function createGroundCover(scene,world,foliageAtlas=null,ground=null,flow
      triangles+=detail.geometry.index.count/3;
     }
    }
-   mesh.setMatrixAt(mesh.count++,matrix);counts[sample.type]=(counts[sample.type]||0)+1;triangles+=(mesh.geometry.index?.count||mesh.geometry.attributes.position.count)/3;}
+   instance.setMatrixAt(instance.count++,matrix);counts[shape]=instance.count;
+   triangles+=(instance.geometry.index?.count||instance.geometry.attributes.position.count)/3;
+  }
   if(viewer)beds?.sort(viewer,density,true);
   if(verge){
    counts.daisies=verge.count;verge.visible=verge.count>0;
@@ -365,7 +391,7 @@ export function createGroundCover(scene,world,foliageAtlas=null,ground=null,flow
   beds.plantClover(art);clover=true;
   if(anchor)rebuild(uniforms.coverViewer.value);
  }
- return {group,update,prepare,setCanal,setPads,setDensity,setBlooms,meshes,plantClover,stats(){
+ return {group,update,prepare,setCanal,setPads,setDensity,setBlooms,meshes,plantClover,placeShale,stats(){
   const herbs=beds?.stats(),all={...counts,...herbs?.counts};
   return {instances:Object.values(all).reduce((a,b)=>a+b,0),density,triangles:triangles+(herbs?.triangles||0),counts:all,
    drawCalls:(herbs?.calls||0)+(verge?.count?1:0)+[...meshes.values()].filter(m=>m.count>0).length};
