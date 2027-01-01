@@ -16,7 +16,10 @@ export function validHeights(h,s){if(h===undefined)return true;if(!h||Array.isAr
  if(![-1,0,1].includes(h.sent)||![-1,0,1].includes(h.reply)||!Number.isFinite(h.due)||h.due<0||h.due>s.time+3.01)return false;
  if((h.balance||h.housing)&&!h.lock||h.sight&&!h.lock||(h.tension||h.phase)&&!h.rook||h.sent===1&&!h.baseline||paperOnDrum(h)&&(!h.rook||h.sent!==h.reply))return false;
  if(h.jun&&!s.coastal?.reported||[h.screen,h.bridge,h.lock,h.sight].some(Boolean)&&!h.jun||h.ridge&&!h.sight||h.notch&&!h.sight||h.bearing&&(!h.ridge||!h.notch)||h.rook&&!h.bearing||[h.bypass,h.baseline,h.challenge,h.reported].some(Boolean)&&!h.rook||h.challenge&&!h.baseline||h.reported&&!h.challenge||h.due&&(h.sent<0||h.reply!==-1))return false;return true;}
-export function heightsTick(sim){const h=sim.heights;if(!h?.due||sim.time<h.due)return;h.reply=h.sent;h.due=0;}
+export function heightsTick(sim){const h=sim.heights;
+ // Legacy expeditions can still have a striker stuck above the jaws.
+ if(h?.tension===2&&h.rook)h.tension=1;
+ if(!h?.due||sim.time<h.due)return;h.reply=h.sent;h.due=0;}
 export function heightsNpc(sim,id){return id==='clover-npc'&&sim.coastal?.reported||id==='ember-npc'&&sim.heights?.bearing;}
 export function heightsHint(sim){if(!sim.coastal?.reported)return null;const h=sim.heights||newHeights();
  if(!h.jun)return ['The ridge in the reef record','Jun may recognise the ridge carved beside the well.','clover-npc'];
@@ -64,7 +67,11 @@ export function heightsAction(sim,p,poi,command){const h=sim.heights??=newHeight
  else if(key==='ridge'||key==='notch'){if(!h.sight||h.balance!==1||h.housing!==2)return fail('Prepare the levelled survey sight first.');const angle=Number(value);if(!Number.isFinite(angle)||angle<0||angle>=360)return fail('Choose a bearing on the survey dial.');if(angleDistance(angle,surveyBearings(sim.world)[key])>7)return fail('The reference is outside the sight. Turn toward it, or use assisted sighting.');h[key]=true;h.bearing=h.ridge&&h.notch;message=h.bearing?'The two references fix the line toward Ember Heights. Rowan wrote: Record 02 · Under the sight hood · “09:05 from the high shelf. Watched a dark pinprick cross the morning stars—slow, steady, moving straight against the high wind. Not a bird. Not cloud.” A high object need not follow local wind. Look under the glass for the red pin.':'Observation recorded. Compare the other reference to complete the bearing.';if(h.bearing&&!sim.secrets.echoes.includes('clover'))sim.secrets.echoes.push('clover');cue='heights-record';}else return fail('Use the marked survey controls.');break;}
  case 'mountain-entry':message='Follow the handrail to the broken fork. The brass ram stands at the far end. The contact plates show both as separate traces.';break;
  case 'mountain-bypass':if(!['isolate','restore'].includes(command))return fail('Choose a route for the linkage.');h.bypass=command==='isolate';message=h.bypass?'The right fork hums. Wind the striker up between the green jaws.':'The original mounting is connected again. Isolate it to obtain a clear reading.';break;
- case 'mountain-tension':if(!['0','1','2'].includes(command))return fail('Choose a tension setting.');h.tension=+command;message=h.tension===1?'The coupling makes contact. The suspended weight settles in the engraved band.':h.tension===0?'The slack coupling cannot carry the full response.':'The coupling is too tight. Ease it back into the engraved band.';break;
+ case 'mountain-tension':if(!['0','1','2'].includes(command))return fail('Choose a tension setting.');
+ // Resolve the slip atomically. No delayed command can undo another player's pull.
+ h.tension=command==='0'?0:1;
+ message=command==='2'?'The catch slips three teeth. The weight settles between the green jaws.':h.tension?'The coupling makes contact. The suspended weight settles in the engraved band.':'The slack coupling cannot carry the full response.';
+ break;
  case 'mountain-phase':if(!['0','1','2'].includes(command))return fail('Choose a comparison position.');h.phase=+command;message=h.phase===1?'The four pipes join. The old reef call can travel through the mountain.':'The pipes are still apart. Slide the comb until the ends meet.';break;
  case 'mountain-response':
  // Match the sheet as well as the site. A second player releasing a stale

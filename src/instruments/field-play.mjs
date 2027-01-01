@@ -6,7 +6,7 @@ import {watchState,prepareWatch,watchAction} from './nightwatch.mjs';
 import {benchState,pumpAction,pumpPull,pumpView,samePumpControl} from '../story/chapter-three/workshop/bellows.mjs';
 import {terrace,prepareSight,sightCamera,pan,slide,geometry,pinTurn} from '../story/chapter-two/heights/swallow.mjs';
 import {fittingScale,fittingMotion,fitStep,glassState,prepareGlass,linkGlass,indexRim,pressGlass,moveRim} from '../story/chapter-one/starglass.mjs';
-import {chimeMode,prepareChime,moveChime,setChime} from '../story/chapter-two/heights/chime.mjs';
+import {chimeMode,prepareChime,moveChime,setChime,testFork,ratchetSound,winchAt} from '../story/chapter-two/heights/chime.mjs';
 import {prepareReef,beatAt,pull,isReef,pose,frameRig} from '../story/chapter-one/tideglass/nacre.mjs';
 import {sheet,paper,stroke,charcoalStatus} from '../story/chapter-two/charcoal.mjs';
 import {step,millLayout,grasp,crank,loadedAngle,millCurrent} from '../story/chapter-one/clover/rain-mill.mjs';
@@ -89,13 +89,20 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
  const millAxis=new T.Vector3(),lens=new T.PerspectiveCamera(43,1,.05,1300),v=new T.Vector3(),normal=new T.Vector3(),x=new T.Vector3(),z=new T.Vector3(),anchor=new T.Vector3();
  const source=()=>all('button').filter(b=>!b.matches('[data-do=resume],.yard-strip'));
  const by=k=>source().find(b=>keyOf(b)===k);
- function fire(k){
+ function fire(k,from){
   const b=by(k);
   if(!b&&crown&&mode==='crown'&&state.stage==='point'&&/^aim=\d{1,3}$/.test(k)){
    // One command per release, never a stream of pointer positions.
    aimCrown?.(k);dirty=true;return;
   }
   if(!b||b.disabled)return;
+  if(mode==='windlass'){
+   if(k==='2'){
+    ram.start=from??state.dials[0].value;
+    ram.slip=performance.now()-(reduced.matches?620:0);
+    cue('wheel-slip',ratchetSound);
+   }else ram.slip=0;
+  }
   if(sight){until=0;if(k.startsWith('survey'))cue('heights-mechanism')}
   if(reef&&k.startsWith('coastListen')&&state.signal){soundSignal(state);return}
   if(k.startsWith('obsLens'))optical=true;
@@ -105,7 +112,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   if(k==='tear-first'||k==='tear-second')scratch?.(.96);
   else if(mode==='release')cue('heights-mechanism');
   else if(state?.gust||state?.pump)cue(k==='fit-drive'?'departure-fit':k.startsWith('work:')?'departure-rig':state?.pump&&k==='set:seal=2'?'tighten':k==='fit-cooler'?'departure-fit':'heights-mechanism');
-  else if(mode!=='ledge'&&!watch&&!sight&&!glass&&!crown&&!reef&&kind!=='investigation'&&!k.startsWith('coastListen'))cue('reef-vane');
+  else if(!chime&&mode!=='ledge'&&!watch&&!sight&&!glass&&!crown&&!reef&&kind!=='investigation'&&!k.startsWith('coastListen'))cue('reef-vane');
   flash=performance.now();
   b.click();dirty=true;
  }
@@ -152,14 +159,15 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
      btn.disabled=!state.lit;
     }
     if(mode==='ram'&&k.startsWith('tear-')&&state.tear!==k)continue;
-    if(chime&&mode==='ram'&&(state.busy||state.block||state.tear&&k!==state.tear||k==='change'&&!state.baseline))btn.disabled=true;
+    if(mode==='ram'&&state.block&&k==='baseline')label='Test the fork';
+    if(chime&&mode==='ram'&&(state.busy||state.block&&k!=='baseline'||state.tear&&k!==state.tear||k==='change'&&!state.baseline))btn.disabled=true;
     if(reef&&k==='record'&&state.block&&!state.saved)btn.disabled=true;
     if(k.startsWith('set:')&&!label.includes('·'))label=labels[k.split(/[:=]/)[1]]+' · '+label;
     if(mode==='cool'&&k==='set:seal=2'&&!read().departure.observations.seep){
      label='Lower union · Check under pressure first';btn.disabled=true;
     }
     btn.textContent=(n.getAttribute('aria-pressed')==='true'?'✓ ':'')+label;btn.disabled=btn.disabled||n.disabled;
-    btn.onclick=()=>{guideOpen(false);if(mode==='chart'&&k==='mount')act(glass.fitting.seated?'mount':'seat');else if(mode==='winch'||mode==='spring'||mode==='release'||mode==='collar')act(k);else fire(k)};
+    btn.onclick=()=>{guideOpen(false);if(mode==='ram'&&k==='baseline'&&state.block)trigger('strike');else if(mode==='chart'&&k==='mount')act(glass.fitting.seated?'mount':'seat');else if(mode==='winch'||mode==='spring'||mode==='release'||mode==='collar')act(k);else fire(k)};
     guide.append(btn);
    }else{const p=document.createElement('p');p.textContent=label;guide.append(p)}
   }
@@ -483,11 +491,11 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   }else a.forEach((k,i)=>{const b=button(k);if(k.startsWith('surveyAssist'))b.textContent='Centre';if(k==='shutter')b.disabled=!m.matched;if(k.startsWith('ridge=')||k.startsWith('notch='))b.textContent=b.textContent.includes('recorded')?'Recorded':'Record';if(!i)b.className='trigger';commands.append(b)});
   if(focused)([...commands.querySelectorAll('button')].find(b=>b.dataset.play===focused)||commands.querySelector('button'))?.focus({preventScroll:true});
  }
- function change(i,n){
+ function change(i,n,from){
   const d=state.dials[i];if(!d)return;
   activeDial=i;
   n=clamp(Math.round(n),0,d.items.length-1);
-  if(n!==d.value)fire(d.items[n]);
+  if(n!==d.value)fire(d.items[n],from);
  }
  function turn(dir){
   if(mode==='ram')setPeg(+(dir>0));
@@ -724,7 +732,10 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   if(chime){
    if(state.tear){if(k===state.tear)fire(k);return}
    if(k==='strike'||k==='mallet'){
-    if(!state.busy&&!state.block)fire(ram.peg?'change':'baseline');
+    if(state.busy)return;
+    if(state.block){
+     testFork(ram,read().heights,performance.now(),cue);dirty=true;
+    }else fire(ram.peg?'change':'baseline');
     return;
    }
    if(k==='peg'){setPeg(1-ram.peg);return}
@@ -778,8 +789,13 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   }
   if(chime){
    if(!mount||k==='pan'){gesture=null;return}
+   if(mode==='windlass'&&state.slip){
+    // A second grab takes hold of the bob where it is now.
+    const at=winchAt(state,performance.now(),reduced.matches);
+    if(at!=null)gesture.grab=at;
+   }
    if(mode==='ram')gesture.origin=ram.peg;
-   if(mode!=='ram'||k==='peg')gesture.f=gesture.origin;
+   if(mode!=='ram'||k==='peg')gesture.f=gesture.grab??gesture.origin;
   }
   if(reef){
    if(!mount){gesture=null;return}
@@ -904,7 +920,7 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    else if(g.k==='peg')setPeg(Math.round(g.f));
    else if(g.k==='mallet'){if(dx<-mount.ppm*.29)trigger('strike')}
    else if(g.k==='strike'){if(Math.hypot(dx,dy)<mount.ppm*.43)trigger('strike')}
-   else change(0,g.f);
+   else change(0,g.f,g.f);
    return;
   }
   if(reef&&g.moved){
@@ -990,13 +1006,13 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
   }
   else if(['ArrowLeft','ArrowRight','a','d'].includes(e.key)){
    const dial=document.activeElement.dataset.play?.match(/^(?:dial|step)\/(\d)/);if(dial)activeDial=+dial[1];
-   turn(['ArrowLeft','a'].includes(e.key)?-1:1);
+   if(mode!=='windlass'||!e.repeat)turn(['ArrowLeft','a'].includes(e.key)?-1:1);
   }else if(['ArrowUp','ArrowDown'].includes(e.key)){
    const dir=e.key==='ArrowUp'?-1:1;
    if(mode==='release'){
     if(!state.done&&!e.repeat&&state.up===(dir<0))act(state.actions[0]);
    }else if(state.tear&&dir>0&&!e.repeat)trigger(state.tear);
-   else if(mode==='windlass')turn(-dir);
+   else if(mode==='windlass'){if(!e.repeat)turn(-dir)}
    else if(mode==='intake'||mode==='gallery')change(0,Number((mode==='intake')===(dir<0)));
    else if(state.dials.length){activeDial=(activeDial+dir+state.dials.length)%state.dials.length;keys.querySelector('[data-play="dial/'+activeDial+'"]')?.focus()}
    else if(mode==='scope')fire('skyPan:'+(dir<0?'up':'down'));

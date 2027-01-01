@@ -112,6 +112,20 @@ test('Workshop follows the terrace, preserves both routes and drives the live pi
        assert(!paper.visible);
       }
      }
+     if(kind==='tension'){
+      assert.equal(rig.pawl,find('pawl'));
+      assert(!rig.recorder);
+      assert.equal(rig.pawl.parent,near.parent);
+      assert(rig.pawl.position.distanceTo(new T.Vector3(-.992,1.302,.057))<.0001);
+      const tip=new T.Vector3(.183,.203,.018).applyQuaternion(rig.pawl.quaternion).add(rig.pawl.position);
+      // Compare the pivot to the actual leading and falling faces of each tooth,
+      // interpolated in wheel space rather than a circular bounding box.
+      const point=tip.sub(rig.hub.position).applyQuaternion(rig.hub.quaternion.clone().invert());
+      const phase=((Math.atan2(point.x,point.y)+Math.PI/2)*7/Math.PI+14)%1;
+      const ramp=Math.max(0,Math.min(phase/.72,1,(.959-phase)/.117));
+      const clearance=Math.hypot(point.x,point.y)-(.504+.069*ramp);
+      assert(Math.abs(clearance)<.011,'catch at '+i+' dropped clear of tooth by '+clearance);
+     }
      if(rig.rope)assert(Math.abs(rig.rope.position.y+rig.rope.scale.y-2.17)<1e-5);
     }
     if(rig.pipes){

@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.157 · Workshop craft** — New hand-built details and more expressive sound and motion when using instruments.
+
 **1.7.156 · Workshop audio** — Improved sound timing for instrument interactions.
 
 **1.7.155 · Workshop details** — More responsive instruments, clearer feedback and improved touch controls.

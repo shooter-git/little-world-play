@@ -22,6 +22,48 @@ export function mountChime(root,site,enamel,cedar){
  }
  return r;
 }
+// Short mechanical transients use the effects bus. The soundbox damps
+// the broken side, while the intact tine rings in three inharmonic modes.
+export function forkKnock(rate,live=false){
+ const a=new Float32Array(Math.ceil(rate*(live?1.12:.26)));
+ let seed=82;
+ for(let j=0;j<a.length;j++){
+  const t=j/rate,w=t*2*Math.PI;
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+  const impact=.19*(seed/2147483648-1)*Math.exp(-t*158);
+  const box=.43*Math.sin(w*(142+45*Math.exp(-t*53)))*Math.exp(-t*32)+.22*Math.sin(w*294)*Math.exp(-t*49);
+  const ring=live?(.29*Math.sin(w*520)+.17*Math.sin(w*526)+.12*Math.sin(w*1317)*Math.exp(-t*4))*Math.exp(-t*5.5):0;
+  a[j]=(.76*box+ring+impact)*(1-Math.exp(-t*2100))*Math.min(1,(a.length-j)/64);
+ }
+ return a;
+}
+export function ratchetSound(rate){
+ const a=new Float32Array(Math.ceil(rate*.62));
+ for(const [j,at]of [.026,.241,.337,.411].entries()){
+  const start=Math.round(at*rate);
+  for(let i=start;i<a.length;i++){
+   const t=(i-start)/rate,w=t*2*Math.PI;
+   a[i]+=(1-Math.exp(-t*3600))*(.24*Math.sin(w*(1653-93*j))*Math.exp(-t*81)+.14*Math.sin(w*2837)*Math.exp(-t*111)+
+    (j===3?.42:.19)*Math.sin(w*(j===3?202:427))*Math.exp(-t*(j===3?32:57)));
+  }
+ }
+ return a;
+}
+// The freewheel travels three pitches under gravity, then the catch seats.
+// The host already holds the final setting. No second action is scheduled.
+export function winchAt(m,t,quiet){
+ if(!m?.slip||quiet||!t)return;
+ const ms=t-m.slip;
+ if(ms<0||ms>=620)return;
+ if(ms<120)return m.start+(2-m.start)*(1-(1-ms/120)**3);
+ if(ms<=410)return 2-((ms-120)/290)**2;
+ return 1-.067*Math.sin((ms-410)*Math.PI/105)*(1-(ms-410)/210)**2;
+}
+export function testFork(session,h,t,cue){
+ if(h.due||paperOnDrum(h)||!repairNeeded(h)||session.tap&&t-session.tap<275)return;
+ session.tap=t;session.live=h.bypass;
+ cue(h.bypass?'fork-ring':'fork-dry',rate=>forkKnock(rate,h.bypass));
+}
 export function repairNeeded(h){
  return !h.bypass?'Route the arm past the crack.':h.tension!==1?'Lift the weight into the green jaws.':h.phase!==1?'Join the pipes at the bench.':'';
 }
@@ -33,17 +75,24 @@ export function prepareChime(m,h,session,t,simTime){
   m.title='The broken fork';m.hint=h.bypass?'The right fork is humming.':'Which side can still carry a knock?';
   m.status=h.bypass?'Follow the hum to the tension wheel.':'Swing the arm past the crack.';
  }else if(m.mode==='windlass'){
+  if(session.slip&&t-session.slip<1650&&h.tension===1){
+   m.slip=session.slip;m.start=session.start;
+  }
   d.value=h.tension;m.title='The hanging striker';
   m.hint='Can you rest the weight between the green jaws?';
-  m.status=['Turn the wheel to lift the weight.',h.bypass?'In contact · Follow the pipes.':'In contact · Repair the fork.','Too high · Let out a little rope.'][d.value];
+  m.status=m.slip?(t-m.slip<415?'The ratchet slips…':'The catch holds the weight.'):['Turn the wheel to lift the weight.',h.bypass?'In contact · Follow the pipes.':'In contact · Repair the fork.','Too high · Let out a little rope.'][d.value];
  }else if(m.mode==='reeds'){
   d.value=h.phase;m.title='The missing voice';m.hint='The reef comb fits these pipes.';
   m.status=d.value===1?'Four open pipes · Try the ram gong.':'Slide the comb to join the pipes.';
  }else{
   m.title='The answering ram';
-  m.block=repairNeeded(h);
+  m.block=h.due?'':repairNeeded(h);
+  if(session.tap&&t-session.tap<1950&&m.block&&session.live===h.bypass){
+   m.tap=session.tap;m.live=session.live;
+  }
   m.baseline=h.baseline;
   if(h.due){
+   session.tap=0;
    if(h.due!==session.wait)session.outAt=t-(3-h.due+simTime)*1000;
    session.peg=h.sent;session.wait=h.due;session.replyAt=0;
   }else if(session.wait&&h.reply>=0){
@@ -60,9 +109,10 @@ export function prepareChime(m,h,session,t,simTime){
   m.replyAt=session.replyAt;
   m.outAt=session.outAt||0;
   m.busy=m.waiting||!!session.replyAt&&t-session.replyAt<2560;
-  m.hint=m.block|| (m.busy?(m.waiting?'Four knocks travel into the mountain.':'Listen to the horns.') :
+  m.hint=m.block?'Tap the ram. How far does the sound travel?': (m.busy?(m.waiting?'Four knocks travel into the mountain.':'Listen to the horns.') :
    !h.baseline?'What will the mountain send back?':h.challenge?(h.reply===1?'The last knock came back late.':'The original call comes back unchanged.'):'Was that just an echo?');
-  m.status=m.block?'The gong is silent.':m.busy?(m.waiting?'Wait for the answer…':'The mountain answers…'):
+  if(m.tap)m.hint=m.live?'A clear ring, but no answer.':'A dull knock. The cracked fork cuts it short.';
+  m.status=m.block?(m.tap?m.block:'Strike the ram to test the fork.'):m.busy?(m.waiting?'Wait for the answer…':'The mountain answers…'):
    h.reported?'Both strips are in your journal.':h.challenge?'Both strips filed · Show Rook.':!h.baseline?'Strike the ram.':m.peg?'Strike again. Listen for the last knock.':'Move the red peg to delay the second knock.';
   if(m.pending&&!m.busy){
    m.tear=h.reply?'tear-second':'tear-first';
@@ -108,8 +158,17 @@ export function setChime(r,h,g,m,t,quiet){
  if(r.link){
   r.link.position.set(0,y-.43,.118);r.link.rotation.z=-linkAngle(f??+h.bypass);
  }else if(r.hub){
-  const n=f??h.tension;
-  r.hub.position.set(-.306,y+.075,.079);r.hub.rotation.z=(1-n)*1.36;
+  const n=f??winchAt(m,t,quiet)??h.tension;
+  r.hub.position.set(-.306,y+.075,.079);r.hub.rotation.z=(1-n)*(6*Math.PI/14);
+  if(r.pawl){
+   // Three teeth per jaw interval. Lift the catch on each long face.
+   const phase=((2-n)*3+3)%1;
+   r.pawl.position.set(-.992,1.302,.057);
+   // The pivot also advances the contact point along the flank.
+   // The steeper shoulder falls faster than the leading edge rises.
+   const climb=clamp(phase/.55,1),drop=clamp((.96-phase)/.292,1);
+   r.pawl.rotation.z=.298*Math.min(climb*(1.31-.31*climb),drop*(.84+.16*drop));
+  }
   r.weight.position.set(.584,y+height(n),.035);
   r.bar.position.copy(r.weight.position);
   r.rope.position.set(.584,y+height(n)+.14,-.01);
@@ -120,10 +179,11 @@ export function setChime(r,h,g,m,t,quiet){
  }else{
   if(r.recorder)writeTrace(r.recorder,h,g,m,t,quiet);
 
-  const pulse=quiet?0:strike(m,t);
+  const tap=!quiet&&m?.tap&&!g&&!m.busy?clamp(1-(t-m.tap)/236,1):0;
+  const pulse=quiet?0:tap?tap*(m.live?.87:.33):strike(m,t);
   r.pin.position.set(pinX(f??m?.peg??Math.max(0,h.sent)),y-.506,.265);
   r.hammer.position.set(.724,y-.297,.228);
-  r.hammer.rotation.z=.094+(m?.waiting?pulse*.847:g?.swing??0);
+  r.hammer.rotation.z=.094+(tap?tap*.847:m?.waiting?pulse*.847:g?.swing??0);
   r.gong.position.z=-pulse*.066;
   r.gong.rotation.x=pulse*.052;
  }
@@ -133,11 +193,12 @@ export function moveChime(g,p,m){
  const dx=(p.x-g.sx)/ppm,dy=(p.y-g.sy)/ppm;
  if(m.mode==='linkage')g.f=clamp(g.origin+dx/1.29,1);
  else if(m.mode==='windlass'){
-  if(g.k==='weight')g.f=clamp(g.origin-dy/.392,2);
+  const start=g.grab??g.origin;
+  if(g.k==='weight')g.f=clamp(start-dy/.392,2);
   else {
    const cx=x-.318*ppm,cy=y-.078*ppm;
    const a=Math.atan2(p.x-cx,cy-p.y)-Math.atan2(g.sx-cx,cy-g.sy);
-   g.f=clamp(g.origin+Math.atan2(Math.sin(a),Math.cos(a))/1.36,2);
+   g.f=clamp(start+Math.atan2(Math.sin(a),Math.cos(a))/(6*Math.PI/14),2);
   }
  }else if(m.mode==='reeds')g.f=clamp(g.origin+dx/.365,2);
  else if(g.k===m.tear)g.pull=clamp((p.y-g.sy)/Math.max(24,Math.min(60,.31*ppm)),1);
@@ -163,7 +224,7 @@ export function paintChime(c,m,t,g,{hit,fade,sparkle,line,type}){
    line([[X+r*Math.cos(a),Y+r*Math.sin(a)],[X+r*1.14*Math.cos(a),Y+r*1.14*Math.sin(a)]],color,1.8);
   }c.globalAlpha=1;
  }
- const f=g?.f??m.dials[0]?.value;
+ const f=g?.f??winchAt(m,t,false)??m.dials[0]?.value;
  if(m.mode==='linkage'){
   for(let j=0;j<2;j++)target('step/0/'+j,j?.61:-.61,.23,.16,.49,.56,j?'Use the sound fork':'Return to cracked fork');
   target('dial/0',0,-.43,.116,.45,.46,'Swing the linkage');
@@ -179,6 +240,10 @@ export function paintChime(c,m,t,g,{hit,fade,sparkle,line,type}){
  }else if(m.mode==='windlass'){
   target('dial/0',-.306,.075,.103,1.075,1.08,'Wind the wheel');
   target('weight',.584,height(f),.107,.47,.444,'Lift or lower the weight');
+  if(m.slip&&t&&!g){
+   const elapsed=t-m.slip;
+   if(elapsed>=120&&elapsed<410)spark(-.845,-.01,.095,.66,'#f6b14a');
+  }
   if(Math.abs(f-1)<.115)for(const side of [-1,1])spark(.584+side*.234,.079,.095,.56,'#8dfff5');
  }else if(m.mode==='reeds'){
   target('comb',carriage(f),-.38,.227,1.39,.51,'Move the sliding comb');
@@ -189,10 +254,10 @@ export function paintChime(c,m,t,g,{hit,fade,sparkle,line,type}){
  }else{
   if(m.tear){
    target(m.tear,0,-1.073,.629,1.34,.355,'Tear off the '+(m.reply?'red-notched':'first')+' strip');
-  }else if(!m.block&&!m.busy){
+  }else if(!m.busy){
    target('strike',0,.255,.10,1.25,1.24,'Strike the ram gong');
    target('mallet',.737,.24,.235,.26,.93,'Swing the mallet');
-   if(m.baseline)target('peg',-.345,-.506,.302,.596,.346,'Move the second peg');
+   if(m.baseline&&!m.block)target('peg',-.345,-.506,.302,.596,.346,'Move the second peg');
   }
   // A usable sheet also exists if neither highland model can load.
   if(!m.mount.recorder&&m.pending&&c.fillRect){
@@ -211,7 +276,25 @@ export function paintChime(c,m,t,g,{hit,fade,sparkle,line,type}){
    line([[x-.04*a,Y],[x,Y+.035*a],[x+.04*a,Y]],'#ffdf90',3);
   }
   if(!m.pending&&m.baseline&&!m.busy&&!m.block&&!m.peg)spark(pinX(1),-.506,.32,.70);
-  if(m.busy||m.reply>=0){
+  if(m.tap&&!m.busy){
+   const u=t?clamp((t-m.tap)/(m.live?990:465),1):.39;
+   if(u<1){
+    // A broken arc vanishes at the crack. A sustained ring reaches both horns.
+    const color=m.live?'#82ffe8':'#ff9450';
+    const a=unit(.16),radius=a*(m.live?.17+.74*u:.14+.22*u);
+    c.globalAlpha=1-u;
+    for(const side of [-1,1]){
+     const points=[];
+     for(let i=-6;i<=6;i++){
+      const angle=i*(m.live?.22:.108);
+      points.push([x+side*radius*Math.cos(angle),y-.255*a+radius*Math.sin(angle)]);
+     }
+     line(points,color,m.live?2.4:3.3);
+    }
+    c.globalAlpha=1;
+    spark(0,.255,.16,(1-u)*.64,color);
+   }
+  }else if(m.busy||m.reply>=0){
    const out=m.waiting,pulse=strike(m,t);
    const hits=out?(m.peg?CHALLENGE_SAMPLE:LOCAL_SAMPLE):RETURN_SAMPLES[m.reply];
    const beat=(t-(out?m.outAt:m.replyAt))/250;

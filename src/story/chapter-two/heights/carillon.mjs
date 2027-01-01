@@ -7,7 +7,7 @@ import {CARILLON} from './carillon-art.mjs';
 const joints={
  entry:{},
  bypass:{link:'arm'},
- tension:{hub:'wheel',weight:'weight',rope:'rope',bar:'needle'},
+ tension:{hub:'wheel',pawl:'pawl',weight:'weight',rope:'rope',bar:'needle'},
  phase:{pipes:'comb'},
  response:{gong:'gong',pin:'peg',hammer:'mallet'}
 };
@@ -99,7 +99,7 @@ export async function loadHall(loader,oak,prepare){
      set.rig=chimes.get(poi.id);
      for(const [key,m] of Object.entries(set.parts)){
       const old=set.original[key]=set.rig[key];
-      if(key==='recorder'){set.rig.recorder=m;continue}
+      if(key==='recorder'||key==='pawl'){set.rig[key]=m;continue}
       m.position.copy(old.position);m.rotation.copy(old.rotation);m.scale.copy(old.scale);
       set.rig[key]=m;
      }
