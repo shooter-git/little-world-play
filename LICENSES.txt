@@ -10,6 +10,8 @@ Mountain and coastal emblems, feather inlay and embroidered cloth generated for 
 
 Sunstone sand, shale and strata surface paintings generated with the built-in image tool. Original Blender stones and wind crests under MIT.
 
+Coastal sand, grass, slate and footpath surfaces generated with the built-in image tool. Original Blender models and animation under MIT.
+
 Three.js 0.185.0, Copyright 2010–2026 Three.js Authors, MIT. Full notice: vendor/THREE-LICENSE.txt. Loader utility example import paths adapted to same-run dependencies; documentation-only external import examples removed for the host preflight.
 
 Audio reused from the user's existing Little World asset set, with original provenance records retained privately; all listed source recordings licensed CC0 1.0. MP3 derivatives encoded in this invocation with FFmpeg for broad browser playback compatibility:

@@ -218,12 +218,21 @@ export function createGroundCover(scene,world,foliageAtlas=null,ground=null,flow
    }
   }
  }
+ // The new shell bank has a smaller skirt than the two old mounds.
+ // Use its footprint even while loading so refreshes never shift a shell.
+ const tideFoot=new THREE.Box3(new THREE.Vector3(-.475,0,-.37),new THREE.Vector3(.395,.12,.235));
  const vergeHeight=orchardVerge(world,ground);
  const root=new THREE.Vector3();
  const place=ground?sample=>{
   const drift=banks[sample.type];
-  const footprint=drift||sample.type==='scoria'?bounds.get(sample.type):null;
+  const coast=sample.region==='shell'&&sample.type==='sand';
+  const footprint=coast?tideFoot:drift||sample.type==='scoria'?bounds.get(sample.type):null;
   const m=ground.matrix(sample.normal,sample.yaw,sample.scale,footprint,true,drift ? .006 : .02);
+  // Reeds need soil. A steep face can occur well above the tide line.
+  if(sample.region==='tideglass'){
+   const [x,y,z]=sample.normal,e=m.elements;
+   sample.scree=x*e[4]+y*e[5]+z*e[6]<.83*Math.hypot(e[4],e[5],e[6]);
+  }
   if(sample.region==='clover'){
    vergeHeight?.(m);
    // The bank's seed positions remain stable, but grain cannot grow
@@ -291,6 +300,42 @@ export function createGroundCover(scene,world,foliageAtlas=null,ground=null,flow
  }
  let canal;
  function setCanal(test){canal=test;if(anchor)rebuild(uniforms.coverViewer.value);}
+ function plantStrand({cockles,thrift}){
+  if(meshes.has('cockles'))return;
+  for(const [type,packed] of Object.entries({cockles,thrift})){
+   const flower=type==='thrift';
+   const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.91,side:THREE.DoubleSide});
+   material.customProgramCacheKey=()=>type+'-shore';
+   material.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,uniforms);
+    shader.fragmentShader='uniform float coverDay;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*coverDay*'+(flower?'.31':'.09')+';');
+    shader.vertexShader=brushContact+`attribute float gust;
+     uniform vec3 coverViewer;
+     uniform float coverWind,coverTime;
+    `+shader.vertexShader.replace('#include <begin_vertex>',`
+     #include <begin_vertex>
+     mat4 stem=modelMatrix*instanceMatrix;
+     vec3 origin=stem[3].xyz;
+     float range=distance(origin,coverViewer);
+     ${flower?`
+      vec3 delta=nearestBoot(origin);
+      float bend=1.-smoothstep(.11,.62,length(delta));
+      vec2 direction=vec2(dot(delta,normalize(stem[0].xyz)),dot(delta,normalize(stem[2].xyz)));
+      float breeze=sin(dot(origin,vec3(1.31,.22,.74))+coverTime*2.13);
+      transformed.xz+=gust*(vec2(.053,.026)*breeze*coverWind+direction*bend*.61);
+      transformed.y-=gust*.14*bend;
+      transformed.y-=smoothstep(9.,13.,range)*.61;
+     `:`
+      transformed.y-=smoothstep(11.,16.,range)*.15;
+     `}
+    `);
+   };
+   const mesh=new THREE.InstancedMesh(bankGeometry(packed),material,COVER_LIMIT);
+   mesh.name='Ground '+type;mesh.count=0;mesh.frustumCulled=false;mesh.receiveShadow=true;
+   group.add(mesh);meshes.set(type,mesh);
+  }
+  if(anchor)rebuild(uniforms.coverViewer.value);
+ }
  function setPads(next){
   pads=next;
   if(anchor)rebuild(uniforms.coverViewer.value);
@@ -320,7 +365,21 @@ export function createGroundCover(scene,world,foliageAtlas=null,ground=null,flow
     continue;
    }
    const meadow=clover&&sample.region==='clover';
-   if(!meadow&&verge&&verge.count<72&&sample.distance<19&&sample.variation<.21&&['fernwood','clover','tideglass'].includes(sample.region)){
+   // Replace the lowland daisy accent on the headland. Use an existing
+   // sheltered grass anchor and keep its companion grass as the far view.
+   const strand=sample.region==='tideglass'&&meshes.has('thrift');
+   if(strand&&sample.distance<24&&sample.variation<.18){
+    const e=matrix.elements,n=sample.normal;
+    if(e[4]*n[0]+e[5]*n[1]+e[6]*n[2]>.88*Math.hypot(e[4],e[5],e[6])){
+     const bloom=meshes.get('thrift');
+     bank.copy(matrix);
+     const size=Math.min(1,1.42/Math.hypot(e[4],e[5],e[6]));
+     for(let i=0;i<12;i++)bank.elements[i]*=size;
+     bloom.setMatrixAt(bloom.count++,bank);counts.thrift=bloom.count;
+     triangles+=bloom.geometry.index.count/3;
+    }
+   }
+   if(!strand&&!meadow&&verge&&verge.count<72&&sample.distance<19&&sample.variation<.21&&['fernwood','clover','tideglass'].includes(sample.region)){
     verge.setMatrixAt(verge.count++,matrix);triangles+=verge.geometry.index.count/3;
    }
    if(harvest&&!mesh){
@@ -353,6 +412,9 @@ export function createGroundCover(scene,world,foliageAtlas=null,ground=null,flow
      if(sample.distance>36)continue;
      shape=!sheltered&&hash(sample.cell,184)<.42?'shale':'ripple';
      instance=meshes.get(shape);
+    }else if(sample.region==='shell'&&sample.type==='sand'&&meshes.has('cockles')){
+     if(sample.distance>27)continue;
+     shape='cockles';instance=meshes.get(shape);
     }else if(!winter){
      tint.setHex(sample.region==='sunstone'?0xe6b9a3:0xfef6e8);
      mesh.setColorAt(mesh.count,tint);
@@ -391,7 +453,7 @@ export function createGroundCover(scene,world,foliageAtlas=null,ground=null,flow
   beds.plantClover(art);clover=true;
   if(anchor)rebuild(uniforms.coverViewer.value);
  }
- return {group,update,prepare,setCanal,setPads,setDensity,setBlooms,meshes,plantClover,placeShale,stats(){
+ return {group,update,prepare,setCanal,setPads,setDensity,setBlooms,meshes,plantClover,placeShale,plantStrand,stats(){
   const herbs=beds?.stats(),all={...counts,...herbs?.counts};
   return {instances:Object.values(all).reduce((a,b)=>a+b,0),density,triangles:triangles+(herbs?.triangles||0),counts:all,
    drawCalls:(herbs?.calls||0)+(verge?.count?1:0)+[...meshes.values()].filter(m=>m.count>0).length};
