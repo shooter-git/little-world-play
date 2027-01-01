@@ -42,6 +42,21 @@ export function forkKnock(rate,live=false){
  }
  return a;
 }
+// One short rush of air through four coupled tubes. Mechanical effect,
+// built once per AudioContext by the effects bus.
+export function flueBreath(rate){
+ const out=new Float32Array(Math.ceil(.87*rate));
+ let seed=142,wind=0;
+ for(let j=0;j<out.length;j++){
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+  const t=j/rate,q=2*Math.PI*t;
+  wind+=Math.min(1,4600/rate)*(seed/2147483648-1-wind);
+  const click=(.37*Math.sin(155*q)+.21*wind)*Math.exp(-t*91);
+  const air=.21*wind+.13*Math.sin(q*238)+.087*Math.sin(q*356.4)+.066*Math.sin(q*474.6)+.038*Math.sin(q*717);
+  out[j]=(click+air*(1-Math.exp(-t*26))*Math.exp(-t*3.95))*Math.min(1,(out.length-j)/500);
+ }
+ return out;
+}
 export function ratchetSound(rate){
  const a=new Float32Array(Math.ceil(rate*.62));
  for(const [j,at]of [.026,.241,.337,.411].entries()){
@@ -96,8 +111,8 @@ export function prepareChime(m,h,session,t,simTime){
   m.hint='Can you rest the weight between the green jaws?';
   m.status=m.slip?(t-m.slip<415?'The ratchet slips…':'The catch holds the weight.'):['Turn the wheel to lift the weight.',h.bypass?'In contact · Follow the pipes.':'In contact · Repair the fork.','Too high · Let out a little rope.'][d.value];
  }else if(m.mode==='reeds'){
-  d.value=h.phase;m.title='The missing voice';m.hint='The reef comb fits these pipes.';
-  m.status=d.value===1?'Four open pipes · Try the ram gong.':'Slide the comb to join the pipes.';
+  d.value=h.phase;m.title='The missing voice';m.hint='Four pipes. One breath.';
+  m.status=d.value===1?'The pipes sing. Try the ram gong.':'Slide the leather grip to line up the pipes.';
  }else{
   m.title='The answering ram';
   m.block=h.due?'':repairNeeded(h);
@@ -191,6 +206,10 @@ export function setChime(r,h,g,m,t,quiet){
   r.rope.scale.y=.60-height(n);
  }else if(r.pipes){
   const n=f??h.phase;
+  if(r.bellows){
+   const age=quiet||!m?.breath||g||n!==1?0:clamp((t-m.breath)/840,1);
+   r.bellows.value=.097*Math.sin(Math.PI*age)**2;
+  }
   r.pipes.position.set(carriage(n),y-.087*release(n)+.091,reach(n));
  }else{
   if(r.recorder)writeTrace(r.recorder,h,g,m,t,quiet);
@@ -267,10 +286,23 @@ export function paintChime(c,m,t,g,{hit,fade,sparkle,line,type}){
   }
   if(Math.abs(f-1)<.115)for(const side of [-1,1])spark(.584+side*.234,.079,.095,.56,'#8dfff5');
  }else if(m.mode==='reeds'){
-  target('comb',carriage(f),-.366-.087*release(f),reach(f)+.233,1.41,.49,'Move the sliding comb');
-  if(Math.abs(f-1)<.008){
-   const j=t?Math.floor(t*.003)%4:0;
-   for(let i=0;i<4;i++)spark([-.57,-.21,.185,.57][i],[.3,.088,.239,.024][i],.017,i===j?.88:.38,'#80ffea');
+  target('comb',carriage(f),-.439-.087*release(f),reach(f)+.31,1.35,.49,'Slide the reef comb by its leather grip');
+  // A single breath leaves the four mouths together. No cycling lights
+  // suggesting a sequence to solve. Unconfirmed previews stay silent.
+  if(!g&&t&&m.breath&&Math.abs(f-1)<.008){
+   const age=(t-m.breath)/840;
+   if(age>0&&age<1){
+    const power=Math.sin(age*Math.PI)*(1-age);
+    for(let j=0;j<4;j++){
+     const u=[-.57,-.21,.185,.57][j],v=[.518,.306,.457,.242][j];
+     const a=unit(.14);
+     fade(x+u*a,y-(v+.046)*a,.227*a*power,'#fff3bf9a');
+     for(let k=0;k<3;k++){
+      const l=(age+k*.24)%1;
+      fade(x+(u+.072*Math.sin(j+k*3+l*4))*a,y-(v+.067+l*.34)*a,.077*a*power*(1-l),'#cef8f78e');
+     }
+    }
+   }
   }
  }else{
   if(m.tear){

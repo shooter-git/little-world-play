@@ -203,8 +203,8 @@ export function pose(r,c,g,beat=-1,track=-1,now=performance.now(),quiet=false){
 export function frameRig(r,lens,box,w,h){
  const gate=r.gate;
  const vane=!!r.rotor;
- const ppm=r.kind==='ram'?Math.min(w/2.66,h/3.56,420):r.chime?Math.min(w/2.51,h/2.58,420):Math.min(w/(gate?3.46:vane&&r.x?2.56:2.35),h/(gate?3.22:2.84),435);
- const x=w/2-(vane?r.x*.202*ppm:0),y=h/2+(r.kind==='ram'?-.31*ppm:r.chime?.11*ppm:gate?0:vane?(r.y*.5-.23)*ppm:.225*ppm);
+ const ppm=r.kind==='reeds'?Math.min(w/2.61,h/2.92,420):r.kind==='ram'?Math.min(w/2.66,h/3.56,420):r.chime?Math.min(w/2.51,h/2.58,420):Math.min(w/(gate?3.46:vane&&r.x?2.56:2.35),h/(gate?3.22:2.84),435);
+ const x=w/2-(vane?r.x*.202*ppm:0),y=h/2+(r.kind==='reeds'?.345*ppm:r.kind==='ram'?-.31*ppm:r.chime?.11*ppm:gate?0:vane?(r.y*.5-.23)*ppm:.225*ppm);
  origin.copy(r.plate.position).applyMatrix4(r.root.matrixWorld);
  lens.up.setFromMatrixColumn(r.root.matrixWorld,1);
  lens.position.copy(origin).addScaledVector(axis.setFromMatrixColumn(r.root.matrixWorld,2),range);

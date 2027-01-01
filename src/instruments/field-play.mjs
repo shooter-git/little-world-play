@@ -7,7 +7,7 @@ import {watchState,prepareWatch,watchAction} from './nightwatch.mjs';
 import {benchState,pumpAction,pumpPull,pumpView,samePumpControl} from '../story/chapter-three/workshop/bellows.mjs';
 import {terrace,prepareSight,sightCamera,pan,slide,geometry,pinTurn} from '../story/chapter-two/heights/swallow.mjs';
 import {fittingScale,fittingMotion,fitStep,glassState,prepareGlass,linkGlass,indexRim,pressGlass,moveRim} from '../story/chapter-one/starglass.mjs';
-import {chimeMode,prepareChime,moveChime,setChime,testFork,ratchetSound,winchAt,glideAt} from '../story/chapter-two/heights/chime.mjs';
+import {chimeMode,prepareChime,moveChime,setChime,testFork,ratchetSound,flueBreath,winchAt,glideAt} from '../story/chapter-two/heights/chime.mjs';
 import {prepareReef,beatAt,pull,isReef,pose,frameRig} from '../story/chapter-one/tideglass/nacre.mjs';
 import {sheet,paper,stroke,charcoalStatus} from '../story/chapter-two/charcoal.mjs';
 import {step,millLayout,grasp,crank,loadedAngle,millCurrent} from '../story/chapter-one/clover/rain-mill.mjs';
@@ -624,6 +624,12 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
     if(fresh.watch?.ink&&fresh.watch.ink!==state?.watch?.ink)scratch?.(.68);
    }
    if((mode==='release'||mode==='collar')&&fresh.done)gesture=null;
+   if(fresh.mode==='reeds'){
+    if(fresh.dials[0].value!==1)ram.breath=0;
+    else if(state?.mode==='reeds'&&state.dials[0].value!==1)
+     ram.breath=Math.max(t,((!reduced.matches&&fresh.settle?.to===1)&&fresh.settle.until)||0);
+    fresh.breath=ram.breath;
+   }
    state=fresh;dirty=false;next=t+150;
    if(bench||ledge){
     set(el('.name'),state.title);set(el('.region'),state.region);
@@ -667,6 +673,10 @@ export function play({panel,site,kind,read,id,exit,cue,scratch,hear,aimCrown,sur
    if(mode==='winch'||mode==='spring'||mode==='release')state.mount=mount;
    if(chime){
     state.mount=mount;
+    if(mode==='reeds'&&state.breath&&t>=state.breath&&ram.heard!==state.breath){
+     ram.heard=state.breath;
+     if(!gesture&&t-state.breath<300)cue('flue-breath',flueBreath);
+    }
     if(mode==='linkage'||mode==='reeds'){
      const n=gesture?.moved?gesture.f:null;
      const parked=n!=null&&Math.round(n)!==gesture.origin;

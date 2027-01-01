@@ -6,7 +6,7 @@ import * as T from '../vendor/three.module.min.js';
 import {MeshoptDecoder} from '../vendor/meshopt_decoder.mjs';
 import {GLTFLoader} from '../vendor/GLTFLoader.mjs';
 import {CARILLON} from '../src/story/chapter-two/heights/carillon-art.mjs';
-import {glideAt,setChime,moveChime} from '../src/story/chapter-two/heights/chime.mjs';
+import {flueBreath,glideAt,setChime,moveChime} from '../src/story/chapter-two/heights/chime.mjs';
 
 test('The four sockets close flush and travel without crossing neighbours',async()=>{
  const read=k=>readFileSync(new URL('../assets/'+k,import.meta.url));
@@ -16,6 +16,32 @@ test('The four sockets close flush and travel without crossing neighbours',async
   const get=k=>scene.getObjectByName('carillon-'+k);
   const pipes=get('comb'),link=get('arm'),fixed=get('phase');
   const p=new T.Vector3(),h=Object.freeze({phase:1,bypass:false});
+  const a=fixed.geometry.attributes;
+  for(const side of [-1,1]){
+   let end=0,jaw=0;
+   for(let j=0;j<a.color.count;j++){
+    if(a.position.getX(j)*side<0)continue;
+    const weight=1-a.color.getW(j);
+    if(weight>0){
+     assert(Math.abs(a.position.getX(j))>.86);
+     if(weight===1)end++;else jaw++;
+    }
+   }
+   assert(end>0&&jaw>0);
+  }
+  const bellows={value:0},rig={pipes,bellows},cue={breath:1000};
+  for(const [t,quiet,expected]of [[990,false,0],[1420,false,.097],[1420,true,0],[1900,false,0]]){
+   setChime(rig,h,null,cue,t,quiet);assert(Math.abs(bellows.value-expected)<1e-6);
+  }
+  for(const name of ['phase','choir']){
+   const pos=get(name).geometry.attributes.position;
+   const crowns=[-.57,-.21,.185,.57].map(x=>{
+    let y=0;
+    for(let j=0;j<pos.count;j++)if(Math.abs(pos.getX(j)-x)<.17)y=Math.max(y,pos.getY(j));
+    return y;
+   });
+   for(let j=1;j<4;j++)assert(crowns[j-1]>crowns[j]+.1,name);
+  }
   const collars=[-.57,-.21,.185,.57].map(x=>{
    let lip=-Infinity,top=Infinity;
    for(const obj of [pipes,fixed]){
@@ -56,4 +82,13 @@ test('Touch arcs, local settling, reduced motion and superseding shared state',(
  assert.equal(glideAt(m,342,false),undefined);
  m.dials[0].value=0;
  assert.equal(glideAt(m,220,false),undefined);
+});
+
+test('The bellows effect has a short attack and dies away cleanly',()=>{
+ for(const rate of [22050,44100,48000]){
+  const samples=flueBreath(rate);
+  assert(samples.every(v=>Number.isFinite(v)&&Math.abs(v)<1));
+  assert(samples.some(v=>Math.abs(v)>.1));
+  assert(samples.slice(-20).every(v=>Math.abs(v)<.001));
+ }
 });

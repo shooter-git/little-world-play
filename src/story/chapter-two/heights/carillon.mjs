@@ -17,8 +17,16 @@ export async function loadHall(loader,oak,prepare){
  spill.forceSinglePass=true;
  const paint=oak.clone(),glass=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
  paint.color.set(0xffffff);paint.emissive.set(0xffffff);paint.emissiveIntensity=.165;
+ const breath={value:0};
  paint.onBeforeCompile=s=>{
-  s.vertexShader='varying vec3 localCut;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n localCut=position;');
+  s.uniforms.bellows=breath;
+  s.vertexShader='varying vec3 localCut; uniform float bellows;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+   #include <begin_vertex>
+   localCut=position;
+   #ifdef USE_COLOR_ALPHA
+    transformed.x-=sign(position.x)*(1.-color.a)*bellows;
+    vColor.a=1.;
+   #endif`);
   s.fragmentShader='varying vec3 localCut;\n'+s.fragmentShader;
   s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
    #ifdef USE_MAP
@@ -34,7 +42,7 @@ export async function loadHall(loader,oak,prepare){
    #endif
   `).replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance *= diffuseColor.rgb;');
  };
- paint.customProgramCacheKey=()=> 'ember-chisel-1';
+ paint.customProgramCacheKey=()=> 'ember-chisel-2';
  const geo=new Set(),retired=new Set(),sets=new Map();
  const dispose=()=>{
   for(const {root,prior,rig,original} of sets.values()){
@@ -58,7 +66,7 @@ export async function loadHall(loader,oak,prepare){
   for(const [kind,moving] of Object.entries(joints)){
    const entry=kind==='entry',root=new T.Group(),near=new T.Group();
    const part=k=>source.getObjectByName('carillon-'+k).clone();
-   const far=part(entry?'silhouette':'case'),parts={};
+   const far=part(entry?'silhouette':kind==='phase'?'choir':'case'),parts={};
    near.add(part(entry?'nave':kind));
    if(kind==='response'){
     const roll=part('drum'),pen=part('scribe'),paper=part('paper'),red=part('notch');
@@ -67,6 +75,7 @@ export async function loadHall(loader,oak,prepare){
     near.add(part('platen'),roll,pen,paper);
     parts.recorder={roll,pen,paper,ink,red};
    }
+   if(kind==='phase')parts.bellows=breath;
    if(entry)near.add(part('glass'),part('lamplight'));
    for(const [joint,name]of Object.entries(moving)){
     parts[joint]=part(name);near.add(parts[joint]);
@@ -99,7 +108,7 @@ export async function loadHall(loader,oak,prepare){
      set.rig=chimes.get(poi.id);
      for(const [key,m] of Object.entries(set.parts)){
       const old=set.original[key]=set.rig[key];
-      if(key==='recorder'||key==='pawl'){set.rig[key]=m;continue}
+      if(key==='recorder'||key==='pawl'||key==='bellows'){set.rig[key]=m;continue}
       m.position.copy(old.position);m.rotation.copy(old.rotation);m.scale.copy(old.scale);
       set.rig[key]=m;
      }

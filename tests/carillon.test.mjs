@@ -51,7 +51,7 @@ test('Workshop follows the terrace, preserves both routes and drives the live pi
    const kind=poi.model,entry=kind==='entry';
    const find=n=>model.getObjectByName('carillon-'+n);
    kit.update(kind,4,false);
-   const near=find(entry?'nave':kind),far=find(entry?'silhouette':'case');
+   const near=find(entry?'nave':kind),far=find(entry?'silhouette':kind==='phase'?'choir':'case');
    assert(!model.getObjectByName('heights-'+kind).visible);
    assert(near.parent.visible&&!far.visible);
    if(entry){
