@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.165 · Below the waves** — Handcrafted seabed detail and gentler framing when swimming in close.
+
 **1.7.164 · Winter sky** — Folded curtains of light, smoother twilight and a steady sky option with reduced motion.
 
 **1.7.163 · In motion** — Distinct visual cues for power, braking and coasting.

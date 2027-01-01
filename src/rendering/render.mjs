@@ -77,7 +77,7 @@ import {createGroundCover} from '../world/terrain/ground-cover.mjs';
 import {createSky,lightingFor} from '../world/sky.mjs';
 import {bindWildlife,wildlifeFinish} from '../wildlife/wildlife-skin.mjs';
 import {articulation,updateWildlifeActor} from '../wildlife/wildlife-render.mjs';
-import {clampMapDistance,followBearing,sailFollowAngle,groundCameraForward,clipCameraToWater,diveOrbitPitch,frameSwimmer} from '../controls/camera-controls.mjs';
+import {clampMapDistance,followBearing,sailFollowAngle,groundCameraForward,clipCameraToWater,diveOrbitPitch,frameSwimmer,glimpseRest} from '../controls/camera-controls.mjs';
 import {createWeather} from '../world/squall.mjs';
 import {sampleEnvironment} from '../world/environment.mjs';
 import * as THREE from '../../vendor/three.module.min.js';
@@ -810,6 +810,7 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
  const buoys=floating.filter(item=>item.poi.kind==='channel-marker');
  const quietSite=staticObjects.find(a=>a.poi?.id==='shell-coast-watch');
  const counter=world.pois.find(a=>a.id==='salt-winch');
+ const restSite=world.pois.find(p=>p.id==='lamp-rest-observation'),restFace=restSite&&V(restSite.position);
  const springSite=world.pois.find(a=>a.id==='salt-float'),crossing=world.pois.find(a=>a.id==='ridge-bridge');
  const springBase=springSite&&V(springSite.position);
  let beach,beachWait=0,spring,springWait=0;
@@ -1014,6 +1015,7 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
   if(options.fleche&&options.fleche.aisle(target,wanted,normalView&&options.follow&&onFoot&&local.grounded&&!framingGuide,dt))framingGuide=true;
   if(options.barometer&&options.barometer.aisle(target,wanted,normalView&&options.follow&&onFoot&&local.grounded&&!framingGuide,dt))framingGuide=true;
   if(normalView&&onFoot&&options.follow&&local.grounded&&!framingGuide&&!options.reel)livingScene.ascent(target,wanted,up,forward,pitch,orbitRange);
+  if(diving&&riding&&mapBlend<.01&&restFace)framingGuide=glimpseRest(target,wanted,up,forward,restFace,sightPoint,camera.aspect);
   if(!work&&!options.map&&!diving&&onFoot)frameDoor(target,wanted);
   // Stop the camera before terrain and actual architectural surfaces along its sightline.
   const moving=local.mode==='run'||local.mode==='glide'||local.mode==='sail',speed=Math.hypot(...local.velocity);

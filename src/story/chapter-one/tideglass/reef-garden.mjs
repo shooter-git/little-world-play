@@ -82,9 +82,9 @@ export function gardenPart(zone,key,capacity,station){
  // Reuse the cavern slate. Project in local metres so nearby shelves keep
  // their brushwork through a mesh change. The warm lip and brass stay clean.
  const slate=(key==='rock'||key==='lamp-rest'||key==='cavern'||key==='coral')&&zone.surfaces.textures.get('slate');
- const cavern=key==='cavern';
+ const cavern=key==='cavern',strap=key==='lamp-rest';
  if(cavern)zone.tide={value:new T.Vector2()};
- material.customProgramCacheKey=()=>cavern?'grotto-'+!!slate:slate?'reef-slate-1':'reef-bounce-1';
+ material.customProgramCacheKey=()=>strap?'mended-sling-'+!!slate:cavern?'grotto-'+!!slate:slate?'reef-slate-1':'reef-bounce-1';
  material.onBeforeCompile=shader=>{
   let bounce='vColor.rgb';
   if(slate){
@@ -103,6 +103,19 @@ export function gardenPart(zone,key,capacity,station){
   }
   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',
     'outgoingLight += '+bounce+'*vec3(.36,.39,.41);\n#include <opaque_fragment>');
+  if(strap){
+   // Both distances share the same sewn pivot and current. Alpha carries
+   // the loose warp weight. The hook, knots and inscriptions never move.
+   shader.uniforms.slingTide=zone.tide;
+   shader.vertexShader='uniform vec2 slingTide;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    float warp=1.-color.a;
+    float swell=sin(1.74*slingTide.x);
+    transformed.x+=warp*(.073*swell+.021*sin(3.1*slingTide.x));
+    transformed.z+=warp*(.058*sin(2.24*slingTide.x)+.018*swell);
+    transformed.y+=warp*.021*swell*swell;
+   `);
+  }
   if(cavern){
    shader.uniforms.grottoTide=zone.tide;
    shader.vertexShader='varying vec3 arch;\n'+shader.vertexShader.replace('#include <begin_vertex>',`

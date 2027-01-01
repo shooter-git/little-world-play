@@ -65,3 +65,25 @@ export function frameSwimmer(target,side,up,forward,player,aspect,diving){
  const amount=.58+.24*clamp((1-aspect)/.48,0,1);
  target.addScaledVector(side,amount*across).addScaledVector(up,diving?-.48:-.68);
 }
+
+function smooth(t){const q=clamp(t,0,1);return q*q*(3-2*q)}
+
+// Ease over the diver's shoulder on the face of the inscribed stone.
+// Shift the boom before collision resolution. Leave the travel bearing,
+// the simulation and the user's orbit alone. All vectors are world-space.
+export function glimpseRest(target,eye,up,forward,anchor,side,aspect){
+ const dx=anchor.x-target.x,dy=anchor.y-target.y,dz=anchor.z-target.z;
+ const d2=dx*dx+dy*dy+dz*dz;
+ if(d2>81)return false;
+ const ahead=forward.x*dx+forward.y*dy+forward.z*dz;
+ if(ahead<=0)return false;
+ const near=smooth((81-d2)/59)*smooth(ahead/1.5);
+ side.crossVectors(up,forward);
+ const lateral=side.x*dx+side.y*dy+side.z*dz;
+ const weight=near*smooth((1.52-Math.abs(lateral))/1.24);
+ if(!weight)return false;
+ const narrow=clamp((1-aspect)*2,0,1);
+ eye.addScaledVector(side,weight*(3.18-.14*narrow)).addScaledVector(up,weight*1.26);
+ target.addScaledVector(side,weight*(.83+.25*narrow));
+ return true;
+}
