@@ -175,21 +175,27 @@ export const brushContact=`
 `;
 function foliage(sheet,clock,shore=false,short=false){
  const m=new T.MeshStandardMaterial({name:'Painted understorey',map:sheet,side:T.DoubleSide,alphaTest:.45,roughness:1,vertexColors:true});
- m.customProgramCacheKey=()=>short?'trefoil-1':shore?'haytide-3':'meadow-11';
+ m.customProgramCacheKey=()=>short?'trefoil-1':shore?'haytide-4':'meadow-11';
  m.onBeforeCompile=s=>{
   Object.assign(s.uniforms,clock);
+  if(shore&&!short)s.vertexShader='attribute vec4 bankPosition; uniform float bankStart;\n'+s.vertexShader;
   s.vertexShader=brushContact+'uniform float coverTime,coverWind;uniform vec3 coverHero;\n'+s.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
    vec3 pivot=instanceMatrix[3].xyz;
    vec3 dx=instanceMatrix[0].xyz,dz=instanceMatrix[2].xyz;
+   ${shore&&!short?`// Finish before the inward switch even when the player has
+   // moved two metres since the last sort. Keep wind on both forms.
+   float fieldBlend=bankPosition.w*smoothstep(bankStart-4.,bankStart,length(pivot-coverHero));
+   transformed=mix(transformed,bankPosition.xyz,fieldBlend);`:''}
+   vec3 blade=transformed;
    // A cell keeps its habit across both meshes and through a sector refresh.
    // Vary the whole shoot together so pollen and stem never separate.
    vec2 habit=fract(vec2(dot(pivot,vec3(.237,.451,.753)),dot(pivot,vec3(.621,.254,.817))));
    transformed.y*=1.+(habit.x-.42)*.43;
-   transformed.xz+=position.xz*(habit.y-.3)*.33*smoothstep(-.05,.29,position.y);
+   transformed.xz+=blade.xz*(habit.y-.3)*.33*smoothstep(-.05,.29,blade.y);
    // Base the pressure on the actual tuft. The player's foot touches a single
    // clump before it reaches the neighbouring one in a wide patch.
-   ${short?`bool bloom=uv.x>.5||position.y>.356&&length(position.xz-vec2(.039,.089))<.071;
+   ${short?`bool bloom=uv.x>.5||blade.y>.356&&length(blade.xz-vec2(.039,.089))<.071;
    vec2 centre=bloom?vec2(.039,.089):transformed.xz;`:'vec2 centre=transformed.xz;'}
    vec3 delta=nearestBoot(pivot+dx*centre.x+dz*centre.y);
    float radius=length(delta);
@@ -198,20 +204,20 @@ function foliage(sheet,clock,shore=false,short=false){
    vec3 breeze=vec3(.61,.32,.52);
    vec2 drift=vec2(dot(dx,breeze),dot(dz,breeze))*inversesqrt(max(.01,dot(dx,dx)));
    float gust=dot(pivot,breeze)-coverTime*2.;
-   float wind=sin(gust)*.64+sin(2.8*position.x+1.9*position.z+coverTime*2.45+pivot.x*1.4)*.36;
+   float wind=sin(gust)*.64+sin(2.8*blade.x+1.9*blade.z+coverTime*2.45+pivot.x*1.4)*.36;
    // Curl the individual spikes. Leave the buried fan and loose blades anchored.
-   float flex=smoothstep(.02,${short?'.49':'.71'},position.y);
+   float flex=smoothstep(.02,${short?'.49':'.71'},blade.y);
    ${short?`// All facets of the bloom and its peduncle travel together.
    if(bloom){
     flex=.84;
     wind=sin(gust)*.64+sin(coverTime*2.45+pivot.x*1.4)*.36;
    }`:''}
-   transformed.xz+=position.xz*flex*.135*wind;
+   transformed.xz+=blade.xz*flex*.135*wind;
    float press=1.-smoothstep(${shore?'.12,.96':'.22,1.035'},radius);
    transformed.xz+=flex*${short?'.52':'1.'}*(wind*coverWind*drift*.24+press*.39*vec2(dot(delta,dx),dot(delta,dz))/max(dot(dx,dx),.01));
-   transformed.y*=1.-${shore?'.62':'.68'}*press*press*smoothstep(.0,.2,position.y);
+   transformed.y*=1.-${shore?'.62':'.68'}*press*press*smoothstep(.0,.2,blade.y);
    // Leave roots underground as the view passes through tall seed heads.
-   ${shore&&!short?`if(position.y>0.)transformed.y*=mix(.19,1.,smoothstep(.6,1.86,length(cameraPosition-pivot)));`:''}
+   ${shore&&!short?`if(blade.y>0.)transformed.y*=mix(.19,1.,smoothstep(.6,1.86,length(cameraPosition-pivot)));`:''}
    // A wide, flattened fan can cross the lens sideways even when the
    // root is a metre away. Fold the whole crown in from its anchor.
    vec3 toEye=cameraPosition-pivot;
@@ -222,7 +228,7 @@ function foliage(sheet,clock,shore=false,short=false){
    transformed*=mix(.10,1.,room);
    // Allow the tallest croziers to bow between the lens and a passing
    // stag. Skip the sightline calculation for distant clumps.
-   if(position.y>.025 && brushCount>0){
+   if(blade.y>.025 && brushCount>0){
     float fold=0.;
     for(int i=0;i<brushCount;i++){
      vec3 reach=brushSpan[i];
@@ -239,7 +245,7 @@ function foliage(sheet,clock,shore=false,short=false){
      lateral+=up*clamp(-dot(up,lateral),0.,1.);
      fold=max(fold,(1.-smoothstep(.17,1.12,dot(lateral,lateral)/radius2))*(1.-smoothstep(1.4,3.,along)));
     }
-    float bow=fold*smoothstep(.025,.28,position.y);
+    float bow=fold*smoothstep(.025,.28,blade.y);
     transformed.y*=1.-.88*bow;
     transformed.xz*=1.-.44*bow;
    }
@@ -290,13 +296,40 @@ function foliage(sheet,clock,shore=false,short=false){
  };
  return m;
 }
+// The bank uses two triangles per painted fan. Evaluate the four
+// corners at each foreground UV once, before the first render. The
+// additional blades and stalks fold down into the buried crown.
+function bankShape(near,far){
+ const a=near.attributes,b=far.attributes;
+ const target=new Float32Array(a.position.count*4);
+ const p=new T.Vector3(),q=new T.Vector3();
+ for(let i=0;i<a.position.count;i++){
+  const corner=4*Math.floor(i/9);
+  if(corner<b.position.count){
+   const u=(a.uv.getX(i)-b.uv.getX(corner))/(b.uv.getX(corner+1)-b.uv.getX(corner));
+   const v=(a.uv.getY(i)-b.uv.getY(corner))/(b.uv.getY(corner+2)-b.uv.getY(corner));
+   // Blender triangulates along the lower-left to upper-right diagonal.
+   p.fromBufferAttribute(b.position,corner).multiplyScalar(1-Math.max(u,v));
+   p.addScaledVector(q.fromBufferAttribute(b.position,corner+3),Math.min(u,v));
+   p.addScaledVector(q.fromBufferAttribute(b.position,corner+(u>v?1:2)),Math.abs(u-v));
+   p.toArray(target,4*i);
+  }else target[4*i+1]=-.045;
+  target[4*i+3]=1;
+ }
+ near.setAttribute('bankPosition',new T.BufferAttribute(target,4));
+}
+
+
 // Both tiers use the same anchors, evaluated against the rendered ground.
 // Switch only complete clumps. The hysteresis band suppresses repeated changes
 // when the player is hovering at the boundary.
 export function meadowBeds(parent,art,clock,limit,harvest=null){
  const mat=foliage(art.sheet,clock),last=new T.Vector3(Infinity,0,0);
  const pool=new Map();
- const coast=harvest?foliage(harvest,clock,true):null;
+ const bankStart={value:8};
+ const coast=harvest?foliage(harvest,{...clock,bankStart},true):null;
+ // A zero fourth component keeps the shore and distant meshes unchanged.
+
  for(const type of ['grass','fern','daisy',...(coast?['grain','pasture','dune','reeds']:[])]){
   const tidal=['grain','pasture','dune','reeds'].includes(type);
   const make=(suffix)=>{
@@ -306,7 +339,12 @@ export function meadowBeds(parent,art,clock,limit,harvest=null){
    m.frustumCulled=false;m.count=0;m.instanceMatrix.setUsage(T.DynamicDrawUsage);
    parent.add(m);return m;
   };
-  pool.set(type,{near:make(''),far:make('-bank'),all:[]});
+  const near=make(''),far=make('-bank');
+  if((type==='grain'||type==='pasture')&&!near.geometry.hasAttribute('bankPosition'))bankShape(near.geometry,far.geometry);
+  if(tidal)for(const g of [near.geometry,far.geometry]){
+   if(!g.hasAttribute('bankPosition'))g.setAttribute('bankPosition',new T.BufferAttribute(new Uint8Array(g.attributes.position.count*4),4,true));
+  }
+  pool.set(type,{near,far,all:[]});
  }
  // Keep detail through a sector refresh. Samples are regenerated, while
  // the lattice cells are stable. Grass and its daisies share one cell.
@@ -316,6 +354,7 @@ export function meadowBeds(parent,art,clock,limit,harvest=null){
   if(!force&&density===lastDensity&&last.distanceToSquared(player)<4)return;
   last.copy(player);lastDensity=density;
   const radius=density<.5?10:density<1?15:19;
+  bankStart.value=radius-2;
   for(const [type,{near,far,all}] of pool){
    const clover=type==='trefoil';
    near.count=far.count=0;

@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.8.10 · In the golden fields** — Fuller grass and curved ears of grain catch the light as you move through the fields.
+
 **1.8.9 · Underfoot** — Nearby grass and ferns appear sooner.
 
 **1.8.8 · Along the forest floor** — Ferns keep their shape farther down the trail, and the meadow grass has finer, lighter blades.
