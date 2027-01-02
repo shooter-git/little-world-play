@@ -251,3 +251,39 @@ for(const hz of [30,60,120])test('Long falls transfer the weight across the body
   }else assert.ok(bank.every(v=>Math.abs(v)<.08),'thin air should barely move the shoulders');
  }
 });
+
+// A tall drop should have a distinct belly-down phase. It must unwind
+// before ground contact even if the player only has time for a short fall.
+for(const hz of [30,60,120])test('Diving posture and boot recovery at '+hz+' Hz',()=>{
+ for(const [height,airDensity,reducedMotion] of [[42,1,false],[4,1,false],[42,.15,false],[42,1,true]]){
+  const a=make(),dt=1/hz;
+  let peak=0,finish=0,spotted=false;
+  for(let i=-Math.ceil(hz/4);i<=2*hz;i++){
+   const t=i*dt,mode=i<=0?'glide':'jump';
+   const clearance=height-3*t-13.5*t*t;
+   if(clearance<=0)break;
+   const m={mode,speed:0,gear:0,jumpAge:.4+t,airDensity,reducedMotion,
+    verticalVelocity:i<=0?0:-3-27*t,clearance};
+   updateFlightVisual(a,m,dt);animateExplorer(a,t+2,0,mode,dt,0,1,m);applyExplorerRoll(a);
+   peak=Math.max(peak,a.dropPitch);
+   finish=a.dropPitch;
+   if(clearance<4&&a.rig.sides.every(l=>l.knee.rotation.x<1.25))spotted=true;
+  }
+  if(reducedMotion)assert.equal(peak,0);
+  else if(height===42&&airDensity===1){
+   assert.ok(peak>1,'hips never tip into the fall');
+   assert.ok(spotted,'boots never come down');
+  }else assert.ok(peak<.35,'too little time or air for a dive');
+  assert.ok(finish<.05,'still pitched at impact');
+ }
+});
+
+test('Palm transfer stays low and the planted foot takes the weight before standing',()=>{
+ for(const gait of [0,1.6]){
+  const rows=replay(60,gait,{speed:0});
+  const at=j=>rows.find(r=>r.j===j).y;
+  assert.ok(at(12)-at(9)<.29,'vaulting on the hands');
+  assert.ok(at(42)<-.20,'popped upright on the first step');
+  assert.ok(at(55)>-.02,'failed to settle');
+ }
+});
