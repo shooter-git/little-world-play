@@ -78,7 +78,7 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
    z.imprint.dispose();z.imprint=null;
    bed.bankContact.value=null;bed.bankWeight.value.set(0,0);
   }
-  z.lastCull=null;z.surfaces?.dispose();z.surfaces=null;for(let i=cameraObjects.length-1;i>=0;i--)if(cameraObjects[i].userData.zone===z.name)cameraObjects.splice(i,1);for(const b of z.batches)b.flock?.shade?.dispose();for(const b of z.batches)for(const part of b.parts){part.mesh.dispose();part.bank?.dispose();}z.group.clear();for(const g of z.geometry)g.dispose();for(const m of z.materials)m.dispose();z.geometry.clear();z.materials.clear();z.batches=[];z.motion=[];z.kelp=null;z.tide=null;z.breeze=z.fell=null;z.banks=null;z.asset=null;}
+  z.glass=null;z.lastCull=null;z.surfaces?.dispose();z.surfaces=null;for(let i=cameraObjects.length-1;i>=0;i--)if(cameraObjects[i].userData.zone===z.name)cameraObjects.splice(i,1);for(const b of z.batches)b.flock?.shade?.dispose();for(const b of z.batches)for(const part of b.parts){part.mesh.dispose();part.bank?.dispose();}z.group.clear();for(const g of z.geometry)g.dispose();for(const m of z.materials)m.dispose();z.geometry.clear();z.materials.clear();z.batches=[];z.motion=[];z.kelp=null;z.tide=null;z.breeze=z.fell=null;z.banks=null;z.asset=null;}
  function makeBatch(z,key,placements,animate=null){
   const source=z.asset.getObjectByName('living-'+key);if(!source)throw Error('Missing living landscape model '+key);const placement=livingPlacement(source,key);
   // Loose boulders and low alpine patches belong on ledges, not ravine walls.
@@ -132,6 +132,7 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
   const b={key,parts,placements,transforms,animate,garden:garden?.bank?garden:null};
   if(key==='petrel')b.flock=cloudpetrels(placements[0].normal,ground,z);
   if(key==='glassfin'){
+   z.glass=parts[0].mesh;
    b.shoal=createGlassfins(world.pois.find(p=>p.id==='reef-ravine-observation'));
    parts[0].mesh.name='Glassfin rank';
   }else if(key==='lanternfish'||key==='ray'){
@@ -266,6 +267,12 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
     const range=visibleRange(b,quality),max2=range*range;
     if(b.flock){postFlock(b,observer,range,time,p,sim.players,reduced);continue}
     const tidal=b.parts[0]?.beat,flower=b.parts[0]?.bloom;
+    // All sea creatures need a clock, including drifting jellies without
+    // a shoal controller. Advance once per batch before culling individuals.
+    if(tidal){
+     b.stepDelta=Math.max(0,Math.min(.15,time-(b.lastMotionTime??time)));
+     b.lastMotionTime=time;
+    }
     let count=0,nearest=Infinity;
     for(let i=0;i<b.placements.length;i++){
     const item=b.placements[i],t=reduced?0:time;
@@ -365,5 +372,19 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
    }
   }
  }
- return {ascent:ledgeView(LANDSCAPE_SITES.find(p=>p.model==='echo'),ground),cameraShell,cameraObjects,update,dispose(){disposed=true;for(const z of zones){clear(z);scene.remove(z.group);}cameraShell.traverse(o=>o.geometry?.dispose());shellMaterial.dispose();},review:()=>zones,stats:()=>zones.map(z=>({name:z.name,loaded:!!z.asset,loading:z.loading,error:z.error,visible:z.group.visible,textures:z.surfaces?.textures.size||0,textureFailures:z.surfaces?.failures||[],batches:z.batches.reduce((n,b)=>n+b.parts.length,0),instances:z.batches.reduce((n,b)=>n+b.placements.length,0)}))};
+ // Only expose the encounter after its first pose. A restored diver
+ // may enter directly on the reef while its assets are still in flight.
+ function schoolStatus(){
+  const reef=zones[0];
+  if(reef.error)return 'failed';
+  return reef.group.visible&&reef.glass?.count>0?'ready':'loading';
+ }
+ function retrySchool(){
+  const reef=zones[0];
+  if(!disposed&&reef.error&&!reef.loading){
+   reef.error=null;
+   void load(reef);
+  }
+ }
+ return {schoolStatus,retrySchool,ascent:ledgeView(LANDSCAPE_SITES.find(p=>p.model==='echo'),ground),cameraShell,cameraObjects,update,dispose(){disposed=true;for(const z of zones){clear(z);scene.remove(z.group);}cameraShell.traverse(o=>o.geometry?.dispose());shellMaterial.dispose();},review:()=>zones,stats:()=>zones.map(z=>({name:z.name,loaded:!!z.asset,loading:z.loading,error:z.error,visible:z.group.visible,textures:z.surfaces?.textures.size||0,textureFailures:z.surfaces?.failures||[],batches:z.batches.reduce((n,b)=>n+b.parts.length,0),instances:z.batches.reduce((n,b)=>n+b.placements.length,0)}))};
 }

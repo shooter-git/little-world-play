@@ -87,3 +87,25 @@ export function glimpseRest(target,eye,up,forward,anchor,side,aspect){
  target.addScaledVector(side,weight*(.83+.25*narrow));
  return true;
 }
+
+// The light hangs at the diver's left hand. Watch from that side when
+// swimming into the school. The player keeps the original travel bearing.
+export function frameShoal(target,eye,up,forward,centre,side,aspect,distance,pitch){
+ const x=centre.x-target.x,y=centre.y-target.y,z=centre.z-target.z;
+ const r2=x*x+y*y+z*z;
+ if(r2>49||pitch>.66||distance>16)return false;
+ const along=x*forward.x+y*forward.y+z*forward.z;
+ const height=x*up.x+y*up.y+z*up.z;
+ side.crossVectors(up,forward);
+ const lateral=x*side.x+y*side.y+z*side.z;
+ const w=smooth((49-r2)/37)*smooth((along+1.45)/2.5)*smooth((2.35-Math.abs(lateral))/1.64)*
+  smooth((1.95-Math.abs(height))/1.28)*smooth((.66-pitch)/.29)*smooth((16-distance)/6);
+ if(!w)return false;
+ const narrow=clamp((1-aspect)*2,0,1);
+ const reach=w*(.92-.33*narrow);
+ const turn=-.58*w;
+ eye.sub(target).applyAxisAngle(up,turn).add(target);
+ target.addScaledVector(side,reach).addScaledVector(up,.31*w).addScaledVector(forward,.38*w);
+ eye.addScaledVector(side,reach).addScaledVector(up,.24*w).addScaledVector(forward,.84*w);
+ return true;
+}

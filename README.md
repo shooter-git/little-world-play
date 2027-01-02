@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.7.194 · Beneath the waves** — Sea creatures are visible in motion again. Reef silhouettes hold their detail from farther away, and the swim camera gives nearby fish more room.
+
 **1.7.193 · A salt breeze** — New seashells, wildflowers and painted stone paths along the coast.
 
 **1.7.192 · Carved from the ridge** — An alpine instrument gets a carved stone crest, burnished brass and a hand-tooled grip.

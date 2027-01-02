@@ -324,6 +324,9 @@ function nearby(){
  if(a?.id==='tideglass-npc'&&sim.coastal?.account&&!sim.coastal.iona)
   return {...a,label:'Join Iona at the sounding post',description:'Try the harbour rhythm with your Resonance Cell.'};
  if(a?.id==='reef-ravine-observation'){
+  const school=renderer?.schoolStatus();
+  if(school==='failed')return {...a,school,label:'Reload sea life',description:'The reef wildlife could not load. Try again.'};
+  if(school!=='ready')return null;
   const p=sim.players[network.id],recorded=sim.observed.includes(a.id);
   const label=a.distance>3.4?'Watch the glassfins':recorded?'Glassfin shelter':'Record the glassfins';
   const description=a.distance>3.4?'Swim closer to the shoal.':!p.lanternOn?'Their scales catch the lantern light.':
@@ -357,6 +360,7 @@ function doInteraction(secondary=false){if(camera.reel||!launched||camera.map||n
   return;
  }
  if(target==='reef-ravine-observation'){
+  if(context.school==='failed'){renderer.retrySchool();return;}
   if(context.distance>3.4)return toast(context.description);
   network.action('interact','reef-ravine-observation:observe');return;
  }
