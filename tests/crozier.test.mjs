@@ -63,7 +63,8 @@ test('The four painted fans match their banks and the eight loose blades reach a
   assert.equal(points.length,9);
   for(const p of corners(far,indices))assert(points.some(q=>q.every((v,k)=>v===p[k])));
  }
- const tips=blades.filter(b=>b.length===5);
+ // The smaller seed also has five vertices. A blade starts below ground.
+ const tips=blades.filter(b=>b.length===5&&corners(near,b)[0][1]<0);
  assert.equal(tips.length,8);
  for(const b of tips){
   const points=corners(near,b);

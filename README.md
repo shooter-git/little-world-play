@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.8.14 · Among the grasses** — Curved blades and golden seed heads fill out woodland clearings. Tufts shift more gradually as you walk past.
+
 **1.8.13 · Feet first** — The explorer tips into a long fall, swings his boots underneath him and takes the landing through bent knees. A shoulder roll carries him back into his stride.
 
 **1.8.12 · Catching the air** — Longer descents have a new sense of weight and rhythm. Small creatures have finer markings and livelier animation.

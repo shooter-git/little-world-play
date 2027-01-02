@@ -175,15 +175,15 @@ export const brushContact=`
 `;
 function foliage(sheet,clock,shore=false,short=false){
  const m=new T.MeshStandardMaterial({name:'Painted understorey',map:sheet,side:T.DoubleSide,alphaTest:.45,roughness:1,vertexColors:true});
- m.customProgramCacheKey=()=>short?'trefoil-1':shore?'haytide-4':'meadow-11';
+ m.customProgramCacheKey=()=>short?'trefoil-1':shore?'haytide-4':'meadow-12';
  m.onBeforeCompile=s=>{
   Object.assign(s.uniforms,clock);
-  if(shore&&!short)s.vertexShader='attribute vec4 bankPosition; uniform float bankStart;\n'+s.vertexShader;
+  if(!short)s.vertexShader='attribute vec4 bankPosition; uniform float bankStart;\n'+s.vertexShader;
   s.vertexShader=brushContact+'uniform float coverTime,coverWind;uniform vec3 coverHero;\n'+s.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
    vec3 pivot=instanceMatrix[3].xyz;
    vec3 dx=instanceMatrix[0].xyz,dz=instanceMatrix[2].xyz;
-   ${shore&&!short?`// Finish before the inward switch even when the player has
+   ${!short?`// Finish before the inward switch even when the player has
    // moved two metres since the last sort. Keep wind on both forms.
    float fieldBlend=bankPosition.w*smoothstep(bankStart-4.,bankStart,length(pivot-coverHero));
    transformed=mix(transformed,bankPosition.xyz,fieldBlend);`:''}
@@ -324,11 +324,11 @@ function bankShape(near,far){
 // Switch only complete clumps. The hysteresis band suppresses repeated changes
 // when the player is hovering at the boundary.
 export function meadowBeds(parent,art,clock,limit,harvest=null){
- const mat=foliage(art.sheet,clock),last=new T.Vector3(Infinity,0,0);
- const pool=new Map();
  const bankStart={value:8};
+ const mat=foliage(art.sheet,{...clock,bankStart}),last=new T.Vector3(Infinity,0,0);
+ const pool=new Map();
  const coast=harvest?foliage(harvest,{...clock,bankStart},true):null;
- // A zero fourth component keeps the shore and distant meshes unchanged.
+ // A zero fourth component leaves the other plants and distant meshes unchanged.
 
  for(const type of ['grass','fern','daisy',...(coast?['grain','pasture','dune','reeds']:[])]){
   const tidal=['grain','pasture','dune','reeds'].includes(type);
@@ -340,8 +340,8 @@ export function meadowBeds(parent,art,clock,limit,harvest=null){
    parent.add(m);return m;
   };
   const near=make(''),far=make('-bank');
-  if((type==='grain'||type==='pasture')&&!near.geometry.hasAttribute('bankPosition'))bankShape(near.geometry,far.geometry);
-  if(tidal)for(const g of [near.geometry,far.geometry]){
+  if((type==='grain'||type==='pasture'||type==='grass')&&!near.geometry.hasAttribute('bankPosition'))bankShape(near.geometry,far.geometry);
+  for(const g of [near.geometry,far.geometry]){
    if(!g.hasAttribute('bankPosition'))g.setAttribute('bankPosition',new T.BufferAttribute(new Uint8Array(g.attributes.position.count*4),4,true));
   }
   pool.set(type,{near,far,all:[]});
