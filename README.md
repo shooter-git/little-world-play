@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.8.3 · In the air** — More natural movement during a fall, clearer boot contact and a smoother recovery into your next stride.
+
 **1.8.2 · Finding balance** — More expressive freefall, steadier camera movement during steep drops and new village stonework.
 
 **1.8.1 · Coming in for a landing** — The explorer now catches the air as he falls, braces for impact and rolls into his next stride. Reduced Motion keeps him upright. Look up through the spring canopy or glide over the copper leaves. Each region now has its own painted oak foliage and fuller branches.

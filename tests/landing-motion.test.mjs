@@ -42,7 +42,7 @@ function replay(hz,gait,props={},interrupt=false){
   a.root.position.y=a.bodyOffset;
   a.root.updateMatrixWorld(true);
   const phase=a.rollRemaining>0?1-a.rollRemaining/a.rollDuration:0;
-  const row={j,mode,phase,y:a.bodyOffset,angle:a.rollAngle,side:a.rollSide,age:a.dropAge,
+  const row={pitch:a.dropPitch,bank:a.dropBank,travel:a.rollPivot.position.z,legs:a.rig.sides.map(l=>l.knee.rotation.x),j,mode,phase,y:a.bodyOffset,angle:a.rollAngle,side:a.rollSide,age:a.dropAge,
    spread:a.rig.sides.map(l=>Math.abs(l.arm.rotation.z)),head:a.rig.head.rotation.x};
   if(phase>0&&phase<.43){
    const v=new Vector3();
@@ -111,4 +111,36 @@ for(const hz of [30,60,120])test('Hands-off descent balances in dense air and ga
   assert.ok(row.hands.flat().every(y=>y>-.001&&y<.045));
  }
  assert.ok(rows.filter(r=>r.hands&&r.phase>=.38).every(r=>r.hands.flat().every(y=>y>.1)));
+});
+
+for(const hz of [30,60,120])test('Feet reach first, load builds on the ground, then momentum carries a single roll at '+hz+' Hz',()=>{
+ const rows=replay(hz,0,{speed:0});
+ const at=j=>rows.find(r=>r.j===j);
+ const early=at(-Math.round(.35*hz));
+ assert.ok(early.pitch>.17&&Math.abs(early.bank)>.02);
+ const strike=at(0),loaded=at(Math.round(.085*hz));
+ assert.ok(at(-1).legs.every(k=>k<1.2));
+ assert.ok(loaded.y<strike.y-.2,'absorb impact after touchdown');
+ assert.ok(loaded.legs.every(k=>k>2));
+ assert.ok(rows.filter(r=>r.phase).every(r=>r.bank===0&&r.pitch===0));
+ assert.ok(strike.travel<-.1&&at(Math.round(.45*hz)).travel>.1);
+ assert.equal(rows.at(-1).travel,0);
+});
+
+test('Dropping past a ledge animates both legs and the torso without requiring a wing',()=>{
+ const a=make(),dt=1/60;
+ const track=[[],[]];
+ for(let i=0;i<105;i++){
+  const mode=i?'jump':'walk',m={mode,speed:3,gear:0,verticalVelocity:-27*i*dt,clearance:60-13.5*(i*dt)**2,jumpAge:2+i*dt};
+  updateFlightVisual(a,m,dt);animateExplorer(a,i*dt,3,mode,dt,0,1,m);applyExplorerRoll(a);
+  if(i>48)for(let k=0;k<2;k++)track[k].push(a.rig.sides[k].knee.rotation.x);
+ }
+ assert.ok(a.dropPitch>.08);
+ for(const leg of track)assert.ok(Math.max(...leg)-Math.min(...leg)>.2);
+ assert.equal(a.flightFall,false);
+ for(const mode of ['swim','walk']){
+  const m={mode,teleported:true};
+  updateFlightVisual(a,m,dt);animateExplorer(a,2,0,mode,dt,0,1,m);applyExplorerRoll(a);
+  assert.equal(a.dropPitch,0);assert.equal(a.dropBank,0);assert.equal(a.rollPivot.position.z,0);
+ }
 });

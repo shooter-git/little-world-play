@@ -101,7 +101,13 @@ function casePoints(mesh){
 }
 export function applyExplorerRoll(actor){
  const pivot=actor.rollPivot;if(!pivot)return;
- pivot.rotation.set((actor.rollAngle||0)+(actor.coastPitch||0),actor.rollTwist||0,(actor.rollBank||0)+(actor.coastBank||0));
+ // Preserve the flight solver's shoulder-pivot offset on wing release.
+ // Remove last frame's shift even on a cancelled roll or teleport.
+ if(actor.rollShift||actor.rollReach){
+  if(!(actor.coastPitch||actor.coastBank))pivot.position.z=(actor.rollMount?.z||0)+(actor.rollReach||0);
+  actor.rollShift=actor.rollReach||0;
+ }
+ pivot.rotation.set((actor.rollAngle||0)+(actor.dropPitch||0)+(actor.coastPitch||0),actor.rollTwist||0,(actor.rollBank||0)+(actor.dropBank||0)+(actor.coastBank||0));
  if(!(actor.rollRemaining>0))return;
  // Exact rigid-mesh support, only during the short roll: hats, pack and boots
  // stay above the local ground plane throughout the turn, in every hemisphere.
