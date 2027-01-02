@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.8.1 · Coming in for a landing** — The explorer now catches the air as he falls, braces for impact and rolls into his next stride. Reduced Motion keeps him upright. Look up through the spring canopy or glide over the copper leaves. Each region now has its own painted oak foliage and fuller branches.
+
 **1.8.0 · Room to soar** — Aven has wider valleys, longer flights and more room to explore. Coastal palms and meadow flowers have new detail. Your saved journey travels with you.
 
 **1.7.194 · Beneath the waves** — Sea creatures are visible in motion again. Reef silhouettes hold their detail from farther away, and the swim camera gives nearby fish more room.

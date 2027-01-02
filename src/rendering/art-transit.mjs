@@ -22,7 +22,7 @@ export const ART_TRANSIT={
  "living-high-mountain-v2.task": "0b23c75f90c13793",
  "living-high-mountain-v3.task": "4b925b9b5a52d025",
  "loaded-cradle.task": "5fdf5c76956fdc04",
- "natural-kit.task": "b52921e66bf3ebb6",
+ "natural-kit.task": "6ca4949274fe3c4e",
  "observatory-v1.task": "466380f038fcc47b",
  "ridge-station.task": "bd0ca0db6c84b6a0",
  "secrets-kit.task": "7a2ecb15284eac72",
