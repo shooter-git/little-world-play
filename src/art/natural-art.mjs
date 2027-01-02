@@ -121,8 +121,8 @@ function dressOak(shader,leaves){
      vec2 core=vec2(-.047,-.038);
      vec2 offset=position.xz-core;
      // Some trees host a high shelf, some a low one, others both.
-     transformed.xz=core+(shelf<-.23?offset*.14:offset+vec2(-offset.y,offset.x)*shelf*.27);
-     transformed.y+=.14*shelf;
+     transformed.xz=core+(shelf<-.23?offset*.14:offset+vec2(-offset.y,offset.x)*shelf*.12);
+     transformed.y+=.085*shelf;
     }
     #ifdef USE_COLOR
      vColor.rgb*=vec3(1.+.18*seed.z,1.-.14*seed.z,1.+.16*seed.y);

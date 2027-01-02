@@ -18,7 +18,7 @@ function pathDistance(n,a,b){
 function closeTo(a,b,r){
  return (a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2<(r/WORLD_RADIUS)**2;
 }
-function* collectCover(world,normal,place=null,summer=false){
+function* collectCover(world,normal,place=null,summer=false,heights=null,building=null){
  const onPier=underDeck(world);
  const radius=COVER_RADIUS+11,lat=Math.asin(normal[1]),lon=Math.atan2(normal[0],normal[2]),step=1.65/WORLD_RADIUS,centerRow=Math.round((lat+Math.PI/2)/step),rows=Math.ceil(radius/1.65),samples=[];
  const near=world.pois.filter(p=>Math.hypot(...p.normal.map((v,i)=>v-normal[i]))*WORLD_RADIUS<radius+18);
@@ -34,7 +34,11 @@ function* collectCover(world,normal,place=null,summer=false){
    const column=((c%columns)+columns)%columns,seed=world.seed,noise=hash(row,column,seed),angle=(column+.65*(hash(row,column,seed+1)-.5))/columns*2*Math.PI-Math.PI,phi=latitude+(noise-.5)*step*.65;
    const n=[Math.sin(angle)*Math.cos(phi),Math.sin(phi),Math.cos(angle)*Math.cos(phi)],distance=Math.hypot(...n.map((x,i)=>x-normal[i]))*WORLD_RADIUS;
    if(distance>radius||onPier(n)||inTrail(n,trails,1.95))continue;
-   const h=sampleSurface(n);if(h<.85)continue;
+   // The spherical grid is deterministic. Reuse only the last finished
+   // window of heights, never the camera-dependent exclusions or matrices.
+   const cell=row*2048+column,h=heights?.get(cell)??sampleSurface(n);
+   building?.set(cell,h);
+   if(h<.85)continue;
    if(near.some(p=>closeTo(p.normal,n,p.kind==='landmark'?(summer&&p.region==='fernwood'?5.74:11):p.kind==='building'?(summer&&p.region==='fernwood'?5.6:8):p.kind==='resource'?3:2.4)))continue;
    if(obstacles.some(p=>closeTo(p.normal,n,p.radius+.75)))continue;
    const edge=summer&&closeTo(BIOMES[0].normal,n,80);
@@ -54,7 +58,7 @@ function* collectCover(world,normal,place=null,summer=false){
    if(['sand','snow','scoria'].includes(type)&&noise<.55)continue;
    const plant=['grass','grain','reeds','fern'].includes(type);
    const patch=.5+.5*Math.sin(n[0]*153+n[2]*51+Math.sin(n[1]*218)*1.7);
-   const sample={cell:row*2048+column,normal:n,position:n.map(x=>x*(WORLD_RADIUS+h-.015)),type,region,scale:plant?.68+patch*.75+hash(row,column,seed+7)*.58:.72+noise*.6,yaw:hash(row,column,seed+3)*6.283,variation:noise,distance};samples.push(sample);
+   const sample={cell,normal:n,position:n.map(x=>x*(WORLD_RADIUS+h-.015)),type,region,scale:plant?.68+patch*.75+hash(row,column,seed+7)*.58:.72+noise*.6,yaw:hash(row,column,seed+3)*6.283,variation:noise,distance};samples.push(sample);
   }
   yield; // One latitude row per work unit; runtime builds across frames.
  }
@@ -270,15 +274,38 @@ export function createGroundCover(scene,world,foliageAtlas=null,ground=null,flow
   }
   return m;
  }:null;
+ let heights=new Map(),building=new Map();
  let anchor=null,pending=null,samples=[],counts={},triangles=0,density=1;
- function update(position,time,wind,mapBlend,daylight=1){const n=position.clone().normalize(),altitude=position.length()-WORLD_RADIUS-sampleSurface(n.toArray());group.visible=mapBlend<.15&&altitude<24&&position.length()>WORLD_RADIUS-1.2;if(!group.visible)return;
+ // Work is spread over render ticks. Predict in ticks too, measuring only
+ // travel along the planet so a climb or a camera change cannot steer the bed.
+ const radial=new THREE.Vector3(),previous=new THREE.Vector3(),travel=new THREE.Vector3(),target=new THREE.Vector3(),normal=[];
+ function update(position,time,wind,mapBlend,daylight=1){
+  const radius=position.length();
+  radial.copy(position).normalize();
+  group.visible=mapBlend<.15&&radius>WORLD_RADIUS-1.2&&radius-WORLD_RADIUS-sampleSurface(radial.toArray(normal))<24;
+  if(!group.visible){previous.set(0,0,0);return;}
   uniforms.coverDay.value=daylight;uniforms.coverTime.value=time;uniforms.coverWind.value=wind;uniforms.coverViewer.value.copy(position);uniforms.coverHero.value.copy(position);
-  if(pending&&pending.center.distanceTo(position)>20)pending=null;
-  if(!pending&&(!anchor||anchor.distanceTo(position)>=8))pending={center:position.clone(),work:collectCover(world,n.toArray(),place,!!beds)};
+  const step=travel.subVectors(radial,previous).length()*WORLD_RADIUS;
+  previous.copy(radial);
+  const fast=step>.80&&step<3;
+  target.copy(radial);
+  if(step>0&&step<3)target.addScaledVector(travel,Math.min(fast?27:38,24/step)).normalize();
+  target.multiplyScalar(radius);
+  // Finish a moving window even if its far edge is beyond the old 20 m
+  // cutoff. Discard distant work on relocations or after leaving the map.
+  if(pending&&(pending.center.distanceTo(position)>COVER_RADIUS||
+      (pending.center.distanceTo(target)>COVER_RADIUS&&step<3&&step>.48)))pending=null;
+  if(!pending&&(!anchor||anchor.distanceTo(target)>=8)){
+   building.clear();
+   pending={center:target.clone(),work:collectCover(world,target.normalize().toArray(),place,!!beds,heights,building)};
+  }
   beds?.sort(position,density);
   if(!pending)return;let ready=null;
-  for(let row=0;row<2;row++){const result=pending.work.next();if(result.done){ready=result.value;anchor=pending.center;pending=null;break;}}
-  if(!ready)return;samples=ready;rebuild(position);
+  const budget=fast?3:2;
+  for(let row=0;row<budget;row++){const result=pending.work.next();if(result.done){ready=result.value;anchor=pending.center;pending=null;break;}}
+  if(!ready)return;
+  const spare=heights;heights=building;building=spare;
+  samples=ready;rebuild(position);
  }
  const bank=new THREE.Matrix4(),tint=new THREE.Color();
  let pads=[],clover=false;
@@ -448,7 +475,7 @@ export function createGroundCover(scene,world,foliageAtlas=null,ground=null,flow
    mesh.instanceMatrix.needsUpdate=true;
   }
  }
- function prepare(position){uniforms.coverHero.value.copy(position);uniforms.coverViewer.value.copy(position);anchor=position.clone();pending=null;samples=coverSamples(world,position.clone().normalize().toArray(),place,!!beds);rebuild();}
+ function prepare(position){previous.copy(position).normalize();uniforms.coverHero.value.copy(position);uniforms.coverViewer.value.copy(position);anchor=position.clone();pending=null;samples=coverSamples(world,position.clone().normalize().toArray(),place,!!beds);rebuild();}
  function setDensity(value){const next=Number.isFinite(value)?Math.max(.2,Math.min(1,value)):1;if(next===density)return;density=next;rebuild(uniforms.coverViewer.value);}
  function plantClover(art){
   if(!beds||!harvest||clover)return;
