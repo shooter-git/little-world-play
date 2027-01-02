@@ -46,7 +46,7 @@ function glitter(gain){
  const m=new T.ShaderMaterial({...lit,side:T.DoubleSide,uniforms:{gain,clock},
  vertexShader:`attribute vec3 mark;uniform float clock;varying vec3 data;
  void main(){
-  vec3 n=normalize((modelMatrix*vec4(position,1.)).xyz),p=n*240.015;
+  vec3 n=normalize((modelMatrix*vec4(position,1.)).xyz),p=n*${R+.015};
   float a=sin(p.x*.075+p.z*.06+clock*.8);
   float b=sin(p.y*.14-p.z*.11-clock*1.15);
   vec3 hit=p+n*(.075*a+.035*b+.011);

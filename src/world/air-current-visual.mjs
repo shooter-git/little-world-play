@@ -95,22 +95,28 @@ export function createAirCurrentVisual(scene){
   root.add(mist,leaves);scene.add(root);groups.push({root,mist,channels,leaves,zone,offset:groups.length*3.77});
  }
  const dummy=new T.Object3D();
- function update(playerPosition,time,mapBlend,profile,reducedMotion=false){
+ function update(playerPosition,time,mapBlend,profile,reducedMotion=false,clocks=false){
   const density=clamp(profile?.weatherDensity??1);
   for(const group of groups){
    const {root,mist,leaves,zone}=group;
    const dist=root.position.distanceTo(playerPosition);
-   if(mapBlend>=.2||dist>=190){root.visible=false;continue;}
+   const limit=zone.kind==='pass'?128:190;
+   if(mapBlend>=.2||dist>=limit){root.visible=false;continue;}
    const strength=currentStrength(zone,time);
    root.visible=strength>.3;
    if(!root.visible)continue;
-   const power=clamp((strength-.3)/4)*clamp((190-dist)/47);
+   const power=clamp((strength-.3)/4)*clamp((limit-dist)/47);
    // Keep the two lower brush marks legible from the air. Small leaves
    // fade out over a long approach before their instance count drops.
    const far=clamp((dist-48)/44);
    mist.material.opacity=power*.91;
    const clock=time*(reducedMotion?.35:1)+group.offset;
    drawStrokes(group,clock,far===1?2:density<.55?3:4,far);
+   // The launch and saddle carry pale seed parachutes instead of copper
+   // leaves once the local kit arrives. Strokes remain as a distance cue.
+   const seeded=clocks&&(zone.id==='clover-ridge'||zone.id==='survey-lift');
+   leaves.visible=!seeded&&(zone.kind!=='pass'||far<1);
+   if(!leaves.visible)continue;
    if(low&&dist>39)leaves.geometry.setDrawRange(full,low);
    else leaves.geometry.setDrawRange(0,full);
    leaves.count=far===1?4:Math.max(4,Math.round(12*density));
@@ -120,7 +126,7 @@ export function createAirCurrentVisual(scene){
     const r=zone.radius*(.22+.14*sin(phase+clock*.37));
     dummy.position.set(cos(angle)*r,1+q*48,sin(angle)*r);
     dummy.rotation.set(.36+.74*sin(phase+clock),angle+.6*sin(clock*2.5+phase),.91*cos(phase+clock*1.42));
-    dummy.scale.setScalar((1.08+.19*sin(phase))*power*(i>=4?1-far:1)*clamp(q*10)*clamp((1-q)*8));
+    dummy.scale.setScalar((1.08+.19*sin(phase))*power*(i>=4||zone.kind==='pass'?1-far:1)*clamp(q*10)*clamp((1-q)*8));
     dummy.updateMatrix();leaves.setMatrixAt(i,dummy.matrix);
    }
    leaves.instanceMatrix.needsUpdate=true;

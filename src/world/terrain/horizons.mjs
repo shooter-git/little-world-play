@@ -224,7 +224,8 @@ function rosettes(zone,mesh,geometry,herb=false,hollow=false){
  const last=new T.Vector3(0,0,0),close=new Uint8Array(mesh.count);
  const tint=new T.Color(),pose=new T.Matrix4();
  const ice=mesh.userData.form==='ice',quartz=mesh.userData.form==='quartz';
- const sapling=mesh.userData.form==='maple'||mesh.userData.form==='spruce';
+ const hazel=mesh.userData.form==='hazel';
+ const sapling=hazel||mesh.userData.form==='maple'||mesh.userData.form==='spruce';
  const nearest=herb&&!ice&&!quartz&&!sapling?null:new Float64Array(16);
  let mode,crowded;
  zone.root.add(near);
@@ -241,7 +242,7 @@ function rosettes(zone,mesh,geometry,herb=false,hollow=false){
   crowded=thin;
   mode=tier;last.copy(position);
   const low=tier==='performance',med=tier==='balanced',range=quartz?(low?5:med?8:10):rock?(low?6:med?10:13):herb?(low?10:med?15:19):low?5:med?8:11;
-  const count=quartz||rock||(hollow||ice)&&close.length<30?close.length:Math.ceil(close.length*(herb?(low?.49:med?.84:1):(low?.199:med?.58:1)));
+  const count=hazel||quartz||rock||(hollow||ice)&&close.length<30?close.length:Math.ceil(close.length*(herb?(low?.49:med?.84:1):(low?.199:med?.58:1)));
   // Keep real fruit on nearby shrubs on phones as well. Reuse the
   // same split and hysteresis as the other two meadow species.
   let a=0,b=0;
@@ -431,7 +432,7 @@ function airAndWater(scene,clock,hero,day){
   snow.value=!under&&hero.value.dot(pole)>hero.value.length()*.92?1:0;
  };
 }
-export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,meadow=null,loom=null,contacts=meadowContacts(),sight){
+export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,meadow=null,loom=null,contacts=meadowContacts(),sight,leafSheet){
  const clock={value:0},day={value:1},hero={value:new T.Vector3()},rand=sequence(world.seed+711);
  const drift=airAndWater(scene,clock,hero,day);
  const reach={value:0};
@@ -591,15 +592,15 @@ export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,
   build(id+' banks',n,118,(plant,rows)=>{
    // Unbroken stretches of colour at the verges; the trail centre stays open.
    for(const p of sites.filter(p=>['landmark','building','npc','shrine','resource'].includes(p.kind))){
-    const dir=vec(p.normal).sub(vec(n)),length=dir.length()*240;
+    const dir=vec(p.normal).sub(vec(n)),length=dir.length()*WORLD_RADIUS;
     const side=new T.Vector3().crossVectors(vec(n),dir).normalize();
     for(let i=0;i<length*.93;i++){
      const f=.14+rand()*.7,sign=rand()>.5?1:-1;
      const offset=2+rand()*3,base=vec(n).addScaledVector(dir,f);
      const key=types[1+(rand()>.47?1:0)];
      for(let j=0;j<3;j++){
-      const q=base.clone().addScaledVector(dir,(rand()-.5)*2/length).addScaledVector(side,sign*(offset+rand())/240).normalize().toArray();
-      if(!clear(q,.55)||Math.hypot(...ground.sample(q).position)<240.35)continue;
+      const q=base.clone().addScaledVector(dir,(rand()-.5)*2/length).addScaledVector(side,sign*(offset+rand())/WORLD_RADIUS).normalize().toArray();
+      if(!clear(q,.55)||Math.hypot(...ground.sample(q).position)<WORLD_RADIUS+.35)continue;
       if(id==='northlight'&&(j||i%4))continue;
       if(key==='agave'&&(j||i%2))continue;
       if((id==='sunstone'||id==='ember')&&j>0)continue;
@@ -631,7 +632,7 @@ export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,
     const a=rand()*tau,r=12+rand()*53,x=Math.sin(a)*r,z=Math.cos(a)*r;
     for(let j=0;j<5;j++){
      const q=offsetNormal(n,x+rand()*4,z+rand()*4);
-     if(!clear(q,1.5)||Math.hypot(...ground.sample(q).position)<240.44)continue;
+     if(!clear(q,1.5)||Math.hypot(...ground.sample(q).position)<WORLD_RADIUS+.44)continue;
      const key=types[j===0&&['fernwood','clover'].includes(id)?0:1+(i%2)];
      if((key==='agave'||key==='ice')&&j)continue;
      if(key==='spruce'&&j>1)continue;
@@ -653,18 +654,23 @@ export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,
     const x=Math.cos(bearing)*radius,y=Math.sin(bearing)*radius;
     for(let j=0;j<5;j++){
      const q=offsetNormal(n,x+grove()*4-2,y+grove()*3-1.5);
-     if(!clear(q,.75)||Math.hypot(...ground.sample(q).position)<240.4)continue;
+     if(!clear(q,.75)||Math.hypot(...ground.sample(q).position)<WORLD_RADIUS+.4)continue;
      const k=foliage[j<3?0:j-2];
      const size=(.28+grove()*.62)*(j===0?1.32:.66);
      plant(k,q,size,grove()*tau,.68+grove()*.49,color(k==='agave'?'d7ffff':tone,.47+grove()*.61),true,.08);
     }
+   }
+   if(id==='fernwood'&&leafSheet&&meadow?.kit.getObjectByName('hazel')){
+    const foliage=hazelLeaves(leafSheet,clock,day,contacts,sight);
+    summer.set('hazel',{material:foliage,geometry:meadow.kit.getObjectByName('hazel-bank').geometry,fine:meadow.kit.getObjectByName('hazel').geometry});
+    trainHazel(rows,sites.find(p=>p.kind==='npc'),plant,clear);
    }
    const path=sites.find(p=>p.kind==='landmark');
    if(path&&id==='sunstone'){
     // A soft baked shadow under the irrigated sand, in the existing trail mask.
     const dir=vec(path.normal).projectOnPlane(vec(n)).normalize(),side=dir.clone().cross(vec(n));
     for(let t=7;t<25;t+=.65)for(const sign of [-1,1]){
-     const p=vec(n).multiplyScalar(248.89).addScaledVector(dir,t).addScaledVector(side,sign*(t<8?2.32:3.44+.17*Math.sin((t-8)*.73)));
+     const p=vec(n).multiplyScalar(WORLD_RADIUS+8.89).addScaledVector(dir,t).addScaledVector(side,sign*(t<8?2.32:3.44+.17*Math.sin((t-8)*.73)));
      roots.push({normal:p.normalize().toArray(),radius:t<8?1.34:2.03});
     }
    }
@@ -689,7 +695,7 @@ export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,
     const x=side*(site.half[0]+2+rand()*9),z=(rand()-.5)*48;
     for(let j=0;j<4;j++){
      const q=offsetNormal(site.normal,x+rand(),z+rand()*2);
-     if(Math.hypot(...ground.sample(q).position)<240.3)continue;
+     if(Math.hypot(...ground.sample(q).position)<WORLD_RADIUS+.3)continue;
      const key=j===0?(site.region==='ember'?'cinder':'agave'):j===1?'bracken':'poppy';
      plant(key,q,j?.38+rand()*.53:.52+rand()*1.06,rand()*tau,1,color(j?'ffa767':'ffffff',.9),true,.14);
     }
@@ -712,7 +718,7 @@ export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,
   }
   for(let i=0;i<28;i++){
    const x=(i%2?-1:1)*(i%5===0?5.1+tide()*2.3:7.9+tide()*5.5),z=(tide()-.5)*38;
-   const base=up.clone().multiplyScalar(197+cavernVaultHeight(x,z)+.26)
+   const base=up.clone().multiplyScalar(WORLD_RADIUS-43+cavernVaultHeight(x,z)+.26)
     .addScaledVector(right,x).addScaledVector(forward,z);
    const m=frame.clone().setPosition(base),k=.87+tide()*1.13;
    add(rows,'vault',m.scale(new T.Vector3(k,k,k)),color(i%3?'80eccf':'92deff',1.22));
@@ -724,7 +730,7 @@ export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,
   for(let i=0;i<78;i++){
    const q=landscapePoint(DEEP_REEF,-19+(i%2?1:-1)*(1.65+rand()*5),29+rand()*13);
    const hit=ground.sample(q);
-   if(Math.hypot(...hit.position)>232||vec(hit.normal).dot(vec(q))<.45)continue;
+   if(Math.hypot(...hit.position)>WORLD_RADIUS-8||vec(hit.normal).dot(vec(q))<.45)continue;
    plant(i%6?'fan':'garden',q,1.1+rand()*1.7,rand()*tau,1,color(i%3?'ffad79':'fbc9ff',1.25),i%6===0,.16);
   }
   for(let i=0;i<102;i++){
@@ -733,7 +739,7 @@ export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,
    for(let j=0;j<4;j++){
     const q=landscapePoint(DEEP_REEF,x+rand()*1.8,z+rand()*1.8);
     const hit=ground.sample(q);
-    if(Math.hypot(...hit.position)>234||vec(hit.normal).dot(vec(q))<.71)continue;
+    if(Math.hypot(...hit.position)>WORLD_RADIUS-6||vec(hit.normal).dot(vec(q))<.71)continue;
     const key=j===0&&i%4===0?(i%8?'garden':'seaLace'):j===2?'agave':'fan';
     plant(key,q,key==='garden'||key==='seaLace'?.9:.5+rand()*1.72,rand()*tau,1,color(i%3?'ffd4aa':'9cceff',1.15),false,.095);
    }
@@ -748,7 +754,7 @@ export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,
    for(let j=0;j<4;j++){
     const q=landscapePoint(HIGH_MOUNTAIN,6+Math.cos(a)*r+rand()*2,-47+Math.sin(a)*r+rand()*2);
     const hit=ground.sample(q);
-    if(Math.hypot(...hit.position)<250||vec(hit.normal).dot(vec(q))<.8)continue;
+    if(Math.hypot(...hit.position)<WORLD_RADIUS+10||vec(hit.normal).dot(vec(q))<.8)continue;
     // Consume both values before culling so the rest of the meadow stays put.
     const size=.32+rand()*.62,yaw=rand()*tau,at=vec(q);
     if(cabins.some(c=>c.distanceToSquared(at)<(5.25/WORLD_RADIUS)**2))continue;
@@ -776,7 +782,7 @@ export function createHorizons(scene,ground,world,kit,canopy,flowers,atlas=null,
     const low=quality==='performance',medium=quality==='balanced';
     if(mesh.userData.select){mesh.userData.select(position,quality,partySize);continue;}
     if(mesh.userData.gate){selectGate(mesh,position,quality);continue;}
-    if((form==='maple'||form==='spruce'||form==='bracken'||form==='lupine'||form==='oak'||form==='poppy'||form==='flowers')&&z[form]){z[form].select(position,quality,partySize);continue;}
+    if((form==='hazel'||form==='maple'||form==='spruce'||form==='bracken'||form==='lupine'||form==='oak'||form==='poppy'||form==='flowers')&&z[form]){z[form].select(position,quality,partySize);continue;}
     if(form==='ice'){z.ice.select(position,quality);continue;}
     if(form==='cinder'){z.cinder.select(position,quality);continue;}
     if(form==='agave'){z.aloe.select(position,quality);continue;}
@@ -927,4 +933,54 @@ export function crystalCoast(terrain,kit,viewer={value:new T.Vector3()},atlas=nu
   }
  }
  return banks;
+}
+
+// New shoots grow from existing walk-through shrubs. The height of a
+// stool follows its distance from the keeper. Leave the seed sequence
+// and the terrain anchors of every individual plant unchanged.
+function trainHazel(rows,guide,plant,clear){
+ if(!guide)return;
+ const centre=vec(guide.normal),taken=[];
+ for(const {matrix} of rows.get('oak')||[]){
+  const p=new T.Vector3().setFromMatrixPosition(matrix).normalize();
+  const d=p.distanceTo(centre)*WORLD_RADIUS;
+  if(d<3.5||d>23||!clear(p.toArray(),1.25)||taken.some(n=>p.distanceToSquared(n)<(4.4/WORLD_RADIUS)**2))continue;
+  const angle=Math.atan2(matrix.elements[2],matrix.elements[0]);
+  const k=.83+.21*Math.cos(7*angle)+.17*Math.sin(d);
+  plant('hazel',p.toArray(),k,angle,1,new T.Color().setRGB(1,.96,.83),false,.01);
+  taken.push(p);
+ }
+}
+function hazelLeaves(map,clock,day,contacts,sight){
+ const mat=new T.MeshStandardMaterial({map,vertexColors:true,side:T.DoubleSide,roughness:1,alphaTest:.38,alphaToCoverage:true});
+ mat.customProgramCacheKey=()=>'catkin';
+ mat.onBeforeCompile=s=>{
+  sight?.bind(s);
+  s.uniforms.treeTime=clock;s.uniforms.treeDay=day;
+  Object.assign(s.uniforms,contacts.uniforms);
+  s.vertexShader=brushContact+'uniform float treeTime;\n'+s.vertexShader.replace('#include <uv_vertex>',`
+   #include <uv_vertex>
+   vMapUv=uv.x<.005?vec2(0.):vec2(.5+.5*uv.x,1.-.5*uv.y);
+  `).replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    vec3 base=instanceMatrix[3].xyz;
+    float bend=smoothstep(.04,3.6,position.y);
+    float phase=dot(base,vec3(.24,.2,-.15))+treeTime*1.47;
+    transformed.xz+=bend*vec2(.097*sin(phase)+.033*sin(phase*2.3),.054*cos(phase*.9));
+    vec3 offset=nearestBoot(base);
+    float lean=1.-smoothstep(.14,1.24,length(offset));
+    transformed.xz+=lean*smoothstep(.04,1.7,position.y)*vec2(dot(offset,instanceMatrix[0].xyz),dot(offset,instanceMatrix[2].xyz));
+  `);
+  s.fragmentShader='uniform float treeDay;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+   vec4 leaf=texture2D(map,vMapUv);
+   diffuseColor*=vMapUv.x<.25?vec4(1.):leaf;
+  `).replace('#include <normal_fragment_begin>',`
+   #include <normal_fragment_begin>
+   normal=normalize(normal*.51+mat3(viewMatrix)*normalize(cameraPosition)*.74);
+  `).replace('#include <emissivemap_fragment>',`
+   #include <emissivemap_fragment>
+   totalEmissiveRadiance+=diffuseColor.rgb*(.015+treeDay*.31);
+  `);
+ };
+ return mat;
 }

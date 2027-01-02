@@ -1,10 +1,11 @@
+import {AVEN_RADIUS as R} from '../world/planet-physics.mjs';
 import {normalize,sub,scale,dot,tangentBasis} from '../world/world-data.mjs';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-export function clampMapDistance(value){return clamp(Number.isFinite(value)?value:760,280,3600);}
-export function fitMapDistance(width,height){const aspect=Math.max(.2,(width||1)/(height||1)),halfFov=Math.atan(Math.tan(55*Math.PI/360)*Math.min(1,aspect));return clampMapDistance(278/Math.sin(halfFov)*1.18);}
+export function clampMapDistance(value){return clamp(Number.isFinite(value)?value:R*3.15,R+82,Math.max(3600,R*12));}
+export function fitMapDistance(width,height){const aspect=Math.max(.2,(width||1)/(height||1)),halfFov=Math.atan(Math.tan(55*Math.PI/360)*Math.min(1,aspect));return clampMapDistance((R+52)/Math.sin(halfFov)*1.18);}
 export function adjustCamera(camera,dx=0,dy=0,dz=0){
  if(![dx,dy,dz].every(Number.isFinite))return;
- if(camera.map){camera.mapYaw-=dx;camera.mapPitch=clamp(camera.mapPitch+dy,-1.45,1.45);camera.mapDistance=clampMapDistance((camera.mapDistance||760)*Math.exp(dz*.045));}
+ if(camera.map){camera.mapYaw-=dx;camera.mapPitch=clamp(camera.mapPitch+dy,-1.45,1.45);camera.mapDistance=clampMapDistance((camera.mapDistance||R*3.15)*Math.exp(dz*.045));}
  else{if(!camera.follow)camera.yaw-=dx;camera.pitch=clamp(camera.pitch+dy,.08,1.25);camera.distance=clamp(camera.distance+dz,5,32);}
 }
 export function inputAvailability({launched,panelOpen,confirmOpen,hidden,stale,map}){

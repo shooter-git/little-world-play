@@ -1,10 +1,11 @@
+import {AVEN_RADIUS as R} from '../../../world/planet-physics.mjs';
 import {bedrock,stoneFloor,stoneWall,rockBlocks} from '../../../world/terrain/bedrock.mjs';
 import {shoreBlocked,shoreCraftBlocked} from './departure-obstacles.mjs';
 // Chapter Three flight dynamics. All mutation stays in the supplied expedition state.
 import {departureGround,departureTerrain} from '../aster/departure-ground.mjs';
 // Deliberately compressed game distances; gravity and atmosphere are scoped per body.
 export const BODIES = Object.freeze([
-  Object.freeze({id:'little-world', name:'Aven', centre:[0,0,0], radius:240, gravity:27, atmosphere:180, density:1, breathable:true}),
+  Object.freeze({id:'little-world', name:'Aven', centre:[0,0,0], radius:R, gravity:27, atmosphere:180, density:1, breathable:true}),
   Object.freeze({id:'aster', name:'Aster', centre:[1600,0,0], radius:140, gravity:16.2, atmosphere:50, density:.15, breathable:false}),
 ]);
 const add=(a,b)=>a.map((n,i)=>n+b[i]), mul=(a,s)=>a.map(n=>n*s), sub=(a,b)=>add(a,mul(b,-1));
@@ -30,7 +31,8 @@ export function join(session,id){
   if(!validId(id))throw Error('Invalid explorer ID');
   if(Object.hasOwn(session.players,id))return session.players[id];
   const berthAngle=Object.keys(session.players).length*.08;
-  const position=[Math.sin(berthAngle)*242,Math.cos(berthAngle)*242,0];
+  const up=[Math.sin(berthAngle),Math.cos(berthAngle),0];
+  const position=mul(up,R+departureGround('little-world',up)+2);
   return session.players[id]={id,craftId:'wayfarer-'+id,position,velocity:[0,0,0],heading:unit(position),world:'little-world',mode:'landed',heat:0,reserve:100,air:100,pack:100,stage:'attached',separations:0,parts:[],checkpoint:{world:'little-world',position:[...position]},records:[],firingSeconds:0,maxAltitude:0,trip:0,qualifiedPack:false,qualifiedAir:false,packFolded:true,lastMessage:'Aven berth. Wayfarer is on its feet.'};
 }
 export const EXPLORER_CLEARANCE=.95;
@@ -190,16 +192,16 @@ export function step(session,id,input={},dt=1/60){
     let up=env.up,feet=env.altitude-base;
     const delta=sub(p.position,oldPosition),steps=bound(Math.ceil(length(delta)/.45),1,96);
     for(let i=1;i<=steps;i++){
-      const point=add(oldPosition,mul(delta,i/steps)),axis=unit(point),y=length(point)-240-base;
+      const point=add(oldPosition,mul(delta,i/steps)),axis=unit(point),y=length(point)-R-base;
       if(stoneWall(up,axis,feet,outside?.38:1.6,height,.35)){
-        p.position=mul(up,240+feet+base);p.velocity=mul(up,dot(p.velocity,up));break;
+        p.position=mul(up,R+feet+base);p.velocity=mul(up,dot(p.velocity,up));break;
       }
       const rock=bedrock(axis,feet,{},.35,height);
       if(y<rock.floor){
-        p.position=mul(axis,240+base+rock.floor-.00001);break;
+        p.position=mul(axis,R+base+rock.floor-.00001);break;
       }
       if(y+height>rock.ceiling&&y>feet){
-        p.position=mul(up,240+feet+base);p.velocity=tangent(p.velocity,up);break;
+        p.position=mul(up,R+feet+base);p.velocity=tangent(p.velocity,up);break;
       }
       up=axis;feet=y;
     }
@@ -243,7 +245,7 @@ export function recoverBerths(session){
       if(e.body.id!=='little-world'||e.altitude>80)continue;
       const feet=e.altitude-base,top=stoneFloor(e.up);
       if(top>feet+.0001&&(rockBlocks(e.up,feet,outside?1.9:5,0)||e.floor>feet+.0001)){
-        for(let j=0;j<3;j++)position[j]=e.up[j]*(240+top+base);
+        for(let j=0;j<3;j++)position[j]=e.up[j]*(R+top+base);
       }
     }
   }

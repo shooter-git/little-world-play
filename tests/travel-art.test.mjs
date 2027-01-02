@@ -1,3 +1,4 @@
+import {WORLD_RADIUS as R} from '../src/world/world-data.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -194,7 +195,7 @@ test('Coastal art keeps its placement and rotation at both detail levels',async(
  const atlas=new Texture();
  let disposed=false;
  atlas.addEventListener('dispose',()=>{disposed=true});
- const rig=mountSpring(await load('limpet'),{normal:[0,1,0],position:[0,240,0]},{userData:{hearth:atlas}});
+ const rig=mountSpring(await load('limpet'),{normal:[0,1,0],position:[0,R,0]},{userData:{hearth:atlas}});
  const get=id=>rig.root.getObjectByName(id);
  for(const id of ['cistern','tideline','snag','stick-far']){
   const shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <color_fragment>'};

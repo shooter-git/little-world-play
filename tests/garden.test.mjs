@@ -43,7 +43,7 @@ test('Both canals meet the curved surface. The main route and interaction points
   for(let i=0;i<position.count;i++){
    const p=new T.Vector3().fromBufferAttribute(position,i);
    assert(Math.abs(p.x)>1.28);
-   const y=p.y+248.89-Math.sqrt(248.887**2-p.x*p.x-p.z*p.z);
+   const y=p.y+428.89-Math.sqrt(428.887**2-p.x*p.x-p.z*p.z);
    p.applyMatrix4(frame);
    const h=p.length()-Math.hypot(...ground.sample(p.normalize().toArray()).position);
    assert(Math.abs(h-y)<.02);

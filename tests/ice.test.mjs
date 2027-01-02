@@ -43,8 +43,8 @@ test('Ice stays rooted through every tier and on both sides of the detail change
  const z=h.zones.find(z=>z.ice);
  const bank=z.meshes.find(m=>m.userData.form==='ice'),near=z.ice.near;
  const poses=bank.instanceMatrix.array.slice(),tints=bank.instanceColor.array.slice();
- assert.equal(bank.count,109);
- assert.equal(createHash('sha256').update(poses).update(tints).digest('hex'),'5a5b6aaa58c7674a97f80a12463675ea53ef671c4497a4e72688c0e45e77bfe5');
+ assert.equal(bank.count,116);
+ assert.equal(createHash('sha256').update(poses).update(tints).digest('hex'),'09f4acd2ebb9d833d68aa4d2afd9cb88894cb4210580f61ff4218030352b9a65');
  const matrices=Array.from({length:bank.count},(_,i)=>new T.Matrix4().fromArray(poses,16*i));
  const roots=matrices.map(m=>new T.Vector3().setFromMatrixPosition(m));
  for(const mesh of [near,bank]){
@@ -62,7 +62,7 @@ test('Ice stays rooted through every tier and on both sides of the detail change
   }
  }
  const pose=new T.Matrix4(),color=new T.Color();
- for(const [tier,count,cap,range] of [['performance',54,4,10],['balanced',92,9,15],['high',109,16,19],['ultra',109,16,19]]){
+ for(const [tier,count,cap,range] of [['performance',57,4,10],['balanced',98,9,15],['high',116,16,19],['ultra',116,16,19]]){
   for(let i=0;i<count;i++){
    z.ice.select(roots[i],tier,4);
    assert(near.visible&&near.count<=cap);

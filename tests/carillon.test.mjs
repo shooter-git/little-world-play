@@ -1,3 +1,4 @@
+import {WORLD_RADIUS as R} from '../src/world/world-data.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -72,7 +73,7 @@ test('Workshop follows the terrace, preserves both routes and drives the live pi
       const {x,y,z}=p;
       if(Math.abs(x)<3.5)assert(y>4.05,'open central aisle');
       p.applyMatrix4(model.matrix);
-      const altitude=p.length()-240,n=p.normalize().toArray();
+      const altitude=p.length()-R,n=p.normalize().toArray();
       if(y<0&&Math.abs(x)>5.3&&altitude<sampleSurface(n)-.04)feet.add(Math.sign(x)+':'+Math.round(z/5));
       if(y>5.7&&Math.abs(x)<6){
        const roof=mountainRoof(world,n);

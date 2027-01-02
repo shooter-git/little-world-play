@@ -244,7 +244,7 @@ export function createMiniMap(canvas,{schedule=callback=>setTimeout(callback,0),
    }
   }
   for(const poi of sites){
-   if(poi.id===targetId||dot(poi.normal,n)<.978||!sim.discovered.includes(poi.id))continue;
+   if(poi.id===targetId||dot(poi.normal,n)<Math.cos(glass/WORLD_RADIUS)||!sim.discovered.includes(poi.id))continue;
    const v=mapOffset(n,poi.position,glass),x=v.x*R,y=v.y*R,r=Math.hypot(x,y);
    if(r>68||r<25||occupied.some(p=>(p.x-x)**2+(p.y-y)**2<22**2))continue;
    disc(x,y,6,poi.kind==='shrine'?'#b3ede0':'#fff6da','#213e39');

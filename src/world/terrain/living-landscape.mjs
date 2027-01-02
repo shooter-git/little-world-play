@@ -1,7 +1,8 @@
+import {AVEN_RADIUS as R} from '../planet-physics.mjs';
 // Shared physical geography. All distances are metres on Little World's sphere.
 import {coastPoint} from '../coast-data.mjs';
 import {MOUNTAIN_ANCHOR} from '../../story/chapter-two/heights/heights-layout.mjs';
-const R=240,add=(a,b)=>a.map((v,i)=>v+b[i]),mul=(a,s)=>a.map(v=>v*s),dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),norm=a=>mul(a,1/Math.hypot(...a)),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const add=(a,b)=>a.map((v,i)=>v+b[i]),mul=(a,s)=>a.map(v=>v*s),dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),norm=a=>mul(a,1/Math.hypot(...a)),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 export function landscapeBasis(n){const forward=norm(add([0,0,-1],mul(n,n[2])));return {forward,right:norm(cross(forward,n))};}
 const bases=new WeakMap();function basisFor(n){let b=bases.get(n);if(!b){b=landscapeBasis(n);bases.set(n,b);}return b;}
 export function landscapePoint(n,x,z){const b=basisFor(n);return norm(add(mul(n,R),add(mul(b.right,x),mul(b.forward,z))));}
@@ -20,10 +21,13 @@ export function landscapeSurface(n,base){
   const bell=(x,z,r,h)=>h*Math.exp(-((m.x-x)**2+(m.z-z)**2)/(r*r));
   let target=Math.max(base,8+bell(27,-56,34,66)+bell(-24,-57,25,24),8+bell(-28,-78,24,59));
   // Grade the switchbacks into the hillside; wide enough to walk and turn on mobile.
-  let best=Infinity,route=base;for(let i=1;i<MOUNTAIN_TRAIL.length;i++){const a=MOUNTAIN_TRAIL[i-1],b=MOUNTAIN_TRAIL[i],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((m.x-a[0])*dx+(m.z-a[1])*dz)/(dx*dx+dz*dz))),dist=Math.hypot(m.x-a[0]-dx*t,m.z-a[1]-dz*t);if(dist<best){best=dist;route=a[2]+(b[2]-a[2])*t;}}
+  let best=Infinity,route=base,weight=0,sum=0;for(let i=1;i<MOUNTAIN_TRAIL.length;i++){const a=MOUNTAIN_TRAIL[i-1],b=MOUNTAIN_TRAIL[i],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((m.x-a[0])*dx+(m.z-a[1])*dz)/(dx*dx+dz*dz))),dist=Math.hypot(m.x-a[0]-dx*t,m.z-a[1]-dz*t);const w=smooth((8-dist)/8)**3;weight+=w;sum+=w*(a[2]+(b[2]-a[2])*t);if(dist<best){best=dist;route=a[2]+(b[2]-a[2])*t;}}
+  if(weight>0)route=sum/weight;
   const grade=smooth((8-best)/4);target=target*(1-grade)+route*grade;
   // Keep the established resonator gallery and its approach at their original elevation.
-  const gallery=Math.max(Math.abs(m.x)-11,Math.abs(m.z+1)-17),preserve=smooth(gallery/14);
+  const gallery=Math.max(Math.abs(m.x)-11,Math.abs(m.z+1)-17),preserve=smooth(gallery/14)
+   *smooth((Math.hypot(m.x+34.58,m.z+35.4)-4)/13)
+   *smooth((Math.hypot(m.x+40.57,m.z+59.05)-5)/14);
   base=base+(target-base)*preserve*smooth((119-m.distance)/20);
  }
  return base;

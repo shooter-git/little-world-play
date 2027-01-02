@@ -1,4 +1,5 @@
-import {stoneFloor} from '../world/terrain/bedrock.mjs';
+import {windwheels} from '../world/terrain/windwheel.mjs';
+import {installBedrock,stoneFloor} from '../world/terrain/bedrock.mjs';
 import {COAST} from '../world/coast-data.mjs';
 import {campTime} from '../backpack/campsite.mjs';
 import {WIND_LANDING} from '../movement/sailboard.mjs';
@@ -85,6 +86,7 @@ import {sampleEnvironment} from '../world/environment.mjs';
 import * as THREE from '../../vendor/three.module.min.js';
 import {GLTFLoader} from '../../vendor/GLTFLoader.mjs';
 import {PLAYER_HEIGHT, sampleAnimals, contextAction} from '../core/simulation.mjs';
+import {scatterHabitat} from '../world/aven-habitat.mjs';
 import {WORLD_RADIUS, WATER_LEVEL, FLIGHT_CLIFF, BIOMES, sampleSurface, biomeAt, positionAt, offsetNormal, tangentBasis} from '../world/world-data.mjs';
 import {flightCases} from '../flight/quiver.mjs';
 const UP = new THREE.Vector3(0,1,0);
@@ -100,7 +102,13 @@ function colorFor(n,h){
  const weights=BIOMES.map(b=>Math.exp((n[0]*b.normal[0]+n[1]*b.normal[1]+n[2]*b.normal[2])*17));const sum=weights.reduce((a,b)=>a+b,0);const c=new THREE.Color(0,0,0);const substrates=[0,0,0,0];
  const palette=landPalette;
  weights.forEach((w,i)=>{const f=w/sum;c.add(landTint.copy(palette[i]).multiplyScalar(f));substrates[i===2||i===3?1:i===5?2:i===6?3:0]+=f;});
- const variation=.90+.10*Math.sin(n[0]*97+n[2]*46)*Math.cos(n[1]*73);c.multiplyScalar(variation);
+ // Break up the distant canopy and scree in world space once at build time.
+ const x=n[0]*WORLD_RADIUS,y=n[1]*WORLD_RADIUS,z=n[2]*WORLD_RADIUS;
+ const warp=Math.sin(z*.063+x*.082)+Math.cos(y*.095-x*.037);
+ const wash=Math.sin(x*.115+2*warp)*Math.cos(z*.087+y*.142+warp);
+ const shadow=Math.sin(y*.081+z*.13-warp)*Math.cos(x*.136+z*.116);
+ const warm=.5+.25*(wash+shadow);
+ c.r*=.65+.62*warm;c.g*=.71+.42*warm;c.b*=1.11-.37*warm;
  if(h>35&&landscapeLocal(n,HIGH_MOUNTAIN).distance<119){const alpine=smooth(35,74,h);c.lerp(new THREE.Color('#a2a9a3'),alpine*.7);substrates[2]+=1;substrates[3]+=alpine*2;}
  const shore=1-smooth(-.4,2.65,h);c.lerp(new THREE.Color('#e4d6a4'),shore*.58);substrates[1]+=shore*.7;
  const total=substrates.reduce((a,b)=>a+b,0);return {color:c,weights:substrates.map(x=>x/total)};
@@ -213,12 +221,13 @@ export function makeTerrain(texture,trailMask=null,brush=null,watch=null,saddle=
    }
    vec3 radial=normalize(vGroundPosition);
    float slope=1.-clamp(dot(radial,normalize(vGroundNormal)),0.,1.);
-   float altitude=length(vGroundPosition)-240.;
-   float mottling=sin(dot(vGroundPosition,vec3(.134,.082,.22))+2.*terrainTex.r);
+   float altitude=length(vGroundPosition)-${WORLD_RADIUS}.;
+   vec3 fold=sin(vGroundPosition*.105+vGroundPosition.zxy*.059);
+   float mottling=fold.x*fold.z+terrainTex.r-.48;
    float vein=sin(altitude*2.1+mottling+terrainTex.r*3.);
    diffuseColor.rgb*=mix(vec3(.95),terrainTex*2.44,.58);
    float meadow=vSubstrate.x*smoothstep(.3,3.,altitude);
-   float patches=.5+.5*sin(dot(vGroundPosition,vec3(.28,-.35,.54))+mottling+terrainTex.g*3.);
+   float patches=clamp(.5+.45*fold.y*mottling+terrainTex.g-.42,0.,1.);
    diffuseColor.rgb*=mix(vec3(.77,.94,.98),vec3(1.15,1.07,.82),.5+.5*mottling);
    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.61,1.29,.74),meadow*(1.-patches*.73));
    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.24,.204,.18)*(.8+terrainTex.r+vein*.12),
@@ -229,13 +238,14 @@ export function makeTerrain(texture,trailMask=null,brush=null,watch=null,saddle=
     diffuseColor.rgb+=vec3(.11,.21,.18)*smoothstep(1.48,1.98,caustic)*tidalLight*smoothstep(-27.,-1.,altitude);
    }
    // Patches of ochre on the slopes and shaded pools between sunlit banks.
-   float broad=sin(dot(vGroundPosition,vec3(.17,.05,-.085))+mottling);
-   float broken=sin(dot(vGroundPosition,vec3(.038,.11,.16))-2.*broad+terrainTex.g);
+   float broad=fold.y*fold.z;
+   float broken=fold.x*fold.y+.58*mottling+terrainTex.g-.45;
    float dapple=smoothstep(-.78,.86,broken*.82+broad*.42);
    diffuseColor.rgb*=mix(vec3(.43,.68,.89),vec3(1.48,1.30,1.04),dapple);
    float snow=smoothstep(51.,72.,altitude+6.*broad-24.*slope);
    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.79,.89,.98)*(.82+terrainTex.r*.45),snow);
-   vec3 route=texture2D(trailMask,vTrailUV).rgb*hasTrails;
+   vec4 printMask=texture2D(trailMask,vTrailUV);
+   vec3 route=printMask.rgb*hasTrails;
    float path=route.r;
    float tide=altitude+sin(tidalTime+vGroundPosition.x*.24)*.12;
    float wash=(1.-smoothstep(.04,1.28,abs(tide)))*vSubstrate.y;
@@ -265,7 +275,7 @@ export function makeTerrain(texture,trailMask=null,brush=null,watch=null,saddle=
    float lace=abs(sin(lens.x-lens.y*.66)+sin(lens.z+tidalTime*.34));
    diffuseColor.rgb+=vec3(.069,.18,.13)*tidalLight*litSeabed*(1.-smoothstep(.01,.13,lace));
    // Wind-polished sand, iron-rich volcanic gravel and bands of old snow.
-   float strata=.5+.5*sin(dot(vGroundPosition,vec3(.69,.32,.44))+3.2*broad+terrainTex.g*4.);
+   float strata=.5+.5*sin(altitude*.86+3.2*broad+terrainTex.g*4.);
    diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.86,.75,.61),vec3(1.24,1.11,.98),strata),vSubstrate.y);
    diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.61,.66,.79),vec3(1.69,1.1,.84),strata),vSubstrate.z);
    diffuseColor.rgb*=mix(vec3(1.),vec3(.81,.94,1.19),vSubstrate.w*(1.-strata));
@@ -282,7 +292,7 @@ export function makeTerrain(texture,trailMask=null,brush=null,watch=null,saddle=
    // Cool shadow at the roots, warmer raised ridges in the sun.
    float bed=smoothstep(.015,.78,route.b)*(1.-contact*.7);
    diffuseColor.rgb*=mix(vec3(1.),vec3(.36,.48,.54),bed);
-   float fleck=sin(dot(vGroundPosition,vec3(2.14,1.18,-.55))+6.*terrainTex.r+3.*strata);
+   float fleck=clamp((terrainTex.r-.45)*4.+.24*broken,-1.,1.);
    diffuseColor.rgb*=mix(vec3(.77,.86,.91),vec3(1.21,1.12,.98),smoothstep(-.9,.9,fleck));
   `);
   paintPath(shader,brush);
@@ -291,11 +301,17 @@ export function makeTerrain(texture,trailMask=null,brush=null,watch=null,saddle=
   paintCoast(shader,material.userData);
   shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
    #include <color_fragment>
+   float flowerBank=(1.-printMask.a)*hasTrails*smoothstep(.28,.87,altitude)*(1.-path);
+   if(flowerBank>.001){
+    float light=clamp(.59+.74*broken+.45*broad+.6*(terrainTex.r-.46),0.,1.);
+    vec3 meadowWash=mix(vec3(.048,.23,.044),vec3(.97,.59,.089),light);
+    diffuseColor.rgb=mix(diffuseColor.rgb,meadowWash*(.61+.58*dapple),flowerBank*.94);
+   }
    float hollow=0.;
    if(fellWeight!=0.&&altitude>7.&&length(vViewPosition)<80.){
     vec3 q=fellFrame*vGroundPosition;
-    if(q.y>232.){
-     vec2 loc=q.xz*(240./q.y);
+    if(q.y>${WORLD_RADIUS-8}.){
+     vec2 loc=q.xz*(${WORLD_RADIUS}./q.y);
      float w=(1.-smoothstep(78.,110.,length(loc)))*smoothstep(7.,18.,altitude)*(1.-smoothstep(52.,80.,length(vViewPosition)));
      if(w>.001){
       vec3 px=fellFrame*dx/.05025,py=fellFrame*dy/.05025;
@@ -415,7 +431,7 @@ export function makeTerrain(texture,trailMask=null,brush=null,watch=null,saddle=
    vec3 seam=abs(fract(vGroundPosition*.075)-.5);float detailWeight=(1.-smoothstep(.43,.495,max(seam.x,max(seam.y,seam.z))))*(1.-smoothstep(30.,110.,length(vViewPosition)));
    normal=normalize(abs(determinant)*normal-sign(determinant)*(dFdx(detailHeight)*rx+dFdy(detailHeight)*ry)*detailWeight);
   `);
-  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>','outgoingLight=mix(outgoingLight,hazeColor,(1.-exp(-length(vViewPosition)*.0056*mix(1.,.12+.88*smoothstep(40.,150.,length(vViewPosition)),vSubstrate.z)))*clamp((450.-length(cameraPosition))/180.,0.,1.));\n#include <opaque_fragment>');
+  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>','outgoingLight=mix(outgoingLight,hazeColor,(1.-exp(-length(vViewPosition)*.0036*mix(1.,.12+.88*smoothstep(40.,150.,length(vViewPosition)),vSubstrate.z)))*clamp(('+(WORLD_RADIUS+210)+'.-length(cameraPosition))/180.,0.,1.));\n#include <opaque_fragment>');
  };
  const mesh=new THREE.Mesh(geo,material);mesh.receiveShadow=true;mesh.name='Continuous sculpted terrain';return mesh;
 }
@@ -465,27 +481,48 @@ function addInstances(scene,prototype,matrices,name){
  inst.userData.partTransform=local;scene.add(inst);objects.push(inst);});return objects;
 }
 export function regionalRock(kit,region,lod=false){const bed=region==='sunstone'&&kit.getObjectByName(lod?'sandstone-lod':'sandstone'),source=bed||requiredModel(kit,lod?'rock-lod':'rock'),root=source.clone(true),materials=new Map(),palette={fernwood:'#626859',clover:'#78745b',sunstone:'#b7a085',shell:'#bcb198',tideglass:'#788b80',ember:'#79736c',northlight:'#6d7c83'};root.traverse(o=>{if(!o.isMesh)return;if(!materials.has(o.material)){const material=o.material.clone();material.color.set(palette[region]||palette.fernwood);material.userData.stoneRegion=region;material.onBeforeCompile=o.material.onBeforeCompile;material.customProgramCacheKey=o.material.customProgramCacheKey;materials.set(o.material,material);}o.material=materials.get(o.material);});return root;}
-export function createScatter(scene,kit,world,ground=null){
- world.scenery=[];
- const legacyPois=world.pois.filter(p=>!['coastal','heights','landscape','departure'].includes(p.kind)),coastPois=world.pois.filter(p=>['coastal','heights'].includes(p.kind));
- const rng=random(world.seed),chunks=new Map(),countByKind={},rockPrototypes=new Map(),rockBounds=new THREE.Box3().setFromObject(requiredModel(kit,'rock'));
- const add=(kind,n,s,yaw)=>{if(landscapeLocal(n,HIGH_MOUNTAIN).distance<112)return;if(coastPois.some(p=>V(n).distanceTo(V(p.normal))*WORLD_RADIUS<7))return;const pos=positionAt(n),region=biomeAt(n).id;if(['tree','pine','palm','rock'].includes(kind))world.scenery.push({normal:n,position:pos,radius:({tree:.45,pine:.35,palm:.24,rock:1.5}[kind])*s,height:(kind==='rock'?1.5:kind==='palm'?6:8)*s,kind,yaw});// Share one upload per species, region and detail level. The stream culls
-  // individual plants before filling these batches, even across a sector edge.
-  const key=kind+':'+region;let group=chunks.get(key);if(!group){group={kind,region,normal:n,center:V(pos),matrices:[]};chunks.set(key,group);}group.matrices.push(ground?ground.matrix(n,yaw,s,kind==='rock'?rockBounds:null,kind==='rock'):matrixAt(n,pos,yaw,s));countByKind[kind]=(countByKind[kind]||0)+1;};
- // Each habitat has coherent groves, open observation grounds and a clear village approach.
- for(const b of BIOMES){for(let cluster=0;cluster<24;cluster++){const a=rng()*Math.PI*2,dist=28+rng()*125,center=offsetNormal(b.normal,Math.cos(a)*dist,Math.sin(a)*dist);if(biomeAt(center).id!==b.id)continue;
-   const species=b.id==='northlight'?'pine':b.id==='shell'||b.id==='tideglass'?'palm':b.id==='ember'?'rock':b.id==='sunstone'?'rock':b.id==='clover'?'tree':'tree';
-   const amount=b.id==='fernwood'?14:b.id==='clover'?6:b.id==='northlight'?8:4;
-   for(let j=0;j<amount;j++){const n=offsetNormal(center,(rng()-.5)*24,(rng()-.5)*24),h=sampleSurface(n);if(h<1.4||biomeAt(n).id!==b.id)continue;if(legacyPois.some(p=>V(n).distanceTo(V(p.normal))*WORLD_RADIUS<(p.kind==='landmark'?15:8)))continue;
-    // Preserve a seven metre corridor between each guide and their landmark.
-    const villageDist=V(n).distanceTo(V(b.normal))*WORLD_RADIUS;if(villageDist<42){const delta=V(n).sub(V(b.normal)).multiplyScalar(WORLD_RADIUS),basis=tangentBasis(b.normal);if(Math.abs(delta.dot(V(basis.right)))<5)continue;}
-    add(species,n,species==='rock'?.6+rng()*1.5:.72+rng()*.6,rng()*Math.PI*2);
-    if(j%3===0&&b.id!=='northlight'&&b.id!=='ember'&&b.id!=='sunstone')add('flower',offsetNormal(n,2,1),.7+rng()*.6,rng()*6.28);
+// A shared foot can support two palms. Turn the lean of each spindle
+// away from its closest neighbour without moving the planted collider.
+// Evaluate once before either detail level computes its bounds.
+function splayPalms(matrices,ground){
+ const bases=matrices.map(m=>new THREE.Vector3().setFromMatrixPosition(m));
+ const away=new THREE.Vector3(),up=new THREE.Vector3(),forward=new THREE.Vector3();
+ for(let i=0;i<bases.length;i++){
+  const m=matrices[i],at=bases[i];
+  // Let the old root flare wrap the top of a low chalk spur. Limit the
+  // adjustment to the foot so an overhead arch can never hoist a tree.
+  if(ground){
+   up.copy(at).normalize();
+   const scale=m.getMaxScaleOnAxis(),soil=at.length()+.04*scale-WORLD_RADIUS;
+   const shelf=stoneFloor(up.toArray(),soil,scale*.65);
+   if(shelf>soil){
+    at.addScaledVector(up,shelf-soil);
+    m.setPosition(at);
    }
   }
-  for(let j=0;j<46;j++){const n=offsetNormal(b.normal,(rng()-.5)*190,(rng()-.5)*190);if(sampleSurface(n)<.8||biomeAt(n).id!==b.id||legacyPois.some(p=>V(n).distanceTo(V(p.normal))*WORLD_RADIUS<6))continue;add(j%4===0?'rock':b.id==='northlight'||b.id==='ember'||b.id==='sunstone'?'rock':'flower',n,j%4===0?.25+rng()*.45:.6+rng()*.5,rng()*6.28);}
+  let best=1.45*1.45,other;
+  for(let j=0;j<bases.length;j++)if(i!==j){
+   const d=at.distanceToSquared(bases[j]);
+   if(d<best){other=bases[j];best=d;}
+  }
+  if(!other)continue;
+  up.copy(at).normalize();
+  away.subVectors(at,other).projectOnPlane(up);
+  if(away.lengthSq()<1e-8)continue;
+  away.normalize();
+  forward.crossVectors(away,up);
+  const size=m.getMaxScaleOnAxis();
+  m.makeBasis(away.multiplyScalar(size),up.multiplyScalar(size),forward.multiplyScalar(size)).setPosition(at);
  }
+}
+export function createScatter(scene,kit,world,ground=null){
+ const chunks=new Map(),countByKind={},rockPrototypes=new Map(),rockBounds=new THREE.Box3().setFromObject(requiredModel(kit,'rock'));
+ scatterHabitat(world,(kind,n,s,yaw,pos,region)=>{
+  // Share one upload per species, region and detail level. The stream culls
+  // individual plants before filling these batches, even across a sector edge.
+  const key=kind+':'+region;let group=chunks.get(key);if(!group){group={kind,region,normal:n,center:V(pos),matrices:[]};chunks.set(key,group);}group.matrices.push(ground?ground.matrix(n,yaw,s,kind==='rock'?rockBounds:null,kind==='rock'):matrixAt(n,pos,yaw,s));countByKind[kind]=(countByKind[kind]||0)+1;});
  const cost=root=>{let n=0;root.traverse(o=>{if(o.isMesh)n+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3;});return n;};
+ for(const ch of chunks.values())if(ch.kind==='palm')splayPalms(ch.matrices,ground);
  const result=[];for(const ch of chunks.values()){const rock=lod=>{const key=`${ch.region}:${lod}`;if(!rockPrototypes.has(key))rockPrototypes.set(key,regionalRock(kit,ch.region,lod));return rockPrototypes.get(key);};const prototype=ch.kind==='rock'?rock(false):regionalFoliage(kit,ch.kind,ch.region)||requiredModel(kit,ch.kind),low=ch.kind==='rock'?rock(true):regionalFoliage(kit,ch.kind,ch.region,true);ch.objects=addInstances(scene,prototype,ch.matrices,`Habitat ${ch.kind}`);ch.lowObjects=low?addInstances(scene,low,ch.matrices,`Distant habitat ${ch.kind}`):[];ch.cost=cost(prototype);ch.lowCost=low?cost(low):ch.cost;ch.positions=ch.matrices.map(m=>new THREE.Vector3().setFromMatrixPosition(m));ch.selected=[];ch.lowSelected=[];
   if(ch.kind==='tree'){
    fitCoppice(ch,ground);
@@ -581,11 +618,13 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
    else{curtains=kit;scene.add(kit.sheet);}
   }).catch(()=>{curtainRequest=null;retryLight=visualTime+18;});
  }
+ installBedrock(decor);
  const ground=createTerrainContact(terrain.geometry),scatter=createScatter(scene,kit,world,ground);const contacts=meadowContacts();const groundCover=createGroundCover(scene,world,fieldAtlas,ground,finds.getObjectByName('daisy'),meadow,contacts,!!harvest);
  const vaultCentre=V(DEEP_REEF).multiplyScalar(WORLD_RADIUS-35);
  const vaultSky=new THREE.Color('#0aafbd'),vaultShade=new THREE.Color('#074766'),vaultEye=new THREE.Vector3();
- const horizons=createHorizons(scene,ground,world,decor,canopy,wildflowers,atlas,meadow,loom,contacts,sight);
+ const horizons=createHorizons(scene,ground,world,decor,canopy,wildflowers,atlas,meadow,loom,contacts,sight,foliageAtlas);
  groundCover.setBlooms(horizons.blooms);
+ const windflowers=windwheels(scene,world,ground,meadow,contacts);
  terrain.material.userData.route=createTrailMask(world,horizons.roots);
  const earth=createTerrainStream(terrain);scene.add(earth.mesh);
  dressCast(kit,wardrobe.scene);
@@ -604,7 +643,7 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
  const departureScene=createDepartureScene(scene,world,loader,group=>renderer.compileAsync(group,camera,scene),decor);
  const heightsScene=createHeightsScene(scene,world,loader,secretsAtlas,group=>renderer.compileAsync(group,camera,scene),terrain.material.userData.soil);
  const livingScene=createLivingScene(scene,world,loader,ground,secretsAtlas,group=>renderer.compileAsync(group,camera,scene),undefined,decor,terrain.material.userData);
- const coastalScene=createCoastalScene(scene,world,loader,secretsAtlas,group=>renderer.compileAsync(group,camera,scene),ground);const whisperScene=createWhisperfallScene(scene,world,loader,secretsAtlas,kit,group=>renderer.compileAsync(group,camera,scene),fitStone);const chapterVisual=createChapterVisual(scene,kit,world,glow);const secretsScene=createSecretsScene(scene,kit,world,secretsAtlas,glow,wardrobe.scene.userData.tailor,orbits.aster,ground);const architecture=[...secretsScene.architecture,chapterVisual.arch,whisperScene.cameraShell,heightsScene.cameraShell,livingScene.cameraShell],staticObjects=[],workbenches=[],markers=[],reactive=[],actors=new Map(),displayedPlayers=new Map(),wildlife=new Map();
+ const coastalScene=createCoastalScene(scene,world,loader,secretsAtlas,group=>renderer.compileAsync(group,camera,scene),ground);const whisperScene=createWhisperfallScene(scene,world,loader,secretsAtlas,kit,group=>renderer.compileAsync(group,camera,scene),fitStone);const chapterVisual=createChapterVisual(scene,kit,world,glow);const secretsScene=createSecretsScene(scene,kit,world,secretsAtlas,glow,wardrobe.scene.userData.tailor,orbits.aster,ground,renderer);const architecture=[...secretsScene.architecture,chapterVisual.arch,whisperScene.cameraShell,heightsScene.cameraShell,livingScene.cameraShell],staticObjects=[],workbenches=[],markers=[],reactive=[],actors=new Map(),displayedPlayers=new Map(),wildlife=new Map();
  const vBench=new THREE.Vector3();
  const pasture=V(BIOMES.find(b=>b.id==='clover').normal);
  const desertSky=V(BIOMES.find(b=>b.id==='sunstone').normal);
@@ -959,7 +998,7 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
  }
  let rotors,loadingDrive=false,retryDrive=0;
  const ridgeAxis=V(FLIGHT_CLIFF);
- let wall,retryWall=0;
+ let wall,retryWall=0,clocks,retryClocks=0;
  let lea=null,loadingLea=false,retryLea=0;
  async function streamLea(){
   loadingLea=true;
@@ -1144,6 +1183,14 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
   if(visualTime>=retrySnowglass&&localId!=='preview'&&mapBlend<.1&&up.dot(snowSlope)>.77){
    retrySnowglass=Infinity;
    import('../world/settlements/snowglass.mjs').then(m=>disposed?null:m.fitNorthlight(loader,staticObjects,()=>disposed)).catch(()=>{retrySnowglass=visualTime+20;});
+  }
+  if(!clocks&&localId!=='preview'&&!diving&&mapBlend<.1&&visualTime>=retryClocks&&up.dot(ridgeAxis)>.924){
+   retryClocks=Infinity;
+   import('../world/terrain/pappus.mjs').then(m=>disposed?null:m.loadClocks(loader,ground,contacts)).then(art=>{
+    if(!art)return;
+    if(disposed){art.dispose();return;}
+    clocks=art;scene.add(art.root);
+   }).catch(()=>{retryClocks=visualTime+22;});
   }
   if(wall)wall.update(camera.position,mapBlend);
   if(localId!=='preview'&&mapBlend<.1&&visualTime>=retryWall&&up.dot(ridgeAxis)>.68){
@@ -1401,7 +1448,9 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
   if(!curtainRequest&&polarDistance>.70&&localDay<.87&&localId!=='preview'&&visualTime>=retryLight)loadCurtains();
   const route=typeof options.routeTarget==='string'?world.pois.find(p=>p.id===options.routeTarget):options.routeTarget;const routeKey=route?`${route.id||'point'}:${(route.position||route.normal).map(v=>Math.round(v*(route.position?1/3:1000))).join(',')}:${Math.round(pos.x/3)}:${Math.round(pos.z/3)}`:'';if(routeKey!==lastRoute){lastRoute=routeKey;if(route){const destination=V(route.normal||route.position).normalize(),points=[],arc=new THREE.Quaternion().setFromUnitVectors(up,destination);for(let i=0;i<=64;i++){const n=up.clone().applyQuaternion(new THREE.Quaternion().slerp(arc,i/64)).normalize();points.push(n.multiplyScalar(WORLD_RADIUS+Math.max(WATER_LEVEL,sampleSurface(n.toArray()))+.35));}routeGeometry.setFromPoints(points);routeLine.computeLineDistances();}routeLine.visible=!!route;}
   const plume=pearl?.water(scene,actors.get(localId),local,camera,dt,time,localDay,options,quality.profile.id==='performance',mapBlend>.1||!!options.reel||sim.quests.tideglass!==4);
-  airCurrents.update(pos,time,mapBlend,quality.profile,options.reducedMotion);marine.update(pos,time,mapBlend,Object.values(players),options.reducedMotion,quality.profile.id,nets.open,plume);updateMoorings(pos,time,options.reducedMotion,environment.wind,mapBlend,quality.profile.id,localDay);
+  windflowers?.update(pos,camera,quality.profile.id,mapBlend>.1||diving,time,environment.wind,options.reducedMotion);
+  clocks?.update(pos,camera,time,quality.profile.id==='performance',mapBlend>.1||diving,options.reducedMotion);
+  airCurrents.update(pos,time,mapBlend,quality.profile,options.reducedMotion,!!clocks);marine.update(pos,time,mapBlend,Object.values(players),options.reducedMotion,quality.profile.id,nets.open,plume);updateMoorings(pos,time,options.reducedMotion,environment.wind,mapBlend,quality.profile.id,localDay);
   for(const model of workbenches)updateSailboardWorkbench(model,sim,vBench.setFromMatrixPosition(model.matrix).distanceTo(pos));chapterVisual.update(sim,actors,pos,time,mapBlend,options.reducedMotion,camera.position,localDay,players,loader,lighthouse,watchBuoy,options.reel?null:local.mode);departureScene.update(sim,players[localId],time,options.reducedMotion,options.field?.gustGesture);whisperScene.update(sim,pos,time,mapBlend,options.reducedMotion,localId!=='preview',players[localId]?.lanternOn,dt,players[localId]?.mode==='glide');observatoryScene.update(sim,sim.players[localId],time,mapBlend,localId!=='preview',options.field,options.reducedMotion);heightsScene.update(sim,sim.players[localId],time,mapBlend,options.reducedMotion,localId!=='preview',options.field?.atChime,options.field,localDay,ground);const depths=secretsScene.update(sim,localId,camera,mapBlend,time,actors,quality.profile,options.reducedMotion,!!(options.field?.atReef||options.field?.atMill),!!kindling,dt);livingScene.update(sim,sim.players[localId],time,mapBlend,options.reducedMotion,localId!=='preview',quality.profile.id,depths.heldLamp,localDay);coastalScene.update(sim,sim.players[localId],time,mapBlend,options.reducedMotion,localId!=='preview',!options.map&&!options.reel&&options.field?.atReef,depths.heldLamp,localDay);setOceanLanterns(oceanUniforms,depths.lanterns);const underwater=depths.underwater&&mapBlend<.2;
   curtains?.update(polarDistance,localDay,environment.cloudiness,time,dt,options.reducedMotion,quality.profile.id==='performance'||camera.position.length()>415,underwater||mapBlend>.1);
   if(underwater&&!veilTask)veilTask=import('./sunveil.mjs').then(({createVeil})=>{
@@ -1581,7 +1630,7 @@ item.garden?.(distance,quality.profile.id,mapBlend);for(const detail of item.det
  function renderCelestialLens(canvas,view,observer,time){celestialLens??=createCelestialLens(renderer,celestialObjects,orbits.close);return celestialLens.render(canvas,view,observer,time);}
  function getForward(normal,steering=false){const n=V(normal).normalize(),actual=mapBlend<.2&&!(steering&&framingGuide)?cameraTarget.clone().sub(cameraPosition).projectOnPlane(n):lastGroundForward.clone().projectOnPlane(n);return (actual.lengthSq()>1e-6?actual.normalize():lastGroundForward.clone().projectOnPlane(n).normalize()).toArray();}
  function getOrbitYaw(){const n=previousUp.clone().normalize(),base=transportForward.clone().projectOnPlane(n).normalize(),facing=lastGroundForward.clone().projectOnPlane(n).normalize();return Math.atan2(n.dot(new THREE.Vector3().crossVectors(base,facing)),base.dot(facing));}
- function dispose(){if(disposed)return;disposed=true;strandSheet?.dispose();drySheet?.dispose();wadi?.dispose();curtains?.dispose();chartView?.dispose();wall?.dispose();lea?.sheet.dispose();veil?.dispose();rotors?.dispose();spring?.dispose();beach?.dispose();crescent?.dispose();sounding?.dispose();pearl?.dispose();shore?.dispose();jetty?.dispose();wick?.dispose();opal?.dispose();salt?.dispose();kindling?.dispose();letters?.dispose();hopper?.dispose();fields?.orchard?.dispose();fields?.gate?.dispose();fields?.dispose();snag?.dispose();farewell?.dispose();marine.dispose();nets.dispose();sights.dispose();cases.dispose();visits.dispose();mist?.dispose();strand?.dispose();road?.dispose();marl?.dispose();firebell?.dispose();echo?.dispose();traces?.dispose();foam?.dispose();water.uniforms.wash?.value?.dispose();sky.dispose();orbits.dispose();terrain.geometry.dispose();departureWearables.dispose();secretsScene.dispose();departureScene.dispose();livingScene.dispose();observatoryScene.dispose();heightsScene.dispose();coastalScene.dispose();whisperScene.dispose();chapterVisual.dispose();celestialLens?.dispose();stopTransformTracking();worldLabels.dispose();canvas.removeEventListener('webglcontextlost',onContextLost);const geometries=new Set(),materials=new Set(),textures=new Set([kit.userData.crests,kit.userData.citrus,kit.userData.neroli,kit.userData.print,kit.userData.hearth,loom,meadow?.sheet,meadow?.trail,terrain.material.userData.route,canopy,wildflowers,atlas,glow,actorAtlas,structureAtlas,coverAtlas,fieldAtlas,foliageAtlas,moonMap,secretsAtlas,terrain.material.userData.shader?.uniforms.trailMask.value].filter(Boolean));scene.traverse(o=>{if(o.customDepthMaterial)materials.add(o.customDepthMaterial);if(o.isInstancedMesh)o.dispose();if(o.isSkinnedMesh)o.skeleton.dispose();if(o.geometry)geometries.add(o.geometry);if(o.userData.gate){geometries.add(o.userData.gate.near);geometries.add(o.userData.gate.far);}for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[]){materials.add(m);for(const value of Object.values(m))if(value?.isTexture)textures.add(value);}});for(const t of textures)t.dispose();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();renderer.dispose();}
+ function dispose(){if(disposed)return;disposed=true;windflowers?.dispose();clocks?.dispose();strandSheet?.dispose();drySheet?.dispose();wadi?.dispose();curtains?.dispose();chartView?.dispose();wall?.dispose();lea?.sheet.dispose();veil?.dispose();rotors?.dispose();spring?.dispose();beach?.dispose();crescent?.dispose();sounding?.dispose();pearl?.dispose();shore?.dispose();jetty?.dispose();wick?.dispose();opal?.dispose();salt?.dispose();kindling?.dispose();letters?.dispose();hopper?.dispose();fields?.orchard?.dispose();fields?.gate?.dispose();fields?.dispose();snag?.dispose();farewell?.dispose();marine.dispose();nets.dispose();sights.dispose();cases.dispose();visits.dispose();mist?.dispose();strand?.dispose();road?.dispose();marl?.dispose();firebell?.dispose();echo?.dispose();traces?.dispose();foam?.dispose();water.uniforms.wash?.value?.dispose();sky.dispose();orbits.dispose();terrain.geometry.dispose();departureWearables.dispose();secretsScene.dispose();departureScene.dispose();livingScene.dispose();observatoryScene.dispose();heightsScene.dispose();coastalScene.dispose();whisperScene.dispose();chapterVisual.dispose();celestialLens?.dispose();stopTransformTracking();worldLabels.dispose();canvas.removeEventListener('webglcontextlost',onContextLost);const geometries=new Set(),materials=new Set(),textures=new Set([kit.userData.crests,kit.userData.citrus,kit.userData.neroli,kit.userData.print,kit.userData.hearth,loom,meadow?.sheet,meadow?.trail,terrain.material.userData.route,canopy,wildflowers,atlas,glow,actorAtlas,structureAtlas,coverAtlas,fieldAtlas,foliageAtlas,moonMap,secretsAtlas,terrain.material.userData.shader?.uniforms.trailMask.value].filter(Boolean));scene.traverse(o=>{if(o.customDepthMaterial)materials.add(o.customDepthMaterial);if(o.isInstancedMesh)o.dispose();if(o.isSkinnedMesh)o.skeleton.dispose();if(o.geometry)geometries.add(o.geometry);if(o.userData.gate){geometries.add(o.userData.gate.near);geometries.add(o.userData.gate.far);}for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[]){materials.add(m);for(const value of Object.values(m))if(value?.isTexture)textures.add(value);}});for(const t of textures)t.dispose();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();renderer.dispose();}
  return {schoolStatus:livingScene.schoolStatus,retrySchool:livingScene.retrySchool,stageFarewell,requestAtlas,update,resize,dispose,renderCelestialLens,releaseCelestialLens,celestialLensStats:()=>celestialLens?.stats()||null,celestialState:()=>Object.fromEntries(Object.entries(celestialObjects).map(([id,o])=>[id,{position:o.position.toArray(),radius:BODY_BY_ID[id].radius}])),getForward,getOrbitYaw,sampleQuality:(seconds,options)=>quality.sample(seconds,options),setQuality:mode=>quality.setMode(mode),getQuality:()=>quality.status(),resetQuality:()=>quality.reset(),getCameraState:()=>({position:camera.position.toArray(),target:cameraTarget.toArray(),forward:lastGroundForward.toArray()}),stats:()=>({memory:{...renderer.info.memory},programs:renderer.info.programs?.length??null,quality:quality.status(),pixelRatio:renderer.getPixelRatio(),drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,scatter:scatter.countByKind,visibleHabitatTriangles:scatter.triangles,groundCover:groundCover.stats(),marine:marine.stats(),observatory:observatoryScene.stats(),heights:heightsScene.stats(),living:livingScene.stats(),departure:departureScene.stats(),coast:coastalScene.stats(),whisperfall:whisperScene.stats()})};
 }
 

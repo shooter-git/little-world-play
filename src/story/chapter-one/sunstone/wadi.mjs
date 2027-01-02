@@ -35,7 +35,7 @@ function pigment(map,contacts,clock,leaf){
   Object.assign(s.uniforms,contacts.uniforms,{gardenTime:clock});
   s.vertexShader=brushContact+'uniform float gardenTime;varying vec3 bed;\n'+s.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
-   float h=max(0.,position.y+.00201*dot(position.xz,position.xz));
+   float h=max(0.,position.y+.001166*dot(position.xz,position.xz));
    vec3 delta=nearestBoot((modelMatrix*vec4(position,1.)).xyz);
    bed=vec3(position.xz,length(delta));
    ${leaf?`

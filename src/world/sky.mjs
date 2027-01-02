@@ -15,17 +15,17 @@ float cloudNoise(vec3 p){
 }
 float cloudField(vec3 p){return cloudNoise(p)*.48+cloudNoise(p*2.03)*.26+cloudNoise(p*4.11)*.14+cloudNoise(p*8.23)*.08+cloudNoise(p*16.47)*.04;}
 vec2 sphere(vec3 o,vec3 d,float r){float b=dot(o,d),h=b*b-dot(o,o)+r*r;if(h<0.)return vec2(1.,-1.);return vec2(-b-sqrt(h),-b+sqrt(h));}
-void main(){vec3 ray=normalize(vRay),o=cameraPosition;vec2 hit=sphere(o,ray,330.);float start=max(0.,hit.x),finish=hit.y;vec2 ground=sphere(o,ray,239.);if(ground.y>=ground.x&&ground.x>0.)finish=min(finish,ground.x);vec3 color=vec3(.0015,.003,.008);
+void main(){vec3 ray=normalize(vRay),o=cameraPosition;vec2 hit=sphere(o,ray,${WORLD_RADIUS+90}.);float start=max(0.,hit.x),finish=hit.y;vec2 ground=sphere(o,ray,${WORLD_RADIUS-1}.);if(ground.y>=ground.x&&ground.x>0.)finish=min(finish,ground.x);vec3 color=vec3(.0015,.003,.008);
 if(finish>start){float stepSize=(finish-start)/12.,depth=0.;vec3 scatter=vec3(0.);float facing=dot(ray,sunDirection),rayleigh=.75*(1.+facing*facing),mie=pow(max(facing,0.),20.);
-for(int i=0;i<12;i++){vec3 p=o+ray*(start+(float(i)+.5)*stepSize);float altitude=max(0.,length(p)-240.),density=exp(-altitude/26.)*stepSize*.022;float light=smoothstep(-.16,.12,dot(normalize(p),sunDirection));float extinction=exp(-depth);vec3 blue=mix(vec3(.063,.21,.51),vec3(.37,.45,.52),cloudiness*.7);vec3 sunset=vec3(1.,.43,.16)*pow(1.-abs(dot(normalize(p),sunDirection)),10.)*max(facing,0.);scatter+=extinction*density*(blue*rayleigh*light+sunset*.72+vec3(.006,.012,.026));depth+=density;}
+for(int i=0;i<12;i++){vec3 p=o+ray*(start+(float(i)+.5)*stepSize);float altitude=max(0.,length(p)-${WORLD_RADIUS}.),density=exp(-altitude/26.)*stepSize*.022;float light=smoothstep(-.16,.12,dot(normalize(p),sunDirection));float extinction=exp(-depth);vec3 blue=mix(vec3(.063,.21,.51),vec3(.37,.45,.52),cloudiness*.7);vec3 sunset=vec3(1.,.43,.16)*pow(1.-abs(dot(normalize(p),sunDirection)),10.)*max(facing,0.);scatter+=extinction*density*(blue*rayleigh*light+sunset*.72+vec3(.006,.012,.026));depth+=density;}
 color+=scatter;color+=vec3(1.,.8,.52)*mie*.07*(1.-exp(-depth));}
 // Soft multiple-scattering fill keeps the usable flight band in a blue daytime atmosphere.
-color+=vec3(.026,.070,.15)*smoothstep(-.16,.12,dot(normalize(o),sunDirection))*clamp((350.-length(o))/80.,0.,1.);
+color+=vec3(.026,.070,.15)*smoothstep(-.16,.12,dot(normalize(o),sunDirection))*clamp((${WORLD_RADIUS+110}.-length(o))/80.,0.,1.);
 float elevation=dot(normalize(o),ray);
-float horizon=exp(-abs(elevation)*8.)*clamp((345.-length(o))*.012,0.,1.);
+float horizon=exp(-abs(elevation)*8.)*clamp((${WORLD_RADIUS+105}.-length(o))*.012,0.,1.);
 float noon=smoothstep(-.17,.23,dot(normalize(o),sunDirection));
 color+=horizon*mix(vec3(.006,.012,.023),vec3(.19,.165,.11),noon);
-color+=vec3(.18,.195,.2)*smoothstep(268.,322.,length(o))*(1.-smoothstep(330.,430.,length(o)))*smoothstep(.04,.65,-elevation)*noon;
+color+=vec3(.18,.195,.2)*smoothstep(${WORLD_RADIUS+28}.,${WORLD_RADIUS+82}.,length(o))*(1.-smoothstep(${WORLD_RADIUS+90}.,${WORLD_RADIUS+190}.,length(o)))*smoothstep(.04,.65,-elevation)*noon;
 // Anchor the moving clouds to local up and the light to the solar orbit.
 vec3 north=normalize(o);
 vec3 east=cross(north,vec3(0.,1.,0.));
@@ -37,7 +37,7 @@ float v=.22+elevation*(1.23+.22*dot(ray,east));
 vec3 wash=paintedStrip(cloudBank,vec2(u,clamp(v,0.,1.)));
 float ink=dot(wash,vec3(.42,.48,.10));
 float weather=clamp(cloudiness,0.,1.);
-float lowAir=1.-smoothstep(265.,308.,length(o));
+float lowAir=1.-smoothstep(${WORLD_RADIUS+25}.,${WORLD_RADIUS+68}.,length(o));
 float visibility=paintedSky*polar*lowAir*(1.-smoothstep(.46,.73,elevation))*smoothstep(-.35,-.08,elevation);
 float sunHeight=dot(north,sunDirection);
 float rising=smoothstep(-.12,.12,dot(north,cross(vec3(0.,-.918,.398),sunDirection)));
@@ -56,7 +56,7 @@ color+=gold*twilight*horizon*(.13+.52*warm);
 float dark=1.-smoothstep(-.25,.08,sunHeight);
 vec3 night=sampleRiver(ray);
 float window=smoothstep(-.1,.27,elevation);
-color+=stellarWash*night*mix(dark*(.12+.88*window)*(1.-weather*.8),1.,smoothstep(290.,367.,length(o)));
+color+=stellarWash*night*mix(dark*(.12+.88*window)*(1.-weather*.8),1.,smoothstep(${WORLD_RADIUS+50}.,${WORLD_RADIUS+127}.,length(o)));
 color+=dark*lowAir*(vec3(.005,.012,.032)+vec3(.03,.053,.10)*ink*visibility);
 // Cool diffuse skylight through a passing curtain of rain.
 float veil=lowAir*noon*shower;
@@ -79,7 +79,7 @@ float cloudFieldThreshold(vec3 p,float threshold){
  return field+cloudNoise(p*16.47)*.04;
 }
 float volumeDensity(vec3 p){
- float altitude=length(p),envelope=smoothstep(291.,297.,altitude)*(1.-smoothstep(306.,314.,altitude));
+ float altitude=length(p),envelope=smoothstep(${WORLD_RADIUS+51}.,${WORLD_RADIUS+57}.,altitude)*(1.-smoothstep(${WORLD_RADIUS+66}.,${WORLD_RADIUS+74}.,altitude));
  if(envelope<.001)return 0.;
  vec3 wind=vec3(skyTime*.003,0.,skyTime*.0014);
  float field=cloudFieldThreshold(p*vec3(.028,.044,.033)+wind,.64-cloudiness*.16);
@@ -88,9 +88,9 @@ float volumeDensity(vec3 p){
  return smoothstep(.64-cloudiness*.16,.76-cloudiness*.14,field)*envelope*mountainClear;
 }
 void main(){
- vec3 ray=normalize(vCloudWorld-cameraPosition);vec2 outer=sphere(cameraPosition,ray,314.),inner=sphere(cameraPosition,ray,291.);
+ vec3 ray=normalize(vCloudWorld-cameraPosition);vec2 outer=sphere(cameraPosition,ray,${WORLD_RADIUS+74}.),inner=sphere(cameraPosition,ray,${WORLD_RADIUS+51}.);
  float start=max(0.,outer.x),finish=outer.y;
- vec2 ground=sphere(cameraPosition,ray,239.);
+ vec2 ground=sphere(cameraPosition,ray,${WORLD_RADIUS-1}.);
  if(ground.y>=ground.x&&ground.x>0.)finish=min(finish,ground.x);
  if(finish<=start)discard;
  // Sample one continuous ray rather than redistributing a handful of samples
@@ -116,13 +116,13 @@ void main(){
   vec3 color=mix(vec3(.012,.020,.035),lit,day);
   // Haze belongs to each sample's distance, not the shell entry (which is
   // zero while flying inside it). Far night-side clouds must recede into air.
-  float aerial=1.-exp(-distance*.008*exp(-max(0.,length(cameraPosition)-240.)/90.));
+  float aerial=1.-exp(-distance*.008*exp(-max(0.,length(cameraPosition)-${WORLD_RADIUS}.)/90.));
   color=mix(color,haze,aerial*.85);
   scatter+=transmittance*opacity*color;transmittance*=1.-opacity;
  }
  float alpha=1.-transmittance;if(alpha<.008)discard;
  vec3 color=scatter/max(alpha,.001);
- gl_FragColor=vec4(color,alpha*mix(.54,1.,smoothstep(256.,295.,length(cameraPosition))));
+ gl_FragColor=vec4(color,alpha*mix(.54,1.,smoothstep(${WORLD_RADIUS+16}.,${WORLD_RADIUS+55}.,length(cameraPosition))));
  // Test the visible volume against the scene, not the shell's far-side triangle.
  // The far proxy surface otherwise clips near clouds at the planet silhouette.
  vec4 depthClip=projectionMatrix*viewMatrix*vec4(cameraPosition+ray*visibleDepth,1.);
@@ -147,9 +147,9 @@ export function createSky(paint=null,river=null){
  const dome=new THREE.Mesh(new THREE.SphereGeometry(8000,48,24),material);dome.frustumCulled=false;dome.renderOrder=-100;
  // Physical spherical cloud altitude lets terrain occlude the clouds and clouds occlude celestial bodies.
  const cloudMaterial=new THREE.ShaderMaterial({side:THREE.BackSide,transparent:true,depthWrite:false,depthTest:true,uniforms,vertexShader:'varying vec3 vCloudWorld;void main(){vCloudWorld=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:CLOUD_FRAGMENT});
- // Camera-centred proxy only: the shader still locates clouds at radii 291–314.
+ // Camera-centred proxy only: the shader still locates clouds 51–74 metres above sea level.
  // A proxy at the physical shell clipped against the camera near plane, then
- // changed culling sides at 314, exposing a visible boundary across the sky.
+ // changed culling sides at the upper cloud edge, exposing a visible boundary across the sky.
  const clouds=new THREE.Mesh(new THREE.SphereGeometry(8000,48,24),cloudMaterial);clouds.frustumCulled=false;clouds.name='Wind-shaped atmospheric cloud field';clouds.renderOrder=3;
  let pending=false,disposed=false,retryAfter=0;
  function prepareNight(load){

@@ -67,7 +67,7 @@ installViewportSizing();
 installMobileToolbar();
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const world=createWorldData(20260909);let sim=createSimulation(world),renderer,network,input,launched=false,ended=false,joining=false,sceneReady=false,bootError=false,panelMode='',activeRegion='fernwood',targetId='fernwood-npc',keeperTarget=null,context=null,toastTimer,raf,lastFrame=0,sendClock=0,snapshotClock=0,saveClock=0,hudClock=0,jumpToSend=false,completedSeen=false;
-const camera={yaw:0,pitch:.196,distance:7,follow:false,map:false,mapDistance:760,mapYaw:0,mapPitch:.25,routeTarget:null,reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches};
+const camera={yaw:0,pitch:.196,distance:7,follow:false,map:false,mapDistance:WORLD_RADIUS*3.15,mapYaw:0,mapPitch:.25,routeTarget:null,reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches};
 const sound=createAudio();camera.knock=sound.knock;const achievementAudio=createAchievementAudio(id=>sound.cue(id));let launchSound=true;let lastSaveError='';
 let explorerProfile=null,expedition=expeditionMetadata(null),chat=null;
 let diagnosticsTimer=null,diagnosticsProbe=null,diagnosticsObservers=[];

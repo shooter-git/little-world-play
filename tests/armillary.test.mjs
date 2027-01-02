@@ -15,7 +15,7 @@ test('Each region uses the top of the terrain, rock or water and hides far-side 
  for(const {normal:n} of BIOMES){
   const axis=new Vector3(...n);
   assert.equal(surfaceRadius(n),WORLD_RADIUS+Math.max(0,sampleSurface(n),stoneFloor(n)));
-  for(const d of [342,780,3000]){
+  for(const d of [WORLD_RADIUS+102,780,3000]){
    const eye={position:axis.clone().multiplyScalar(d)};
    assert(sightline(axis,eye));
    assert(!sightline(axis.clone().negate(),eye));

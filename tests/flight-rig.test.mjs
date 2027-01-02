@@ -1,3 +1,4 @@
+import {WORLD_RADIUS as R} from '../src/world/world-data.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {newDeparture,departureSites,departureAction,departureTick,validDeparture,DEPARTURE_FLAGS} from '../src/story/chapter-three/departure.mjs';
@@ -57,7 +58,7 @@ test('The paired bells descend, inflate in air and settle without a second pilot
  let inflated=false;
  const unit=f.parts[0];
  for(let i=0;i<6000&&!unit.rested;i++){
-  tick(1);const h=Math.hypot(...unit.position)-240;
+  tick(1);const h=Math.hypot(...unit.position)-R;
   if(unit.fill>0)assert(h<180);
   if(unit.fill===1)inflated=true;
  }

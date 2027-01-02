@@ -11,7 +11,7 @@ import {lanternProfile} from './secrets.mjs';
 import {sampleSunlight} from '../world/environment.mjs';
 const V=a=>new THREE.Vector3().fromArray(a);
 function pose(normal,position,yaw=0,size=1){const up=V(normal),forward=V(tangentBasis(normal).forward).applyAxisAngle(up,yaw),right=new THREE.Vector3().crossVectors(up,forward).normalize();return new THREE.Matrix4().makeBasis(right,up,forward).scale(new THREE.Vector3().setScalar(size)).setPosition(V(position));}
-export function createSecretsScene(scene,kit,world,atlas,glowMap=null,paint=null,aster=new THREE.Group(),ground=null){
+export function createSecretsScene(scene,kit,world,atlas,glowMap=null,paint=null,aster=new THREE.Group(),ground=null,renderer=null){
  const workshop=lampAssembly(kit,paint),lanterns=new WeakMap();
  atlas.colorSpace=THREE.SRGBColorSpace;const sway=new THREE.Matrix4(),clones=[],lights=new Map(),camps=new Map(),plants=[],fauna=[];
  const prototype=kit.getObjectByName('echo-stone');if(!prototype)throw Error('Missing secrets asset kit');
@@ -178,11 +178,30 @@ export function createSecretsScene(scene,kit,world,atlas,glowMap=null,paint=null
   item.light.visible=true;item.light.color.set(profile.color);item.light.intensity=lanternEnabled?profile.intensity*(docked ? .38 : hideLocal&&id===localId&&player.mode==='walk' ? .14 : 1):0;item.light.distance=profile.distance;item.light.decay=profile.decay;
   // A small shadowless fill approximates warm light reflected off nearby ground.
   item.bounce.visible=true;item.bounce.color.copy(item.light.color);item.bounce.intensity=lanternEnabled?profile.intensity*.018:0;item.bounce.position.copy(V(player.position)).addScaledVector(V(player.heading),-.7).addScaledVector(normal,-.15);
-  const shadowSize=graphics.id==='balanced'||graphics.id==='performance'?256:512;
-  if(item.light.shadow.mapSize.x!==shadowSize){item.light.shadow.map?.dispose();item.light.shadow.map=null;item.light.shadow.mapSize.set(shadowSize,shadowSize);}
-  if(id===localId){
-   setShadowQuality(item.light,graphics.shadows!==false&&lanternEnabled&&(!graphics.id||graphics.id==='ultra'));
-   if(item.light.shadow.intensity>0)item.light.shadow.intensity=.62;
+  const local=id===localId;
+  item.light.castShadow=local;
+  if(local){
+   const enabled=graphics.shadows!==false&&lanternEnabled&&(!graphics.id||graphics.id==='ultra');
+   const shadow=item.light.shadow;
+   const size=graphics.id==='balanced'||graphics.id==='performance'?256:512;
+   shadow.mapSize.set(size,size);
+   // PCF uses a comparison sampler even at zero intensity. Allocate a valid
+   // depth cube once instead of rendering the whole village in six directions.
+   // Keep an existing full cube when stowing the lamp to avoid reallocation.
+   if(shadow.map&&shadow.map.width!==size&&(enabled||shadow.map.width!==1)){
+    shadow.map.dispose();shadow.map=null;
+   }
+   if(!enabled&&!shadow.map&&renderer?.shadowMap.type===THREE.PCFShadowMap){
+    const target=new THREE.WebGLCubeRenderTarget(1);
+    const depth=new THREE.CubeDepthTexture(1,THREE.UnsignedIntType);
+    depth.compareFunction=renderer.capabilities.reversedDepthBuffer?THREE.GreaterEqualCompare:THREE.LessEqualCompare;
+    depth.minFilter=depth.magFilter=THREE.LinearFilter;
+    target.depthTexture=depth;
+    renderer.initRenderTarget(target);
+    shadow.map=target;
+   }
+   setShadowQuality(item.light,enabled);
+   if(enabled)shadow.intensity=.62;
   }
   const shadowCamera=item.light.shadow.camera;if(shadowCamera.near!==profile.shadowNear||shadowCamera.far!==profile.shadowFar){shadowCamera.near=profile.shadowNear;shadowCamera.far=profile.shadowFar;shadowCamera.updateProjectionMatrix();}
   if(item.bulb)item.bulb.emissiveIntensity=profile.glow;
@@ -203,5 +222,18 @@ export function createSecretsScene(scene,kit,world,atlas,glowMap=null,paint=null
    part.o.geometry=distance>limit*limit?part.far:part.near;
   }
  }
- return {update,plantBeds,rockAndFaunaDetail,dispose:()=>{pins.removeFromParent();pins.geometry.dispose();pins.material.dispose();workshop?.dispose()},celestial:{aster,stars},architecture:[chamber],stats:()=>({flora:plants.length,fauna:fauna.length,lights:lights.size})};
+ function dispose(){
+  for(const item of lights.values()){
+   scene.remove(item.obj,item.scope,item.light,item.halo,item.bounce);
+   item.light.shadow.dispose();
+   item.bulb?.dispose();
+   item.halo.material.dispose();
+  }
+  lights.clear();
+  pins.removeFromParent();
+  pins.geometry.dispose();
+  pins.material.dispose();
+  workshop?.dispose();
+ }
+ return {update,plantBeds,rockAndFaunaDetail,dispose,celestial:{aster,stars},architecture:[chamber],stats:()=>({flora:plants.length,fauna:fauna.length,lights:lights.size})};
 }

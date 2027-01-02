@@ -30,7 +30,7 @@ test('Flowering rosettes keep their paint, scale and grounded pivots across deta
  }
 });
 
-test('Near flowers follow the viewer on every tier without moving the original 756 roots',async()=>{
+test('Near flowers follow the viewer on every tier without moving the expanded plantings',async()=>{
  const world=createWorldData(),scene=new T.Scene(),ground=createTerrainContact(makeTerrain(new T.Texture()).geometry);
  const base=await read('world-kit');
  installNaturalArt(base,await read('natural-kit'),new T.Texture(),new T.Texture());
@@ -63,5 +63,5 @@ test('Near flowers follow the viewer on every tier without moving the original 7
    }
   }
  }
- assert.equal(createHash('sha256').update(JSON.stringify(samples)).digest('hex'),'33136744b433907624dc4473e84ff4a9318cbea20afa7f32aebe96f91df27e12');
+ assert.equal(createHash('sha256').update(JSON.stringify(samples)).digest('hex'),'a57ce3c707ced4190f1a0c992d74b1ae569468046a2aa1ef0cffbaeb3353078a');
 });

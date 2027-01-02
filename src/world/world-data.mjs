@@ -4,7 +4,8 @@ import {HEIGHTS_SITES,heightsSurface,MOUNTAIN_ANCHOR} from '../story/chapter-two
 import {COASTAL_SITES} from '../story/chapter-two/coast/coastal-investigation-layout.mjs';
 import {WHISPERFALL} from '../story/chapter-two/whisperfall/whisperfall-layout.mjs';
 import {COAST,coastPoint,coastalSurface} from './coast-data.mjs';
-export const WORLD_RADIUS = 240;
+import {AVEN_RADIUS as R} from './planet-physics.mjs';
+export const WORLD_RADIUS=R;
 export const WATER_LEVEL = 0;
 export const add=(a,b)=>a.map((v,i)=>v+b[i]);
 export const sub=(a,b)=>a.map((v,i)=>v-b[i]);
@@ -26,11 +27,13 @@ export const BIOMES=[
 ];
 export function biomeAt(n) {return BIOMES.reduce((best,b)=>dot(n,b.normal)>dot(n,best.normal)?b:best,BIOMES[0]);}
 const angular=(a,b)=>Math.acos(Math.max(-1,Math.min(1,dot(a,b))));
-function rawSurface(input) {const n=normalize(input);const tide=angular(n,BIOMES[4].normal);const h=4+3.2*Math.sin(n[0]*7+n[2]*3)*Math.cos(n[1]*8)+2.5*Math.sin(n[2]*11+n[1]*4);const ocean=-17*Math.exp(-(tide*tide)/.76);const island=30*Math.exp(-(tide*tide)/.032);const ember=14*Math.exp(-Math.pow(angular(n,BIOMES[5].normal)/.28,2));return h+ocean+island+ember;}
+function rawSurface(input) {const n=normalize(input);const tide=angular(n,BIOMES[4].normal);const h=4+3.2*Math.sin(n[0]*7+n[2]*3)*Math.cos(n[1]*8)+2.5*Math.sin(n[2]*11+n[1]*4);const ocean=-17*Math.exp(-(tide*tide)/.76);const island=30*Math.exp(-(tide*tide)/(.032*(240/R)**2));const ember=14*Math.exp(-Math.pow(angular(n,BIOMES[5].normal)/.28,2));return h+ocean+island+ember;}
 // Seat settlement buildings on gently graded ground, retaining the sphere's curvature.
+import {survey,relief} from './aven-passes.mjs';
+export const PASSES=survey(BIOMES,R,tangentBasis);
 const foundations=BIOMES.map(b=>({normal:b.normal,r:45,height:rawSurface(b.normal)}));
 export const FLIGHT_CLIFF=offsetNormal(BIOMES[1].normal,92,38);
-export function sampleBaseSurface(input){const n=normalize(input);let height=rawSurface(n);for(const f of foundations){const d=length(sub(n,f.normal))*WORLD_RADIUS;if(d>=f.r+55)continue;let t=Math.max(0,Math.min(1,(d-f.r)/55));t=t*t*(3-2*t);height=f.height*(1-t)+height*t;}return height;}
+export function sampleBaseSurface(input){const n=normalize(input);let height=rawSurface(n);for(const f of foundations){const d=length(sub(n,f.normal))*WORLD_RADIUS;if(d>=f.r+55)continue;let t=Math.max(0,Math.min(1,(d-f.r)/55));t=t*t*(3-2*t);height=f.height*(1-t)+height*t;}return height+relief(n,PASSES.hills,R);}
 export function samplePreviousSurface(input){const n=normalize(input);let height=sampleBaseSurface(n);const cb=tangentBasis(FLIGHT_CLIFF),delta=scale(sub(n,FLIGHT_CLIFF),WORLD_RADIUS),x=dot(delta,cb.right),z=dot(delta,cb.forward);const ramp=Math.max(0,Math.min(1,(x+45)/38))*Math.max(0,Math.min(1,(13-x)/5));if(dot(n,FLIGHT_CLIFF)>Math.cos(75/WORLD_RADIUS))height+=18*ramp*Math.exp(-Math.pow(z/18,4));return height;}
 const mountainFoundation=coastalSurface(MOUNTAIN_ANCHOR,samplePreviousSurface(MOUNTAIN_ANCHOR));
 export function samplePreObservatorySurface(input){return heightsSurface(normalize(input),coastalSurface(normalize(input),samplePreviousSurface(input)),mountainFoundation);}
@@ -67,7 +70,7 @@ export function createWorldData(seed=20260909) {
  }
  const marine=[];
  for(const region of ['shell','tideglass']){const b=BIOMES.find(x=>x.id===region),sites=[];
-  for(let a=.4;a<6.3&&sites.length<(region==='shell'?3:6);a+=.65)for(let radius=45;radius<150;radius+=10){const normal=offsetNormal(b.normal,Math.sin(a)*radius,Math.cos(a)*radius),depth=-samplePreviousSurface(normal);if(depth>2&&depth<6&&biomeAt(normal).id===region&&sites.every(site=>length(sub(site.normal,normal))*WORLD_RADIUS>15)){const site={id:`${region}-reef-${sites.length}`,region,normal,depth};sites.push(site);marine.push(site);break;}}
+  for(let a=.4;a<6.3&&sites.length<(region==='shell'?2:6);a+=.15)for(let radius=45;radius<205;radius+=10){const normal=offsetNormal(b.normal,Math.sin(a)*radius,Math.cos(a)*radius),depth=-sampleSurface(normal);if(depth>2&&depth<6&&biomeAt(normal).id===region&&sites.every(site=>length(sub(site.normal,normal))*WORLD_RADIUS>15)){const site={id:`${region}-reef-${sites.length}`,region,normal,depth};sites.push(site);marine.push(site);break;}}
   for(const [index,kind]of ['observation','cache'].entries()){const site=sites[index];if(!site)continue;const normal=site.normal,id=`${region}-marine-${kind}`,name=kind==='observation'?`${b.name} reef watch`:`${b.name} drifting supplies`;pois.push({id,kind,type:kind,region,biome:region,name,title:name,model:kind==='observation'?'reef-buoy':'chest',normal,position:scale(normal,WORLD_RADIUS-.15),scale:kind==='observation'?1:.45,yaw:.4,waterFeature:kind,description:kind==='observation'?'Watch the reef fish beneath the marker.':'Recover the drifting expedition supplies.'});}
  }
  const secretNames=['Whisperfall Grotto','Copperwind Cliffs','Starglass Terrace','Saltbound Passage','The Luminous Reef','The Deep Resonator','Signal Crown'];

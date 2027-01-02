@@ -1,3 +1,4 @@
+import {AVEN_RADIUS as R} from '../../../world/planet-physics.mjs';
 import {fitJets,fireJets,retireJets} from './wisp.mjs';
 import {STARLING} from './starling-art.mjs';import {makeStake,updateStake,retireStake,finishStakes} from './starling.mjs';import {WISP} from './wisp-art.mjs';
 import {RIDGE,atHollow,departureSites} from '../departure.mjs';
@@ -139,7 +140,7 @@ export async function createFlightView(canvas,world,options={}){
   look.fromArray(unit.position).addScaledVector(stageUp,-.36+2.6*k);
   // Keep the true limb of Aven in the bottom third of the glass on descent.
   const globe=distant.get('little-world'),visible=globe.visible;
-  const pitch=T.MathUtils.clamp(Math.acos(Math.min(1,240/look.length()))-.23,.12,.74);
+  const pitch=T.MathUtils.clamp(Math.acos(Math.min(1,R/look.length()))-.23,.12,.74);
   const distance=7.2+6.4*k;
   chase.position.copy(look).addScaledVector(lateral,Math.cos(pitch)*distance).addScaledVector(stageUp,Math.sin(pitch)*distance);
   chase.up.copy(stageUp);chase.lookAt(look);

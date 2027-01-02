@@ -131,7 +131,7 @@ export function pilotGuidance(d,id,world){
  if(e.body.id!==(c.destination||'aster')&&e.clearance<e.body.atmosphere+25)return hold('Climb clear of the atmosphere');
  const outbound=c.destination!=='little-world',wide=outbound&&nav.turning;
  const margin=outbound&&!wide&&p.approach==='direct'?170:100;
- const maneuver=nav.range<nav.brakeDistance+margin&&nav.speed>=25?(wide?'Brake for the turn':'Brake for approach'):nav.range<100?'Approach below 30 m/s':nav.closing<.1?'Face the bearing · Tap thrust':nav.closest>80?'Correct course with short burns':'On course · Coast';
+ const maneuver=nav.skirt?nav.maneuver:nav.range<nav.brakeDistance+margin&&nav.speed>=25?(wide?'Brake for the turn':'Brake for approach'):nav.range<100?'Approach below 30 m/s':nav.closing<.1?'Face the bearing · Tap thrust':nav.closest>80?'Correct course with short burns':'On course · Coast';
  return {...nav,title:wide?'Outer course · Turn':outbound?(p.approach==='outer'?'Outer course · Cove':'Direct line · Cove'):'Return to Aven',maneuver};
 }
 

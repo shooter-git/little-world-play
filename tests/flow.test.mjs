@@ -1,3 +1,4 @@
+import {WORLD_RADIUS as R} from '../src/world/world-data.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -236,7 +237,7 @@ test('Fitting alone grants no thermal advantage. The proved drive reaches an equ
  assert.equal(s.departure.flight.players.review.coolingReady,false);
  const {join,newFlightSession,command,step}=await import('../src/story/chapter-three/flight/departure-flight.mjs');
  for(const ready of [false,true]){
-  const session=newFlightSession(),f=join(session,'test');f.coolingReady=ready;f.position=[0,255,0];
+  const session=newFlightSession(),f=join(session,'test');f.coolingReady=ready;f.position=[0,R+15,0];
   command(session,'test','launch');
   for(let i=0;i<1160;i++)step(session,'test',{throttle:1},1/60);
   if(ready)assert(f.heat>20&&f.heat<25,String(f.heat));else assert(f.heat>50,String(f.heat));

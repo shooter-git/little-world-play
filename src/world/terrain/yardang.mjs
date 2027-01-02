@@ -1,5 +1,5 @@
 import * as T from '../../../vendor/three.module.min.js';
-import {BIOMES,tangentBasis} from '../world-data.mjs';
+import {BIOMES,tangentBasis,WORLD_RADIUS} from '../world-data.mjs';
 
 // Keep the direction of the wind consistent across the planetary UV seams.
 export function sunstonePaint(shader,data){
@@ -13,7 +13,7 @@ export function sunstonePaint(shader,data){
   #include <color_fragment>
   if(siroccoFade>0.){
    vec3 localSand=siroccoFrame*vGroundPosition;
-   float desert=smoothstep(.90,.957,localSand.z/(240.+altitude))*smoothstep(.85,2.25,altitude);
+   float desert=smoothstep(.90,.957,localSand.z/(${WORLD_RADIUS}.+altitude))*smoothstep(.85,2.25,altitude);
    desert*=1.-smoothstep(42.,116.,length(vViewPosition));
    if(desert>.001){
     vec2 px=(siroccoFrame*dx).xy/.05025,py=(siroccoFrame*dy).xy/.05025;

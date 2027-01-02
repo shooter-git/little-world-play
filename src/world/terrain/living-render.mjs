@@ -191,7 +191,7 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
     }
    }
    await pause();
-   const rocks=[],kelp=[],coral=[];for(let i=0;i<62;i++){const a=i*2.39996,r=27+i%7*3.3;const rock=point(Math.sin(a)*r,Math.cos(a)*r,.7+i%4*.4,a);if(LANDSCAPE_SITES.filter(p=>p.region==='tideglass').every(p=>V(p.normal).distanceTo(V(rock.normal))*240>10))rocks.push(rock);if(i<42)coral.push(point(Math.sin(a)*r,Math.cos(a)*r,.7+i%3*.4,a));}
+   const rocks=[],kelp=[],coral=[];for(let i=0;i<62;i++){const a=i*2.39996,r=27+i%7*3.3;const rock=point(Math.sin(a)*r,Math.cos(a)*r,.7+i%4*.4,a);if(LANDSCAPE_SITES.filter(p=>p.region==='tideglass').every(p=>V(p.normal).distanceTo(V(rock.normal))*WORLD_RADIUS>10))rocks.push(rock);if(i<42)coral.push(point(Math.sin(a)*r,Math.cos(a)*r,.7+i%3*.4,a));}
    for(let i=0;i<45;i++){const a=i*2.39996;kelp.push(point(-21+Math.sin(a)*9,26+Math.cos(a)*16,.65+i%5*.13,a));}
    for(let i=0;i<18;i++)coral.push(point((i%2?1:-1)*(10+i%3),-17+i*1.9,.4+i%3*.2,i));makeBatch(z,'rock',rocks);await pause();makeBatch(z,'kelp',kelp,'kelp');makeBatch(z,'coral',coral);await pause();
    const anemoneSite=LANDSCAPE_SITES.find(p=>p.model==='anemone');makeBatch(z,'anemone',Array.from({length:8},(_,i)=>({normal:landscapePoint(anemoneSite.normal,Math.sin(i*2.4)*2.5,Math.cos(i*2.4)*2.5),scale:.8+i%3*.2})),'anemone');

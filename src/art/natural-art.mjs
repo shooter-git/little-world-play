@@ -398,7 +398,10 @@ export function installNaturalArt(kit,nature,foliage,terrain,sight){
       +reflectedLight.indirectDiffuse*.71+reflectedLight.directDiffuse*.49;
      #include <opaque_fragment>`);
    }
-   else if(leaves){shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',`
+   else if(leaves){
+    // Keep the vein visible against the sky. A two-sided leaf otherwise
+    // receives the whole silhouette rim across its back-facing surface.
+    shader.fragmentShader='#define SUNLEAF 1\n'+shader.fragmentShader.replace('#include <normal_fragment_begin>',`
     #include <normal_fragment_begin>
     #ifdef DOUBLE_SIDED
      normal*=faceDirection;
@@ -411,7 +414,9 @@ export function installNaturalArt(kit,nature,foliage,terrain,sight){
     diffuseColor.rgb+=vec3(.043,.065,.01)*crownSun*smoothstep(.28,.56,pigment);`);
     // Preserve the blue-green underside even at a glancing sun angle.
     shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-     outgoingLight=diffuseColor.rgb*(.04+natureDay*(.31+.26*crownSun))
+     float feather=1.-abs(dot(normal,normalize(vViewPosition)));
+     vec3 edgeLight=vec3(.35,.36,.08)*feather*feather;
+     outgoingLight=diffuseColor.rgb*(.05+natureDay*(vec3(.37+.23*crownSun)+edgeLight))
       +reflectedLight.directDiffuse*.72+reflectedLight.indirectDiffuse*.84;
      #include <opaque_fragment>`);
    }

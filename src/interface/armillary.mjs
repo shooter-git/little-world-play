@@ -112,7 +112,7 @@ export async function createArmillary({loader,world,canvas,onTravel,onPlayerWayp
  }
  const map=paint.value;
  map.flipY=false;map.colorSpace=T.SRGBColorSpace;map.wrapS=T.RepeatWrapping;
- const scene=new T.Scene(),camera=new T.PerspectiveCamera(55,1,1,5000),bg=sky();
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(55,1,1,12000),bg=sky();
  const ball=body.value.getObjectByName('aven-relief');
  ball.material.dispose();ball.material=reliefMaterial(map);
  scene.add(bg,ball);
@@ -220,7 +220,7 @@ export async function createArmillary({loader,world,canvas,onTravel,onPlayerWayp
   const distance=clampMapDistance(options.mapDistance);
   const factor=Math.min(1,(h-130)/Math.max(1,Math.min(h,w))/.79);
   // A 75 m summit must never cross the eye, even on a fully zoomed dial.
-  const eye=Math.max(342,distance/Math.max(.52,factor));
+  const eye=Math.max(R+102,distance/Math.max(.52,factor));
   const redraw=resized||prevYaw!==yaw||prevLat!==lat||prevEye!==distance||bufferW!==canvas.width||bufferH!==canvas.height;
   if(redraw){
    prevYaw=yaw;prevLat=lat;prevEye=distance;bufferW=canvas.width;bufferH=canvas.height;

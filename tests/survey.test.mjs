@@ -1,3 +1,4 @@
+import {WORLD_RADIUS as R} from '../src/world/world-data.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createMiniMap,sampleRows} from '../src/interface/mini-map.mjs';
@@ -44,7 +45,7 @@ function scene(t){
  t.after(()=>{delete globalThis.Worker;delete globalThis.document});
  const person=(id,x,y)=>{
   const n=offsetNormal(BIOMES[0].normal,x,y);
-  return {id,position:scale(n,240),normal:n,heading:tangentBasis(n).forward};
+  return {id,position:scale(n,R),normal:n,heading:tangentBasis(n).forward};
  };
  const player=person('me',0,0),peer=person('guide',0,9);
  const s={world:{pois:[]},discovered:[],players:{me:player,guide:peer,left:person('left',1,8),right:person('right',2,9)}};

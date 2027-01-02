@@ -1,3 +1,4 @@
+import {WORLD_RADIUS as R} from '../src/world/world-data.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -60,11 +61,11 @@ test('Fixed skyline matches the walkable triangles from offshore to directly ove
    }
    for(let a=-3;a<=3;a++)for(let b=-3;b<=3;b++){
     n.set(a*.28+.012,0,b*.192-.014).applyMatrix4(m).normalize();
-    ray.set(n.clone().multiplyScalar(350),n.clone().negate());
+    ray.set(n.clone().multiplyScalar(R+110),n.clone().negate());
     const hit=ray.intersectObjects(banks,false)[0],floor=stoneFloor(n.toArray());
     if(!hit){assert.equal(floor,-Infinity);continue;}
     contacts++;
-    assert(Math.abs(hit.point.length()-240-floor)<.01,z.root.name+' '+i+' '+(hit.point.length()-240)+' vs '+floor);
+    assert(Math.abs(hit.point.length()-R-floor)<.01,z.root.name+' '+i+' '+(hit.point.length()-R)+' vs '+floor);
    }
   }
  }

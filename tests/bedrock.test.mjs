@@ -1,3 +1,4 @@
+import {WORLD_RADIUS as R} from '../src/world/world-data.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {placements} from '../src/world/terrain/bedrock-data.mjs';
@@ -9,10 +10,10 @@ import {COAST} from '../src/world/coast-data.mjs';
 
 const world=createWorldData(),sites=Object.values(placements).flat();
 function place(p,n,altitude){
- p.normal=n;p.heading=tangentBasis(n).forward;p.position=scale(n,241+altitude);
+ p.normal=n;p.heading=tangentBasis(n).forward;p.position=scale(n,(R+1)+altitude);
  p.grounded=false;p.mode='jump';p.velocity=[0,0,0];
 }
-const feet=p=>length(p.position)-241;
+const feet=p=>length(p.position)-(R+1);
 function tick(sim,p,input={}){
  assert(setInput(sim,p.id,{moveX:0,moveY:0,forward:p.heading,...input}));
  stepSimulation(sim,1/60,p.id);
@@ -60,10 +61,10 @@ test('Approaching a mesa on foot stops at its wall and reversing frees the explo
   assert(!rockBlocks(p.normal,feet(p),1.88,.4));
  }
  const end=p.normal;
- assert(length(sub(n,end))*240>2);
- assert(length(sub(end,goal))*240>2);
+ assert(length(sub(n,end))*R>2);
+ assert(length(sub(end,goal))*R>2);
  for(let k=0;k<45;k++)tick(sim,p,{moveY:-1,forward:tangentBasis(p.normal,goal).forward});
- assert(length(sub(end,p.normal))*240>2);
+ assert(length(sub(end,p.normal))*R>2);
 });
 test('Sail through a chalk span, swim beneath it and stop at the piers',()=>{
  const sim=createSimulation(world),p=addPlayer(sim,'one'),[,m]=placements.shell[0];
@@ -72,12 +73,12 @@ test('Sail through a chalk span, swim beneath it and stop at the piers',()=>{
  place(p,n,-.12);p.mode='swim';p.heading=tangentBasis(n,exit).forward;
  assert(boardAction(sim,p).ok);
  let min=100;
- for(let k=0;k<290;k++){tick(sim,p,{moveY:1});min=Math.min(min,length(sub(p.normal,exit))*240);if(min<.25)break;}
+ for(let k=0;k<290;k++){tick(sim,p,{moveY:1});min=Math.min(min,length(sub(p.normal,exit))*R);if(min<.25)break;}
  assert(min<.25,'distance to exit '+min);
  assert(boardAction(sim,p).ok);
  const mid=relative(m,-.055,0),pier=relative(m,.61,0);place(p,mid,-.12);p.mode='swim';
  for(let k=0;k<180;k++)tick(sim,p,{moveY:1,forward:tangentBasis(p.normal,pier).forward});
- assert.equal(p.mode,'swim');assert(length(sub(p.normal,pier))*240>2);
+ assert.equal(p.mode,'swim');assert(length(sub(p.normal,pier))*R>2);
  assert(!rockBlocks(p.normal,feet(p)));
 });
 test('Steering the board between the actual channel markers stays clear',()=>{
@@ -86,8 +87,8 @@ test('Steering the board between the actual channel markers stays clear',()=>{
  assert(boardAction(sim,p).ok);
  for(const goal of [...COAST.markers,COAST.arch]){
   p.heading=tangentBasis(p.normal,goal).forward;
-  for(let k=0;k<600&&length(sub(p.normal,goal))*240>.32;k++)tick(sim,p,{moveY:1});
-  assert(length(sub(p.normal,goal))*240<.33,'channel '+length(sub(p.normal,goal))*240);
+  for(let k=0;k<1500&&length(sub(p.normal,goal))*R>.32;k++)tick(sim,p,{moveY:1});
+  assert(length(sub(p.normal,goal))*R<.33,'channel '+length(sub(p.normal,goal))*R);
  }
 });
 import * as craft from '../src/story/chapter-three/flight/departure-flight.mjs';
@@ -109,12 +110,12 @@ test('A wing can settle on a summit without reversing when the controls stay hel
 test('Wayfarer settles on rock and an old buried berth remains usable',()=>{
  const sim=craft.newFlightSession(),p=craft.join(sim,'one');
  const n=stand(...placements.sunstone[0]),top=stoneFloor(n);
- p.mode='flight';p.position=scale(n,244+top);p.heading=n;p.velocity=scale(n,-3);
+ p.mode='flight';p.position=scale(n,(R+4)+top);p.heading=n;p.velocity=scale(n,-3);
  for(let i=0;i<80;i++)craft.step(sim,p.id);
  assert.equal(p.mode,'landed');assert(Math.abs(craft.environment(p.position).floor-top)<.12);
  assert.deepEqual(craft.restore(sim),sim);
- p.position=scale(n,242+departureGround('little-world',n));p.checkpoint.position=[...p.position];
+ p.position=scale(n,(R+2)+departureGround('little-world',n));p.checkpoint.position=[...p.position];
  const q=craft.restore(sim).players.one;
- assert(Math.abs(length(q.position)-242-top)<.001);
+ assert(Math.abs(length(q.position)-(R+2)-top)<.001);
  assert.deepEqual(q.position,q.checkpoint.position);
 });

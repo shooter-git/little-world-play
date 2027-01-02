@@ -1,3 +1,4 @@
+import {AVEN_RADIUS as R} from '../../../world/planet-physics.mjs';
 import * as T from '../../../../vendor/three.module.min.js';
 import {DEEP_REEF,landscapePoint} from '../../../world/terrain/living-landscape.mjs';
 
@@ -137,14 +138,14 @@ export function waterColumn(parent,ground,trumpets,clock){
  const front=new T.Vector3().crossVectors(dir,right);
  const bottom=ground.radiusAt(dir.toArray());
  const positions=[],seeds=[],tip=new T.Vector3(),normal=[];
- const puffs=24,stems=trumpets.length;
+ const puffs=24,stems=trumpets.length,stride=88+puffs+stems;
  const origin=new T.Vector3(),previous=new T.Vector3(),tangent=new T.Vector3();
  // Interleave density levels. Always sample every siphon at its own outlet.
  for(let pass=0;pass<3;pass++){
   for(const {matrix:m} of trumpets){
    tip.set(.024,1.09,-.072).applyMatrix4(m);
    positions.push(tip.x,tip.y,tip.z);
-   seeds.push(0,pass/3+((positions.length/3-1)%167*.613)%1,0);
+   seeds.push(0,pass/3+((positions.length/3-1)%stride*.613)%1,0);
   }
   for(let i=0;i<88;i++){
    const strand=i%4;
@@ -153,7 +154,7 @@ export function waterColumn(parent,ground,trumpets,clock){
    const root=ground.radiusAt(tip.normalize().toArray(normal));
    tip.multiplyScalar(root+.07);
    positions.push(tip.x,tip.y,tip.z);
-   seeds.push(1,(Math.floor(i/4)/22+strand*.185+.006*Math.sin(1.4*i)+pass/66)%1,236-root);
+   seeds.push(1,(Math.floor(i/4)/22+strand*.185+.006*Math.sin(1.4*i)+pass/66)%1,R-4-root);
   }
   for(let i=0;i<puffs;i++){
    positions.push(0,0,0);seeds.push(2,(i+.375*pass)/puffs,0);
@@ -219,7 +220,7 @@ export function waterColumn(parent,ground,trumpets,clock){
   cloud.visible=on;
   if(!on){last=checkAt=-1;return;}
   const layers=quality==='performance'?1:quality==='balanced'?2:3;
-  const stride=88+puffs+stems;
+
   geo.setDrawRange(0,layers*stride);
   const dt=time-last;
   tangent.subVectors(pos,previous);

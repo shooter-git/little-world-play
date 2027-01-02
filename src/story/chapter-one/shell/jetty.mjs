@@ -20,7 +20,7 @@ export function mountJetty(model,site,ground,scene,kit,loader){
   const key=j*128+i;
   if(grid.has(key))return grid.get(key);
   // Start on the spherical tangent, then project toward the sloping waterline.
-  let h=-j*j/(32*240);
+  let h=-j*j/(32*(OCEAN_RADIUS-.015));
   for(let k=0;k<(j>184?5:2);k++){
    v.set(i*.25,h,j*.25).applyMatrix4(m).normalize();
    h=v.multiplyScalar(ground.radiusAt(v.toArray())+.045).applyMatrix4(back).y;

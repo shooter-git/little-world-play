@@ -8,9 +8,23 @@ export function chartMarks(){
  return {turn:add(b.centre,[-350,650,0]),bay:add(b.centre,[0,b.radius+7,0])};
 }
 export function courseStatus(p,target='aster'){
- const b=BODIES.find(b=>b.id===target)||BODIES[1],marks=b.id==='aster'?chartMarks():null,destination=marks?(p.approach==='outer'&&length(sub(p.position,b.centre))>750?marks.turn:marks.bay):p.homeBerth||[0,242,0],delta=sub(destination,p.position),range=length(delta),speed=length(p.velocity),closing=range?dot(p.velocity,unit(delta)):0,t=speed>.1?Math.max(0,dot(delta,p.velocity)/(speed*speed)):0,miss=length(sub(delta,scale(p.velocity,t))),brakeDistance=speed*speed/70;
+ const b=BODIES.find(b=>b.id===target)||BODIES[1],marks=b.id==='aster'?chartMarks():null,destination=marks?(p.approach==='outer'&&length(sub(p.position,b.centre))>750?marks.turn:marks.bay):p.homeBerth||[0,BODIES[0].radius+2,0],delta=sub(destination,p.position),range=length(delta),speed=length(p.velocity),closing=range?dot(p.velocity,unit(delta)):0,t=speed>.1?Math.max(0,dot(delta,p.velocity)/(speed*speed)):0,miss=length(sub(delta,scale(p.velocity,t))),brakeDistance=speed*speed/70;
  const e=environment(p.position),inside=e.body.id!==b.id&&e.clearance<e.body.atmosphere+25;
- return {target:b.name,turning:!!marks&&destination===marks.turn,destination,direction:inside?e.up:unit(delta),range,closing,speed,closest:miss,closestIn:t,brakeDistance,maneuver:inside?'Climb above the atmosphere before turning towards your destination.':closing<-.5?'You are moving away. Turn towards the bearing and add a short drive burn.':range<brakeDistance+100?'Brake now. Watch relative speed fall before the approach.':miss>80?'A short correction can bring the closest approach nearer the shore.':'Coast and watch the approach. Brake before reaching the shore.'};
+ // The expanded horizon can hide the return berth or the outer turn.
+ // Keep distances and braking relative to the real destination.
+ const home=BODIES[0],radial=sub(p.position,home.centre),aim=unit(delta);
+ const along=-dot(radial,aim);
+ const skirt=!inside&&range>60&&along>0&&along<range&&length(add(radial,scale(aim,along)))<home.radius;
+ let direction=inside?e.up:aim;
+ if(skirt){
+  const up=unit(radial),across=sub(aim,scale(up,dot(aim,up)));
+  // A course exactly through the centre has no preferred meridian.
+  const axis=Math.abs(up[1])<.9?[0,1,0]:[1,0,0];
+  const tangent=length(across)>.0001?unit(across):unit(sub(axis,scale(up,dot(axis,up))));
+  const climb=Math.max(0,Math.min(.6,(home.radius+home.atmosphere+25-length(radial))/150));
+  direction=unit(add(tangent,scale(up,climb)));
+ }
+ return {skirt,target:b.name,turning:!!marks&&destination===marks.turn,destination,direction,range,closing,speed,closest:miss,closestIn:t,brakeDistance,maneuver:skirt?'Follow Aven’s curve until the bearing clears the horizon.':inside?'Climb above the atmosphere before turning towards your destination.':closing<-.5?'You are moving away. Turn towards the bearing and add a short drive burn.':range<brakeDistance+100?'Brake now. Watch relative speed fall before the approach.':miss>80?'A short correction can bring the closest approach nearer the shore.':'Coast and watch the approach. Brake before reaching the shore.'};
 }
 
 function pointStatus(p,q){const delta=sub(q.destination,p.position),range=length(delta),speed=length(p.velocity),t=speed>.1?Math.max(0,dot(delta,p.velocity)/(speed*speed)):0;return {...q,range,speed,closing:range?dot(p.velocity,unit(delta)):0,closest:length(sub(delta,scale(p.velocity,t))),closestIn:t,brakeDistance:speed*speed/70,scope:'local'};}
