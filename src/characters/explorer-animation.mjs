@@ -414,9 +414,20 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
  const braceAir=wind*(.68+.32*ease(1,6,speed));
  const dipAir=wind*(.63+.37*weightShift);
  const checkStep=open*ease(4,10,down)*(1-ease(12,17,down));
+ // A drop past the lip is different from the way down from a hop.
+ // Transfer the weight off the reaching boot, open one arm first, then
+ // catch up with the other as the trailing heel folds behind the pack.
+ // Blend across the jump / fall boundary before air pressure takes over.
+ const ledge=open&&!fallingFromWing?open*ease(.18,.36,airTime)*ease(1,7,down)
+   *ease(2.1,4.8,height+down*down/(motion.lowGravity?32.4:54))*(1-ease(16,24,down)):0;
+ const recoil=ledge?ease(7,19,down):0;
+ // A folded wing has its own recoil. Keep the arms out as the spars
+ // clear instead of returning to a rest pose between release and drag.
+ const released=fallingFromWing?open*step.density*ease(.12,.3,seconds)*(1-ease(15,23,down)):0;
+ const airCheck=ledge+released;
  // After the spars clear, swing the hips behind the chest. With
  // less height, the feet come through sooner.
- const pitchOver=freeAir*step.density*ease(.09,.28,airTime)*ease(6,22,down);
+ const pitchOver=freeAir*step.density*ease(.09,.28,airTime)*ease(6,22,down)*(fallingFromWing?Math.max(ease(.115,.34,seconds),ease(15,23,down)):1);
  const spill=pitchOver*(.29+.18*drift);
  actor.dropPitch=spill;
  actor.dropBank=sideBias*pitchOver*(.17+.13*weightShift);
@@ -427,7 +438,7 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
   const transfer=ease(.085,.43,roll);
   const rock=ease(.34,.57,roll);
   actor.rollReach=(1-exit)*(-.24+.44*transfer-.20*ease(.54,.96,roll))
-    +exit*(.14*ease(0,.135,roll)-.20*rock+.06*ease(.57,.8,roll));
+    +exit*(.14*ease(.04,.135,roll)-.20*rock+.06*ease(.57,.8,roll));
  }else{
   actor.rollReach=actor.flightFall&&down>=12?-momentum*(1-ease(1,5,speed))*.24*(1-ease(.03,.43,airTime)):0;
  }
@@ -655,6 +666,20 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
     spread+=spring*(reach?-.23:.59);
    }
   }
+  if(airCheck){
+   const front=(index?1:-1)*sideBias<0;
+   const sweep=ledge?recoil:ease(.22,.65,seconds);
+   const drag=step.density*sweep;
+   // Planting side stays long while the other hip and knee fold.
+   // No alternating stride in the air.
+   hip=mix(hip,front?-.53-.43*sweep:.17-.16*sweep,airCheck);
+   knee=mix(knee,front?.36+.54*sweep:.82+.56*sweep,airCheck);
+   hipSpread=mix(hipSpread,front?.12+.16*sweep:.23+.09*sweep,airCheck);
+   ankle=mix(ankle,front?.33-.43*sweep:.43-.24*sweep,airCheck);
+   shoulder=mix(shoulder,front?.58-.95*sweep:-.85+1.26*sweep,airCheck);
+   elbow=mix(elbow,front?-.61+.19*sweep:-.95+.56*sweep,airCheck);
+   spread=mix(spread,front?1.22+.16*drag:.58+1.02*drag,airCheck);
+  }
   if(jet>0){
    // Counter the Trailjet's push. Draw the elbows clear of the
    // carriers and let the heels trail at different heights.
@@ -812,8 +837,8 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
   const vault=mode==='jump'&&!freeFall?(1-nearGround)*ease(.015,.18,age)*(1-ease(.42,.65,age))*sideBias*momentum*(1-jet):0;
   const strideTurn=active*amount*(1-land)*(1-.73*recover)*life*(1-.76*handWind);
   const press=active*(1-.52*wade)*(amount*(.083+.29*sprint+(.034+.051*sprint)*(load-.5))+land*.16+.29*drive-.24*brake);
-  const flourish=shoulderSide*(.28*crossRoll-.26*uncoil+.15*burst)+.31*rockBack+sideBias*(.20*sailAir-.33*dipAir+.29*liftOff)+.22*drift*wind+sideBias*balance*(.23*weightShift+.12)+.21*sideBias*checkStep;
-  rig.chest.rotation.x=hang?glidePitch:mix(rig.chest.rotation.x,press+.35*over+.047*relief*Math.sin(11*(actor.runOutTime||0))+airLean+.084*sailAir+.21*braceAir+balance*(.055-.12*weightShift)+.14*reachDown-.34*liftOff+.14*checkStep+jet*.26+tuck*(.52+.66*(1-reachOut)-.60*rise)+.13*crossRoll+.42*burst,response);
+  const flourish=shoulderSide*(.28*crossRoll-.26*uncoil+.15*burst)+.31*rockBack+sideBias*(.20*sailAir-.33*dipAir+.29*liftOff)+.22*drift*wind+sideBias*balance*(.23*weightShift+.12)+.21*sideBias*checkStep+sideBias*(ledge*(.26-.56*recoil)+released*.22);
+  rig.chest.rotation.x=hang?glidePitch:mix(rig.chest.rotation.x,press+.35*over+.047*relief*Math.sin(11*(actor.runOutTime||0))+airLean+.084*sailAir+.21*braceAir+balance*(.055-.12*weightShift)+.14*reachDown-.34*liftOff+.14*checkStep+ledge*(-.21+.31*recoil)+jet*.26+tuck*(.52+.66*(1-reachOut)-.60*rise)+.13*crossRoll+.42*burst,response);
   rig.chest.rotation.y=mix(rig.chest.rotation.y,(surface?.275*strokePower*Math.sin(swimPhase-.18)*life:swimming?.12*Math.cos(swimPhase)*life:0)-strideTurn*Math.cos(gait+1.21)*(.26+.29*sprint)+scan*.09+turn*.20+flourish-(.21+.42*ease(.4,5,speed))*vault*(1-ease(.28,.56,age)*1.61),response);
   rig.chest.rotation.z=mix(rig.chest.rotation.z,strideTurn*Math.cos(gait-.25)*(.078+.07*sprint)-turn*(.16+sprint*.26)+idle*.024*Math.sin(beat*1.09)-(.29+.46*spring)*vault+flourish*.74,response);
   if(roll){
@@ -844,7 +869,7 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
   // Tuck the chin while the palms support the roll, before the shoulder takes over.
   // The off-side shoulder needs a deeper tuck to clear the brim.
   const chin=.55+(shoulderSide<0?.57:.45)*ease(.015,.136,roll)*(1-ease(.32,.47,roll));
-  rig.head.rotation.x=mix(rig.head.rotation.x,mix(neck+.24*sailAir-.23*braceAir-.17*balance-.52*spill+.24*reachDown+.27*liftOff-.09*flareAir+.21*checkStep+land*.20-amount*(.05+.13*sprint)+.11*brake-.08*drive+.095*burst+.125*touch+.18*handWind,chin,tuck),fresh?1:1-Math.exp(-dt*17));rig.head.rotation.y=mix(rig.head.rotation.y,(rig.chest?-rig.chest.rotation.y*.65*(1-handWind):0)+Math.sin(beat*.31)*.018*(1-amount)*life+scan*.26+turn*.31*(1-handWind)+bank*.37-.15*touch+.16*sideBias*(liftOff-balance*weightShift)+.37*shoulderSide*ease(.184,.24,roll)*(1-ease(.27,.37,roll)),fresh?1:1-Math.exp(-dt*28));}
+  rig.head.rotation.x=mix(rig.head.rotation.x,mix(neck+.24*sailAir-.23*braceAir-.17*balance-.52*spill+.24*reachDown+.27*liftOff-.09*flareAir+.21*checkStep+ledge*(.33-.47*recoil)+land*.20-amount*(.05+.13*sprint)+.11*brake-.08*drive+.095*burst+.125*touch+.18*handWind,chin,tuck),fresh?1:1-Math.exp(-dt*17));rig.head.rotation.y=mix(rig.head.rotation.y,(rig.chest?-rig.chest.rotation.y*.65*(1-handWind):0)+Math.sin(beat*.31)*.018*(1-amount)*life+scan*.26+turn*.31*(1-handWind)+bank*.37-.15*touch+.16*sideBias*(liftOff-balance*weightShift)+.37*shoulderSide*ease(.184,.24,roll)*(1-ease(.27,.37,roll)),fresh?1:1-Math.exp(-dt*28));}
  if(mode==='sail')poseSailRider(actor,t,speed,dt,motion);else actor.sailPose=null;
  if(rig.head&&shoulderSide<0&&receive)rig.head.rotation.z+=.23*receive;
  rig.wrap?.(rig.head.rotation.x);

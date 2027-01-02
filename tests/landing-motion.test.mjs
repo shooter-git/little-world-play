@@ -200,3 +200,29 @@ test('Weight passes from palm to upper arm, then the folded case and boot',async
   }
  }finally{cases.dispose()}
 });
+
+// The air check should follow the leading foot on both sides of the rig.
+// At the edge the arms used to return to rest before drag took over.
+for(const hz of [30,60,120])test('The explorer catches his balance through the whole descent at '+hz+' Hz',()=>{
+ const dt=1/hz;
+ for(const wing of [false,true])for(const gait of [0,1.6]){
+  const a=make(),speed=wing?0:5;
+  const rows=[];
+  for(let i=-Math.ceil(hz/4);i<=hz*.62;i++){
+   const t=i*dt,mode=i<=0?(wing?'glide':'walk'):'jump';
+   const m={mode,speed,gear:0,jumpAge:.4+t,verticalVelocity:i<=0?0:-(wing?3:0)-27*t,
+    clearance:(wing?42-3*t:16)-13.5*t*t};
+   if(i===1)a.gait=gait;
+   updateFlightVisual(a,m,dt);animateExplorer(a,t+2,speed,mode,dt,0,1,m);applyExplorerRoll(a);
+   if(t<.18)continue;
+   const [l,r]=a.rig.sides,extent=Math.max(Math.abs(l.arm.rotation.z),Math.abs(r.arm.rotation.z));
+   rows.push({t,extent,chin:a.rig.head.rotation.x,legs:[l.knee.rotation.x,r.knee.rotation.x]});
+  }
+  assert.ok(rows.every(r=>r.extent>.68),'do not drop both hands between recoil and the catch');
+  for(let side=0;side<2;side++){
+   const bend=rows.map(r=>r.legs[side]);
+   assert.ok(Math.max(...bend)-Math.min(...bend)>.22,'each knee changes shape');
+  }
+  if(!wing)assert.ok(Math.max(...rows.map(r=>r.chin))>.36,'look down before reaching with a boot');
+ }
+});
