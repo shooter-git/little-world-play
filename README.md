@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.8.4 · Over the shoulder** — The explorer tucks his arms into a lower roll and gets a boot back under him sooner on hard landings.
+
 **1.8.3 · In the air** — More natural movement during a fall, clearer boot contact and a smoother recovery into your next stride.
 
 **1.8.2 · Finding balance** — More expressive freefall, steadier camera movement during steep drops and new village stonework.

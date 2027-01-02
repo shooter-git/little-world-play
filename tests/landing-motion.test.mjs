@@ -1,3 +1,6 @@
+import {readFile} from 'node:fs/promises';
+import {GLTFLoader} from '../vendor/GLTFLoader.mjs';
+import {flightCases} from '../src/flight/quiver.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Vector3} from '../vendor/three.module.min.js';
@@ -143,4 +146,57 @@ test('Dropping past a ledge animates both legs and the torso without requiring a
   updateFlightVisual(a,m,dt);animateExplorer(a,2,0,mode,dt,0,1,m);applyExplorerRoll(a);
   assert.equal(a.dropPitch,0);assert.equal(a.dropBank,0);assert.equal(a.rollPivot.position.z,0);
  }
+});
+
+// Use the dressed arm, glove and stowed case. Checking only the lowest
+// point anywhere on the model misses an entire turn on the fingertips.
+test('Weight passes from palm to upper arm, then the folded case and boot',async()=>{
+ const bytes=await readFile(new URL('../assets/quiver.task',import.meta.url));
+ const model=await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer,'');
+ const cases=flightCases({loadAsync:async()=>model});
+ try{
+  await cases.request();
+  for(const [gear,id] of ['trailwing','canopywing','sunspindle'].entries()){
+   const sim={quests:{fernwood:1},wingTier:2,players:[{equippedTransport:id}]};
+   for(const gait of [0,1.6]){
+    const a=make(),v=new Vector3(),dt=1/60;
+    a.root.quaternion.identity();
+    const index=gait?0:1;
+    const l=a.rig.sides[index];
+    const sleeve=a.rollSupport.find(o=>o.mesh.skeleton?.bones[0]===l.arm).mesh;
+    const glove=a.trim;
+    const knuckle=glove.skeleton.bones.indexOf(l.knuckle);
+    const boot=glove.skeleton.bones.indexOf(l.ankle);
+    const floor=(mesh,joint)=>{
+     const {skinIndex,position}=mesh.geometry.attributes;
+     let y=Infinity;
+     for(let i=0;i<position.count;i++){
+      if(joint!==undefined&&skinIndex.getX(i)!==joint)continue;
+      y=Math.min(y,mesh.getVertexPosition(i,v).applyMatrix4(mesh.matrixWorld).y);
+     }
+     return y;
+    };
+    let shoulder=0,seat=0,step=0,peak=-1;
+    for(let j=-45;j<=29;j++){
+     if(j===-30)a.gait=gait;
+     const mode=j< -30?'glide':j<0?'jump':'walk';
+     const m={mode,gear,speed:5,clearance:Math.max(0,-j*dt*30),verticalVelocity:j<0?-30:0,jumpAge:.5+j*dt};
+     a.root.position.set(0,0,0);
+     updateFlightVisual(a,m,dt);animateExplorer(a,1+j*dt,5,mode,dt,gear,1,m);
+     cases.update(a,sim,0,false);applyExplorerRoll(a);
+     if(j<11)continue;
+     assert(a.flightCase?.visible&&a.flightCase.caseId===id);
+     a.root.position.y=a.bodyOffset;a.root.updateMatrixWorld(true);
+     if(j<=17){
+      peak=Math.max(peak,a.bodyOffset);
+      if(floor(sleeve,0)<.005&&floor(glove,knuckle)>.03)shoulder++;
+     }
+     if(j>=17&&j<=23&&Math.abs(floor(a.flightCase))<.003)seat++;
+     if(j>=23&&j<=27&&Math.abs(floor(glove,boot))<.003)step++;
+    }
+    const note=id+' lead '+gait+' shoulder '+shoulder+' case '+seat+' boot '+step+' peak '+peak;
+    assert.ok(shoulder>=2&&seat>=3&&step>=3&&peak<-.015,note);
+   }
+  }
+ }finally{cases.dispose()}
 });

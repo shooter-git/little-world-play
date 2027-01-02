@@ -271,6 +271,9 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
  // Both palms land square. Only after they release do we thread one
  // shoulder under the pack, sweep the outside boot around, then unwind.
  const crossRoll=ease(.214,.302,roll)*(1-ease(.38,.607,roll));
+ // The receiving shoulder turns under the chin while both palms
+ // are still close to the ground. Let the hips follow the shoulders.
+ const receive=ease(.215,.262,roll)*(1-ease(.269,.321,roll));
  const uncoil=ease(.299,.412,roll)*(1-ease(.463,.62,roll));
  const burst=ease(.45,.61,roll)*(1-ease(.62,.90,roll))*momentum;
  const shoulderSide=actor.rollSide||1;
@@ -686,6 +689,9 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
    // under the seat. The front knee opens before the torso rises.
    const heel=ease(.35,.47,roll)*(1-ease(.49,.74,roll));
    hip+=outside*(.20*crossRoll+.68*uncoil)+.58*uncoil-.10*heel;
+   // Reach with the outside boot as the pack rocks over. Keep the
+   // toe low until the other knee has come forward.
+   if(outside>0)hip+=.42*ease(.344,.433,roll)*(1-ease(.444,.533,roll));
    knee-=heel*(outside>0?.05:.21);
    // Keep the leading foot underneath the shoulder and the other
    // knee bent, even when no running stride follows the roll.
@@ -814,9 +820,20 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
    const fold=ease(.126,.21,roll)*(1-ease(.28,.42,roll));
    rig.chest.rotation.x=mix(rig.chest.rotation.x,.57+.42*ease(.252,.34,roll),fold);
    const give=ease(.218,shoulderSide<0?.316:.295,roll)*(1-ease(.27,.425,roll));
+   rig.chest.rotation.x=mix(rig.chest.rotation.x,(shoulderSide<0?.16:.235),receive);
+   rig.chest.rotation.z=mix(rig.chest.rotation.z,shoulderSide*(shoulderSide<0?.53:.38),receive);
+   rig.chest.rotation.y=mix(rig.chest.rotation.y,shoulderSide*.28,receive);
+   const rock=ease(.294,.356,roll)*(1-ease(.356,.445,roll));
+   rig.chest.rotation.y=mix(rig.chest.rotation.y,shoulderSide*.59,rock);
    for(const l of rig.sides){
     l.elbow.rotation.x=mix(l.elbow.rotation.x,-1.956,give);
     l.arm.rotation.x=mix(l.arm.rotation.x,-1.82,give);
+    if(l.arm.position.x*shoulderSide>0){
+     const slip=ease(.239,.307,roll)*(1-ease(.297,.38,roll));
+     l.arm.rotation.z=mix(l.arm.rotation.z,.26*shoulderSide,slip);
+     l.elbow.rotation.x=mix(l.elbow.rotation.x,-2.37,slip);
+     l.arm.rotation.x=mix(l.arm.rotation.x,-1.64,slip);
+    }
    }
   }
   rig.chest.scale.y=1+(grounded?Math.sin(t*1.65)*.0025*(1-amount)*life:0);
@@ -824,9 +841,10 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
  if(rig.head){rig.head.rotation.z=Math.sin(t*.9)*.012*life+turn*.075*(1-handWind)+.105*crossRoll*shoulderSide-.12*sideBias*balance;const neck=surface?-.96+.047*strokePower*Math.cos(2*swimPhase)*life:swimming?-.69-step.dip*.27-.06*Math.sin(swimPhase)*life:mode==='glide'?(gear===0?-glidePitch-.055:.12):0;
   // Tuck the chin while the palms support the roll, before the shoulder takes over.
   // The off-side shoulder needs a deeper tuck to clear the brim.
-  const chin=.55+(shoulderSide<0?.50:.41)*ease(.015,.136,roll)*(1-ease(.32,.47,roll));
-  rig.head.rotation.x=mix(rig.head.rotation.x,mix(neck+.24*sailAir-.23*braceAir-.17*balance-.52*spill+.24*reachDown+.27*liftOff-.09*flareAir+.21*checkStep+land*.20-amount*(.05+.13*sprint)+.11*brake-.08*drive+.095*burst+.125*touch+.18*handWind,chin,tuck),fresh?1:1-Math.exp(-dt*17));rig.head.rotation.y=mix(rig.head.rotation.y,(rig.chest?-rig.chest.rotation.y*.65*(1-handWind):0)+Math.sin(beat*.31)*.018*(1-amount)*life+scan*.26+turn*.31*(1-handWind)+bank*.37-.15*touch+.16*sideBias*(liftOff-balance*weightShift),fresh?1:1-Math.exp(-dt*28));}
+  const chin=.55+(shoulderSide<0?.57:.45)*ease(.015,.136,roll)*(1-ease(.32,.47,roll));
+  rig.head.rotation.x=mix(rig.head.rotation.x,mix(neck+.24*sailAir-.23*braceAir-.17*balance-.52*spill+.24*reachDown+.27*liftOff-.09*flareAir+.21*checkStep+land*.20-amount*(.05+.13*sprint)+.11*brake-.08*drive+.095*burst+.125*touch+.18*handWind,chin,tuck),fresh?1:1-Math.exp(-dt*17));rig.head.rotation.y=mix(rig.head.rotation.y,(rig.chest?-rig.chest.rotation.y*.65*(1-handWind):0)+Math.sin(beat*.31)*.018*(1-amount)*life+scan*.26+turn*.31*(1-handWind)+bank*.37-.15*touch+.16*sideBias*(liftOff-balance*weightShift)+.37*shoulderSide*ease(.184,.24,roll)*(1-ease(.27,.37,roll)),fresh?1:1-Math.exp(-dt*28));}
  if(mode==='sail')poseSailRider(actor,t,speed,dt,motion);else actor.sailPose=null;
+ if(rig.head&&shoulderSide<0&&receive)rig.head.rotation.z+=.23*receive;
  rig.wrap?.(rig.head.rotation.x);
  // The lamp rides in the pack while the hands take the landing.
  followThrough(actor,beat,mode,dt,land,tuck,motion.reducedMotion,fresh);
