@@ -18,58 +18,71 @@ function pathDistance(n,a,b){
 function closeTo(a,b,r){
  return (a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2<(r/WORLD_RADIUS)**2;
 }
-function* collectCover(world,normal,place=null,summer=false,heights=null,building=null){
+function* collectCover(world,normal,place=null,summer=false,heights=null,building=null,arrival=false){
  const onPier=underDeck(world);
- const radius=COVER_RADIUS+11,lat=Math.asin(normal[1]),lon=Math.atan2(normal[0],normal[2]),step=1.65/WORLD_RADIUS,centerRow=Math.round((lat+Math.PI/2)/step),rows=Math.ceil(radius/1.65),samples=[];
+ const radius=COVER_RADIUS+11,lat=Math.asin(normal[1]),lon=Math.atan2(normal[0],normal[2]),step=1.65/WORLD_RADIUS,centerRow=Math.round((lat+Math.PI/2)/step),samples=[];
  const near=world.pois.filter(p=>Math.hypot(...p.normal.map((v,i)=>v-normal[i]))*WORLD_RADIUS<radius+18);
  const trails=nearTrail(normal,radius);
  const bank=near.find(p=>p.id==='fernwood-secret');
  const frame=bank&&tangentBasis(bank.normal);
  const obstacles=(world.scenery||[]).filter(p=>Math.hypot(...p.normal.map((v,i)=>v-normal[i]))*WORLD_RADIUS<radius+5);
  const paths=world.pois.filter(p=>['landmark','shrine','npc','resource'].includes(p.kind)).map(p=>[BIOMES.find(b=>b.id===p.region).normal,p.normal]).filter(([a,b])=>pathDistance(normal,a,b)<radius+2);
- for(let row=centerRow-rows;row<=centerRow+rows;row++){
-  const latitude=row*step-Math.PI/2;if(Math.abs(latitude)>=Math.PI/2)continue;
-  const columns=Math.max(1,Math.round(2*Math.PI*Math.cos(latitude)/step)),centerColumn=Math.round((lon+Math.PI)/(2*Math.PI)*columns),longitudeLimit=(Math.cos(radius/WORLD_RADIUS)-Math.sin(lat)*Math.sin(latitude))/Math.max(1e-10,Math.cos(lat)*Math.cos(latitude)),spread=Math.min(Math.ceil(columns/2),Math.ceil(Math.acos(Math.max(-1,Math.min(1,longitudeLimit)))*columns/(2*Math.PI))+2);
-  for(let index=0;index<Math.min(columns,spread*2+1);index++){const c=centerColumn-spread+index;
-   const column=((c%columns)+columns)%columns,seed=world.seed,noise=hash(row,column,seed),angle=(column+.65*(hash(row,column,seed+1)-.5))/columns*2*Math.PI-Math.PI,phi=latitude+(noise-.5)*step*.65;
-   const n=[Math.sin(angle)*Math.cos(phi),Math.sin(phi),Math.cos(angle)*Math.cos(phi)],distance=Math.hypot(...n.map((x,i)=>x-normal[i]))*WORLD_RADIUS;
-   if(distance>radius||onPier(n)||inTrail(n,trails,1.95))continue;
-   // The spherical grid is deterministic. Reuse only the last finished
-   // window of heights, never the camera-dependent exclusions or matrices.
-   const cell=row*2048+column,h=heights?.get(cell)??sampleSurface(n);
-   building?.set(cell,h);
-   if(h<.85)continue;
-   if(near.some(p=>closeTo(p.normal,n,p.kind==='landmark'?(summer&&p.region==='fernwood'?5.74:11):p.kind==='building'?(summer&&p.region==='fernwood'?5.6:8):p.kind==='resource'?3:2.4)))continue;
-   if(obstacles.some(p=>closeTo(p.normal,n,p.radius+.75)))continue;
-   const edge=summer&&closeTo(BIOMES[0].normal,n,80);
-   if(paths.some(([a,b])=>pathDistance(n,a,b)<(edge?1.41:1.65)))continue;
-   if(frame&&closeTo(bank.normal,n,18)){
-    // Clear the footpath and the very low stepping stones, not the banks.
-    const along=dot(n,frame.forward)*WORLD_RADIUS;
-    const across=dot(n,frame.right)*WORLD_RADIUS;
-    if(along>-6&&along<15&&Math.abs(across)<(along>9?3.24:1.45))continue;
+ // After a waystone jump, build out from the boots. Keep the full set
+ // of trail and scenery exclusions even in the small inner rings.
+ let inner=-1;
+ for(let ring=arrival?0:2;ring<3;ring++){
+  const outer=ring===0?10:ring===1?19:radius;
+  const rows=Math.ceil(outer/1.65)+(outer<radius?1:0);
+  let cells=0;
+  for(let row=centerRow-rows;row<=centerRow+rows;row++){
+   const latitude=row*step-Math.PI/2;if(Math.abs(latitude)>=Math.PI/2)continue;
+   const columns=Math.max(1,Math.round(2*Math.PI*Math.cos(latitude)/step)),centerColumn=Math.round((lon+Math.PI)/(2*Math.PI)*columns),longitudeLimit=(Math.cos(outer/WORLD_RADIUS)-Math.sin(lat)*Math.sin(latitude))/Math.max(1e-10,Math.cos(lat)*Math.cos(latitude)),spread=Math.min(Math.ceil(columns/2),Math.ceil(Math.acos(Math.max(-1,Math.min(1,longitudeLimit)))*columns/(2*Math.PI))+2);
+   for(let index=0;index<Math.min(columns,spread*2+1);index++){const c=centerColumn-spread+index;
+    if(outer<radius&&++cells>80){cells=1;yield;}
+    const column=((c%columns)+columns)%columns,seed=world.seed,noise=hash(row,column,seed),angle=(column+.65*(hash(row,column,seed+1)-.5))/columns*2*Math.PI-Math.PI,phi=latitude+(noise-.5)*step*.65;
+    const n=[Math.sin(angle)*Math.cos(phi),Math.sin(phi),Math.cos(angle)*Math.cos(phi)],distance=Math.hypot(...n.map((x,i)=>x-normal[i]))*WORLD_RADIUS;
+    if(distance>outer||distance<=inner||onPier(n)||inTrail(n,trails,1.95))continue;
+    // The spherical grid is deterministic. Reuse only the last finished
+    // window of heights, never the camera-dependent exclusions or matrices.
+    const cell=row*2048+column,h=heights?.get(cell)??sampleSurface(n);
+    building?.set(cell,h);
+    if(h<.85)continue;
+    if(near.some(p=>closeTo(p.normal,n,p.kind==='landmark'?(summer&&p.region==='fernwood'?5.74:11):p.kind==='building'?(summer&&p.region==='fernwood'?5.6:8):p.kind==='resource'?3:2.4)))continue;
+    if(obstacles.some(p=>closeTo(p.normal,n,p.radius+.75)))continue;
+    const edge=summer&&closeTo(BIOMES[0].normal,n,80);
+    if(paths.some(([a,b])=>pathDistance(n,a,b)<(edge?1.41:1.65)))continue;
+    if(frame&&closeTo(bank.normal,n,18)){
+     // Clear the footpath and the very low stepping stones, not the banks.
+     const along=dot(n,frame.forward)*WORLD_RADIUS;
+     const across=dot(n,frame.right)*WORLD_RADIUS;
+     if(along>-6&&along<15&&Math.abs(across)<(along>9?3.24:1.45))continue;
+    }
+    const region=biomeAt(n).id;let type;
+    if(region==='fernwood')type=noise>.78?'fern':'grass';
+    else if(region==='clover')type=Math.sin(n[0]*90+n[2]*70)>.1?'grain':'grass';
+    else if(region==='sunstone'||region==='shell')type=region==='shell'&&noise>.9?'reeds':'sand';
+    else if(region==='tideglass')type=noise>.35?'reeds':'grass';
+    else if(region==='northlight')type='snow';else type='scoria';
+    if(['sand','snow','scoria'].includes(type)&&noise<.55)continue;
+    const plant=['grass','grain','reeds','fern'].includes(type);
+    const patch=.5+.5*Math.sin(n[0]*153+n[2]*51+Math.sin(n[1]*218)*1.7);
+    const sample={cell,normal:n,position:n.map(x=>x*(WORLD_RADIUS+h-.015)),type,region,scale:plant?.68+patch*.75+hash(row,column,seed+7)*.58:.72+noise*.6,yaw:hash(row,column,seed+3)*6.283,variation:noise,distance};samples.push(sample);
    }
-   const region=biomeAt(n).id;let type;
-   if(region==='fernwood')type=noise>.78?'fern':'grass';
-   else if(region==='clover')type=Math.sin(n[0]*90+n[2]*70)>.1?'grain':'grass';
-   else if(region==='sunstone'||region==='shell')type=region==='shell'&&noise>.9?'reeds':'sand';
-   else if(region==='tideglass')type=noise>.35?'reeds':'grass';
-   else if(region==='northlight')type='snow';else type='scoria';
-   if(['sand','snow','scoria'].includes(type)&&noise<.55)continue;
-   const plant=['grass','grain','reeds','fern'].includes(type);
-   const patch=.5+.5*Math.sin(n[0]*153+n[2]*51+Math.sin(n[1]*218)*1.7);
-   const sample={cell,normal:n,position:n.map(x=>x*(WORLD_RADIUS+h-.015)),type,region,scale:plant?.68+patch*.75+hash(row,column,seed+7)*.58:.72+noise*.6,yaw:hash(row,column,seed+3)*6.283,variation:noise,distance};samples.push(sample);
+   if(outer===radius)yield; // One latitude row per work unit; runtime builds across frames.
   }
-  yield; // One latitude row per work unit; runtime builds across frames.
+  const selected=samples.sort((a,b)=>a.distance-b.distance).slice(0,COVER_LIMIT);
+  // Avoid grounding rejected instances. Distribute the expensive footprint
+  // queries across ticks, including in the highlands with loose scree.
+  let placed=0;
+  if(place)for(let i=0;i<selected.length;i++){
+   if(selected[i].distance<=inner)continue;
+   selected[i].matrix=place(selected[i]);
+   if(++placed%120===0)yield;
+  }
+  if(outer===radius)return selected;
+  inner=outer;
+  yield selected;
  }
- const selected=samples.sort((a,b)=>a.distance-b.distance).slice(0,COVER_LIMIT);
- // Avoid grounding rejected instances. Distribute the expensive footprint
- // queries across ticks, including in the highlands with loose scree.
- if(place)for(let i=0;i<selected.length;i++){
-  selected[i].matrix=place(selected[i]);
-  if(i%120===119)yield;
- }
- return selected;
 }
 export function coverSamples(world,normal,place=null,summer=false){const work=collectCover(world,normal,place,summer);let result;do{result=work.next();}while(!result.done);return result.value;}
 // Packed wind studies share a single draw per shape, including their painted
@@ -294,15 +307,33 @@ export function createGroundCover(scene,world,foliageAtlas=null,ground=null,flow
   // Finish a moving window even if its far edge is beyond the old 20 m
   // cutoff. Discard distant work on relocations or after leaving the map.
   if(pending&&(pending.center.distanceTo(position)>COVER_RADIUS||
-      (pending.center.distanceTo(target)>COVER_RADIUS&&step<3&&step>.48)))pending=null;
+      (pending.center.distanceTo(target)>COVER_RADIUS&&step<3&&step>.48))){
+   // If the last visible patch is incomplete, a quick trip out and
+   // back must not count it as a finished window.
+   if(pending.shown)anchor=null;
+   pending=null;
+  }
   if(!pending&&(!anchor||anchor.distanceTo(target)>=8)){
    building.clear();
-   pending={center:target.clone(),work:collectCover(world,target.normalize().toArray(),place,!!beds,heights,building)};
+   const arrival=!anchor||anchor.distanceToSquared(position)>COVER_RADIUS*COVER_RADIUS;
+   pending={center:target.clone(),work:collectCover(world,target.normalize().toArray(),place,!!beds,heights,building,arrival)};
   }
   beds?.sort(position,density);
   if(!pending)return;let ready=null;
   const budget=fast?3:2;
-  for(let row=0;row<budget;row++){const result=pending.work.next();if(result.done){ready=result.value;anchor=pending.center;pending=null;break;}}
+  for(let row=0;row<budget;row++){
+   const result=pending.work.next();
+   if(result.done){ready=result.value;anchor=pending.center;pending=null;break;}
+   if(result.value){
+    // Mark the visible patch as the current anchor. A second trip can
+    // interrupt this build, even if it returns to the previous location.
+    anchor=pending.center;
+    pending.shown=true;
+    samples=result.value;
+    rebuild(position);
+    return;
+   }
+  }
   if(!ready)return;
   const spare=heights;heights=building;building=spare;
   samples=ready;rebuild(position);
