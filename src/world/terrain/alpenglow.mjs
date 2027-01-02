@@ -3,7 +3,7 @@ import * as T from '../../../vendor/three.module.min.js';
 // The rendered mountain can differ by metres from the analytical height.
 // Keep the original transform for collisions, activity and visibility.
 // Seat only the artwork on the local triangles in the radial up direction.
-export function alpinePart(zone,key,poses,ground){
+export function alpinePart(zone,key,poses,ground,sight=null){
  const source=zone.asset.getObjectByName('fell-'+key);
  if(!source)return;
  const outer=zone.asset.getObjectByName(source.name+'-outer').geometry;
@@ -41,8 +41,32 @@ export function alpinePart(zone,key,poses,ground){
     #include <opaque_fragment>`);
   };
  }
- const mesh=new T.InstancedMesh(source.geometry,zone.fell,poses.length);
- const bank=new T.InstancedMesh(outer,zone.fell,poses.length);
+ // Only decorative outcrops can overlap the player. Fade one whole
+ // rock when it crosses the boom instead of cutting a hole in its face.
+ let stone=zone.fell;
+ if(key==='rock'&&sight){
+  stone=zone.fell.clone();
+  zone.materials.add(stone);
+  stone.customProgramCacheKey=()=>zone.fell.customProgramCacheKey()+'-outcrop';
+  stone.onBeforeCompile=s=>{
+   zone.fell.onBeforeCompile(s);
+   s.uniforms.trailFocus=sight.focus;
+   s.vertexShader='uniform vec4 trailFocus; varying float visibility;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    visibility=1.;
+    if(trailFocus.w>0.){
+     vec3 centre=(modelViewMatrix*instanceMatrix*vec4(0.,.56,0.,1.)).xyz;
+     vec3 nearest=trailFocus.xyz*clamp(dot(centre,trailFocus.xyz)/dot(trailFocus.xyz,trailFocus.xyz),0.,1.);
+     float clearance=length(centre-nearest)/length(instanceMatrix[0].xyz);
+     visibility=smoothstep(1.14,1.72,clearance);
+    }`);
+   s.fragmentShader='varying float visibility;\n'+s.fragmentShader.replace('#include <clipping_planes_fragment>',`
+    #include <clipping_planes_fragment>
+    if(visibility<1.&&visibility<=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))discard;`);
+  };
+ }
+ const mesh=new T.InstancedMesh(source.geometry,stone,poses.length);
+ const bank=new T.InstancedMesh(outer,stone,poses.length);
  for(const item of [mesh,bank]){
   item.name=key+' crags';item.receiveShadow=true;item.count=0;item.visible=false;zone.group.add(item);
  }

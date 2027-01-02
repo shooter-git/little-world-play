@@ -8,6 +8,7 @@ export function updateNaturalArt(time,wind,day){natureUniforms.natureTime.value=
 export function trailSight(){
  const focus={value:new THREE.Vector4(0,0,0,0)};
  return {
+  focus,
   update(camera,point,enabled){
    const p=focus.value;
    if(!enabled){p.w=0;return;}

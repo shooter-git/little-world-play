@@ -287,7 +287,8 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
  // beyond its reach. That old clamp straightened the knee and slid the sole.
  const load=.5+.5*Math.cos(2*gait-TAU*profile.duty);
  let strideOffset=-.032-.025*load-profile.stride*(.012+.006*load);
- const adapt=grounded&&motion.ground&&!actor.rollRemaining&&actor.root.position.lengthSq()>1;
+ const settleFeet=roll?ease(.59,.83,roll):1;
+ const adapt=grounded&&motion.ground&&settleFeet>0&&actor.root.position.lengthSq()>1;
  let descent=Infinity,rock=0;
  for(let i=0;i<2;i++){
   const foot=strideFoot(gait+i*Math.PI,profile,running,feet[i]);
@@ -296,6 +297,7 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
   strideOffset=Math.min(strideOffset,foot.lift+Math.sqrt(Math.max(.01,.789*.789-foot.z*foot.z))-.79-.006);
   if(adapt){
    adaptBoot(foot,rig.sides[i],actor,motion.ground,amount);
+   foot.height*=settleFeet;foot.bank*=settleFeet;foot.pitch*=settleFeet;
    descent=Math.min(descent,foot.height+foot.lift*amount*.7);
    rock=Math.max(rock,foot.stone);
 

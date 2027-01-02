@@ -12,7 +12,7 @@ import {WORLD_RADIUS,positionAt,sampleSurface,tangentBasis} from '../world-data.
 import {DEEP_REEF,HIGH_MOUNTAIN,LANDSCAPE_SITES,MOUNTAIN_TRAIL,landscapePoint,landscapeLocal,landscapeResponse,cavernVaultHeight} from './living-landscape.mjs';
 const V=a=>new T.Vector3().fromArray(a),pause=()=>new Promise(r=>setTimeout(r,0));
 function frame(normal,height){const b=tangentBasis(normal);return new T.Matrix4().makeBasis(V(b.right),V(normal),V(b.forward).negate()).setPosition(V(normal).multiplyScalar(WORLD_RADIUS+height));}
-export function createLivingScene(scene,world,loader,ground,atlas,prepare=async()=>{},textureLoader,decor=null,bed=null){
+export function createLivingScene(scene,world,loader,ground,atlas,prepare=async()=>{},textureLoader,decor=null,bed=null,sight=null){
  const cameraShell=new T.Group(),shellMaterial=new T.MeshBasicMaterial({side:T.DoubleSide});cameraShell.matrix.copy(frame(DEEP_REEF,-43));cameraShell.matrixAutoUpdate=false;
  for(const side of [-1,1]){const g=new T.BoxGeometry(4.5,13,42);g.translate(side*17.25,4,0);cameraShell.add(new T.Mesh(g,shellMaterial));}
  const vertices=[],indices=[];for(let iz=0;iz<=14;iz++)for(let ix=0;ix<=20;ix++){const x=-17.4+ix*34.8/20,z=-21+iz*3;vertices.push(x,cavernVaultHeight(x,z),-z);}for(let iz=0;iz<14;iz++)for(let ix=0;ix<20;ix++){const k=iz*21+ix;indices.push(k,k+1,k+21,k+1,k+22,k+21);}const vault=new T.BufferGeometry();vault.setAttribute('position',new T.Float32BufferAttribute(vertices,3));vault.setIndex(indices);vault.computeVertexNormals();cameraShell.add(new T.Mesh(vault,shellMaterial));
@@ -89,8 +89,11 @@ export function createLivingScene(scene,world,loader,ground,atlas,prepare=async(
    if(key==='petrel')bindPetrel(part,o,placements.length,z.geometry);
    parts.push(part);});
   const transforms=placements.map(p=>p.matrix||ground.matrix(p.normal,p.yaw||0,p.scale||1,placement.bounds,placement.align,.08));
-  if(['rock','cavern','shelter','lamp-rest','summit'].includes(key))for(const transform of transforms)for(const part of parts){const proxy=new T.Mesh(part.mesh.geometry,part.mesh.material);proxy.matrixAutoUpdate=false;proxy.matrix.multiplyMatrices(transform,part.local);proxy.updateMatrixWorld(true);proxy.userData.zone=z.name;cameraObjects.push(proxy);}
-  const garden=z.name==='high-mountain'?alpinePart(z,key,transforms,ground):gardenPart(z,key,placements.length,transforms[0]);
+  const garden=z.name==='high-mountain'?alpinePart(z,key,transforms,ground,sight):gardenPart(z,key,placements.length,transforms[0]);
+  // A near cliff can pin the camera inside its former proxy. The
+  // dressed rocks clear the eye-to-player corridor in their shader.
+  const cutaway=key==='rock'&&garden?.stands&&sight;
+  if(!cutaway&&['rock','cavern','shelter','lamp-rest','summit'].includes(key))for(const transform of transforms)for(const part of parts){const proxy=new T.Mesh(part.mesh.geometry,part.mesh.material);proxy.matrixAutoUpdate=false;proxy.matrix.multiplyMatrices(transform,part.local);proxy.updateMatrixWorld(true);proxy.userData.zone=z.name;cameraObjects.push(proxy);}
   if(garden?.bloom){
    // The observation and collision anchors stay untouched. The deep
    // colony grows out of the exterior face in the vault's tangent frame.

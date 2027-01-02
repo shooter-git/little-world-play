@@ -1,4 +1,4 @@
-import {Group,Matrix4} from '../../vendor/three.module.min.js';
+import {Group,Matrix4,Vector3,Quaternion,MathUtils} from '../../vendor/three.module.min.js';
 // A child pivot keeps the camera-facing transform independent of the somersault.
 export function installExplorerRoll(actor){
  const pivot=new Group();pivot.name='explorer-roll-pivot';pivot.position.y=.9;
@@ -99,7 +99,33 @@ function casePoints(mesh){
  }
  return points;
 }
-export function applyExplorerRoll(actor){
+// Work in the tangent frame of the triangle supporting the player.
+// The camera and physics keep their radial up. The roll aligns to the
+// slope as the knees load, then unwinds in time for independent boot IK.
+const up=new Vector3(0,1,0),radial=new Vector3(),normal=new Vector3(),axis=[];
+const inverse=new Quaternion(),tilt=new Quaternion(),frame=new Matrix4();
+function slopeFrame(actor,ground){
+ const {root,rollPivot:pivot}=actor;
+ const radius=root.position.length();
+ radial.copy(root.position).normalize();
+ const hit=ground.footing(radial.toArray(axis),radius);
+ normal.fromArray(hit.normal).normalize();
+ const cosine=normal.dot(radial);
+ // Never stand on a wall or catch the deck while rolling below it.
+ if(cosine<.67||Math.abs(Math.hypot(...hit.position)-radius)>.25)return 0;
+ inverse.copy(root.quaternion).invert();
+ normal.applyQuaternion(inverse);
+ tilt.setFromUnitVectors(up,normal);
+ const t=1-actor.rollRemaining/actor.rollDuration;
+ const load=MathUtils.smoothstep(t,0,.158);
+ const rise=MathUtils.smoothstep(t,.59,.83);
+ frame.makeRotationFromQuaternion(tilt).transpose();
+ tilt.slerp(identity,1-load*(1-rise));
+ pivot.quaternion.premultiply(tilt);
+ return cosine;
+}
+const identity=new Quaternion();
+export function applyExplorerRoll(actor,ground){
  const pivot=actor.rollPivot;if(!pivot)return;
  // Preserve the flight solver's shoulder-pivot offset on wing release.
  // Remove last frame's shift even on a cancelled roll or teleport.
@@ -109,9 +135,10 @@ export function applyExplorerRoll(actor){
  }
  pivot.rotation.set((actor.rollAngle||0)+(actor.dropPitch||0)+(actor.coastPitch||0),actor.rollTwist||0,(actor.rollBank||0)+(actor.dropBank||0)+(actor.coastBank||0));
  if(!(actor.rollRemaining>0))return;
- // Exact rigid-mesh support, only during the short roll: hats, pack and boots
- // stay above the local ground plane throughout the turn, in every hemisphere.
+ // Rotate the single support row instead of projecting every vertex twice.
+ const slope=ground?.footing?slopeFrame(actor,ground):0;
  actor.root.updateMatrixWorld(true);actor.rollInverse.copy(actor.root.matrixWorld).invert();let lowest=Infinity;
+ if(slope)actor.rollInverse.premultiply(frame);
  const suit=actor.partySuit;
  const supports=suit?.low?.visible?(suit.rollSupport??=[prepare(suit.low)]):actor.rollSupport;
  for(const {mesh,points,skin,pouch} of supports){
@@ -133,5 +160,5 @@ export function applyExplorerRoll(actor){
  if(kit?.visible&&!actor.deployment){
   lowest=support(kit,casePoints(kit),null,actor.rollMatrix.multiplyMatrices(actor.rollInverse,kit.matrixWorld),lowest,coverage(kit.geometry));
  }
- if(Number.isFinite(lowest))actor.bodyOffset=-lowest;
+ if(Number.isFinite(lowest))actor.bodyOffset=-lowest/(slope||1);
 }

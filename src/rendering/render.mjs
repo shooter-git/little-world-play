@@ -642,7 +642,7 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
  const observatoryScene=createObservatoryScene(scene,world,loader,secretsAtlas,ground,group=>renderer.compileAsync(group,camera,scene));
  const departureScene=createDepartureScene(scene,world,loader,group=>renderer.compileAsync(group,camera,scene),decor);
  const heightsScene=createHeightsScene(scene,world,loader,secretsAtlas,group=>renderer.compileAsync(group,camera,scene),terrain.material.userData.soil);
- const livingScene=createLivingScene(scene,world,loader,ground,secretsAtlas,group=>renderer.compileAsync(group,camera,scene),undefined,decor,terrain.material.userData);
+ const livingScene=createLivingScene(scene,world,loader,ground,secretsAtlas,group=>renderer.compileAsync(group,camera,scene),undefined,decor,terrain.material.userData,sight);
  const coastalScene=createCoastalScene(scene,world,loader,secretsAtlas,group=>renderer.compileAsync(group,camera,scene),ground);const whisperScene=createWhisperfallScene(scene,world,loader,secretsAtlas,kit,group=>renderer.compileAsync(group,camera,scene),fitStone);const chapterVisual=createChapterVisual(scene,kit,world,glow);const secretsScene=createSecretsScene(scene,kit,world,secretsAtlas,glow,wardrobe.scene.userData.tailor,orbits.aster,ground,renderer);const architecture=[...secretsScene.architecture,chapterVisual.arch,whisperScene.cameraShell,heightsScene.cameraShell,livingScene.cameraShell],staticObjects=[],workbenches=[],markers=[],reactive=[],actors=new Map(),displayedPlayers=new Map(),wildlife=new Map();
  const vBench=new THREE.Vector3();
  const pasture=V(BIOMES.find(b=>b.id==='clover').normal);
@@ -1375,7 +1375,7 @@ export async function createRenderer(canvas,world,{onProgress=()=>{},qualityStor
    // A landing roll needs the current case for ground contact. In other
    // poses, wait for the opening scene to finish dressing the explorer.
    if(actor.rollRemaining>0)cases.update(actor,sim,id,localId==='preview'||(localId===id&&!!options.field?.wearingJet));
-   applyExplorerRoll(actor);rotors?.update(actor);actor.root.position.addScaledVector(an,actor.bodyOffset||0);if(actor.layTime)spillCanopy(actor,ground);placeSurfaceSwimmer(actor,an.toArray(),p.mode,time,dt);actor.swimmerContact.update(ground,an.toArray(),p.mode==='dive',dt,p.lanternOn);if(p.mode==='sail'){placeSailRider(actor,p,time,options.reducedMotion);actor.root.position.addScaledVector(an,sailSwell(p.normal,time));}const contact=strokeContact(actor,p.mode,speed,p.lanternOn,time,displayedPlayers.get(id)?.teleported);
+   applyExplorerRoll(actor,ground);rotors?.update(actor);actor.root.position.addScaledVector(an,actor.bodyOffset||0);if(actor.layTime)spillCanopy(actor,ground);placeSurfaceSwimmer(actor,an.toArray(),p.mode,time,dt);actor.swimmerContact.update(ground,an.toArray(),p.mode==='dive',dt,p.lanternOn);if(p.mode==='sail'){placeSailRider(actor,p,time,options.reducedMotion);actor.root.position.addScaledVector(an,sailSwell(p.normal,time));}const contact=strokeContact(actor,p.mode,speed,p.lanternOn,time,displayedPlayers.get(id)?.teleported);
    if(contact>=0&&id===localId)onStroke(p,time,speed);
    if(id===localId&&id!=='preview'){
     const side=bootPlant(actor,speed,time,mapBlend>.1||displayedPlayers.get(id)?.teleported);
