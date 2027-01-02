@@ -406,6 +406,14 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
  // on a diagonal. Yield at the wrist and sweep in before touchdown.
  const windCheck=sailAir*ease(1,5,speed)*ease(17.75,23.5,-velocity)*(1-flareAir);
  const braceAir=pressure*ease(17,30,-velocity);
+ // With little forward travel the relative wind comes from under the
+ // boots. Open one sleeve, let the second catch up, then bring the
+ // feet through before the hands reach for the ground. Use descent
+ // speed for pressure and time to contact for the recovery.
+ const vertical=sailAir*(1-ease(1,5,speed))*ease(18,26,-velocity);
+ const balance=vertical*ease(.21,.48,airTime);
+ const weightShift=balance?Math.sin(seconds*5.1-.94)*.72+.28*Math.sin(seconds*8.5+.62):0;
+ const reachDown=vertical*(1-ease(.29,.52,airTime))*ease(.07,.20,airTime);
  actor.fallPose=actor.rollRemaining>0?'roll':freeFall?'fall':mode==='jump'?'jump':grounded&&land>0?'landing':mode;
  for(let index=0;index<2;index++){
   const limb=rig.sides[index],phase=(gait+index*Math.PI)%TAU;
@@ -586,6 +594,16 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
    hip+=windCheck*(.09*reach-.15*drift);
    knee-=windCheck*(.20-.11*reach);
    elbow+=.021*sailAir-.16*dipAir+.47*flareAir-.20*liftOff;
+   if(vertical){
+    const counter=reach*weightShift;
+    spread+=balance*(.99+.38*counter+.12*reach)+.37*reachDown;
+    shoulder+=balance*(.11-.26*counter-.26*reach)-.48*reachDown;
+    elbow+=balance*(.57+.19*counter-.08*reach)+.27*reachDown;
+    hip+=balance*(.14*reach-.14*counter-.09)-reachDown*(.21-.18*reach);
+    knee+=balance*(.17*reach+.14*counter-.05)-.32*reachDown;
+    hipSpread+=balance*(.14-.07*counter);
+    ankle+=balance*(.14*counter-.12*reach)-.28*reachDown;
+   }
    const fan=-(actor.coastBank||0)*Math.sign(limb.arm.position.x)*momentum*(1-nearGround);
    spread+=.93*Math.max(fan,0);
    hip+=.41*fan;knee-=.33*fan;hipSpread+=.23*Math.abs(fan);
@@ -700,7 +718,7 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
    limb.elbow.rotation.x=mix(limb.elbow.rotation.x,elbow,grip);
   }
   const cup=scull?-Math.sign(limb.arm.position.x)*strokePower*(.15-.15*Math.sin(swimPhase+index*Math.PI)):0;
-  const flex=index===0&&touch>0?-.62*touch:relaxedHand?.10:grounded?Math.sin(phase-.6)*amount*.07-.16*flick:0;
+  const flex=index===0&&touch>0?-.62*touch:relaxedHand?.10-balance*(.23+.10*(index?1:-1)*weightShift):grounded?Math.sin(phase-.6)*amount*.07-.16*flick:0;
   const tilt=grounded&&!motion.lanternOn?Math.sin(phase-1)*amount*.035
     -(roll?0:Math.sign(limb.arm.position.x)*Math.max(0,Math.abs(limb.arm.rotation.z)-.23)*.88):cup;
   // The lantern owns the full wrist rotation. Resetting flex or roll
@@ -759,8 +777,8 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
   const vault=mode==='jump'&&!freeFall?(1-nearGround)*ease(.015,.18,age)*(1-ease(.42,.65,age))*sideBias*momentum*(1-jet):0;
   const strideTurn=active*amount*(1-land)*(1-.73*recover)*life*(1-.76*handWind);
   const press=active*(1-.52*wade)*(amount*(.083+.29*sprint+(.034+.051*sprint)*(load-.5))+land*.16+.29*drive-.24*brake);
-  const flourish=shoulderSide*(.28*crossRoll-.26*uncoil+.15*burst)+.31*rockBack+sideBias*(.20*sailAir-.33*dipAir+.29*liftOff)+.26*drift;
-  rig.chest.rotation.x=hang?glidePitch:mix(rig.chest.rotation.x,press+.35*over+.047*relief*Math.sin(11*(actor.runOutTime||0))+airLean+.104*sailAir+.32*braceAir-.25*liftOff+jet*.26+tuck*(.52+.66*(1-reachOut)-.60*rise)+.13*crossRoll+.17*burst,response);
+  const flourish=shoulderSide*(.28*crossRoll-.26*uncoil+.15*burst)+.31*rockBack+sideBias*(.20*sailAir-.33*dipAir+.29*liftOff)+.26*drift+sideBias*balance*(.27*weightShift+.09);
+  rig.chest.rotation.x=hang?glidePitch:mix(rig.chest.rotation.x,press+.35*over+.047*relief*Math.sin(11*(actor.runOutTime||0))+airLean+.104*sailAir+.32*braceAir+balance*(.17-.10*weightShift)-.22*reachDown-.25*liftOff+jet*.26+tuck*(.52+.66*(1-reachOut)-.60*rise)+.13*crossRoll+.17*burst,response);
   rig.chest.rotation.y=mix(rig.chest.rotation.y,(surface?.275*strokePower*Math.sin(swimPhase-.18)*life:swimming?.12*Math.cos(swimPhase)*life:0)-strideTurn*Math.cos(gait+1.21)*(.26+.29*sprint)+scan*.09+turn*.20+flourish-(.21+.42*ease(.4,5,speed))*vault*(1-ease(.28,.56,age)*1.61),response);
   rig.chest.rotation.z=mix(rig.chest.rotation.z,strideTurn*Math.cos(gait-.25)*(.078+.07*sprint)-turn*(.16+sprint*.26)+idle*.024*Math.sin(beat*1.09)-(.29+.46*spring)*vault+flourish*.74,response);
   if(roll){
@@ -780,7 +798,7 @@ export function animateExplorer(actor,t,speed,mode,dt=.016,gear=0,energy=1,motio
   // Tuck the chin while the palms support the roll, before the shoulder takes over.
   // The off-side shoulder needs a deeper tuck to clear the brim.
   const chin=.55+(shoulderSide<0?.50:.41)*ease(.015,.136,roll)*(1-ease(.32,.47,roll));
-  rig.head.rotation.x=mix(rig.head.rotation.x,mix(neck+.11*sailAir-.19*braceAir+.20*liftOff-.13*flareAir+land*.20-amount*(.05+.13*sprint)+.11*brake-.08*drive+.095*burst+.125*touch+.18*handWind,chin,tuck),fresh?1:1-Math.exp(-dt*17));rig.head.rotation.y=mix(rig.head.rotation.y,(rig.chest?-rig.chest.rotation.y*.65*(1-handWind):0)+Math.sin(beat*.31)*.018*(1-amount)*life+scan*.26+turn*.31*(1-handWind)+bank*.37-.15*touch,fresh?1:1-Math.exp(-dt*28));}
+  rig.head.rotation.x=mix(rig.head.rotation.x,mix(neck+.11*sailAir-.19*braceAir-.14*balance+.19*reachDown+.20*liftOff-.13*flareAir+land*.20-amount*(.05+.13*sprint)+.11*brake-.08*drive+.095*burst+.125*touch+.18*handWind,chin,tuck),fresh?1:1-Math.exp(-dt*17));rig.head.rotation.y=mix(rig.head.rotation.y,(rig.chest?-rig.chest.rotation.y*.65*(1-handWind):0)+Math.sin(beat*.31)*.018*(1-amount)*life+scan*.26+turn*.31*(1-handWind)+bank*.37-.15*touch,fresh?1:1-Math.exp(-dt*28));}
  if(mode==='sail')poseSailRider(actor,t,speed,dt,motion);else actor.sailPose=null;
  rig.wrap?.(rig.head.rotation.x);
  // The lamp rides in the pack while the hands take the landing.

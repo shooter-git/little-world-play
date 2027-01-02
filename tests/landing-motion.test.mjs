@@ -37,7 +37,7 @@ function replay(hz,gait,props={},interrupt=false){
    jumpAge:.5+j*dt,onLandingRoll:()=>strikes++,...props};
   a.root.position.set(0,0,0);
   updateFlightVisual(a,m,dt);
-  animateExplorer(a,1+j*dt,5,mode,dt,0,1,m);
+  animateExplorer(a,1+j*dt,m.speed,mode,dt,0,1,m);
   applyExplorerRoll(a);
   a.root.position.y=a.bodyOffset;
   a.root.updateMatrixWorld(true);
@@ -96,4 +96,19 @@ test('Reduced motion absorbs a hard landing once without inverting',()=>{
  assert.ok(rows.every(r=>!r.angle&&!r.phase));
  const bottom=Math.min(...rows.filter(r=>r.j>=0).map(r=>r.y));
  assert.ok(bottom<-.13&&bottom>-.20&&rows.at(-1).y>bottom+.075);
+});
+for(const hz of [30,60,120])test('Hands-off descent balances in dense air and gathers before the plant at '+hz+' Hz',()=>{
+ const still={speed:0,verticalVelocity:-33};
+ const rows=replay(hz,0,still),thin=replay(hz,0,{...still,lowGravity:true,airDensity:.15});
+ const at=Math.round(hz*.25),wide=rows.find(r=>r.j===-at),narrow=thin.find(r=>r.j===-at);
+ assert.ok(Math.max(...wide.spread)>1.1&&Math.min(...wide.spread)>.53);
+ assert.ok(Math.max(...narrow.spread)<.65);
+ assert.ok(rows.find(r=>r.j===-1).spread.every(v=>v<.87));
+ const plant=rows.filter(r=>r.phase>=.175&&r.phase<=.215);
+ assert.ok(plant.length>0);
+ for(const row of plant){
+  assert.ok(row.brim>.045);
+  assert.ok(row.hands.flat().every(y=>y>-.001&&y<.045));
+ }
+ assert.ok(rows.filter(r=>r.hands&&r.phase>=.38).every(r=>r.hands.flat().every(y=>y>.1)));
 });
