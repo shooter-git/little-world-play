@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.8.8 · Along the forest floor** — Ferns keep their shape farther down the trail, and the meadow grass has finer, lighter blades.
+
 **1.8.7 · Among the branches** — Oak crowns now hold their shape as you approach on foot or fly overhead.
 
 **1.8.6 · Hillside landings** — A more grounded shoulder roll on slopes and a clearer view of the explorer near rocks.
