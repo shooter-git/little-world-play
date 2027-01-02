@@ -43,6 +43,8 @@ The title screen and Settings show the solo version and an eight-character build
 
 These notes cover changes to play, presentation and stability without giving away the story.
 
+**1.8.12 · Catching the air** — Longer descents have a new sense of weight and rhythm. Small creatures have finer markings and livelier animation.
+
 **1.8.11 · Finding his footing** — The character now reaches for balance in the air and braces for landing.
 
 **1.8.10 · In the golden fields** — Fuller grass and curved ears of grain catch the light as you move through the fields.

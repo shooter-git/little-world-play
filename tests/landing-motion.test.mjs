@@ -226,3 +226,28 @@ for(const hz of [30,60,120])test('The explorer catches his balance through the w
   if(!wing)assert.ok(Math.max(...rows.map(r=>r.chin))>.36,'look down before reaching with a boot');
  }
 });
+
+// A long descent has time for a second balance correction. Exercise the
+// actual rig at different frame rates, including stepping off with no wing.
+for(const hz of [30,60,120])test('Long falls transfer the weight across the body at '+hz+' Hz',()=>{
+ for(const wing of [true,false])for(const gait of [0,1.6])for(const airDensity of [1,.15]){
+  const a=make(),dt=1/hz,samples=[];
+  for(let i=-Math.ceil(hz/4);i<=hz*1.38;i++){
+   const t=i*dt,mode=i<=0?(wing?'glide':'walk'):'jump';
+   const m={mode,speed:wing?0:5,gear:0,jumpAge:.4+t,airDensity,
+    verticalVelocity:i<=0?0:-(wing?3:0)-27*t,clearance:42-(wing?3:0)*t-13.5*t*t};
+   if(i===1)a.gait=gait;
+   updateFlightVisual(a,m,dt);
+   animateExplorer(a,t+2,m.speed,mode,dt,0,1,m);applyExplorerRoll(a);
+   if(t>=.68)samples.push([a.dropBank,...a.rig.sides.map(l=>l.knee.rotation.x),...a.rig.sides.map(l=>l.elbow.rotation.x)]);
+  }
+  const bank=samples.map(s=>s[0]);
+  if(airDensity===1){
+   assert.ok(Math.min(...bank)<-.15&&Math.max(...bank)>.15,'catch air with both sides');
+   for(let j=1;j<5;j++){
+    const angles=samples.map(s=>s[j]);
+    assert.ok(Math.max(...angles)-Math.min(...angles)>.2,'knees and elbows follow the turn');
+   }
+  }else assert.ok(bank.every(v=>Math.abs(v)<.08),'thin air should barely move the shoulders');
+ }
+});

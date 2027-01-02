@@ -9,6 +9,16 @@ import {BIOMES} from '../world/world-data.mjs';
 // Each head retains its original neck pivot. The two eye meshes share a joint
 // local to each clone, so blinking does not upload vertex data or affect peers.
 const portraitOrder=['clover','sunstone','shell','tideglass','ember','northlight'];
+// Extend just the outsole lip through the small gap between the
+// authored anchor and the rendered ground. Fade before the instep so
+// the ankle, stance, hand targets and world position stay unchanged.
+function seatSoles(mesh){
+ const p=mesh.geometry.attributes.position;
+ for(let i=0;i<p.count;i++){
+  const y=p.getY(i);
+  if(y<.04)p.setY(i,y-.003*Math.min(1,1-y/.04));
+ }
+}
 export function dressCast(kit,wardrobe){
  dressWildlife(kit,wardrobe);
  const paint=new MeshStandardMaterial({vertexColors:true,roughness:.78});
@@ -105,6 +115,8 @@ export function dressCast(kit,wardrobe){
    // Appended vertices have no seam parents, so keeperBoots leaves them rigid.
    uniform.dispose();
   }
+  const needsTread=keeper||name==='clover'||name==='ember';
+  if(needsTread)seatSoles(costume);
   keeperBoots(costume);
   root.add(costume);
   for(const side of ['L','R'])for(const piece of ['arm','elbow']){
@@ -122,6 +134,7 @@ export function dressCast(kit,wardrobe){
   const pivot=new Group();pivot.name='keeper-pivot';
   pivot.add(...root.children.slice());root.add(pivot);
   const low=part('lookout',paint);
+  if(needsTread)seatSoles(low);
   low.name='lookout';low.visible=false;root.add(low);
  }
 }

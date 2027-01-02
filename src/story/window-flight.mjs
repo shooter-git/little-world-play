@@ -138,6 +138,39 @@ export function poseKeeper(g,w,reduced){
  if(g.eyes?.morphTargetInfluences)g.eyes.morphTargetInfluences[0]=mix(g.eyes.morphTargetInfluences[0],.52*study);
 }
 
+// Offsets in millimetres for each pair of feet, heel then tip.
+// The three palm profiles come from the open, posed glove meshes.
+// Build the targets once when the visitor arrives, never in the draw loop.
+function rigVisitor(bug){
+ const mesh=bug.geometry,regions=bug.userData.regions,n=mesh.attributes.position.count;
+ const target=()=>new Float32BufferAttribute(new Float32Array(n*3),3);
+ const fold=target(),touch=target(),feel=target(),cuff=target();
+ const glove=[-.13,.42,.56,.97,.14,.55,1.55,.63,.73,1.13,.21,.59];
+ const keeper=[.58,.94,.50,.81,.63,.86,-.06,.06,-.21,0,.04,.07];
+ for(const side of [-1,1]){
+  const start=regions['feeler'+side],end=regions['feelerEnd'+side];
+  for(let k=start;k<end;k++){
+   const arc=ease((k-start)/46);
+   feel.setXYZ(k,side*.004*arc,.003*arc,-.002*arc);
+  }
+  for(let j=0;j<3;j++){
+   const i=regions['toe'+side+'-'+j];
+   // The wrist slopes up towards the base of the thumb.
+   const pair=(side<0?0:6)+2*j;
+   for(let k=4;k<20;k++){
+    const bend=k<8?.17:k<12?.5:1;
+    fold.setXYZ(i+k,-side*.007*bend,.009*bend,-(.008+.002*j)*bend);
+    const pad=k<16?pair:pair+1;
+    touch.setY(i+k,.001*bend*glove[pad]);
+    cuff.setY(i+k,.001*bend*keeper[pad]);
+   }
+  }
+ }
+ mesh.morphTargetsRelative=true;
+ mesh.morphAttributes.position=[fold,touch,feel,cuff];
+ bug.updateMorphTargets();
+}
+
 // Share a factory, never a renderer, actor or expedition.
 let openNursery;
 export async function prepareNursery(){
@@ -193,7 +226,7 @@ export function createVisits(objects,scene,loader,glow,kit){
  const tone=new Color();
  const guides=new Map(objects.filter(x=>x.poi?.kind==='npc').map(x=>[x.poi.id,x]));
  const hover=new Quaternion(),tilt=new Quaternion();
- let left,right;
+ let left,right,bug;
  // Recolour the warm panes in linear space. Preserve the dark ribs,
  // turquoise eyes, cream dots and red crescents on every local variety.
  wing.onBeforeCompile=shader=>{
@@ -229,7 +262,8 @@ export function createVisits(objects,scene,loader,glow,kit){
     wing.map=map;wing.vertexColors=false;
    }
    left=right.clone();left.scale.x=-1;
-   const bug=model.getObjectByName('window-body');bug.material=body;
+   bug=model.getObjectByName('window-body');bug.material=body;
+   rigVisitor(bug);
    moth.add(bug,left,right,halo);scene.add(moth);
   },error=>{paint.then(map=>map?.dispose());throw error;});
  }
@@ -264,7 +298,10 @@ export function createVisits(objects,scene,loader,glow,kit){
   const focus=reduced?Number(w.mode==='watch'||w.mode==='answer'):watching;
   // The tilted lens sees the entire hand, including its fingertips.
   // Fit to the available half-screen in landscape and respect the near clip.
-  const perch=Math.max(.481,.192/(tan*aspect*(side?.48:1)));
+  // Leave room for the swept wing tip during the camera push. The
+  // widest point comes before touchdown, and varies with stroke phase.
+  const margin=focus*(1-focus);
+  const perch=Math.max(.514,.192/(tan*aspect*(side?.48:1)))+.46*margin;
   const cx=w.id==='fernwood-npc'?.33:.363;
   const cy=1.204;
   const x=side?.072+span*aspect*.46:.124-.065*tablet;
@@ -285,7 +322,7 @@ export function createVisits(objects,scene,loader,glow,kit){
   // Six feet on the palm. Local +Z is the palm normal and -Y
   // runs from wrist to fingertips. Keep the body planted through a beat.
   const elbow=g['elbow-R'];
-  palm.set(0,-.389,.044).applyMatrix4(elbow.matrixWorld);
+  palm.set(0,-.389,.044055).applyMatrix4(elbow.matrixWorld);
   elbow.getWorldQuaternion(moth.quaternion);
   moth.rotateX(Math.PI/2);
   // Peel away to the outside of the wrist. Never sweep through the
@@ -304,10 +341,19 @@ export function createVisits(objects,scene,loader,glow,kit){
   left.rotation.z=-flap;right.rotation.z=flap;
   left.morphTargetInfluences[0]=right.morphTargetInfluences[0]=reduced?0:
    -.15*Math.cos(4*a)-lift*.84*Math.cos(31*a);
+  // Unfurl all six legs before the wings settle. Keep the antennae
+  // moving after touchdown, without disturbing the feet or signal.
+  const folded=ease(lift/.31);
+  const keeper=w.id==='fernwood-npc';
+  const glove=!(keeper||w.id==='ember-npc'||w.id==='tideglass-npc');
+  bug.morphTargetInfluences[0]=folded;
+  bug.morphTargetInfluences[1]=glove?1-folded:0;
+  bug.morphTargetInfluences[3]=keeper?1-folded:0;
+  bug.morphTargetInfluences[2]=reduced?0:.48+.29*Math.sin(5*a)+.21*Math.sin(9*a+.6);
   const intensity=w.glowing?1.45:pulse?1:.08;
-  wing.color.setScalar(.76+intensity*.72);
+  wing.color.setScalar(.74+intensity*.54);
   halo.scale.setScalar(.075+.10*intensity);halo.material.color.copy(tone);
-  halo.material.opacity=.10+.37*intensity;halo.position.set(0,.024,-.012);
+  halo.material.opacity=.07+.38*intensity;halo.position.set(0,-.010,-.006);
   moth.visible=true;
  }
  return {opening,update,dispose(){
